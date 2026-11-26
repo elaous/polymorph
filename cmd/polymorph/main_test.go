@@ -128,8 +128,6 @@ func TestTranquiloExampleHasOnlyKnownSchemaGaps(t *testing.T) {
 	gaps := []string{
 		`unknown resource kind "cdn"`,
 		`unknown resource kind "function_router"`,
-		`blob_store web_bucket: unknown field "bucket"`,
-		`blob_store cdn_bucket: unknown field "bucket"`,
 	}
 	var out bytes.Buffer
 	err := run([]string{"check", "--schema", "../../testdata/cloudgear.binpb", "../../examples/tranquilo.polymorph"}, &out)

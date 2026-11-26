@@ -32,6 +32,7 @@ cache sessions {
 for i, region in regions {
 	blob_store "uploads-${i}" {
 		provider = "aws"
+		bucket   = "uploads-${i}.${ENV_DOMAIN}"
 		region   = region
 		options  = { id: uuid("uploads-${region}"), host: "${region}.${ENV_DOMAIN}" }
 	}
@@ -109,8 +110,9 @@ does not change between runs. Use a different key for each value you want to dif
 
 `examples/shop.polymorph` passes `check`. `examples/tranquilo.polymorph` is the setup of a
 real application (domains, certificates, CDNs, a function router with scheduled routes); it
-evaluates, but the schema lacks some of its kinds and fields (for example `dns`, `cert`,
-`cdn` and `blob_store.bucket`), so it does not pass `check` yet.
+evaluates, but the schema lacks some of its kinds (`cdn` and `function_router`), so it does
+not pass `check` yet. It uses `blob_store_web_site`, a bucket that uploads a directory and sets
+CORS rules, for the application's site.
 
 ### Extensions
 

@@ -18,33 +18,54 @@ secret_store app_secrets {
 	service  = "ssm"
 }
 
-// web and cdn are the same shape: a CDN in front of a bucket named after its host.
 let sites = [
-	{ name: "web", host: "web.${ENV_DOMAIN}",      root: "" },
-	{ name: "cdn", host: "cdn.prod.${ENV_DOMAIN}", root: "" },
+	{ name: "web", host: "web.${ENV_DOMAIN}" },
+	{ name: "cdn", host: "cdn.prod.${ENV_DOMAIN}" },
 ]
 
+// Each site has its own domain and certificate.
 for site in sites {
 	let site_dns = dns "${site.name}_dns" {
 		provider = "gandi"
 		domain   = site.host
 		zone     = ENV_ZONE
 	}
-	let site_cert = cert "${site.name}_cert" {
+	cert "${site.name}_cert" {
 		provider = "aws"
 		dns      = site_dns
 	}
-	let site_bucket = blob_store "${site.name}_bucket" {
-		provider = "aws"
-		bucket   = site.host
+}
+
+// web serves the built application: it uploads ./dist and allows its own origin.
+blob_store_web_site web_bucket {
+	provider = "aws"
+	bucket   = "web.${ENV_DOMAIN}"
+	files = {
+		dir: "./dist"
+		cache_control: [{ match: "assets/**", value: "public, max-age=31536000, immutable" }]
 	}
-	cdn "${site.name}_cdn" {
-		provider = "aws"
-		cert     = site_cert
-		web_acl  = true
-		bucket   = site_bucket
-		options  = { default_root_object: site.root }
-	}
+	cors = [{ origins: ["https://web.${ENV_DOMAIN}"], methods: ["GET", "HEAD"], max_age_seconds: 3600 }]
+}
+
+blob_store cdn_bucket {
+	provider = "aws"
+	bucket   = "cdn.prod.${ENV_DOMAIN}"
+}
+
+cdn web_cdn {
+	provider = "aws"
+	cert     = web_cert
+	web_acl  = true
+	bucket   = web_bucket
+	options  = { default_root_object: "" }
+}
+
+cdn cdn_cdn {
+	provider = "aws"
+	cert     = cdn_cert
+	web_acl  = true
+	bucket   = cdn_bucket
+	options  = { default_root_object: "" }
 }
 
 // api: a function router behind its own CDN

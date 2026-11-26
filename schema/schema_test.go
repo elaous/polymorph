@@ -46,7 +46,7 @@ func problems(t *testing.T, s *schema.Schema, src string) []string {
 
 func TestKinds(t *testing.T) {
 	got := strings.Join(load(t).Kinds(), ",")
-	if got != "blob_store,cache,cert,dns,secret_store" {
+	if got != "blob_store,blob_store_web_site,cache,cert,dns,secret_store" {
 		t.Fatalf("got %s", got)
 	}
 }
@@ -66,6 +66,7 @@ cache c {
 }
 blob_store b {
   provider = "gcp"
+  bucket = "b"
   path = "files"
   options = { a: "1" }
 }`
@@ -77,7 +78,7 @@ blob_store b {
 func TestProblemsAreReportedWithPositions(t *testing.T) {
 	s := load(t)
 	cases := []struct{ src, want string }{
-		{"project \"p\"\ncahce c {\n}", `2:1: unknown resource kind "cahce"; known kinds: blob_store, cache`},
+		{"project \"p\"\ncahce c {\n}", `2:1: unknown resource kind "cahce"; known kinds: blob_store, blob_store_web_site, cache, cert, dns, secret_store`},
 		{"project \"p\"\ncache c {\n  provider = \"aws\"\n  sze = \"small\"\n}", `4:3: cache c: unknown field "sze"; valid fields: provider, engine, size, network, allow_destroy`},
 		{"project \"p\"\ncache c {\n  provider = \"aws\"\n  size = \"huge\"\n}", `4:3: cache c: size must be one of micro, small, medium, not "huge"`},
 		{"project \"p\"\ncache c {\n  provider = \"azure\"\n}", `provider must be one of aws, not "azure"`},
@@ -214,7 +215,7 @@ func TestEnumInsideAOneofIsNotRequired(t *testing.T) {
 
 func TestEnvValuesFitStringFieldsOnly(t *testing.T) {
 	s := load(t)
-	ok := "project \"p\"\nenv D\nblob_store b {\n  provider = \"aws\"\n  path = \"x/${D}\"\n  options = { host: D }\n}"
+	ok := "project \"p\"\nenv D\nblob_store b {\n  provider = \"aws\"\n  bucket = \"b\"\n  path = \"x/${D}\"\n  options = { host: D }\n}"
 	if got := problems(t, s, ok); len(got) != 0 {
 		t.Fatalf("string fields accept env values: %v", got)
 	}
