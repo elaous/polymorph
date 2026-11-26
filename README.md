@@ -98,6 +98,13 @@ or as `{"$template": ["api.", {"$env": "ENV_DOMAIN"}]}` when it is joined with o
 project name and the key, so the same source always gives the same values and a plan
 does not change between runs. Use a different key for each value you want to differ.
 
+### Examples
+
+`examples/shop.polymorph` passes `check`. `examples/sample.polymorph` is the setup of a
+real application (domains, certificates, CDNs, a function router with scheduled routes); it
+evaluates, but the schema lacks some of its kinds and fields (for example `dns`, `cert`,
+`cdn` and `blob_store.bucket`), so it does not pass `check` yet.
+
 ### Extensions
 
 Sources use the `.polymorph` extension. The accepted list is `syntax.Extensions`.
@@ -120,6 +127,12 @@ It reports every problem with its line and column, not only the first.
   Other types (floats, bytes, maps with other key types) are errors when set.
 - An enum field is written as a string. Its spellings come from the `(cloudgear.v1.name)`
   option on each enum value, or the lowercase value name when there is none.
+- A string field with the `(cloudgear.v1.references) = "Dns"` option names another resource
+  of that kind, by its declaration name: `dns = "web_dns"`. A name that is not declared, or
+  belongs to another kind, is an error, and a reference MAY point at a resource declared
+  later. This is how a loop wires the resources it declares: `dns = "${site.name}_dns"`.
+  The option also works on a `map<string, string>` field, where it applies to every value,
+  and loading the schema fails when it names a message that is not a resource kind.
 - A field set from an env value MUST be a string field; other types are an error, because
   the value cannot be checked until the generated code runs.
 - An enum field that is not `optional`, not in a `oneof` and has no `default_value` option is required.

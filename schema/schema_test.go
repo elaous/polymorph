@@ -8,6 +8,7 @@ import (
 	"github.com/elaous/polymorph/eval"
 	"github.com/elaous/polymorph/schema"
 	"github.com/elaous/polymorph/syntax"
+	"google.golang.org/protobuf/encoding/protowire"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/types/descriptorpb"
@@ -220,6 +221,137 @@ func TestEnvValuesFitStringFieldsOnly(t *testing.T) {
 	bad := "project \"p\"\nenv S\ncache c {\n  provider = \"aws\"\n  size = S\n  allow_destroy = S\n}"
 	got := problems(t, s, bad)
 	if len(got) != 2 || !strings.Contains(got[0], "size cannot be set from an environment variable") || !strings.Contains(got[1], "allow_destroy cannot be set from an environment variable") {
+		t.Fatalf("got %v", got)
+	}
+}
+
+func referenceField(name string, number int32, target string, repeated bool) *descriptorpb.FieldDescriptorProto {
+	f := stringField(name, number)
+	if repeated {
+		f.Label = descriptorpb.FieldDescriptorProto_LABEL_REPEATED.Enum()
+	}
+	opts := &descriptorpb.FieldOptions{}
+	raw := protowire.AppendTag(nil, 50003, protowire.BytesType)
+	raw = protowire.AppendString(raw, target)
+	opts.ProtoReflect().SetUnknown(raw)
+	f.Options = opts
+	return f
+}
+
+func referenceSchema(t *testing.T) *schema.Schema {
+	t.Helper()
+	file := &descriptorpb.FileDescriptorProto{
+		Name: proto.String("r.proto"), Package: proto.String("r"), Syntax: proto.String("proto3"),
+		MessageType: []*descriptorpb.DescriptorProto{
+			{Name: proto.String("Dns"), Field: []*descriptorpb.FieldDescriptorProto{stringField("name", 1), stringField("domain", 2)}},
+			{Name: proto.String("Bucket"), Field: []*descriptorpb.FieldDescriptorProto{stringField("name", 1)}},
+			{Name: proto.String("Cert"), Field: []*descriptorpb.FieldDescriptorProto{
+				stringField("name", 1), referenceField("dns", 2, "Dns", false), referenceField("extra", 3, "Dns", true),
+			}},
+		},
+	}
+	s, err := schema.Load(descriptorSet(t, file))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func TestReferencesMustNameAResourceOfTheRightKind(t *testing.T) {
+	s := referenceSchema(t)
+	prefix := "project \"p\"\nenv E\ndns a { domain = \"x\" }\ndns b {}\nbucket store {}\n"
+	if got := problems(t, s, prefix+"cert c {\n  dns = \"a\"\n  extra = [\"a\", \"b\"]\n}"); len(got) != 0 {
+		t.Fatalf("valid references: %v", got)
+	}
+	cases := []struct{ body, want string }{
+		{"cert c {\n  dns = \"missing\"\n}", `7:3: cert c: dns refers to "missing", which is not declared; it must be a dns`},
+		{"cert c {\n  dns = \"store\"\n}", `dns refers to "store", a bucket, but it must be a dns`},
+		{"cert c {\n  dns = \"a\"\n  extra = [\"a\", \"nope\"]\n}", `extra[1] refers to "nope", which is not declared`},
+		{"cert c {\n  dns = E\n}", `dns must name a dns declared in the file, not an environment variable`},
+		{"cert c {\n  dns = 1\n}", `dns must be a string, not int`},
+	}
+	for _, c := range cases {
+		got := problems(t, s, prefix+c.body)
+		found := false
+		for _, g := range got {
+			found = found || strings.Contains(g, c.want)
+		}
+		if !found {
+			t.Errorf("%q: want %q in %v", c.body, c.want, got)
+		}
+	}
+}
+
+func TestReferencesMayPointForward(t *testing.T) {
+	s := referenceSchema(t)
+	if got := problems(t, s, "project \"p\"\ncert c {\n  dns = \"later\"\n}\ndns later {}"); len(got) != 0 {
+		t.Fatalf("got %v", got)
+	}
+}
+
+func TestReferencesInsideLoops(t *testing.T) {
+	s := referenceSchema(t)
+	src := "project \"p\"\nfor n in [\"a\", \"b\"] {\n  dns \"${n}_dns\" {}\n  cert \"${n}_cert\" { dns = \"${n}_dns\" }\n}"
+	if got := problems(t, s, src); len(got) != 0 {
+		t.Fatalf("got %v", got)
+	}
+}
+
+func TestLoadRejectsReferencesToNonKinds(t *testing.T) {
+	build := func(target string, numberField bool) []byte {
+		field := referenceField("dns", 2, target, false)
+		if numberField {
+			field.Type = descriptorpb.FieldDescriptorProto_TYPE_INT32.Enum()
+		}
+		return descriptorSet(t, &descriptorpb.FileDescriptorProto{
+			Name: proto.String("r.proto"), Package: proto.String("r"), Syntax: proto.String("proto3"),
+			MessageType: []*descriptorpb.DescriptorProto{
+				{Name: proto.String("Dns"), Field: []*descriptorpb.FieldDescriptorProto{stringField("name", 1)}},
+				{Name: proto.String("Cert"), Field: []*descriptorpb.FieldDescriptorProto{stringField("name", 1), field}},
+			},
+		})
+	}
+	if _, err := schema.Load(build("Dns", false)); err != nil {
+		t.Fatalf("valid: %v", err)
+	}
+	for target, want := range map[string]string{
+		"Nope":  `r.Cert.dns references "nope", which is not a resource kind`,
+		"r.Dns": `references "r.dns"`,
+	} {
+		if _, err := schema.Load(build(target, false)); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: got %v", target, err)
+		}
+	}
+	if _, err := schema.Load(build("Dns", true)); err == nil || !strings.Contains(err.Error(), "is not a string field") {
+		t.Errorf("non-string field: %v", err)
+	}
+}
+
+func TestReferencesOnMapValues(t *testing.T) {
+	entry := &descriptorpb.DescriptorProto{
+		Name:    proto.String("MEntry"),
+		Options: &descriptorpb.MessageOptions{MapEntry: proto.Bool(true)},
+		Field:   []*descriptorpb.FieldDescriptorProto{stringField("key", 1), stringField("value", 2)},
+	}
+	m := referenceField("m", 2, "Dns", true)
+	m.Type = descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum()
+	m.TypeName = proto.String(".r.Holder.MEntry")
+	data := descriptorSet(t, &descriptorpb.FileDescriptorProto{
+		Name: proto.String("r.proto"), Package: proto.String("r"), Syntax: proto.String("proto3"),
+		MessageType: []*descriptorpb.DescriptorProto{
+			{Name: proto.String("Dns"), Field: []*descriptorpb.FieldDescriptorProto{stringField("name", 1)}},
+			{Name: proto.String("Holder"), Field: []*descriptorpb.FieldDescriptorProto{stringField("name", 1), m}, NestedType: []*descriptorpb.DescriptorProto{entry}},
+		},
+	})
+	s, err := schema.Load(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := problems(t, s, "project \"p\"\ndns a {}\nholder h { m = { k: \"a\" } }"); len(got) != 0 {
+		t.Fatalf("valid: %v", got)
+	}
+	got := problems(t, s, "project \"p\"\ndns a {}\nholder h { m = { k: \"zzz\" } }")
+	if len(got) != 1 || !strings.Contains(got[0], `m.k refers to "zzz", which is not declared`) {
 		t.Fatalf("got %v", got)
 	}
 }
