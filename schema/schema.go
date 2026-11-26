@@ -117,6 +117,10 @@ func (s *Schema) validateReferences() error {
 				walk(fd.Message())
 			}
 		}
+		nested := md.Messages()
+		for i := 0; i < nested.Len() && failure == nil; i++ {
+			walk(nested.Get(i))
+		}
 	}
 	for _, kind := range s.Kinds() {
 		if failure == nil {

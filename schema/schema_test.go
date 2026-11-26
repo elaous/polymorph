@@ -400,3 +400,16 @@ func TestReferencesInASharedNonKindMessage(t *testing.T) {
 		t.Fatalf("got %v", got)
 	}
 }
+
+func TestLoadChecksNestedMessagesNoFieldUses(t *testing.T) {
+	inner := &descriptorpb.DescriptorProto{Name: proto.String("Inner"), Field: []*descriptorpb.FieldDescriptorProto{referenceField("store", 1, "Nope", false)}}
+	data := descriptorSet(t, &descriptorpb.FileDescriptorProto{
+		Name: proto.String("r.proto"), Package: proto.String("r"), Syntax: proto.String("proto3"),
+		MessageType: []*descriptorpb.DescriptorProto{
+			{Name: proto.String("Holder"), Field: []*descriptorpb.FieldDescriptorProto{stringField("name", 1)}, NestedType: []*descriptorpb.DescriptorProto{inner}},
+		},
+	})
+	if _, err := schema.Load(data); err == nil || !strings.Contains(err.Error(), `r.Holder.Inner.store references "nope"`) {
+		t.Fatalf("got %v", err)
+	}
+}

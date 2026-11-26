@@ -139,7 +139,8 @@ It reports every problem with its line and column, not only the first.
   resource of another kind, a string, an env value or any other value is an error. The
   option also works on a `map<string, string>` field, where it applies to every value, and
   loading the schema fails when it names a message that is not a resource kind, including
-  inside a shared message that fields of a kind use, such as a secret reference.
+  inside a shared message that fields of a kind use, such as a secret reference. Messages that
+  fields reach are checked whatever package they are in.
 - A field set from an env value MUST be a string field; other types are an error, because
   the value cannot be checked until the generated code runs.
 - An enum field that is not `optional`, not in a `oneof` and has no `default_value` option is required.
