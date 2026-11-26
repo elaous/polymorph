@@ -47,6 +47,7 @@ func TestParseRejectsWithPosition(t *testing.T) {
 		{"cache c {\n  project \"p\"\n}", `project cannot be declared inside a resource`},
 		{"project \"p\" extra", `unexpected "extra" after statement`},
 		{"project \"p\"\nlet d = dns \"x\"", `expected "{"`},
+		{"project \"p\"\ncache c {\n  if false {\n    let d = dns \"x\" {\n    }\n  }\n}", `a resource cannot be declared inside another resource`},
 		{"project \"p\"\nparam a", `param a needs a type`},
 		{"project \"p\"\ncache c {\n  param a = 1\n}", `param cannot be declared inside a resource`},
 		{"project \"p\"\nenv = 1", `expected the name of the env`},

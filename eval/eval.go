@@ -362,6 +362,9 @@ func (ev *evaluator) checkName(pos syntax.Pos, name string) error {
 	if name == "iota" {
 		return fail(pos, "iota is reserved for const groups")
 	}
+	if r, isResource := ev.byName[name]; isResource {
+		return fail(pos, "%s is already the name of the %s declared before; pick another name", name, r.Kind)
+	}
 	if _, isEnv := ev.envByName[name]; isEnv {
 		return fail(pos, "%s is an env variable; pick another name", name)
 	}
@@ -455,6 +458,9 @@ func (ev *evaluator) declareResource(pos syntax.Pos, kind string, nameExpr synta
 	}
 	if _, isEnv := ev.envByName[name]; isEnv {
 		return nil, fail(pos, "%q is an env variable; give the %s another name", name, kind)
+	}
+	if _, isVar := sc.lookup(name); isVar {
+		return nil, fail(pos, "%q is already a variable in scope; give the %s another name", name, kind)
 	}
 	if len(ev.resources) >= maxResources {
 		return nil, fail(pos, "more than %d resources", maxResources)
@@ -588,6 +594,14 @@ func (ev *evaluator) expr(e syntax.Expr, sc *scope) (any, error) {
 		}
 		v, ok := fields.Get(e.Name)
 		if !ok {
+			if res, isResource := x.(*Resource); isResource {
+				switch e.Name {
+				case "name":
+					return res.Name, nil
+				case "kind":
+					return res.Kind, nil
+				}
+			}
 			return nil, fail(e.P, "no field %s", e.Name)
 		}
 		return v, nil

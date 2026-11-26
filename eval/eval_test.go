@@ -479,3 +479,26 @@ func TestResourceBindingRules(t *testing.T) {
 		}
 	}
 }
+
+func TestResourceNamesAndVariablesDoNotShareNames(t *testing.T) {
+	cases := map[string]string{
+		`"region" is already a variable in scope`:                "let region = \"eu\"\ncache region {}",
+		"a is already the name of the cache declared before":     "cache a {}\nlet a = 1",
+		"a is already the name of the cache declared before ":    "cache a {}\nfor a in [1] { cache c {} }",
+		"a is already the name of the cache declared before  ":   "cache a {}\nparam a = 1",
+		"a resource cannot be declared inside another resource":  "cache c {\n  if false { let d = cache d {} }\n}",
+		"a resource cannot be declared inside another resource ": "cache c {\n  for i in [] { let d = cache d {} }\n}",
+	}
+	for want, body := range cases {
+		if _, err := run(t, "project \"p\"\n"+body, nil); err == nil || !strings.Contains(err.Error(), strings.TrimSpace(want)) {
+			t.Errorf("want %q, got %v", want, err)
+		}
+	}
+}
+
+func TestResourceNameAndKindAreReadable(t *testing.T) {
+	got := mustRun(t, "project \"p\"\ncache base { size = \"small\" }\nblob_store b { label = base.name; type = base.kind; size = base.size }", nil)
+	if !strings.Contains(got, `"label":"base","type":"cache","size":"small"`) {
+		t.Fatal(got)
+	}
+}

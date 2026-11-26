@@ -183,6 +183,9 @@ func (p *parser) stmt(inBody bool) Stmt {
 			name := p.ident("a name")
 			p.expect(Punct, "=")
 			var value Expr
+			if inBody && p.startsResource() {
+				p.fail(p.peek(), "a resource cannot be declared inside another resource")
+			}
 			if p.startsResource() {
 				value = p.resourceExpr()
 			} else {
