@@ -126,7 +126,6 @@ func TestTheSampleExampleEvaluates(t *testing.T) {
 // Only known schema gaps may remain; shrink the list as kinds are added.
 func TestSampleExampleHasOnlyKnownSchemaGaps(t *testing.T) {
 	gaps := []string{
-		`unknown resource kind "secret_store"`,
 		`unknown resource kind "cdn"`,
 		`unknown resource kind "function_router"`,
 		`blob_store web_bucket: unknown field "bucket"`,
