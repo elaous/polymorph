@@ -67,7 +67,7 @@ go run ./cmd/polymorph check --schema testdata/cloudgear.binpb examples/shop.pol
   environment. The result keeps the reference (see below), and a generator turns it into
   `process.env.ENV_DOMAIN` in TypeScript or `os.Getenv("ENV_DOMAIN")` in Go. The default MUST
   be a string known now, such as a literal or a param. An env name cannot also be a `let`,
-  `const`, `param` or loop variable.
+  `const`, `param`, loop variable or resource name, and `iota` is not allowed as one.
 
   Because the value does not exist yet, an env value can be joined into strings (`+`,
   `${...}`) and put in fields, lists and maps, but it cannot be used in a condition, a loop,

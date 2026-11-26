@@ -287,6 +287,9 @@ func (ev *evaluator) envDecl(s *syntax.EnvDecl, sc *scope, target *Map) error {
 	if _, taken := ev.envByName[s.Name]; taken {
 		return fail(s.P, "env %s is already declared", s.Name)
 	}
+	if other, used := ev.byName[s.Name]; used {
+		return fail(s.P, "%q is already used by the %s declared before it", s.Name, other.Kind)
+	}
 	decl := EnvVar{Name: s.Name}
 	if s.Default != nil {
 		v, err := ev.expr(s.Default, sc)
@@ -352,6 +355,9 @@ func (ev *evaluator) declare(sc *scope, pos syntax.Pos, name string, v any) erro
 func (ev *evaluator) checkName(pos syntax.Pos, name string) error {
 	if _, builtin := builtins[name]; builtin {
 		return fail(pos, "%s is a built-in function; pick another name", name)
+	}
+	if name == "iota" {
+		return fail(pos, "iota is reserved for const groups")
 	}
 	if _, isEnv := ev.envByName[name]; isEnv {
 		return fail(pos, "%s is an env variable; pick another name", name)
@@ -439,6 +445,9 @@ func (ev *evaluator) resource(r *syntax.Resource, sc *scope) error {
 	if other, taken := ev.byName[name]; taken {
 		return fail(r.P, "%q is already used by the %s declared before it", name, other.Kind)
 	}
+	if _, isEnv := ev.envByName[name]; isEnv {
+		return fail(r.P, "%q is an env variable; give the %s another name", name, r.Kind)
+	}
 	if len(ev.resources) >= maxResources {
 		return fail(r.P, "more than %d resources", maxResources)
 	}
@@ -502,6 +511,9 @@ func (ev *evaluator) expr(e syntax.Expr, sc *scope) (any, error) {
 		}
 		if e.Name == "iota" {
 			return nil, fail(e.P, "iota can only be used inside a const group")
+		}
+		if e.Name == "env" {
+			return nil, fail(e.P, "env is not defined; declare a variable with `env NAME` and then use NAME")
 		}
 		return nil, fail(e.P, "%s is not defined", e.Name)
 	case *syntax.ListLit:

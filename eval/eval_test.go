@@ -420,3 +420,28 @@ cache c { param = param; env = 2 }`, nil)
 		t.Fatal(got)
 	}
 }
+
+func TestEnvNamesCannotBeShadowedOrReused(t *testing.T) {
+	prefix := "project \"p\"\nenv X = \"a\"\n"
+	cases := map[string]string{
+		"X is an env variable":                    "for X in [1] { cache c {} }",
+		"X is an env variable ":                   "for i, X in [1] { cache c {} }",
+		"X is already declared in this scope":     "const X = 1",
+		"X is already declared in this scope ":    "param X = 1",
+		"X is an env variable; pick another name": "cache c { let X = 1 }",
+		`"X" is an env variable; give the cache`:  "cache X {}",
+		"iota is reserved":                        "const ( A = iota )\nenv iota",
+		"env is not defined; declare a variable":  "let a = env.X",
+	}
+	for want, body := range cases {
+		if _, err := run(t, prefix+body, nil); err == nil || !strings.Contains(err.Error(), strings.TrimSpace(want)) {
+			t.Errorf("want %q, got %v", want, err)
+		}
+	}
+	if _, err := run(t, "project \"p\"\ncache X {}\nenv X = \"a\"", nil); err == nil || !strings.Contains(err.Error(), `"X" is already used by the cache`) {
+		t.Errorf("env after a resource of the same name: %v", err)
+	}
+	if _, err := run(t, "project \"p\"\nlet X = 1\nenv X", nil); err == nil || !strings.Contains(err.Error(), "X is already declared in this scope") {
+		t.Errorf("env after a let of the same name: %v", err)
+	}
+}
