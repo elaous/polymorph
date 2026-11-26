@@ -141,7 +141,7 @@ func (ev *evaluator) stmt(s syntax.Stmt, sc *scope, target *Map) error {
 		if _, dup := target.Get(s.Name); dup {
 			return fail(s.P, "%s is set twice", s.Name)
 		}
-		target.Set(s.Name, v)
+		target.SetAt(s.Name, v, s.P)
 	case *syntax.Block:
 		if _, dup := target.Get(s.Name); dup {
 			return fail(s.P, "%s is set twice", s.Name)
@@ -150,7 +150,7 @@ func (ev *evaluator) stmt(s syntax.Stmt, sc *scope, target *Map) error {
 		if err := ev.stmts(s.Body, newScope(sc), inner); err != nil {
 			return err
 		}
-		target.Set(s.Name, inner)
+		target.SetAt(s.Name, inner, s.P)
 	}
 	return nil
 }
@@ -265,7 +265,7 @@ func (ev *evaluator) resource(r *syntax.Resource, sc *scope) error {
 	if len(ev.resources) >= maxResources {
 		return fail(r.P, "more than %d resources", maxResources)
 	}
-	res := &Resource{Kind: r.Kind, Name: name, Fields: NewMap()}
+	res := &Resource{Kind: r.Kind, Name: name, Fields: NewMap(), Pos: r.P}
 	if err := ev.stmts(r.Body, newScope(sc), res.Fields); err != nil {
 		return err
 	}
