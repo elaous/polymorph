@@ -445,3 +445,37 @@ func TestEnvNamesCannotBeShadowedOrReused(t *testing.T) {
 		t.Errorf("env after a let of the same name: %v", err)
 	}
 }
+
+func TestResourcesAreValuesThatOtherResourcesCanReference(t *testing.T) {
+	got := mustRun(t, `project "p"
+cache base { provider = "aws" }
+cache top { parent = base; peers = [base] }
+for n in ["a", "b"] {
+  let d = cache "${n}_cache" { provider = "aws" }
+  blob_store "${n}_store" { cache = d }
+}`, nil)
+	for _, want := range []string{
+		`"name":"top","fields":{"parent":{"$ref":"base"},"peers":[{"$ref":"base"}]}`,
+		`"name":"b_store","fields":{"cache":{"$ref":"b_cache"}}`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %s in %s", want, got)
+		}
+	}
+	if strings.Count(got, `"kind":"cache"`) != 4 {
+		t.Errorf("each resource is listed once: %s", got)
+	}
+}
+
+func TestResourceBindingRules(t *testing.T) {
+	cases := map[string]string{
+		"a resource cannot be declared inside another resource": "cache c { let d = cache d {} }",
+		"is already used by the cache declared before it":       "let a = cache x {}\nlet b = cache x {}",
+		"later is not defined":                                  "cache c { r = later }\ncache later {}",
+	}
+	for want, body := range cases {
+		if _, err := run(t, "project \"p\"\n"+body, nil); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("want %q, got %v", want, err)
+		}
+	}
+}

@@ -182,7 +182,13 @@ func (p *parser) stmt(inBody bool) Stmt {
 			p.next()
 			name := p.ident("a name")
 			p.expect(Punct, "=")
-			s := &Let{P: t.Pos, Name: name.Text, Value: p.expr(0)}
+			var value Expr
+			if p.startsResource() {
+				value = p.resourceExpr()
+			} else {
+				value = p.expr(0)
+			}
+			s := &Let{P: t.Pos, Name: name.Text, Value: value}
 			p.endStatement()
 			return s
 		case "const":
@@ -237,6 +243,25 @@ func (p *parser) stmt(inBody bool) Stmt {
 		p.fail(n, "expected the name of the "+t.Text+", found "+p.describe(n))
 	}
 	return &Resource{P: t.Pos, Kind: t.Text, Name: name, Body: p.block(true)}
+}
+
+// startsResource reports whether the tokens ahead read `kind name`, which no expression does.
+func (p *parser) startsResource() bool {
+	next := p.toks[p.i+1]
+	return p.peek().Kind == TokIdent && (next.Kind == TokIdent || next.Kind == String)
+}
+
+func (p *parser) resourceExpr() Expr {
+	kind := p.next()
+	var name Expr
+	switch n := p.peek(); n.Kind {
+	case TokIdent:
+		p.next()
+		name = &StringLit{P: n.Pos, Parts: []any{n.Text}}
+	default:
+		name = p.expr(0)
+	}
+	return &ResourceExpr{P: kind.Pos, Kind: kind.Text, Name: name, Body: p.block(true)}
 }
 
 func (p *parser) paramStmt() Stmt {

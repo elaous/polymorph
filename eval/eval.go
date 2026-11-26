@@ -180,6 +180,9 @@ func (ev *evaluator) stmt(s syntax.Stmt, sc *scope, target *Map) error {
 	case *syntax.EnvDecl:
 		return ev.envDecl(s, sc, target)
 	case *syntax.Let:
+		if _, isResource := s.Value.(*syntax.ResourceExpr); isResource && target != nil {
+			return fail(s.P, "a resource cannot be declared inside another resource")
+		}
 		v, err := ev.expr(s.Value, sc)
 		if err != nil {
 			return err
@@ -431,33 +434,38 @@ func (ev *evaluator) forLoop(f *syntax.For, sc *scope, target *Map) error {
 }
 
 func (ev *evaluator) resource(r *syntax.Resource, sc *scope) error {
-	v, err := ev.expr(r.Name, sc)
+	_, err := ev.declareResource(r.P, r.Kind, r.Name, r.Body, sc)
+	return err
+}
+
+func (ev *evaluator) declareResource(pos syntax.Pos, kind string, nameExpr syntax.Expr, body []syntax.Stmt, sc *scope) (*Resource, error) {
+	v, err := ev.expr(nameExpr, sc)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if err := known(v, r.P, "the name of the "+r.Kind); err != nil {
-		return err
+	if err := known(v, pos, "the name of the "+kind); err != nil {
+		return nil, err
 	}
 	name, ok := v.(string)
 	if !ok || name == "" {
-		return fail(r.P, "the name of the %s must be a non-empty string", r.Kind)
+		return nil, fail(pos, "the name of the %s must be a non-empty string", kind)
 	}
 	if other, taken := ev.byName[name]; taken {
-		return fail(r.P, "%q is already used by the %s declared before it", name, other.Kind)
+		return nil, fail(pos, "%q is already used by the %s declared before it", name, other.Kind)
 	}
 	if _, isEnv := ev.envByName[name]; isEnv {
-		return fail(r.P, "%q is an env variable; give the %s another name", name, r.Kind)
+		return nil, fail(pos, "%q is an env variable; give the %s another name", name, kind)
 	}
 	if len(ev.resources) >= maxResources {
-		return fail(r.P, "more than %d resources", maxResources)
+		return nil, fail(pos, "more than %d resources", maxResources)
 	}
-	res := &Resource{Kind: r.Kind, Name: name, Fields: NewMap(), Pos: r.P}
-	if err := ev.stmts(r.Body, newScope(sc), res.Fields); err != nil {
-		return err
+	res := &Resource{Kind: kind, Name: name, Fields: NewMap(), Pos: pos}
+	if err := ev.stmts(body, newScope(sc), res.Fields); err != nil {
+		return nil, err
 	}
 	ev.byName[name] = res
 	ev.resources = append(ev.resources, res)
-	return nil
+	return res, nil
 }
 
 func (ev *evaluator) expr(e syntax.Expr, sc *scope) (any, error) {
@@ -465,6 +473,8 @@ func (ev *evaluator) expr(e syntax.Expr, sc *scope) (any, error) {
 		return nil, err
 	}
 	switch e := e.(type) {
+	case *syntax.ResourceExpr:
+		return ev.declareResource(e.P, e.Kind, e.Name, e.Body, sc)
 	case *syntax.IntLit:
 		return e.V, nil
 	case *syntax.BoolLit:

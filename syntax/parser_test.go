@@ -23,6 +23,7 @@ func TestParseAccepts(t *testing.T) {
 		"params":                      "project \"p\"\nparam a = 1\nparam b int\nparam c string = \"x\"\nparam d bool = true",
 		"env declarations":            "project \"p\"\nenv A\nenv B = \"x\"",
 		"param as a field and name":   "project \"p\"\nlet param = 1\ncache c {\n  param = param\n}",
+		"resource bound with let":     "project \"p\"\nlet d = dns \"x\" {\n}\nlet e = dns name {\n}",
 		"env read":                    "project \"p\"\nlet a = A + \"x\"",
 	}
 	for name, src := range sources {
@@ -45,6 +46,7 @@ func TestParseRejectsWithPosition(t *testing.T) {
 		{"project \"p\"\nlet x = \"\\q\"", `unknown escape`},
 		{"cache c {\n  project \"p\"\n}", `project cannot be declared inside a resource`},
 		{"project \"p\" extra", `unexpected "extra" after statement`},
+		{"project \"p\"\nlet d = dns \"x\"", `expected "{"`},
 		{"project \"p\"\nparam a", `param a needs a type`},
 		{"project \"p\"\ncache c {\n  param a = 1\n}", `param cannot be declared inside a resource`},
 		{"project \"p\"\nenv = 1", `expected the name of the env`},

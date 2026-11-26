@@ -58,10 +58,21 @@ func (m *Map) MarshalJSON() ([]byte, error) {
 }
 
 type Resource struct {
-	Kind   string     `json:"kind"`
-	Name   string     `json:"name"`
-	Fields *Map       `json:"fields"`
-	Pos    syntax.Pos `json:"-"`
+	Kind   string
+	Name   string
+	Fields *Map
+	Pos    syntax.Pos
+}
+
+// MarshalJSON writes a resource used as a value as a reference; Result lists them in full.
+func (r *Resource) MarshalJSON() ([]byte, error) {
+	return json.Marshal(map[string]string{"$ref": r.Name})
+}
+
+type resourceJSON struct {
+	Kind   string `json:"kind"`
+	Name   string `json:"name"`
+	Fields *Map   `json:"fields"`
 }
 
 // EnvVar is an environment variable the generated code reads; Default is nil when required.
@@ -71,9 +82,21 @@ type EnvVar struct {
 }
 
 type Result struct {
-	Project   string      `json:"project"`
-	Env       []EnvVar    `json:"env"`
-	Resources []*Resource `json:"resources"`
+	Project   string
+	Env       []EnvVar
+	Resources []*Resource
+}
+
+func (r Result) MarshalJSON() ([]byte, error) {
+	resources := make([]resourceJSON, len(r.Resources))
+	for i, res := range r.Resources {
+		resources[i] = resourceJSON{Kind: res.Kind, Name: res.Name, Fields: res.Fields}
+	}
+	return json.Marshal(struct {
+		Project   string         `json:"project"`
+		Env       []EnvVar       `json:"env"`
+		Resources []resourceJSON `json:"resources"`
+	}{r.Project, r.Env, resources})
 }
 
 func typeName(v any) string {

@@ -51,8 +51,12 @@ go run ./cmd/polymorph check --schema testdata/cloudgear.binpb examples/shop.pol
   `const ( ... )` group supports `iota` and implicit repetition as in Go.
 - `kind name { field = expr  block { ... } }` declares a resource. The name is a bare
   word or a string expression, so a loop names its resources with `"x-${i}"`.
-  A resource name MUST be unique across all kinds, and later declarations can refer to
-  an earlier one: `sessions.size`.
+  A resource name MUST be unique across all kinds. A resource is a value: a later
+  declaration refers to an earlier one by its name, `dns = api_dns`, or reads a field of it,
+  `sessions.size`. A resource cannot be used before it is declared. To refer to a resource
+  that a loop declares with a computed name, bind it where it is declared:
+  `let d = dns "${site.name}_dns" { ... }`, then `dns = d`. A resource cannot be declared
+  inside another resource.
 - `for item in list`, `for i, item in list`, `for key, value in map` and `if` / `else if` /
   `else` work at the top level and inside resource bodies.
 - Values are `bool`, `int`, `string`, lists and maps. Operators are `+ - * / %`,
@@ -90,6 +94,7 @@ fixed list of resources.
 `polymorph eval` prints `project`, `env` (every declared variable and its default) and
 `resources`. A field that holds an env value is written as `{"$env": "NAME", "default": "x"}`,
 or as `{"$template": ["api.", {"$env": "ENV_DOMAIN"}]}` when it is joined with other text.
+A resource used as a value is written as `{"$ref": "name"}`; `resources` lists each one in full.
 `-p name=value` sets a param, and a name that no `param` declares is an error.
 
 ### Random values and uuids
@@ -127,12 +132,11 @@ It reports every problem with its line and column, not only the first.
   Other types (floats, bytes, maps with other key types) are errors when set.
 - An enum field is written as a string. Its spellings come from the `(cloudgear.v1.name)`
   option on each enum value, or the lowercase value name when there is none.
-- A string field with the `(cloudgear.v1.references) = "Dns"` option names another resource
-  of that kind, by its declaration name: `dns = "web_dns"`. A name that is not declared, or
-  belongs to another kind, is an error, and a reference MAY point at a resource declared
-  later. This is how a loop wires the resources it declares: `dns = "${site.name}_dns"`.
-  The option also works on a `map<string, string>` field, where it applies to every value,
-  and loading the schema fails when it names a message that is not a resource kind.
+- A string field with the `(cloudgear.v1.references) = "Dns"` option refers to a resource of
+  that kind. The value MUST be the resource itself (`dns = api_dns`), not a string. A
+  resource of another kind, a string, an env value or any other value is an error. The
+  option also works on a `map<string, string>` field, where it applies to every value, and
+  loading the schema fails when it names a message that is not a resource kind.
 - A field set from an env value MUST be a string field; other types are an error, because
   the value cannot be checked until the generated code runs.
 - An enum field that is not `optional`, not in a `oneof` and has no `default_value` option is required.
