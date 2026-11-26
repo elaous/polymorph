@@ -19,11 +19,14 @@ const (
 	optDefaultValue protowire.Number = 50002
 	optReferences   protowire.Number = 50003
 	optRequired     protowire.Number = 50004
+	optExtends      protowire.Number = 50013
 	optEnumName     protowire.Number = 50021
 )
 
 type Schema struct {
 	kinds map[string]protoreflect.MessageDescriptor
+	// parents maps a kind to the kind it extends.
+	parents map[string]string
 }
 
 var camelBoundary = regexp.MustCompile(`([a-z0-9])([A-Z])`)
@@ -46,7 +49,7 @@ func Load(data []byte, packages ...string) (*Schema, error) {
 	if err != nil {
 		return nil, fmt.Errorf("schema is invalid: %w", err)
 	}
-	s := &Schema{kinds: map[string]protoreflect.MessageDescriptor{}}
+	s := &Schema{kinds: map[string]protoreflect.MessageDescriptor{}, parents: map[string]string{}}
 	var collision error
 	files.RangeFiles(func(file protoreflect.FileDescriptor) bool {
 		if !inPackages(string(file.Package()), packages) {
@@ -55,7 +58,11 @@ func Load(data []byte, packages ...string) (*Schema, error) {
 		messages := file.Messages()
 		for i := 0; i < messages.Len(); i++ {
 			md := messages.Get(i)
-			if name := md.Fields().ByName("name"); name != nil && name.Kind() == protoreflect.StringKind && !name.IsList() {
+			if _, extends := unknownString(md.Options(), optExtends); extends && !isKindMessage(md) {
+				collision = fmt.Errorf("%s has an extends option but no string field \"name\", so it is not a resource kind", md.FullName())
+				return false
+			}
+			if isKindMessage(md) {
 				kind := KindName(md.Name())
 				if other, taken := s.kinds[kind]; taken {
 					collision = fmt.Errorf("messages %s and %s are both the resource kind %q; limit the schema to one package", other.FullName(), md.FullName(), kind)
@@ -69,6 +76,9 @@ func Load(data []byte, packages ...string) (*Schema, error) {
 	if collision != nil {
 		return nil, collision
 	}
+	if err := s.loadExtends(); err != nil {
+		return nil, err
+	}
 	if err := s.validateReferences(); err != nil {
 		return nil, err
 	}
@@ -76,6 +86,11 @@ func Load(data []byte, packages ...string) (*Schema, error) {
 		return nil, fmt.Errorf("schema declares no resource kinds (a message with a string field \"name\")")
 	}
 	return s, nil
+}
+
+func isKindMessage(md protoreflect.MessageDescriptor) bool {
+	name := md.Fields().ByName("name")
+	return name != nil && name.Kind() == protoreflect.StringKind && !name.IsList()
 }
 
 func inPackages(pkg string, packages []string) bool {
@@ -88,6 +103,56 @@ func inPackages(pkg string, packages []string) bool {
 		}
 	}
 	return false
+}
+
+// loadExtends reads each kind's extends option, which names the kind it is a subtype of.
+func (s *Schema) loadExtends() error {
+	for _, kind := range s.Kinds() {
+		md := s.kinds[kind]
+		parent, ok := unknownString(md.Options(), optExtends)
+		if !ok {
+			continue
+		}
+		parentKind := KindName(protoreflect.Name(parent))
+		if _, known := s.kinds[parentKind]; !known {
+			return fmt.Errorf("%s extends %q, which is not a resource kind in the loaded packages; use the message name, such as \"BlobStore\"", md.FullName(), parent)
+		}
+		s.parents[kind] = parentKind
+	}
+	for _, kind := range s.Kinds() {
+		seen := map[string]bool{kind: true}
+		for next, ok := s.parents[kind]; ok; next, ok = s.parents[next] {
+			if seen[next] {
+				return fmt.Errorf("kind %q is part of an extends loop", next)
+			}
+			seen[next] = true
+		}
+	}
+	return nil
+}
+
+// hasSubtypes reports whether any kind extends the given one.
+func (s *Schema) hasSubtypes(kind string) bool {
+	for _, parent := range s.parents {
+		if parent == kind {
+			return true
+		}
+	}
+	return false
+}
+
+// IsA reports whether a resource of kind has, or extends, the wanted kind.
+func (s *Schema) IsA(kind, want string) bool {
+	for {
+		if kind == want {
+			return true
+		}
+		next, ok := s.parents[kind]
+		if !ok {
+			return false
+		}
+		kind = next
+	}
 }
 
 // validateReferences fails when a references option names something that is not a resource kind.
