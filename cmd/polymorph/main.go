@@ -15,9 +15,12 @@ import (
 
 const usage = `usage:
   polymorph eval <file>                      print the resources as JSON
-  polymorph check --schema <set> <file>      check the resources against a schema
+  polymorph check --schema <set> [--package <name>] <file>
+                                             check the resources against a schema
 
 <set> is a descriptor set, for example from: buf build -o schema.binpb
+--package limits resource kinds to a protobuf package and the ones below it
+(default: cloudgear).
 Environment variables are read from the process environment.`
 
 func main() {
@@ -42,10 +45,11 @@ func run(args []string, stdout io.Writer) error {
 		}
 		return printJSON(stdout, result)
 	case "check":
-		if len(args) != 4 || args[1] != "--schema" {
+		opts, ok := parseCheckArgs(args[1:])
+		if !ok {
 			return errors.New(usage)
 		}
-		return check(args[2], args[3], stdout)
+		return check(opts, stdout)
 	}
 	return errors.New(usage)
 }
@@ -84,12 +88,41 @@ func evaluate(path string) (*eval.Result, error) {
 	return result, nil
 }
 
-func check(schemaPath, path string, stdout io.Writer) error {
+type checkOptions struct{ schemaPath, pkg, path string }
+
+func parseCheckArgs(args []string) (checkOptions, bool) {
+	opts := checkOptions{pkg: "cloudgear"}
+	var rest []string
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--schema", "--package":
+			if i+1 >= len(args) {
+				return opts, false
+			}
+			if args[i] == "--schema" {
+				opts.schemaPath = args[i+1]
+			} else {
+				opts.pkg = args[i+1]
+			}
+			i++
+		default:
+			rest = append(rest, args[i])
+		}
+	}
+	if opts.schemaPath == "" || len(rest) != 1 {
+		return opts, false
+	}
+	opts.path = rest[0]
+	return opts, true
+}
+
+func check(opts checkOptions, stdout io.Writer) error {
+	schemaPath, path := opts.schemaPath, opts.path
 	data, err := os.ReadFile(schemaPath)
 	if err != nil {
 		return err
 	}
-	sch, err := schema.Load(data)
+	sch, err := schema.Load(data, opts.pkg)
 	if err != nil {
 		return fmt.Errorf("%s: %w", schemaPath, err)
 	}

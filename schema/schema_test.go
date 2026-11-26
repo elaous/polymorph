@@ -8,7 +8,9 @@ import (
 	"github.com/elaous/polymorph/eval"
 	"github.com/elaous/polymorph/schema"
 	"github.com/elaous/polymorph/syntax"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/types/descriptorpb"
 )
 
 func load(t *testing.T) *schema.Schema {
@@ -136,3 +138,75 @@ func TestKindName(t *testing.T) {
 }
 
 func protoName(s string) protoreflect.Name { return protoreflect.Name(s) }
+
+func descriptorSet(t *testing.T, files ...*descriptorpb.FileDescriptorProto) []byte {
+	t.Helper()
+	data, err := proto.Marshal(&descriptorpb.FileDescriptorSet{File: files})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+func stringField(name string, number int32) *descriptorpb.FieldDescriptorProto {
+	return &descriptorpb.FieldDescriptorProto{
+		Name: proto.String(name), Number: proto.Int32(number), JsonName: proto.String(name),
+		Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum(),
+	}
+}
+
+func thingFile(pkg, path string) *descriptorpb.FileDescriptorProto {
+	return &descriptorpb.FileDescriptorProto{
+		Name: proto.String(path), Package: proto.String(pkg), Syntax: proto.String("proto3"),
+		MessageType: []*descriptorpb.DescriptorProto{{Name: proto.String("Thing"), Field: []*descriptorpb.FieldDescriptorProto{stringField("name", 1)}}},
+	}
+}
+
+func TestKindCollisionsAreAnError(t *testing.T) {
+	data := descriptorSet(t, thingFile("a.v1", "a.proto"), thingFile("b.v1", "b.proto"))
+	for i := 0; i < 20; i++ {
+		_, err := schema.Load(data)
+		if err == nil || !strings.Contains(err.Error(), `both the resource kind "thing"`) {
+			t.Fatalf("run %d: got %v", i, err)
+		}
+	}
+}
+
+func TestPackagesLimitTheKinds(t *testing.T) {
+	data := descriptorSet(t, thingFile("a.v1", "a.proto"), thingFile("b.v1", "b.proto"))
+	s, err := schema.Load(data, "b")
+	if err != nil {
+		t.Fatal(err)
+	}
+	md, ok := s.Message("thing")
+	if !ok || md.FullName() != "b.v1.Thing" {
+		t.Fatalf("got %v %v", md, ok)
+	}
+	if _, err := schema.Load(data, "c"); err == nil {
+		t.Fatal("a package with no kinds must fail")
+	}
+}
+
+func TestEnumInsideAOneofIsNotRequired(t *testing.T) {
+	enumField := &descriptorpb.FieldDescriptorProto{
+		Name: proto.String("e"), Number: proto.Int32(2), JsonName: proto.String("e"), OneofIndex: proto.Int32(0),
+		Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_ENUM.Enum(), TypeName: proto.String(".p.E"),
+	}
+	file := &descriptorpb.FileDescriptorProto{
+		Name: proto.String("p.proto"), Package: proto.String("p"), Syntax: proto.String("proto3"),
+		EnumType: []*descriptorpb.EnumDescriptorProto{{Name: proto.String("E"), Value: []*descriptorpb.EnumValueDescriptorProto{
+			{Name: proto.String("E_UNSPECIFIED"), Number: proto.Int32(0)}, {Name: proto.String("E_A"), Number: proto.Int32(1)},
+		}}},
+		MessageType: []*descriptorpb.DescriptorProto{{
+			Name: proto.String("Thing"), Field: []*descriptorpb.FieldDescriptorProto{stringField("name", 1), enumField},
+			OneofDecl: []*descriptorpb.OneofDescriptorProto{{Name: proto.String("o")}},
+		}},
+	}
+	s, err := schema.Load(descriptorSet(t, file))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := problems(t, s, "project \"p\"\nthing x {\n}"); len(got) != 0 {
+		t.Fatalf("got %v", got)
+	}
+}

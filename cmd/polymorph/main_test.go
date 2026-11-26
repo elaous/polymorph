@@ -65,3 +65,23 @@ func TestTheExampleMatchesTheSchema(t *testing.T) {
 		t.Fatalf("%v\n%s", err, out.String())
 	}
 }
+
+func TestCheckArguments(t *testing.T) {
+	for _, args := range [][]string{
+		{"check"},
+		{"check", "x.polymorph"},
+		{"check", "--schema"},
+		{"check", "--schema", "s.binpb"},
+		{"check", "--schema", "s.binpb", "a.polymorph", "b.polymorph"},
+		{"check", "--schema", "s.binpb", "--package"},
+	} {
+		if err := run(args, io.Discard); err == nil || !strings.Contains(err.Error(), "usage:") {
+			t.Errorf("%v: got %v", args, err)
+		}
+	}
+	var out bytes.Buffer
+	args := []string{"check", "--package", "nothing", "--schema", "../../testdata/cloudgear.binpb", "../../examples/shop.polymorph"}
+	if err := run(args, &out); err == nil || !strings.Contains(err.Error(), "no resource kinds") {
+		t.Errorf("a package without kinds must fail, got %v", err)
+	}
+}

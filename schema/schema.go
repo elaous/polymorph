@@ -32,8 +32,10 @@ func KindName(message protoreflect.Name) string {
 }
 
 // Load reads a serialized FileDescriptorSet, such as `buf build -o image.binpb` writes.
-// A top-level message with a string field called "name" is a resource kind.
-func Load(data []byte) (*Schema, error) {
+// A top-level message with a string field called "name" is a resource kind. With packages
+// given, only messages in those protobuf packages (or below them) count; without, every
+// package except google.* does.
+func Load(data []byte, packages ...string) (*Schema, error) {
 	var set descriptorpb.FileDescriptorSet
 	if err := proto.Unmarshal(data, &set); err != nil {
 		return nil, fmt.Errorf("schema is not a descriptor set: %w", err)
@@ -43,23 +45,44 @@ func Load(data []byte) (*Schema, error) {
 		return nil, fmt.Errorf("schema is invalid: %w", err)
 	}
 	s := &Schema{kinds: map[string]protoreflect.MessageDescriptor{}}
+	var collision error
 	files.RangeFiles(func(file protoreflect.FileDescriptor) bool {
-		if strings.HasPrefix(string(file.Package()), "google.") {
+		if !inPackages(string(file.Package()), packages) {
 			return true
 		}
 		messages := file.Messages()
 		for i := 0; i < messages.Len(); i++ {
 			md := messages.Get(i)
 			if name := md.Fields().ByName("name"); name != nil && name.Kind() == protoreflect.StringKind && !name.IsList() {
-				s.kinds[KindName(md.Name())] = md
+				kind := KindName(md.Name())
+				if other, taken := s.kinds[kind]; taken {
+					collision = fmt.Errorf("messages %s and %s are both the resource kind %q; limit the schema to one package", other.FullName(), md.FullName(), kind)
+					return false
+				}
+				s.kinds[kind] = md
 			}
 		}
 		return true
 	})
+	if collision != nil {
+		return nil, collision
+	}
 	if len(s.kinds) == 0 {
 		return nil, fmt.Errorf("schema declares no resource kinds (a message with a string field \"name\")")
 	}
 	return s, nil
+}
+
+func inPackages(pkg string, packages []string) bool {
+	if len(packages) == 0 {
+		return pkg != "google" && !strings.HasPrefix(pkg, "google.")
+	}
+	for _, p := range packages {
+		if pkg == p || strings.HasPrefix(pkg, p+".") {
+			return true
+		}
+	}
+	return false
 }
 
 // Kinds returns the resource kinds, sorted.

@@ -67,7 +67,7 @@ func (c *checker) message(md protoreflect.MessageDescriptor, m *eval.Map, at syn
 	fields := md.Fields()
 	for i := 0; i < fields.Len(); i++ {
 		fd := fields.Get(i)
-		if fd.Kind() != protoreflect.EnumKind || fd.HasOptionalKeyword() || fd.IsList() {
+		if fd.Kind() != protoreflect.EnumKind || fd.HasOptionalKeyword() || fd.IsList() || fd.ContainingOneof() != nil {
 			continue
 		}
 		if _, defaulted := DefaultOf(fd); defaulted {
@@ -119,6 +119,10 @@ func (c *checker) stringMap(fd protoreflect.FieldDescriptor, v any, pos syntax.P
 	m, ok := v.(*eval.Map)
 	if !ok {
 		c.add(pos, "%s: %s must be a map, not %s", owner, path, typeName(v))
+		return
+	}
+	if fd.MapKey().Kind() != protoreflect.StringKind {
+		c.add(pos, "%s: %s has a map key type polymorph cannot check", owner, path)
 		return
 	}
 	value := fd.MapValue()
