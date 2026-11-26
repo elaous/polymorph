@@ -17,9 +17,12 @@ const (
 
 let regions = ["eu-west-1", "us-east-1"]
 
+param stage = "dev"
+env ENV_DOMAIN = "example.com"
+
 cache sessions {
 	provider = "aws"
-	if env("STAGE", "dev") == "prod" {
+	if stage == "prod" {
 		size = "medium"
 	} else {
 		size = "small"
@@ -30,7 +33,7 @@ for i, region in regions {
 	blob_store "uploads-${i}" {
 		provider = "aws"
 		region   = region
-		options  = { id: uuid("uploads-${region}") }
+		options  = { id: uuid("uploads-${region}"), host: "${region}.${env.ENV_DOMAIN}" }
 	}
 }
 ```
@@ -54,10 +57,21 @@ go run ./cmd/polymorph check --schema testdata/cloudgear.binpb examples/shop.pol
   `else` work at the top level and inside resource bodies.
 - Values are `bool`, `int`, `string`, lists and maps. Operators are `+ - * / %`,
   comparisons, `&&`, `||`, `!`. Strings support `${expr}`.
-- `env.NAME` reads an environment variable and is an error when it is not set, so a
-  missing value fails at evaluation; `env("NAME", default)` gives it a default. Both work
-  inside `${...}`: `"api.${env.ENV_DOMAIN}"`.
-- Built-ins: `env`, `uuid`, `random_int`, `random_string`, `range`, `len`, `join`,
+- `param name = default` declares a value polymorph needs while it runs. Give it a type
+  (`param replicas int`, `string`, `int` or `bool`) when there is no default; a param
+  without one MUST be set with `-p replicas=3`. A param is used by its name, and it works
+  in conditions, loops and names. Params are declared at the top level.
+- `env NAME = default` declares an environment variable that the *generated code* reads when
+  it runs, and `env NAME` declares a required one. It is used as `env.NAME`, alone or inside
+  `${...}`: `"api.${env.ENV_DOMAIN}"`. Polymorph never reads it. The result keeps the
+  reference (see below), and a generator turns it into `process.env.ENV_DOMAIN` in
+  TypeScript or `os.Getenv("ENV_DOMAIN")` in Go. Using `env.NAME` without declaring it is an
+  error. The default MUST be a string known now, such as a literal or a param.
+
+  Because the value does not exist yet, an env value can be joined into strings (`+`,
+  `${...}`) and put in fields, lists and maps, but it cannot be used in a condition, a loop,
+  a name, a map key, an index, arithmetic or a function call. Use a param for those.
+- Built-ins: `uuid`, `random_int`, `random_string`, `range`, `len`, `join`,
   `upper`, `lower`, `str`, `int`, `contains`. `len` counts characters, not bytes.
 - Integer arithmetic that overflows is an error. Evaluation is limited to 2,000,000 steps,
   strings of 1 MiB, lists of 100,000 items and 10,000 resources; nesting is limited to 100
@@ -65,6 +79,13 @@ go run ./cmd/polymorph check --schema testdata/cloudgear.binpb examples/shop.pol
 
 Loops and conditions run when the file is evaluated, never later, so the output is a
 fixed list of resources.
+
+### Output
+
+`polymorph eval` prints `project`, `env` (every declared variable and its default) and
+`resources`. A field that holds an env value is written as `{"$env": "NAME", "default": "x"}`,
+or as `{"$template": ["api.", {"$env": "ENV_DOMAIN"}]}` when it is joined with other text.
+`-p name=value` sets a param, and a name that no `param` declares is an error.
 
 ### Random values and uuids
 
@@ -78,7 +99,7 @@ Sources use the `.polymorph` extension. The accepted list is `syntax.Extensions`
 
 ## Checking against a schema
 
-`polymorph check --schema <set> [--package <name>] <file>` evaluates the file and compares every resource
+`polymorph check --schema <set> [--package <name>] [-p name=value] <file>` evaluates the file and compares every resource
 with a protobuf descriptor set, for example the output of `buf build -o schema.binpb`.
 It reports every problem with its line and column, not only the first.
 
@@ -94,6 +115,8 @@ It reports every problem with its line and column, not only the first.
   Other types (floats, bytes, maps with other key types) are errors when set.
 - An enum field is written as a string. Its spellings come from the `(cloudgear.v1.name)`
   option on each enum value, or the lowercase value name when there is none.
+- A field set from an env value MUST be a string field; other types are an error, because
+  the value cannot be checked until the generated code runs.
 - An enum field that is not `optional`, not in a `oneof` and has no `default_value` option is required.
 
 `testdata/cloudgear.binpb` is the descriptor set of cloudgear's `proto/` directory, built

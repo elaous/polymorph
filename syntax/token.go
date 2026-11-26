@@ -32,6 +32,6 @@ type Error struct {
 func (e *Error) Error() string { return fmt.Sprintf("%s: %s", e.Pos, e.Msg) }
 
 var keywords = map[string]bool{
-	"project": true, "let": true, "const": true, "for": true, "in": true,
+	"project": true, "param": true, "let": true, "const": true, "for": true, "in": true,
 	"if": true, "else": true, "true": true, "false": true,
 }

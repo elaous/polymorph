@@ -10,16 +10,13 @@ import (
 	"github.com/elaous/polymorph/syntax"
 )
 
-func run(t *testing.T, src string, env map[string]string) (string, error) {
+func run(t *testing.T, src string, params map[string]string) (string, error) {
 	t.Helper()
 	file, err := syntax.Parse(src)
 	if err != nil {
 		return "", err
 	}
-	result, err := eval.Evaluate(file, eval.Options{Env: func(name string) (string, bool) {
-		v, ok := env[name]
-		return v, ok
-	}})
+	result, err := eval.Evaluate(file, eval.Options{Params: params})
 	if err != nil {
 		return "", err
 	}
@@ -27,9 +24,9 @@ func run(t *testing.T, src string, env map[string]string) (string, error) {
 	return string(out), err
 }
 
-func mustRun(t *testing.T, src string, env map[string]string) string {
+func mustRun(t *testing.T, src string, params map[string]string) string {
 	t.Helper()
-	out, err := run(t, src, env)
+	out, err := run(t, src, params)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -43,7 +40,7 @@ cache sessions {
   size = "small"
   network { vpc = "default" }
 }`, nil)
-	want := `{"project":"shop","resources":[{"kind":"cache","name":"sessions","fields":{"size":"small","network":{"vpc":"default"}}}]}`
+	want := `{"project":"shop","env":[],"resources":[{"kind":"cache","name":"sessions","fields":{"size":"small","network":{"vpc":"default"}}}]}`
 	if got != want {
 		t.Fatalf("got  %s\nwant %s", got, want)
 	}
@@ -80,13 +77,14 @@ for k, v in { x: 1, y: 2 } { cache "${k}" { size = str(v) } }`, nil)
 func TestConditionals(t *testing.T) {
 	src := `
 project "p"
-let prod = env("STAGE", "dev") == "prod"
+param stage = "dev"
+let prod = stage == "prod"
 cache c {
-  if prod { size = "medium" } else if env("STAGE", "dev") == "dev" { size = "small" } else { size = "micro" }
+  if prod { size = "medium" } else if stage == "dev" { size = "small" } else { size = "micro" }
 }`
 	for stage, want := range map[string]string{"prod": "medium", "dev": "small", "x": "micro"} {
-		if got := mustRun(t, src, map[string]string{"STAGE": stage}); !strings.Contains(got, `"size":"`+want+`"`) {
-			t.Errorf("STAGE=%s: %s", stage, got)
+		if got := mustRun(t, src, map[string]string{"stage": stage}); !strings.Contains(got, `"size":"`+want+`"`) {
+			t.Errorf("stage=%s: %s", stage, got)
 		}
 	}
 	if got := mustRun(t, src, nil); !strings.Contains(got, `"small"`) {
@@ -183,13 +181,12 @@ func TestErrorsPointAtTheSource(t *testing.T) {
 		"3:10: nope is not defined":             "project \"p\"\ncache c {\n  size = nope\n}",
 		"3:1: \"c\" is already used":            "project \"p\"\ncache c {}\ncache c {}",
 		"4:3: size is set twice":                "project \"p\"\ncache c {\n  size = \"a\"\n  size = \"b\"\n}",
-		"is not set and env has no default":     "project \"p\"\ncache c { size = env(\"MISSING\") }",
 		"declare the project before using uuid": "let x = uuid(\"k\")\nproject \"p\"",
 		"iota can only be used inside a const":  "project \"p\"\nlet x = iota",
 		"division by zero":                      "project \"p\"\nlet x = 1 / 0",
 		"+ cannot be applied to string and int": "project \"p\"\nlet x = \"a\" + 1",
 		"for needs a list or map, not int":      "project \"p\"\nfor i in 3 { cache c {} }",
-		"is a built-in function":                "project \"p\"\nlet len = 1",
+		"is reserved":                           "project \"p\"\nlet len = 1",
 		"range of 200000 items is too large":    "project \"p\"\nlet x = range(200000)",
 	}
 	for want, src := range cases {
@@ -254,7 +251,7 @@ func TestProjectRules(t *testing.T) {
 			t.Errorf("want %q, got %v", want, err)
 		}
 	}
-	if _, err := run(t, "let stage = env(\"S\", \"d\")\nproject \"x\"\ncache c { s = stage }", nil); err != nil {
+	if _, err := run(t, "param stage = \"d\"\nproject \"x\"\ncache c { s = stage }", nil); err != nil {
 		t.Fatalf("let before project is allowed: %v", err)
 	}
 }
@@ -263,13 +260,13 @@ func TestLoopScopes(t *testing.T) {
 	if got := mustRun(t, "project \"p\"\nfor a in [2] { let a = 3; cache \"c${a}\" {} }", nil); !strings.Contains(got, `"c3"`) {
 		t.Fatal(got)
 	}
-	if _, err := run(t, "project \"p\"\nfor len in [1] { cache c {} }", nil); err == nil || !strings.Contains(err.Error(), "built-in") {
+	if _, err := run(t, "project \"p\"\nfor len in [1] { cache c {} }", nil); err == nil || !strings.Contains(err.Error(), "reserved") {
 		t.Fatalf("got %v", err)
 	}
 }
 
 func TestSmallDetails(t *testing.T) {
-	if got := mustRun(t, `project "p"`, nil); got != `{"project":"p","resources":[]}` {
+	if got := mustRun(t, `project "p"`, nil); got != `{"project":"p","env":[],"resources":[]}` {
 		t.Fatal(got)
 	}
 	if got := mustRun(t, "project \"p\"\ncache c { n = len(\"é\") }", nil); !strings.Contains(got, `"n":1`) {
@@ -281,21 +278,95 @@ func TestSmallDetails(t *testing.T) {
 	}
 }
 
-func TestEnvAccess(t *testing.T) {
-	env := map[string]string{"ENV_DOMAIN": "example.com", "stage": "prod"}
-	got := mustRun(t, `project "p"
-let host = "api.${env.ENV_DOMAIN}"
-cache c { domain = env.ENV_DOMAIN; host = host; stage = env.stage; fallback = env("MISSING", "none") }`, env)
-	for _, want := range []string{`"domain":"example.com"`, `"host":"api.example.com"`, `"stage":"prod"`, `"fallback":"none"`} {
+func TestParams(t *testing.T) {
+	src := `project "p"
+param region = "eu"
+param replicas int
+param debug bool = false
+for i in range(replicas) { cache "c-${region}-${i}" { debug = debug } }`
+	got := mustRun(t, src, map[string]string{"region": "us", "replicas": "2", "debug": "true"})
+	for _, want := range []string{`"c-us-0"`, `"c-us-1"`, `"debug":true`} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %s in %s", want, got)
 		}
 	}
-	_, err := run(t, "project \"p\"\nlet x = env.NOPE", env)
-	if err == nil || !strings.HasPrefix(err.Error(), "2:9:") || !strings.Contains(err.Error(), `environment variable NOPE is not set; use env("NOPE", default)`) {
-		t.Fatalf("got %v", err)
+	if got := mustRun(t, src, map[string]string{"replicas": "1"}); !strings.Contains(got, `"c-eu-0"`) || !strings.Contains(got, `"debug":false`) {
+		t.Errorf("defaults: %s", got)
 	}
-	if _, err := run(t, "project \"p\"\nlet x = env", env); err == nil {
-		t.Fatal("env alone is not a value")
+	cases := map[string]struct {
+		src    string
+		params map[string]string
+	}{
+		"param replicas has no default; pass -p replicas=<value>": {src, nil},
+		`"x" is not one`:                           {src, map[string]string{"replicas": "x"}},
+		"no param named other is declared":         {src, map[string]string{"replicas": "1", "other": "1"}},
+		"param n is int but its default is string": {"project \"p\"\nparam n int = \"a\"", nil},
+		"param must be declared at the top level":  {"project \"p\"\nif true { param n = 1 }", nil},
+		"n is reserved":                            {"project \"p\"\nparam env = 1", nil},
+	}
+	for want, c := range cases {
+		if want == "n is reserved" {
+			want = "env is reserved"
+		}
+		if _, err := run(t, c.src, c.params); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("want %q, got %v", want, err)
+		}
+	}
+}
+
+func TestEnvSurvivesEvaluation(t *testing.T) {
+	got := mustRun(t, `project "p"
+env ENV_DOMAIN
+env STAGE = "dev"
+param region = "eu"
+blob_store b {
+  host = "api.${env.ENV_DOMAIN}"
+  stage = env.STAGE
+  plain = "${region}.example"
+  joined = "a-" + env.ENV_DOMAIN + "-b"
+  opts = { k: env.STAGE }
+  list = [env.ENV_DOMAIN, "x"]
+}`, nil)
+	for _, want := range []string{
+		`"env":[{"name":"ENV_DOMAIN"},{"name":"STAGE","default":"dev"}]`,
+		`"host":{"$template":["api.",{"$env":"ENV_DOMAIN"}]}`,
+		`"stage":{"$env":"STAGE","default":"dev"}`,
+		`"plain":"eu.example"`,
+		`"joined":{"$template":["a-",{"$env":"ENV_DOMAIN"},"-b"]}`,
+		`"opts":{"k":{"$env":"STAGE","default":"dev"}}`,
+		`"list":[{"$env":"ENV_DOMAIN"},"x"]`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %s in\n%s", want, got)
+		}
+	}
+}
+
+func TestEnvValuesCannotDriveEvaluation(t *testing.T) {
+	prefix := "project \"p\"\nenv X\nenv N = \"3\"\n"
+	cases := map[string]string{
+		"this condition depends on env.X":            "if env.X { cache c {} }",
+		"this expression depends on env.X":           "let a = env.X == \"a\"",
+		"this loop depends on env.N":                 "for i in env.N { cache c {} }",
+		"the name of the cache depends on env.X":     "cache \"${env.X}\" {}",
+		"the arguments of upper depends on env.X":    "let a = upper(env.X)",
+		"a map key depends on env.X":                 "let a = { \"${env.X}\": 1 }",
+		"this index depends on env.X":                "let a = [1][env.X]",
+		"this selection depends on env.X":            "let a = env.X.y",
+		"this expression depends on env.N":           "let a = -env.N",
+		"env.Y is not declared; add the line: env Y": "let a = env.Y",
+		"env X is already declared":                  "env X",
+		"env must be declared at the top level":      "if true { env Z }",
+		"the default of env Z must be a string":      "env Z = 1",
+		"the default of env Z depends on env.X":      "env Z = env.X",
+		"+ cannot be applied to env value and int":   "let a = env.X + 1",
+	}
+	for want, body := range cases {
+		if _, err := run(t, prefix+body, nil); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("want %q, got %v", want, err)
+		}
+	}
+	if _, err := run(t, "project \"p\"\nlet env = 1", nil); err == nil || !strings.Contains(err.Error(), "env is reserved") {
+		t.Errorf("env must be reserved, got %v", err)
 	}
 }

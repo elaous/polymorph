@@ -3,6 +3,8 @@ package eval
 import (
 	"fmt"
 	"math"
+	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/elaous/polymorph/syntax"
@@ -16,8 +18,8 @@ const (
 )
 
 type Options struct {
-	// Env reads an environment variable; nil means none are set.
-	Env func(name string) (string, bool)
+	// Params holds values for declared params, by name.
+	Params map[string]string
 }
 
 type scope struct {
@@ -45,6 +47,17 @@ type evaluator struct {
 	resources  []*Resource
 	byName     map[string]*Resource
 	steps      int
+	usedParams map[string]bool
+	envVars    []EnvVar
+	envByName  map[string]*EnvVar
+}
+
+// known fails when v holds an env reference, which only exists in the generated code.
+func known(v any, pos syntax.Pos, what string) error {
+	if t, ok := v.(*Template); ok {
+		return fail(pos, "%s depends on %s, which is only known where the generated code runs; use a param for values polymorph needs", what, t.names())
+	}
+	return nil
 }
 
 func (ev *evaluator) step(pos syntax.Pos) error {
@@ -56,17 +69,24 @@ func (ev *evaluator) step(pos syntax.Pos) error {
 }
 
 func Evaluate(file *syntax.File, opts Options) (*Result, error) {
-	if opts.Env == nil {
-		opts.Env = func(string) (string, bool) { return "", false }
-	}
-	ev := &evaluator{opts: opts, byName: map[string]*Resource{}, resources: []*Resource{}}
+	ev := &evaluator{opts: opts, byName: map[string]*Resource{}, resources: []*Resource{}, usedParams: map[string]bool{}, envByName: map[string]*EnvVar{}}
 	if err := ev.stmts(file.Stmts, newScope(nil), nil); err != nil {
 		return nil, err
 	}
 	if !ev.projectSet {
 		return nil, fmt.Errorf("no project declared; start the file with: project \"name\"")
 	}
-	return &Result{Project: ev.project, Resources: ev.resources}, nil
+	var unknown []string
+	for name := range opts.Params {
+		if !ev.usedParams[name] {
+			unknown = append(unknown, name)
+		}
+	}
+	if len(unknown) > 0 {
+		sort.Strings(unknown)
+		return nil, fmt.Errorf("no param named %s is declared in the file", strings.Join(unknown, ", "))
+	}
+	return &Result{Project: ev.project, Env: append([]EnvVar{}, ev.envVars...), Resources: ev.resources}, nil
 }
 
 func fail(pos syntax.Pos, format string, args ...any) error {
@@ -102,11 +122,18 @@ func (ev *evaluator) stmt(s syntax.Stmt, sc *scope, target *Map) error {
 		if err != nil {
 			return err
 		}
+		if err := known(v, s.P, "the project name"); err != nil {
+			return err
+		}
 		name, ok := v.(string)
 		if !ok || name == "" {
 			return fail(s.P, "project must be a non-empty string")
 		}
 		ev.project, ev.projectSet = name, true
+	case *syntax.Param:
+		return ev.param(s, sc, target)
+	case *syntax.EnvDecl:
+		return ev.envDecl(s, sc, target)
 	case *syntax.Let:
 		v, err := ev.expr(s.Value, sc)
 		if err != nil {
@@ -120,6 +147,9 @@ func (ev *evaluator) stmt(s syntax.Stmt, sc *scope, target *Map) error {
 	case *syntax.If:
 		cond, err := ev.expr(s.Cond, sc)
 		if err != nil {
+			return err
+		}
+		if err := known(cond, s.P, "this condition"); err != nil {
 			return err
 		}
 		b, ok := cond.(bool)
@@ -155,8 +185,89 @@ func (ev *evaluator) stmt(s syntax.Stmt, sc *scope, target *Map) error {
 	return nil
 }
 
+func (ev *evaluator) param(s *syntax.Param, sc *scope, target *Map) error {
+	if sc.parent != nil || target != nil {
+		return fail(s.P, "param must be declared at the top level, not inside a loop, condition or resource")
+	}
+	var def any
+	if s.Default != nil {
+		v, err := ev.expr(s.Default, sc)
+		if err != nil {
+			return err
+		}
+		if err := known(v, s.P, "the default of param "+s.Name); err != nil {
+			return err
+		}
+		def = v
+	}
+	typ := s.Type
+	if typ == "" {
+		typ = typeName(def)
+	}
+	if def != nil && typeName(def) != typ {
+		return fail(s.P, "param %s is %s but its default is %s", s.Name, typ, typeName(def))
+	}
+	if typ != "string" && typ != "int" && typ != "bool" {
+		return fail(s.P, "param %s must be a string, int or bool, not %s", s.Name, typ)
+	}
+	value := def
+	if raw, given := ev.opts.Params[s.Name]; given {
+		ev.usedParams[s.Name] = true
+		switch typ {
+		case "string":
+			value = raw
+		case "int":
+			n, err := strconv.ParseInt(raw, 10, 64)
+			if err != nil {
+				return fail(s.P, "param %s is an int; %q is not one", s.Name, raw)
+			}
+			value = n
+		case "bool":
+			b, err := strconv.ParseBool(raw)
+			if err != nil {
+				return fail(s.P, "param %s is a bool; %q is not one", s.Name, raw)
+			}
+			value = b
+		}
+	} else if def == nil {
+		return fail(s.P, "param %s has no default; pass -p %s=<value>", s.Name, s.Name)
+	}
+	return declare(sc, s.P, s.Name, value)
+}
+
+func (ev *evaluator) envDecl(s *syntax.EnvDecl, sc *scope, target *Map) error {
+	if sc.parent != nil || target != nil {
+		return fail(s.P, "env must be declared at the top level, not inside a loop, condition or resource")
+	}
+	if _, taken := ev.envByName[s.Name]; taken {
+		return fail(s.P, "env %s is already declared", s.Name)
+	}
+	decl := EnvVar{Name: s.Name}
+	if s.Default != nil {
+		v, err := ev.expr(s.Default, sc)
+		if err != nil {
+			return err
+		}
+		if err := known(v, s.P, "the default of env "+s.Name); err != nil {
+			return err
+		}
+		text, ok := v.(string)
+		if !ok {
+			return fail(s.P, "the default of env %s must be a string, not %s", s.Name, typeName(v))
+		}
+		decl.Default = &text
+	}
+	ev.envVars = append(ev.envVars, decl)
+	ev.envByName[s.Name] = &ev.envVars[len(ev.envVars)-1]
+	return nil
+}
+
 func posOfStmt(s syntax.Stmt) syntax.Pos {
 	switch s := s.(type) {
+	case *syntax.EnvDecl:
+		return s.P
+	case *syntax.Param:
+		return s.P
 	case *syntax.Project:
 		return s.P
 	case *syntax.Let:
@@ -181,8 +292,8 @@ func declare(sc *scope, pos syntax.Pos, name string, v any) error {
 	if _, taken := sc.vars[name]; taken {
 		return fail(pos, "%s is already declared in this scope", name)
 	}
-	if _, builtin := builtins[name]; builtin {
-		return fail(pos, "%s is a built-in function", name)
+	if _, builtin := builtins[name]; builtin || name == "env" {
+		return fail(pos, "%s is reserved; pick another name", name)
 	}
 	sc.vars[name] = v
 	return nil
@@ -214,9 +325,12 @@ func (ev *evaluator) forLoop(f *syntax.For, sc *scope, target *Map) error {
 	if err != nil {
 		return err
 	}
+	if err := known(iter, f.P, "this loop"); err != nil {
+		return err
+	}
 	for _, name := range []string{f.Var, f.Index} {
-		if _, builtin := builtins[name]; builtin {
-			return fail(f.P, "%s is a built-in function", name)
+		if _, builtin := builtins[name]; builtin || name == "env" {
+			return fail(f.P, "%s is reserved; pick another name", name)
 		}
 	}
 	run := func(index, value any) error {
@@ -255,6 +369,9 @@ func (ev *evaluator) resource(r *syntax.Resource, sc *scope) error {
 	if err != nil {
 		return err
 	}
+	if err := known(v, r.P, "the name of the "+r.Kind); err != nil {
+		return err
+	}
 	name, ok := v.(string)
 	if !ok || name == "" {
 		return fail(r.P, "the name of the %s must be a non-empty string", r.Kind)
@@ -284,11 +401,13 @@ func (ev *evaluator) expr(e syntax.Expr, sc *scope) (any, error) {
 	case *syntax.BoolLit:
 		return e.V, nil
 	case *syntax.StringLit:
-		var out strings.Builder
+		var parts []any
+		size := 0
 		for _, part := range e.Parts {
 			switch p := part.(type) {
 			case string:
-				out.WriteString(p)
+				parts = append(parts, p)
+				size += len(p)
 			case syntax.Expr:
 				v, err := ev.expr(p, sc)
 				if err != nil {
@@ -296,18 +415,23 @@ func (ev *evaluator) expr(e syntax.Expr, sc *scope) (any, error) {
 				}
 				switch s := v.(type) {
 				case string:
-					out.WriteString(s)
+					parts = append(parts, s)
+					size += len(s)
 				case int64, bool:
-					out.WriteString(fmt.Sprint(s))
+					text := fmt.Sprint(s)
+					parts = append(parts, text)
+					size += len(text)
+				case *Template:
+					parts = append(parts, s.Parts...)
 				default:
 					return nil, fail(syntax.PosOf(p), "${...} needs a string, int or bool, not %s", typeName(v))
 				}
 			}
+			if size > maxStringLen {
+				return nil, fail(e.P, "string is longer than %d bytes", maxStringLen)
+			}
 		}
-		if out.Len() > maxStringLen {
-			return nil, fail(e.P, "string is longer than %d bytes", maxStringLen)
-		}
-		return out.String(), nil
+		return newTemplate(parts), nil
 	case *syntax.Ident:
 		if v, ok := sc.lookup(e.Name); ok {
 			return v, nil
@@ -336,6 +460,9 @@ func (ev *evaluator) expr(e syntax.Expr, sc *scope) (any, error) {
 			if err != nil {
 				return nil, err
 			}
+			if err := known(k, syntax.PosOf(entry.Key), "a map key"); err != nil {
+				return nil, err
+			}
 			key, ok := k.(string)
 			if !ok {
 				return nil, fail(syntax.PosOf(entry.Key), "map keys must be strings, not %s", typeName(k))
@@ -358,14 +485,17 @@ func (ev *evaluator) expr(e syntax.Expr, sc *scope) (any, error) {
 		return ev.call(e, sc)
 	case *syntax.Select:
 		if id, ok := e.X.(*syntax.Ident); ok && id.Name == "env" {
-			v, found := ev.opts.Env(e.Name)
-			if !found {
-				return nil, fail(id.P, "environment variable %s is not set; use env(%q, default) to give it a default", e.Name, e.Name)
+			decl, declared := ev.envByName[e.Name]
+			if !declared {
+				return nil, fail(id.P, "env.%s is not declared; add the line: env %s", e.Name, e.Name)
 			}
-			return v, nil
+			return &Template{Parts: []any{EnvRef{Name: e.Name, Default: decl.Default}}}, nil
 		}
 		x, err := ev.expr(e.X, sc)
 		if err != nil {
+			return nil, err
+		}
+		if err := known(x, e.P, "this selection"); err != nil {
 			return nil, err
 		}
 		fields := (*Map)(nil)
@@ -395,6 +525,12 @@ func (ev *evaluator) index(e *syntax.Index, sc *scope) (any, error) {
 	}
 	idx, err := ev.expr(e.Idx, sc)
 	if err != nil {
+		return nil, err
+	}
+	if err := known(x, e.P, "this index"); err != nil {
+		return nil, err
+	}
+	if err := known(idx, e.P, "this index"); err != nil {
 		return nil, err
 	}
 	switch c := x.(type) {
@@ -436,6 +572,9 @@ func (ev *evaluator) call(c *syntax.Call, sc *scope) (any, error) {
 		if err != nil {
 			return nil, err
 		}
+		if err := known(v, c.P, "the arguments of "+id.Name); err != nil {
+			return nil, err
+		}
 		args[i] = v
 	}
 	v, err := fn(ev, args)
@@ -448,6 +587,9 @@ func (ev *evaluator) call(c *syntax.Call, sc *scope) (any, error) {
 func (ev *evaluator) unary(u *syntax.Unary, sc *scope) (any, error) {
 	x, err := ev.expr(u.X, sc)
 	if err != nil {
+		return nil, err
+	}
+	if err := known(x, u.P, "this expression"); err != nil {
 		return nil, err
 	}
 	switch v := x.(type) {
@@ -472,6 +614,9 @@ func (ev *evaluator) binary(b *syntax.Binary, sc *scope) (any, error) {
 		return nil, err
 	}
 	if b.Op == "&&" || b.Op == "||" {
+		if err := known(l, b.P, "this condition"); err != nil {
+			return nil, err
+		}
 		lb, ok := l.(bool)
 		if !ok {
 			return nil, fail(b.P, "%s needs bools, not %s", b.Op, typeName(l))
@@ -483,6 +628,9 @@ func (ev *evaluator) binary(b *syntax.Binary, sc *scope) (any, error) {
 		if err != nil {
 			return nil, err
 		}
+		if err := known(r, b.P, "this condition"); err != nil {
+			return nil, err
+		}
 		rb, ok := r.(bool)
 		if !ok {
 			return nil, fail(b.P, "%s needs bools, not %s", b.Op, typeName(r))
@@ -492,6 +640,23 @@ func (ev *evaluator) binary(b *syntax.Binary, sc *scope) (any, error) {
 	r, err := ev.expr(b.R, sc)
 	if err != nil {
 		return nil, err
+	}
+	if b.Op == "+" {
+		if lt, rt := isTemplate(l), isTemplate(r); lt || rt {
+			lp, lok := templateParts(l)
+			rp, rok := templateParts(r)
+			if !lok || !rok {
+				return nil, fail(b.P, "+ cannot be applied to %s and %s", typeName(l), typeName(r))
+			}
+			return newTemplate(append(append([]any{}, lp...), rp...)), nil
+		}
+	} else {
+		if err := known(l, b.P, "this expression"); err != nil {
+			return nil, err
+		}
+		if err := known(r, b.P, "this expression"); err != nil {
+			return nil, err
+		}
 	}
 	switch b.Op {
 	case "==":
@@ -531,6 +696,21 @@ func (ev *evaluator) binary(b *syntax.Binary, sc *scope) (any, error) {
 		}
 	}
 	return nil, fail(b.P, "%s cannot be applied to %s and %s", b.Op, typeName(l), typeName(r))
+}
+
+func isTemplate(v any) bool {
+	_, ok := v.(*Template)
+	return ok
+}
+
+func templateParts(v any) ([]any, bool) {
+	switch x := v.(type) {
+	case string:
+		return []any{x}, true
+	case *Template:
+		return x.Parts, true
+	}
+	return nil, false
 }
 
 func intOp(b *syntax.Binary, x, y int64) (any, error) {
