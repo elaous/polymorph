@@ -12,10 +12,7 @@ import (
 
 // Check returns every problem found, in source order.
 func (s *Schema) Check(result *eval.Result) []*syntax.Error {
-	c := &checker{resources: map[string]*eval.Resource{}}
-	for _, res := range result.Resources {
-		c.resources[res.Name] = res
-	}
+	c := &checker{}
 	for _, res := range result.Resources {
 		md, ok := s.kinds[res.Kind]
 		if !ok {
@@ -35,10 +32,7 @@ func (s *Schema) Check(result *eval.Result) []*syntax.Error {
 	return c.errs
 }
 
-type checker struct {
-	errs      []*syntax.Error
-	resources map[string]*eval.Resource
-}
+type checker struct{ errs []*syntax.Error }
 
 func (c *checker) add(pos syntax.Pos, format string, args ...any) {
 	c.errs = append(c.errs, &syntax.Error{Pos: pos, Msg: fmt.Sprintf(format, args...)})
@@ -85,13 +79,19 @@ func (c *checker) message(md protoreflect.MessageDescriptor, m *eval.Map, at syn
 	}
 }
 
-func (c *checker) reference(kind, name string, pos syntax.Pos, owner, path string) {
-	target, ok := c.resources[name]
-	switch {
-	case !ok:
-		c.add(pos, "%s: %s refers to %q, which is not declared; it must be a %s", owner, path, name, kind)
-	case target.Kind != kind:
-		c.add(pos, "%s: %s refers to %q, a %s, but it must be a %s", owner, path, name, target.Kind, kind)
+// reference checks a field that refers to a resource: the value MUST be the resource itself.
+func (c *checker) reference(kind string, v any, pos syntax.Pos, owner, path string) {
+	switch target := v.(type) {
+	case *eval.Resource:
+		if target.Kind != kind {
+			c.add(pos, "%s: %s refers to %q, a %s, but it must be a %s", owner, path, target.Name, target.Kind, kind)
+		}
+	case string:
+		c.add(pos, "%s: %s must be a %s resource, not a string; write its name without quotes, or bind it with let", owner, path, kind)
+	case *eval.Template:
+		c.add(pos, "%s: %s must be a %s resource, not an environment variable", owner, path, kind)
+	default:
+		c.add(pos, "%s: %s must be a %s resource, not %s", owner, path, kind, typeName(v))
 	}
 }
 
@@ -151,23 +151,20 @@ func (c *checker) stringMap(fd protoreflect.FieldDescriptor, v any, pos syntax.P
 
 // holder is the field whose options apply: the map field itself for map values.
 func (c *checker) scalarOrMessage(fd, holder protoreflect.FieldDescriptor, v any, pos syntax.Pos, owner, path string) {
+	if kind, isRef := ReferenceOf(holder); isRef {
+		c.reference(kind, v, pos, owner, path)
+		return
+	}
 	if _, fromEnv := v.(*eval.Template); fromEnv {
 		if fd.Kind() != protoreflect.StringKind {
 			c.add(pos, "%s: %s cannot be set from an environment variable; only string fields can, use a param instead", owner, path)
-		} else if kind, isRef := ReferenceOf(holder); isRef {
-			c.add(pos, "%s: %s must name a %s declared in the file, not an environment variable", owner, path, kind)
 		}
 		return
 	}
 	switch fd.Kind() {
 	case protoreflect.StringKind:
-		name, ok := v.(string)
-		if !ok {
+		if _, ok := v.(string); !ok {
 			c.add(pos, "%s: %s must be a string, not %s", owner, path, typeName(v))
-			return
-		}
-		if kind, isRef := ReferenceOf(holder); isRef {
-			c.reference(kind, name, pos, owner, path)
 		}
 	case protoreflect.BoolKind:
 		if _, ok := v.(bool); !ok {

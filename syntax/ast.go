@@ -81,6 +81,13 @@ func (s *Field) stmtPos() Pos    { return s.P }
 func (s *Block) stmtPos() Pos    { return s.P }
 
 type (
+	// ResourceExpr declares a resource where a value is expected: `let d = dns "x" { ... }`.
+	ResourceExpr struct {
+		P    Pos
+		Kind string
+		Name Expr
+		Body []Stmt
+	}
 	IntLit struct {
 		P Pos
 		V int64
@@ -137,16 +144,17 @@ type (
 	}
 )
 
-func (e *IntLit) exprPos() Pos    { return e.P }
-func (e *BoolLit) exprPos() Pos   { return e.P }
-func (e *StringLit) exprPos() Pos { return e.P }
-func (e *Ident) exprPos() Pos     { return e.P }
-func (e *ListLit) exprPos() Pos   { return e.P }
-func (e *MapLit) exprPos() Pos    { return e.P }
-func (e *Unary) exprPos() Pos     { return e.P }
-func (e *Binary) exprPos() Pos    { return e.P }
-func (e *Call) exprPos() Pos      { return e.P }
-func (e *Select) exprPos() Pos    { return e.P }
-func (e *Index) exprPos() Pos     { return e.P }
+func (e *ResourceExpr) exprPos() Pos { return e.P }
+func (e *IntLit) exprPos() Pos       { return e.P }
+func (e *BoolLit) exprPos() Pos      { return e.P }
+func (e *StringLit) exprPos() Pos    { return e.P }
+func (e *Ident) exprPos() Pos        { return e.P }
+func (e *ListLit) exprPos() Pos      { return e.P }
+func (e *MapLit) exprPos() Pos       { return e.P }
+func (e *Unary) exprPos() Pos        { return e.P }
+func (e *Binary) exprPos() Pos       { return e.P }
+func (e *Call) exprPos() Pos         { return e.P }
+func (e *Select) exprPos() Pos       { return e.P }
+func (e *Index) exprPos() Pos        { return e.P }
 
 func PosOf(e Expr) Pos { return e.exprPos() }
