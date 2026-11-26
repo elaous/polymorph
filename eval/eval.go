@@ -184,7 +184,7 @@ func (ev *evaluator) stmt(s syntax.Stmt, sc *scope, target *Map) error {
 		if err != nil {
 			return err
 		}
-		return declare(sc, s.P, s.Name, v)
+		return ev.declare(sc, s.P, s.Name, v)
 	case *syntax.Const:
 		return ev.constGroup(s, sc)
 	case *syntax.For:
@@ -277,7 +277,7 @@ func (ev *evaluator) param(s *syntax.Param, sc *scope, target *Map) error {
 	} else if def == nil {
 		return fail(s.P, "param %s has no default; pass -p %s=<value>", s.Name, s.Name)
 	}
-	return declare(sc, s.P, s.Name, value)
+	return ev.declare(sc, s.P, s.Name, value)
 }
 
 func (ev *evaluator) envDecl(s *syntax.EnvDecl, sc *scope, target *Map) error {
@@ -286,6 +286,9 @@ func (ev *evaluator) envDecl(s *syntax.EnvDecl, sc *scope, target *Map) error {
 	}
 	if _, taken := ev.envByName[s.Name]; taken {
 		return fail(s.P, "env %s is already declared", s.Name)
+	}
+	if other, used := ev.byName[s.Name]; used {
+		return fail(s.P, "%q is already used by the %s declared before it", s.Name, other.Kind)
 	}
 	decl := EnvVar{Name: s.Name}
 	if s.Default != nil {
@@ -301,6 +304,10 @@ func (ev *evaluator) envDecl(s *syntax.EnvDecl, sc *scope, target *Map) error {
 			return fail(s.P, "the default of env %s must be a string, not %s", s.Name, typeName(v))
 		}
 		decl.Default = &text
+	}
+	ref := &Template{Parts: []any{EnvRef{Name: s.Name, Default: decl.Default}}}
+	if err := ev.declare(sc, s.P, s.Name, ref); err != nil {
+		return err
 	}
 	ev.envVars = append(ev.envVars, decl)
 	ev.envByName[s.Name] = decl
@@ -333,14 +340,28 @@ func posOfStmt(s syntax.Stmt) syntax.Pos {
 	return syntax.Pos{}
 }
 
-func declare(sc *scope, pos syntax.Pos, name string, v any) error {
+func (ev *evaluator) declare(sc *scope, pos syntax.Pos, name string, v any) error {
 	if _, taken := sc.vars[name]; taken {
 		return fail(pos, "%s is already declared in this scope", name)
 	}
-	if _, builtin := builtins[name]; builtin || name == "env" {
-		return fail(pos, "%s is reserved; pick another name", name)
+	if err := ev.checkName(pos, name); err != nil {
+		return err
 	}
 	sc.vars[name] = v
+	return nil
+}
+
+// checkName rejects names that would hide a built-in or an env variable.
+func (ev *evaluator) checkName(pos syntax.Pos, name string) error {
+	if _, builtin := builtins[name]; builtin {
+		return fail(pos, "%s is a built-in function; pick another name", name)
+	}
+	if name == "iota" {
+		return fail(pos, "iota is reserved for const groups")
+	}
+	if _, isEnv := ev.envByName[name]; isEnv {
+		return fail(pos, "%s is an env variable; pick another name", name)
+	}
 	return nil
 }
 
@@ -358,7 +379,7 @@ func (ev *evaluator) constGroup(c *syntax.Const, sc *scope) error {
 		if err != nil {
 			return err
 		}
-		if err := declare(sc, spec.P, spec.Name, v); err != nil {
+		if err := ev.declare(sc, spec.P, spec.Name, v); err != nil {
 			return err
 		}
 	}
@@ -374,8 +395,8 @@ func (ev *evaluator) forLoop(f *syntax.For, sc *scope, target *Map) error {
 		return err
 	}
 	for _, name := range []string{f.Var, f.Index} {
-		if _, builtin := builtins[name]; builtin || name == "env" {
-			return fail(f.P, "%s is reserved; pick another name", name)
+		if err := ev.checkName(f.P, name); err != nil {
+			return err
 		}
 	}
 	run := func(index, value any) error {
@@ -423,6 +444,9 @@ func (ev *evaluator) resource(r *syntax.Resource, sc *scope) error {
 	}
 	if other, taken := ev.byName[name]; taken {
 		return fail(r.P, "%q is already used by the %s declared before it", name, other.Kind)
+	}
+	if _, isEnv := ev.envByName[name]; isEnv {
+		return fail(r.P, "%q is an env variable; give the %s another name", name, r.Kind)
 	}
 	if len(ev.resources) >= maxResources {
 		return fail(r.P, "more than %d resources", maxResources)
@@ -488,6 +512,9 @@ func (ev *evaluator) expr(e syntax.Expr, sc *scope) (any, error) {
 		if e.Name == "iota" {
 			return nil, fail(e.P, "iota can only be used inside a const group")
 		}
+		if e.Name == "env" {
+			return nil, fail(e.P, "env is not defined; declare a variable with `env NAME` and then use NAME")
+		}
 		return nil, fail(e.P, "%s is not defined", e.Name)
 	case *syntax.ListLit:
 		out := make([]any, 0, len(e.Items))
@@ -533,13 +560,6 @@ func (ev *evaluator) expr(e syntax.Expr, sc *scope) (any, error) {
 	case *syntax.Call:
 		return ev.call(e, sc)
 	case *syntax.Select:
-		if id, ok := e.X.(*syntax.Ident); ok && id.Name == "env" {
-			decl, declared := ev.envByName[e.Name]
-			if !declared {
-				return nil, fail(id.P, "env.%s is not declared; add the line: env %s", e.Name, e.Name)
-			}
-			return &Template{Parts: []any{EnvRef{Name: e.Name, Default: decl.Default}}}, nil
-		}
 		x, err := ev.expr(e.X, sc)
 		if err != nil {
 			return nil, err

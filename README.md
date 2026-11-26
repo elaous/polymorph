@@ -33,7 +33,7 @@ for i, region in regions {
 	blob_store "uploads-${i}" {
 		provider = "aws"
 		region   = region
-		options  = { id: uuid("uploads-${region}"), host: "${region}.${env.ENV_DOMAIN}" }
+		options  = { id: uuid("uploads-${region}"), host: "${region}.${ENV_DOMAIN}" }
 	}
 }
 ```
@@ -62,11 +62,12 @@ go run ./cmd/polymorph check --schema testdata/cloudgear.binpb examples/shop.pol
   without one MUST be set with `-p replicas=3`. A param is used by its name, and it works
   in conditions, loops and names. Params are declared at the top level.
 - `env NAME = default` declares an environment variable that the *generated code* reads when
-  it runs, and `env NAME` declares a required one. It is used as `env.NAME`, alone or inside
-  `${...}`: `"api.${env.ENV_DOMAIN}"`. Polymorph never reads it. The result keeps the
-  reference (see below), and a generator turns it into `process.env.ENV_DOMAIN` in
-  TypeScript or `os.Getenv("ENV_DOMAIN")` in Go. Using `env.NAME` without declaring it is an
-  error. The default MUST be a string known now, such as a literal or a param.
+  it runs, and `env NAME` declares a required one. After the declaration `NAME` is used like
+  any variable, alone or inside `${...}`: `"api.${ENV_DOMAIN}"`. Polymorph never reads the
+  environment. The result keeps the reference (see below), and a generator turns it into
+  `process.env.ENV_DOMAIN` in TypeScript or `os.Getenv("ENV_DOMAIN")` in Go. The default MUST
+  be a string known now, such as a literal or a param. An env name cannot also be a `let`,
+  `const`, `param`, loop variable or resource name, and `iota` is not allowed as one.
 
   Because the value does not exist yet, an env value can be joined into strings (`+`,
   `${...}`) and put in fields, lists and maps, but it cannot be used in a condition, a loop,
