@@ -280,3 +280,22 @@ func TestSmallDetails(t *testing.T) {
 		t.Fatalf("builtin errors point at the function name, got %v", err)
 	}
 }
+
+func TestEnvAccess(t *testing.T) {
+	env := map[string]string{"ENV_DOMAIN": "example.com", "stage": "prod"}
+	got := mustRun(t, `project "p"
+let host = "api.${env.ENV_DOMAIN}"
+cache c { domain = env.ENV_DOMAIN; host = host; stage = env.stage; fallback = env("MISSING", "none") }`, env)
+	for _, want := range []string{`"domain":"example.com"`, `"host":"api.example.com"`, `"stage":"prod"`, `"fallback":"none"`} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %s in %s", want, got)
+		}
+	}
+	_, err := run(t, "project \"p\"\nlet x = env.NOPE", env)
+	if err == nil || !strings.HasPrefix(err.Error(), "2:9:") || !strings.Contains(err.Error(), `environment variable NOPE is not set; use env("NOPE", default)`) {
+		t.Fatalf("got %v", err)
+	}
+	if _, err := run(t, "project \"p\"\nlet x = env", env); err == nil {
+		t.Fatal("env alone is not a value")
+	}
+}
