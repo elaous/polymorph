@@ -1,0 +1,177 @@
+package schema
+
+import (
+	"fmt"
+	"sort"
+	"strings"
+
+	"github.com/elaous/polymorph/eval"
+	"github.com/elaous/polymorph/syntax"
+	"google.golang.org/protobuf/reflect/protoreflect"
+)
+
+// Check returns every problem found, in source order.
+func (s *Schema) Check(result *eval.Result) []*syntax.Error {
+	c := &checker{}
+	for _, res := range result.Resources {
+		md, ok := s.kinds[res.Kind]
+		if !ok {
+			c.add(res.Pos, "unknown resource kind %q; known kinds: %s", res.Kind, strings.Join(s.Kinds(), ", "))
+			continue
+		}
+		fields := res.Fields
+		if _, set := fields.Get("name"); set {
+			c.add(fields.Positions["name"], "%s %s: name comes from the declaration, do not set it", res.Kind, res.Name)
+		}
+		c.message(md, fields, res.Pos, fmt.Sprintf("%s %s", res.Kind, res.Name), "", true)
+	}
+	sort.SliceStable(c.errs, func(i, j int) bool {
+		a, b := c.errs[i].Pos, c.errs[j].Pos
+		return a.Line < b.Line || (a.Line == b.Line && a.Col < b.Col)
+	})
+	return c.errs
+}
+
+type checker struct{ errs []*syntax.Error }
+
+func (c *checker) add(pos syntax.Pos, format string, args ...any) {
+	c.errs = append(c.errs, &syntax.Error{Pos: pos, Msg: fmt.Sprintf(format, args...)})
+}
+
+func fieldNames(md protoreflect.MessageDescriptor, skipName bool) []string {
+	var out []string
+	fields := md.Fields()
+	for i := 0; i < fields.Len(); i++ {
+		if name := string(fields.Get(i).Name()); !(skipName && name == "name") {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
+func (c *checker) message(md protoreflect.MessageDescriptor, m *eval.Map, at syntax.Pos, owner, prefix string, topLevel bool) {
+	for _, key := range m.Keys {
+		pos := m.Positions[key]
+		if pos == (syntax.Pos{}) {
+			pos = at
+		}
+		fd := md.Fields().ByName(protoreflect.Name(key))
+		if fd == nil {
+			if !(topLevel && key == "name") {
+				c.add(pos, "%s: unknown field %q; valid fields: %s", owner, prefix+key, strings.Join(fieldNames(md, topLevel), ", "))
+			}
+			continue
+		}
+		c.field(fd, m.Values[key], pos, owner, prefix+key)
+	}
+	fields := md.Fields()
+	for i := 0; i < fields.Len(); i++ {
+		fd := fields.Get(i)
+		if fd.Kind() != protoreflect.EnumKind || fd.HasOptionalKeyword() || fd.IsList() {
+			continue
+		}
+		if _, defaulted := DefaultOf(fd); defaulted {
+			continue
+		}
+		if _, set := m.Get(string(fd.Name())); !set {
+			c.add(at, "%s: %s is required; one of %s", owner, prefix+string(fd.Name()), strings.Join(enumNames(fd.Enum()), ", "))
+		}
+	}
+}
+
+func typeName(v any) string {
+	switch v.(type) {
+	case bool:
+		return "bool"
+	case int64:
+		return "int"
+	case string:
+		return "string"
+	case []any:
+		return "list"
+	case *eval.Map:
+		return "map"
+	case *eval.Resource:
+		return "resource"
+	}
+	return fmt.Sprintf("%T", v)
+}
+
+func (c *checker) field(fd protoreflect.FieldDescriptor, v any, pos syntax.Pos, owner, path string) {
+	switch {
+	case fd.IsMap():
+		c.stringMap(fd, v, pos, owner, path)
+	case fd.IsList():
+		list, ok := v.([]any)
+		if !ok {
+			c.add(pos, "%s: %s must be a list, not %s", owner, path, typeName(v))
+			return
+		}
+		for i, item := range list {
+			c.scalarOrMessage(fd, item, pos, owner, fmt.Sprintf("%s[%d]", path, i))
+		}
+	default:
+		c.scalarOrMessage(fd, v, pos, owner, path)
+	}
+}
+
+func (c *checker) stringMap(fd protoreflect.FieldDescriptor, v any, pos syntax.Pos, owner, path string) {
+	m, ok := v.(*eval.Map)
+	if !ok {
+		c.add(pos, "%s: %s must be a map, not %s", owner, path, typeName(v))
+		return
+	}
+	value := fd.MapValue()
+	for _, key := range m.Keys {
+		c.scalarOrMessage(value, m.Values[key], pos, owner, path+"."+key)
+	}
+}
+
+func (c *checker) scalarOrMessage(fd protoreflect.FieldDescriptor, v any, pos syntax.Pos, owner, path string) {
+	switch fd.Kind() {
+	case protoreflect.StringKind:
+		if _, ok := v.(string); !ok {
+			c.add(pos, "%s: %s must be a string, not %s", owner, path, typeName(v))
+		}
+	case protoreflect.BoolKind:
+		if _, ok := v.(bool); !ok {
+			c.add(pos, "%s: %s must be a bool, not %s", owner, path, typeName(v))
+		}
+	case protoreflect.Int32Kind, protoreflect.Int64Kind, protoreflect.Sint32Kind, protoreflect.Sint64Kind, protoreflect.Sfixed32Kind, protoreflect.Sfixed64Kind:
+		n, ok := v.(int64)
+		if !ok {
+			c.add(pos, "%s: %s must be an int, not %s", owner, path, typeName(v))
+		} else if (fd.Kind() == protoreflect.Int32Kind || fd.Kind() == protoreflect.Sint32Kind || fd.Kind() == protoreflect.Sfixed32Kind) && (n < -1<<31 || n >= 1<<31) {
+			c.add(pos, "%s: %s is outside the 32-bit range", owner, path)
+		}
+	case protoreflect.Uint32Kind, protoreflect.Uint64Kind, protoreflect.Fixed32Kind, protoreflect.Fixed64Kind:
+		n, ok := v.(int64)
+		if !ok {
+			c.add(pos, "%s: %s must be an int, not %s", owner, path, typeName(v))
+		} else if n < 0 || ((fd.Kind() == protoreflect.Uint32Kind || fd.Kind() == protoreflect.Fixed32Kind) && n >= 1<<32) {
+			c.add(pos, "%s: %s is outside the range of its type", owner, path)
+		}
+	case protoreflect.EnumKind:
+		s, ok := v.(string)
+		if !ok {
+			c.add(pos, "%s: %s must be a string, not %s", owner, path, typeName(v))
+			return
+		}
+		names := enumNames(fd.Enum())
+		for _, name := range names {
+			if name == s {
+				return
+			}
+		}
+		c.add(pos, "%s: %s must be one of %s, not %q", owner, path, strings.Join(names, ", "), s)
+	case protoreflect.MessageKind, protoreflect.GroupKind:
+		m, ok := v.(*eval.Map)
+		if !ok {
+			c.add(pos, "%s: %s must be a block or map, not %s", owner, path, typeName(v))
+			return
+		}
+		c.message(fd.Message(), m, pos, owner, path+".", false)
+	default:
+		c.add(pos, "%s: %s has a type polymorph cannot check", owner, path)
+	}
+}
