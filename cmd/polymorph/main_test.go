@@ -85,3 +85,28 @@ func TestCheckArguments(t *testing.T) {
 		t.Errorf("a package without kinds must fail, got %v", err)
 	}
 }
+
+func TestParamsAndEnvOnTheCommandLine(t *testing.T) {
+	var out bytes.Buffer
+	if err := run([]string{"eval", "-p", "stage=prod", "../../examples/shop.polymorph"}, &out); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"size": "medium"`, `"$template"`, `"name": "ENV_DOMAIN"`, `"default": "example.com"`} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("missing %s in\n%s", want, out.String())
+		}
+	}
+	for _, args := range [][]string{
+		{"eval", "-p", "stage", "../../examples/shop.polymorph"},
+		{"eval", "-p"},
+		{"eval", "--schema", "x", "../../examples/shop.polymorph"},
+		{"eval", "-x", "y", "../../examples/shop.polymorph"},
+	} {
+		if err := run(args, io.Discard); err == nil || !strings.Contains(err.Error(), "usage:") {
+			t.Errorf("%v: got %v", args, err)
+		}
+	}
+	if err := run([]string{"eval", "-p", "nope=1", "../../examples/shop.polymorph"}, io.Discard); err == nil || !strings.Contains(err.Error(), "no param named nope") {
+		t.Errorf("got %v", err)
+	}
+}

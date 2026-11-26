@@ -1,15 +1,18 @@
 // A small shop: one cache, an upload bucket per region.
 project "shop"
 
+// Values polymorph needs now: set with -p stage=prod.
+param stage = "dev"
+let regions = ["eu-west-1", "us-east-1"]
+
+// Values the generated code reads when it runs.
+env ENV_DOMAIN = "example.com"
+
 const (
 	Micro = iota
 	Small
 	Medium
 )
-
-let stage = env("STAGE", "dev")
-let domain = env("ENV_DOMAIN", "example.com")
-let regions = ["eu-west-1", "us-east-1"]
 
 cache sessions {
 	provider = "aws"
@@ -26,9 +29,9 @@ for i, region in regions {
 		provider = "aws"
 		region   = region
 		options = {
-			domain: "${region}.uploads.${domain}"
-			token: random_string("uploads-${region}", 8)
-			id:    uuid("uploads-${region}")
+			domain: "${region}.uploads.${env.ENV_DOMAIN}"
+			token:  random_string("uploads-${region}", 8)
+			id:     uuid("uploads-${region}")
 		}
 	}
 }

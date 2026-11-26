@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/elaous/polymorph/syntax"
 )
@@ -63,8 +64,15 @@ type Resource struct {
 	Pos    syntax.Pos `json:"-"`
 }
 
+// EnvVar is an environment variable the generated code reads; Default is nil when required.
+type EnvVar struct {
+	Name    string  `json:"name"`
+	Default *string `json:"default,omitempty"`
+}
+
 type Result struct {
 	Project   string      `json:"project"`
+	Env       []EnvVar    `json:"env"`
 	Resources []*Resource `json:"resources"`
 }
 
@@ -82,6 +90,8 @@ func typeName(v any) string {
 		return "map"
 	case *Resource:
 		return "resource"
+	case *Template:
+		return "env value"
 	}
 	return fmt.Sprintf("%T", v)
 }
@@ -116,4 +126,77 @@ func equal(a, b any) bool {
 		return ok && x == y
 	}
 	return a == b
+}
+
+// EnvRef reads an environment variable in the generated code, not when polymorph runs.
+type EnvRef struct {
+	Name    string
+	Default *string
+}
+
+// Template is a string that contains environment references; it has at least one.
+// Parts are strings and EnvRefs.
+type Template struct{ Parts []any }
+
+func (t *Template) MarshalJSON() ([]byte, error) {
+	encode := func(part any) any {
+		switch p := part.(type) {
+		case EnvRef:
+			out := map[string]any{"$env": p.Name}
+			if p.Default != nil {
+				out["default"] = *p.Default
+			}
+			return out
+		}
+		return part
+	}
+	if len(t.Parts) == 1 {
+		return json.Marshal(encode(t.Parts[0]))
+	}
+	parts := make([]any, len(t.Parts))
+	for i, p := range t.Parts {
+		parts[i] = encode(p)
+	}
+	return json.Marshal(map[string]any{"$template": parts})
+}
+
+func (t *Template) names() string {
+	var names []string
+	for _, p := range t.Parts {
+		if ref, ok := p.(EnvRef); ok {
+			names = append(names, "env."+ref.Name)
+		}
+	}
+	return strings.Join(names, ", ")
+}
+
+// newTemplate joins adjacent strings and returns a plain string when no EnvRef is left.
+func newTemplate(parts []any) any {
+	var merged []any
+	hasEnv := false
+	for _, p := range parts {
+		switch v := p.(type) {
+		case string:
+			if v == "" {
+				continue
+			}
+			if n := len(merged); n > 0 {
+				if prev, ok := merged[n-1].(string); ok {
+					merged[n-1] = prev + v
+					continue
+				}
+			}
+		case EnvRef:
+			hasEnv = true
+		}
+		merged = append(merged, p)
+	}
+	if !hasEnv {
+		s := ""
+		for _, p := range merged {
+			s += p.(string)
+		}
+		return s
+	}
+	return &Template{Parts: merged}
 }
