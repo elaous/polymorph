@@ -32,6 +32,7 @@ cache sessions {
 for i, region in regions {
 	blob_store "uploads-${i}" {
 		provider = "aws"
+		bucket   = "uploads-${i}.${ENV_DOMAIN}"
 		region   = region
 		options  = { id: uuid("uploads-${region}"), host: "${region}.${ENV_DOMAIN}" }
 	}
@@ -55,7 +56,8 @@ go run ./cmd/polymorph check --schema testdata/cloudgear.binpb examples/shop.pol
   declaration refers to an earlier one by its name, `dns = api_dns`, or reads a field of it,
   `sessions.size`. A resource cannot be used before it is declared. To refer to a resource
   that a loop declares with a computed name, bind it where it is declared:
-  `let d = dns "${site.name}_dns" { ... }`, then `dns = d`. A resource cannot be declared
+  `let d = dns "${site.name}_dns" { ... }`, then `dns = d`. After the loop, a resource it declared is
+  also usable by its computed name, written as a bare name: `cert = web_cert`. A resource cannot be declared
   inside another resource. A variable (`let`, `const`, `param`, loop variable) cannot share a
   name with a resource, because a bare name would then be ambiguous.
 - `for item in list`, `for i, item in list`, `for key, value in map` and `if` / `else if` /
@@ -109,8 +111,9 @@ does not change between runs. Use a different key for each value you want to dif
 
 `examples/shop.polymorph` passes `check`. `examples/tranquilo.polymorph` is the setup of a
 real application (domains, certificates, CDNs, a function router with scheduled routes); it
-evaluates, but the schema lacks some of its kinds and fields (for example `dns`, `cert`,
-`cdn` and `blob_store.bucket`), so it does not pass `check` yet.
+evaluates, but the schema lacks some of its kinds (`cdn` and `function_router`), so it does
+not pass `check` yet. It uses `blob_store_web_site`, a bucket that uploads a directory and sets
+CORS rules, for the application's site.
 
 ### Extensions
 

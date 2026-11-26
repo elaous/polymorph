@@ -502,3 +502,17 @@ func TestResourceNameAndKindAreReadable(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestLoopDeclaredResourcesAreUsableByTheirComputedNameAfterTheLoop(t *testing.T) {
+	got := mustRun(t, `project "p"
+for n in ["a", "b"] {
+  cache "${n}_cache" { provider = "aws" }
+}
+blob_store s { first = a_cache; second = b_cache; name = a_cache.name }`, nil)
+	if !strings.Contains(got, `"first":{"$ref":"a_cache"},"second":{"$ref":"b_cache"},"name":"a_cache"`) {
+		t.Fatal(got)
+	}
+	if _, err := run(t, "project \"p\"\nblob_store s { x = c_cache }\nfor n in [\"c\"] {\n  cache \"${n}_cache\" {}\n}", nil); err == nil || !strings.Contains(err.Error(), "c_cache is not defined") {
+		t.Fatalf("a computed name is not usable before its loop: %v", err)
+	}
+}

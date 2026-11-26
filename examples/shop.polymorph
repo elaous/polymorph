@@ -27,6 +27,7 @@ cache sessions {
 for i, region in regions {
 	blob_store "uploads-${i}" {
 		provider = "aws"
+		bucket   = "uploads-${i}.${ENV_DOMAIN}"
 		region   = region
 		options = {
 			domain: "${region}.uploads.${ENV_DOMAIN}"
