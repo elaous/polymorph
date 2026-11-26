@@ -178,6 +178,7 @@ func RequiredOf(fd protoreflect.FieldDescriptor) bool {
 		return false
 	}
 	raw := options.ProtoReflect().GetUnknown()
+	required := false
 	for len(raw) > 0 {
 		num, typ, n := protowire.ConsumeTag(raw)
 		if n < 0 {
@@ -190,11 +191,11 @@ func RequiredOf(fd protoreflect.FieldDescriptor) bool {
 		}
 		if num == optRequired && typ == protowire.VarintType {
 			v, _ := protowire.ConsumeVarint(raw)
-			return v != 0
+			required = v != 0
 		}
 		raw = raw[size:]
 	}
-	return false
+	return required
 }
 
 // enumNames returns the spellings setup files use for an enum, without the zero value.
