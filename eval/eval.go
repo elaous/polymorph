@@ -357,6 +357,13 @@ func (ev *evaluator) expr(e syntax.Expr, sc *scope) (any, error) {
 	case *syntax.Call:
 		return ev.call(e, sc)
 	case *syntax.Select:
+		if id, ok := e.X.(*syntax.Ident); ok && id.Name == "env" {
+			v, found := ev.opts.Env(e.Name)
+			if !found {
+				return nil, fail(id.P, "environment variable %s is not set; use env(%q, default) to give it a default", e.Name, e.Name)
+			}
+			return v, nil
+		}
 		x, err := ev.expr(e.X, sc)
 		if err != nil {
 			return nil, err

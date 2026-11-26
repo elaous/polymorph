@@ -54,6 +54,9 @@ go run ./cmd/polymorph check --schema testdata/cloudgear.binpb examples/shop.pol
   `else` work at the top level and inside resource bodies.
 - Values are `bool`, `int`, `string`, lists and maps. Operators are `+ - * / %`,
   comparisons, `&&`, `||`, `!`. Strings support `${expr}`.
+- `env.NAME` reads an environment variable and is an error when it is not set, so a
+  missing value fails at evaluation; `env("NAME", default)` gives it a default. Both work
+  inside `${...}`: `"api.${env.ENV_DOMAIN}"`.
 - Built-ins: `env`, `uuid`, `random_int`, `random_string`, `range`, `len`, `join`,
   `upper`, `lower`, `str`, `int`, `contains`. `len` counts characters, not bytes.
 - Integer arithmetic that overflows is an error. Evaluation is limited to 2,000,000 steps,
