@@ -12,7 +12,7 @@ import (
 
 // Check returns every problem found, in source order.
 func (s *Schema) Check(result *eval.Result) []*syntax.Error {
-	c := &checker{}
+	c := &checker{schema: s}
 	for _, res := range result.Resources {
 		md, ok := s.kinds[res.Kind]
 		if !ok {
@@ -32,7 +32,10 @@ func (s *Schema) Check(result *eval.Result) []*syntax.Error {
 	return c.errs
 }
 
-type checker struct{ errs []*syntax.Error }
+type checker struct {
+	schema *Schema
+	errs   []*syntax.Error
+}
 
 func (c *checker) add(pos syntax.Pos, format string, args ...any) {
 	c.errs = append(c.errs, &syntax.Error{Pos: pos, Msg: fmt.Sprintf(format, args...)})
@@ -93,7 +96,7 @@ func (c *checker) message(md protoreflect.MessageDescriptor, m *eval.Map, at syn
 func (c *checker) reference(kind string, v any, pos syntax.Pos, owner, path string) {
 	switch target := v.(type) {
 	case *eval.Resource:
-		if target.Kind != kind {
+		if !c.schema.IsA(target.Kind, kind) {
 			c.add(pos, "%s: %s refers to %q, a %s, but it must be a %s", owner, path, target.Name, target.Kind, kind)
 		}
 	case string:

@@ -143,6 +143,10 @@ It reports every problem with its line and column, not only the first.
   fields reach are checked whatever package they are in.
 - A field set from an env value MUST be a string field; other types are an error, because
   the value cannot be checked until the generated code runs.
+- A message with the `(cloudgear.v1.extends) = "BlobStore"` option is a subtype of that kind: a
+  reference field that accepts a `blob_store` also accepts it, through any chain of extends.
+  Loading fails when the named message is not a resource kind, or when the chain loops. The
+  subtype lists its own fields; the option does not copy the parent's.
 - A field with the `(cloudgear.v1.required) = true` option MUST be set, whatever its type;
   `check` reports a missing one as `kind name: path is required`, for example
   `cert api_cert: dns is required` or `dns d: token.path is required`. Inside a nested message

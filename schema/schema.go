@@ -19,11 +19,14 @@ const (
 	optDefaultValue protowire.Number = 50002
 	optReferences   protowire.Number = 50003
 	optRequired     protowire.Number = 50004
+	optExtends      protowire.Number = 50013
 	optEnumName     protowire.Number = 50021
 )
 
 type Schema struct {
 	kinds map[string]protoreflect.MessageDescriptor
+	// parents maps a kind to the kind it extends.
+	parents map[string]string
 }
 
 var camelBoundary = regexp.MustCompile(`([a-z0-9])([A-Z])`)
@@ -46,7 +49,7 @@ func Load(data []byte, packages ...string) (*Schema, error) {
 	if err != nil {
 		return nil, fmt.Errorf("schema is invalid: %w", err)
 	}
-	s := &Schema{kinds: map[string]protoreflect.MessageDescriptor{}}
+	s := &Schema{kinds: map[string]protoreflect.MessageDescriptor{}, parents: map[string]string{}}
 	var collision error
 	files.RangeFiles(func(file protoreflect.FileDescriptor) bool {
 		if !inPackages(string(file.Package()), packages) {
@@ -69,6 +72,9 @@ func Load(data []byte, packages ...string) (*Schema, error) {
 	if collision != nil {
 		return nil, collision
 	}
+	if err := s.loadExtends(); err != nil {
+		return nil, err
+	}
 	if err := s.validateReferences(); err != nil {
 		return nil, err
 	}
@@ -88,6 +94,46 @@ func inPackages(pkg string, packages []string) bool {
 		}
 	}
 	return false
+}
+
+// loadExtends reads each kind's extends option, which names the kind it is a subtype of.
+func (s *Schema) loadExtends() error {
+	for _, kind := range s.Kinds() {
+		md := s.kinds[kind]
+		parent, ok := unknownString(md.Options(), optExtends)
+		if !ok {
+			continue
+		}
+		parentKind := KindName(protoreflect.Name(parent))
+		if _, known := s.kinds[parentKind]; !known {
+			return fmt.Errorf("%s extends %q, which is not a resource kind; use the message name, such as \"BlobStore\"", md.FullName(), parentKind)
+		}
+		s.parents[kind] = parentKind
+	}
+	for _, kind := range s.Kinds() {
+		seen := map[string]bool{kind: true}
+		for next, ok := s.parents[kind]; ok; next, ok = s.parents[next] {
+			if seen[next] {
+				return fmt.Errorf("kind %q extends itself through %q", kind, next)
+			}
+			seen[next] = true
+		}
+	}
+	return nil
+}
+
+// IsA reports whether a resource of kind has, or extends, the wanted kind.
+func (s *Schema) IsA(kind, want string) bool {
+	for {
+		if kind == want {
+			return true
+		}
+		next, ok := s.parents[kind]
+		if !ok {
+			return false
+		}
+		kind = next
+	}
 }
 
 // validateReferences fails when a references option names something that is not a resource kind.
