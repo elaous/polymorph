@@ -90,10 +90,16 @@ func inPackages(pkg string, packages []string) bool {
 }
 
 // validateReferences fails when a references option names something that is not a resource kind.
+// It follows message-typed fields, so a shared message such as a secret reference is checked too.
 func (s *Schema) validateReferences() error {
 	var failure error
+	seen := map[protoreflect.FullName]bool{}
 	var walk func(md protoreflect.MessageDescriptor)
 	walk = func(md protoreflect.MessageDescriptor) {
+		if seen[md.FullName()] {
+			return
+		}
+		seen[md.FullName()] = true
 		fields := md.Fields()
 		for i := 0; i < fields.Len() && failure == nil; i++ {
 			fd := fields.Get(i)
@@ -104,15 +110,21 @@ func (s *Schema) validateReferences() error {
 					failure = fmt.Errorf("%s has a references option but is not a string field", fd.FullName())
 				}
 			}
+			switch {
+			case fd.IsMap() && fd.MapValue().Kind() == protoreflect.MessageKind:
+				walk(fd.MapValue().Message())
+			case !fd.IsMap() && fd.Kind() == protoreflect.MessageKind:
+				walk(fd.Message())
+			}
 		}
 		nested := md.Messages()
 		for i := 0; i < nested.Len() && failure == nil; i++ {
 			walk(nested.Get(i))
 		}
 	}
-	for _, md := range s.kinds {
+	for _, kind := range s.Kinds() {
 		if failure == nil {
-			walk(md)
+			walk(s.kinds[kind])
 		}
 	}
 	return failure
