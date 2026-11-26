@@ -1,5 +1,5 @@
-// The tranquilo-app setup. Its kinds are not all in the schema yet, so this
-// file evaluates but does not pass `check`.
+// The tranquilo-app setup. The schema lacks some of its kinds and fields, so this
+// file evaluates but does not pass `check` yet.
 project "tranquilo-app"
 
 env ENV_ZONE   = "tranquilo.art"

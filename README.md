@@ -102,7 +102,8 @@ does not change between runs. Use a different key for each value you want to dif
 
 `examples/shop.polymorph` passes `check`. `examples/tranquilo.polymorph` is the setup of a
 real application (domains, certificates, CDNs, a function router with scheduled routes); it
-evaluates, but its kinds are not all in the schema yet, so it does not pass `check`.
+evaluates, but the schema lacks some of its kinds and fields (for example `dns`, `cert`,
+`cdn` and `blob_store.bucket`), so it does not pass `check` yet.
 
 ### Extensions
 
@@ -130,6 +131,8 @@ It reports every problem with its line and column, not only the first.
   of that kind, by its declaration name: `dns = "web_dns"`. A name that is not declared, or
   belongs to another kind, is an error, and a reference MAY point at a resource declared
   later. This is how a loop wires the resources it declares: `dns = "${site.name}_dns"`.
+  The option also works on a `map<string, string>` field, where it applies to every value,
+  and loading the schema fails when it names a message that is not a resource kind.
 - A field set from an env value MUST be a string field; other types are an error, because
   the value cannot be checked until the generated code runs.
 - An enum field that is not `optional`, not in a `oneof` and has no `default_value` option is required.

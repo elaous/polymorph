@@ -296,3 +296,62 @@ func TestReferencesInsideLoops(t *testing.T) {
 		t.Fatalf("got %v", got)
 	}
 }
+
+func TestLoadRejectsReferencesToNonKinds(t *testing.T) {
+	build := func(target string, numberField bool) []byte {
+		field := referenceField("dns", 2, target, false)
+		if numberField {
+			field.Type = descriptorpb.FieldDescriptorProto_TYPE_INT32.Enum()
+		}
+		return descriptorSet(t, &descriptorpb.FileDescriptorProto{
+			Name: proto.String("r.proto"), Package: proto.String("r"), Syntax: proto.String("proto3"),
+			MessageType: []*descriptorpb.DescriptorProto{
+				{Name: proto.String("Dns"), Field: []*descriptorpb.FieldDescriptorProto{stringField("name", 1)}},
+				{Name: proto.String("Cert"), Field: []*descriptorpb.FieldDescriptorProto{stringField("name", 1), field}},
+			},
+		})
+	}
+	if _, err := schema.Load(build("Dns", false)); err != nil {
+		t.Fatalf("valid: %v", err)
+	}
+	for target, want := range map[string]string{
+		"Nope":  `r.Cert.dns references "nope", which is not a resource kind`,
+		"r.Dns": `references "r.dns"`,
+	} {
+		if _, err := schema.Load(build(target, false)); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: got %v", target, err)
+		}
+	}
+	if _, err := schema.Load(build("Dns", true)); err == nil || !strings.Contains(err.Error(), "is not a string field") {
+		t.Errorf("non-string field: %v", err)
+	}
+}
+
+func TestReferencesOnMapValues(t *testing.T) {
+	entry := &descriptorpb.DescriptorProto{
+		Name:    proto.String("MEntry"),
+		Options: &descriptorpb.MessageOptions{MapEntry: proto.Bool(true)},
+		Field:   []*descriptorpb.FieldDescriptorProto{stringField("key", 1), stringField("value", 2)},
+	}
+	m := referenceField("m", 2, "Dns", true)
+	m.Type = descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum()
+	m.TypeName = proto.String(".r.Holder.MEntry")
+	data := descriptorSet(t, &descriptorpb.FileDescriptorProto{
+		Name: proto.String("r.proto"), Package: proto.String("r"), Syntax: proto.String("proto3"),
+		MessageType: []*descriptorpb.DescriptorProto{
+			{Name: proto.String("Dns"), Field: []*descriptorpb.FieldDescriptorProto{stringField("name", 1)}},
+			{Name: proto.String("Holder"), Field: []*descriptorpb.FieldDescriptorProto{stringField("name", 1), m}, NestedType: []*descriptorpb.DescriptorProto{entry}},
+		},
+	})
+	s, err := schema.Load(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := problems(t, s, "project \"p\"\ndns a {}\nholder h { m = { k: \"a\" } }"); len(got) != 0 {
+		t.Fatalf("valid: %v", got)
+	}
+	got := problems(t, s, "project \"p\"\ndns a {}\nholder h { m = { k: \"zzz\" } }")
+	if len(got) != 1 || !strings.Contains(got[0], `m.k refers to "zzz", which is not declared`) {
+		t.Fatalf("got %v", got)
+	}
+}
