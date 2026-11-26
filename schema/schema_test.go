@@ -537,3 +537,75 @@ func TestRequiredFieldEdgeCases(t *testing.T) {
 		t.Fatalf("a oneof, a default, the last option value and a missing nested message are not reported: %v", got)
 	}
 }
+
+func extendsOption(parent string) *descriptorpb.MessageOptions {
+	opts := &descriptorpb.MessageOptions{}
+	opts.ProtoReflect().SetUnknown(protowire.AppendString(protowire.AppendTag(nil, 50013, protowire.BytesType), parent))
+	return opts
+}
+
+func kindMessage(name string, extends string, fields ...*descriptorpb.FieldDescriptorProto) *descriptorpb.DescriptorProto {
+	m := &descriptorpb.DescriptorProto{Name: proto.String(name), Field: append([]*descriptorpb.FieldDescriptorProto{stringField("name", 1)}, fields...)}
+	if extends != "" {
+		m.Options = extendsOption(extends)
+	}
+	return m
+}
+
+func extendsSchema(t *testing.T, messages ...*descriptorpb.DescriptorProto) ([]byte, error) {
+	t.Helper()
+	return descriptorSet(t, &descriptorpb.FileDescriptorProto{
+		Name: proto.String("r.proto"), Package: proto.String("r"), Syntax: proto.String("proto3"), MessageType: messages,
+	}), nil
+}
+
+func TestExtendedKindsSatisfyReferencesToTheirParent(t *testing.T) {
+	data, _ := extendsSchema(t,
+		kindMessage("Store", ""),
+		kindMessage("WebStore", "Store"),
+		kindMessage("CdnStore", "WebStore"),
+		kindMessage("Other", ""),
+		kindMessage("Cdn", "", referenceField("store", 2, "Store", false)),
+	)
+	s, err := schema.Load(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !s.IsA("cdn_store", "store") || !s.IsA("web_store", "store") || s.IsA("store", "web_store") || s.IsA("other", "store") {
+		t.Fatal("IsA does not follow the extends chain")
+	}
+	prefix := "project \"p\"\nstore a {}\nweb_store b {}\ncdn_store c {}\nother o {}\n"
+	for _, ok := range []string{"a", "b", "c"} {
+		if got := problems(t, s, prefix+"cdn x { store = "+ok+" }"); len(got) != 0 {
+			t.Errorf("%s should be accepted: %v", ok, got)
+		}
+	}
+	got := problems(t, s, prefix+"cdn x { store = o }")
+	if len(got) != 1 || !strings.Contains(got[0], `store refers to "o", a other, but it must be a store or a kind that extends it`) {
+		t.Fatalf("got %v", got)
+	}
+}
+
+func TestLoadRejectsBadExtends(t *testing.T) {
+	unknown, _ := extendsSchema(t, kindMessage("Web", "Nope"))
+	if _, err := schema.Load(unknown); err == nil || !strings.Contains(err.Error(), `r.Web extends "Nope", which is not a resource kind in the loaded packages`) {
+		t.Errorf("unknown parent: %v", err)
+	}
+	cycle, _ := extendsSchema(t, kindMessage("A", "B"), kindMessage("B", "A"))
+	if _, err := schema.Load(cycle); err == nil || !strings.Contains(err.Error(), "is part of an extends loop") {
+		t.Errorf("cycle: %v", err)
+	}
+	self, _ := extendsSchema(t, kindMessage("A", "A"))
+	if _, err := schema.Load(self); err == nil || !strings.Contains(err.Error(), `kind "a" is part of an extends loop`) {
+		t.Errorf("self: %v", err)
+	}
+	tail, _ := extendsSchema(t, kindMessage("A", "B"), kindMessage("B", "C"), kindMessage("C", "B"))
+	if _, err := schema.Load(tail); err == nil || strings.Contains(err.Error(), `kind "a"`) {
+		t.Errorf("a kind that only leads into a loop is not named: %v", err)
+	}
+	helper := &descriptorpb.DescriptorProto{Name: proto.String("Helper"), Field: []*descriptorpb.FieldDescriptorProto{stringField("x", 1)}, Options: extendsOption("Store")}
+	noName, _ := extendsSchema(t, kindMessage("Store", ""), helper)
+	if _, err := schema.Load(noName); err == nil || !strings.Contains(err.Error(), `r.Helper has an extends option but no string field "name"`) {
+		t.Errorf("an extends option on a non-kind: %v", err)
+	}
+}
