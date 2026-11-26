@@ -17,7 +17,6 @@ var builtins map[string]builtin
 
 func init() {
 	builtins = map[string]builtin{
-		"env":           builtinEnv,
 		"uuid":          builtinUUID,
 		"random_int":    builtinRandomInt,
 		"random_string": builtinRandomString,
@@ -57,23 +56,6 @@ func argInt(name string, args []any, i int) (int64, error) {
 		return 0, fmt.Errorf("%s argument %d must be an int, not %s", name, i+1, typeName(args[i]))
 	}
 	return n, nil
-}
-
-func builtinEnv(ev *evaluator, args []any) (any, error) {
-	if err := arity("env", args, 1, 2); err != nil {
-		return nil, err
-	}
-	name, err := argString("env", args, 0)
-	if err != nil {
-		return nil, err
-	}
-	if v, ok := ev.opts.Env(name); ok {
-		return v, nil
-	}
-	if len(args) == 2 {
-		return argString("env", args, 1)
-	}
-	return nil, fmt.Errorf("environment variable %s is not set and env has no default", name)
 }
 
 // Values derive from the project name and a key, so they stay the same between runs.

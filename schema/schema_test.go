@@ -210,3 +210,16 @@ func TestEnumInsideAOneofIsNotRequired(t *testing.T) {
 		t.Fatalf("got %v", got)
 	}
 }
+
+func TestEnvValuesFitStringFieldsOnly(t *testing.T) {
+	s := load(t)
+	ok := "project \"p\"\nenv D\nblob_store b {\n  provider = \"aws\"\n  path = \"x/${env.D}\"\n  options = { host: env.D }\n}"
+	if got := problems(t, s, ok); len(got) != 0 {
+		t.Fatalf("string fields accept env values: %v", got)
+	}
+	bad := "project \"p\"\nenv S\ncache c {\n  provider = \"aws\"\n  size = env.S\n  allow_destroy = env.S\n}"
+	got := problems(t, s, bad)
+	if len(got) != 2 || !strings.Contains(got[0], "size cannot be set from an environment variable") || !strings.Contains(got[1], "allow_destroy cannot be set from an environment variable") {
+		t.Fatalf("got %v", got)
+	}
+}

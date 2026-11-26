@@ -11,6 +11,19 @@ type (
 		P    Pos
 		Name Expr
 	}
+	// Param is a value supplied when polymorph runs, with an optional default.
+	Param struct {
+		P       Pos
+		Name    string
+		Type    string // "string", "int" or "bool"; empty when inferred from Default
+		Default Expr
+	}
+	// EnvDecl declares an environment variable the generated code reads.
+	EnvDecl struct {
+		P       Pos
+		Name    string
+		Default Expr // nil when the variable is required
+	}
 	Let struct {
 		P     Pos
 		Name  string
@@ -57,6 +70,8 @@ type (
 )
 
 func (s *Project) stmtPos() Pos  { return s.P }
+func (s *Param) stmtPos() Pos    { return s.P }
+func (s *EnvDecl) stmtPos() Pos  { return s.P }
 func (s *Let) stmtPos() Pos      { return s.P }
 func (s *Const) stmtPos() Pos    { return s.P }
 func (s *For) stmtPos() Pos      { return s.P }

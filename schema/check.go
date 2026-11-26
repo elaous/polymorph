@@ -93,6 +93,8 @@ func typeName(v any) string {
 		return "map"
 	case *eval.Resource:
 		return "resource"
+	case *eval.Template:
+		return "env value"
 	}
 	return fmt.Sprintf("%T", v)
 }
@@ -132,6 +134,12 @@ func (c *checker) stringMap(fd protoreflect.FieldDescriptor, v any, pos syntax.P
 }
 
 func (c *checker) scalarOrMessage(fd protoreflect.FieldDescriptor, v any, pos syntax.Pos, owner, path string) {
+	if _, fromEnv := v.(*eval.Template); fromEnv {
+		if fd.Kind() != protoreflect.StringKind {
+			c.add(pos, "%s: %s cannot be set from an environment variable; only string fields can, use a param instead", owner, path)
+		}
+		return
+	}
 	switch fd.Kind() {
 	case protoreflect.StringKind:
 		if _, ok := v.(string); !ok {

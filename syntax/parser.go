@@ -197,6 +197,9 @@ func (p *parser) stmt(inBody bool) Stmt {
 	if t.Kind != TokIdent {
 		p.fail(t, "expected a statement, found "+p.describe(t))
 	}
+	if inBody && (t.Text == "param" || t.Text == "env") && p.toks[p.i+1].Kind == TokIdent {
+		p.fail(t, t.Text+" cannot be declared inside a resource")
+	}
 	if inBody {
 		p.next()
 		if p.accept(Punct, "=") {
@@ -208,6 +211,19 @@ func (p *parser) stmt(inBody bool) Stmt {
 			return &Block{P: t.Pos, Name: t.Text, Body: p.block(true)}
 		}
 		p.fail(p.peek(), `expected "=" or "{" after `+t.Text+`, found `+p.describe(p.peek()))
+	}
+	if t.Text == "param" && p.toks[p.i+1].Kind == TokIdent {
+		return p.paramStmt()
+	}
+	if t.Text == "env" && p.toks[p.i+1].Kind == TokIdent {
+		p.next()
+		name := p.ident("an environment variable name")
+		s := &EnvDecl{P: t.Pos, Name: name.Text}
+		if p.accept(Punct, "=") {
+			s.Default = p.expr(0)
+		}
+		p.endStatement()
+		return s
 	}
 	p.next()
 	var name Expr
@@ -221,6 +237,24 @@ func (p *parser) stmt(inBody bool) Stmt {
 		p.fail(n, "expected the name of the "+t.Text+", found "+p.describe(n))
 	}
 	return &Resource{P: t.Pos, Kind: t.Text, Name: name, Body: p.block(true)}
+}
+
+func (p *parser) paramStmt() Stmt {
+	start := p.next()
+	name := p.ident("a param name")
+	s := &Param{P: start.Pos, Name: name.Text}
+	if t := p.peek(); t.Kind == TokIdent && (t.Text == "string" || t.Text == "int" || t.Text == "bool") {
+		s.Type = t.Text
+		p.next()
+	}
+	if p.accept(Punct, "=") {
+		s.Default = p.expr(0)
+	}
+	if s.Type == "" && s.Default == nil {
+		p.fail(p.peek(), "param "+name.Text+" needs a type (string, int or bool) or a default value")
+	}
+	p.endStatement()
+	return s
 }
 
 func (p *parser) constStmt() Stmt {
