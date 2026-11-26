@@ -143,6 +143,10 @@ It reports every problem with its line and column, not only the first.
   fields reach are checked whatever package they are in.
 - A field set from an env value MUST be a string field; other types are an error, because
   the value cannot be checked until the generated code runs.
+- A field with the `(cloudgear.v1.required) = true` option MUST be set, whatever its type;
+  `check` reports a missing one as `kind name: field is required`. Inside a nested message it
+  applies only when that message is present. An env value or an empty string counts as set,
+  and `name` is never reported because the declaration supplies it.
 - An enum field that is not `optional`, not in a `oneof` and has no `default_value` option is required.
 
 `testdata/cloudgear.binpb` is the descriptor set of cloudgear's `proto/` directory, built

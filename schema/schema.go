@@ -18,6 +18,7 @@ import (
 const (
 	optDefaultValue protowire.Number = 50002
 	optReferences   protowire.Number = 50003
+	optRequired     protowire.Number = 50004
 	optEnumName     protowire.Number = 50021
 )
 
@@ -168,6 +169,32 @@ func unknownString(options proto.Message, number protowire.Number) (string, bool
 		raw = raw[size:]
 	}
 	return "", false
+}
+
+// RequiredOf reports whether the field's required option is true.
+func RequiredOf(fd protoreflect.FieldDescriptor) bool {
+	options := fd.Options()
+	if options == nil || !options.ProtoReflect().IsValid() {
+		return false
+	}
+	raw := options.ProtoReflect().GetUnknown()
+	for len(raw) > 0 {
+		num, typ, n := protowire.ConsumeTag(raw)
+		if n < 0 {
+			return false
+		}
+		raw = raw[n:]
+		size := protowire.ConsumeFieldValue(num, typ, raw)
+		if size < 0 {
+			return false
+		}
+		if num == optRequired && typ == protowire.VarintType {
+			v, _ := protowire.ConsumeVarint(raw)
+			return v != 0
+		}
+		raw = raw[size:]
+	}
+	return false
 }
 
 // enumNames returns the spellings setup files use for an enum, without the zero value.

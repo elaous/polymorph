@@ -413,3 +413,57 @@ func TestLoadChecksNestedMessagesNoFieldUses(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 }
+
+func requiredField(name string, number int32) *descriptorpb.FieldDescriptorProto {
+	f := stringField(name, number)
+	opts := &descriptorpb.FieldOptions{}
+	opts.ProtoReflect().SetUnknown(protowire.AppendVarint(protowire.AppendTag(nil, 50004, protowire.VarintType), 1))
+	f.Options = opts
+	return f
+}
+
+func requiredSchema(t *testing.T) *schema.Schema {
+	t.Helper()
+	sub := &descriptorpb.FieldDescriptorProto{
+		Name: proto.String("sub"), Number: proto.Int32(4), JsonName: proto.String("sub"),
+		Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum(), TypeName: proto.String(".r.Sub"),
+	}
+	s, err := schema.Load(descriptorSet(t, &descriptorpb.FileDescriptorProto{
+		Name: proto.String("r.proto"), Package: proto.String("r"), Syntax: proto.String("proto3"),
+		MessageType: []*descriptorpb.DescriptorProto{
+			{Name: proto.String("Thing"), Field: []*descriptorpb.FieldDescriptorProto{requiredField("name", 1), requiredField("domain", 2), stringField("label", 3), sub}},
+			{Name: proto.String("Sub"), Field: []*descriptorpb.FieldDescriptorProto{requiredField("a", 1), stringField("b", 2)}},
+		},
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func TestRequiredFields(t *testing.T) {
+	s := requiredSchema(t)
+	if got := problems(t, s, "project \"p\"\nthing t { domain = \"x\" }"); len(got) != 0 {
+		t.Fatalf("name comes from the declaration and a nested message is optional: %v", got)
+	}
+	cases := []struct{ body, want string }{
+		{"thing t {\n  label = \"l\"\n}", `2:1: thing t: domain is required`},
+		{"thing t {\n  domain = \"x\"\n  sub { b = \"y\" }\n}", `4:3: thing t: sub.a is required`},
+	}
+	for _, c := range cases {
+		got := problems(t, s, "project \"p\"\n"+c.body)
+		found := false
+		for _, g := range got {
+			found = found || strings.Contains(g, c.want)
+		}
+		if !found || len(got) != 1 {
+			t.Errorf("%q: want only %q, got %v", c.body, c.want, got)
+		}
+	}
+	if got := problems(t, s, "project \"p\"\nenv D\nthing t {\n  domain = D\n  sub { a = D }\n}"); len(got) != 0 {
+		t.Fatalf("an env value counts as set: %v", got)
+	}
+	if got := problems(t, s, "project \"p\"\nthing t {\n  domain = \"\"\n}"); len(got) != 0 {
+		t.Fatalf("an empty string is set: %v", got)
+	}
+}
