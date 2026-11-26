@@ -23,7 +23,7 @@ func TestParseAccepts(t *testing.T) {
 		"params":                      "project \"p\"\nparam a = 1\nparam b int\nparam c string = \"x\"\nparam d bool = true",
 		"env declarations":            "project \"p\"\nenv A\nenv B = \"x\"",
 		"param as a field and name":   "project \"p\"\nlet param = 1\ncache c {\n  param = param\n}",
-		"env read":                    "project \"p\"\nlet a = env.A + \"x\"",
+		"env read":                    "project \"p\"\nlet a = A + \"x\"",
 	}
 	for name, src := range sources {
 		if _, err := syntax.Parse(src); err != nil {

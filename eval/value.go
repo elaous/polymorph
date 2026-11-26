@@ -164,7 +164,7 @@ func (t *Template) names() string {
 	var names []string
 	for _, p := range t.Parts {
 		if ref, ok := p.(EnvRef); ok {
-			names = append(names, "env."+ref.Name)
+			names = append(names, "env "+ref.Name)
 		}
 	}
 	return strings.Join(names, ", ")
