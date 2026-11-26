@@ -56,7 +56,8 @@ go run ./cmd/polymorph check --schema testdata/cloudgear.binpb examples/shop.pol
   declaration refers to an earlier one by its name, `dns = api_dns`, or reads a field of it,
   `sessions.size`. A resource cannot be used before it is declared. To refer to a resource
   that a loop declares with a computed name, bind it where it is declared:
-  `let d = dns "${site.name}_dns" { ... }`, then `dns = d`. A resource cannot be declared
+  `let d = dns "${site.name}_dns" { ... }`, then `dns = d`. After the loop, a resource it declared is
+  also usable by its computed name, written as a bare name: `cert = web_cert`. A resource cannot be declared
   inside another resource. A variable (`let`, `const`, `param`, loop variable) cannot share a
   name with a resource, because a bare name would then be ambiguous.
 - `for item in list`, `for i, item in list`, `for key, value in map` and `if` / `else if` /

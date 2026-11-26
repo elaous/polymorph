@@ -1,5 +1,5 @@
-// The tranquilo-app setup. The schema lacks some of its kinds and fields, so this
-// file evaluates but does not pass `check` yet.
+// The tranquilo-app setup. The schema lacks the kinds cdn and function_router,
+// so this file evaluates but does not pass `check` yet.
 project "tranquilo-app"
 
 env ENV_ZONE   = "tranquilo.art"
