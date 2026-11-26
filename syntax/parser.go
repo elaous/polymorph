@@ -178,11 +178,6 @@ func (p *parser) stmt(inBody bool) Stmt {
 			s := &Project{P: t.Pos, Name: p.expr(0)}
 			p.endStatement()
 			return s
-		case "param":
-			if inBody {
-				p.fail(t, "param cannot be declared inside a resource")
-			}
-			return p.paramStmt()
 		case "let":
 			p.next()
 			name := p.ident("a name")
@@ -202,6 +197,9 @@ func (p *parser) stmt(inBody bool) Stmt {
 	if t.Kind != TokIdent {
 		p.fail(t, "expected a statement, found "+p.describe(t))
 	}
+	if inBody && (t.Text == "param" || t.Text == "env") && p.toks[p.i+1].Kind == TokIdent {
+		p.fail(t, t.Text+" cannot be declared inside a resource")
+	}
 	if inBody {
 		p.next()
 		if p.accept(Punct, "=") {
@@ -213,6 +211,9 @@ func (p *parser) stmt(inBody bool) Stmt {
 			return &Block{P: t.Pos, Name: t.Text, Body: p.block(true)}
 		}
 		p.fail(p.peek(), `expected "=" or "{" after `+t.Text+`, found `+p.describe(p.peek()))
+	}
+	if t.Text == "param" && p.toks[p.i+1].Kind == TokIdent {
+		return p.paramStmt()
 	}
 	if t.Text == "env" && p.toks[p.i+1].Kind == TokIdent {
 		p.next()

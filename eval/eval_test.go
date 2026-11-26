@@ -3,6 +3,7 @@ package eval_test
 import (
 	"encoding/json"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -368,5 +369,52 @@ func TestEnvValuesCannotDriveEvaluation(t *testing.T) {
 	}
 	if _, err := run(t, "project \"p\"\nlet env = 1", nil); err == nil || !strings.Contains(err.Error(), "env is reserved") {
 		t.Errorf("env must be reserved, got %v", err)
+	}
+}
+
+func TestNestedEnvValuesAreAlsoDeferred(t *testing.T) {
+	prefix := "project \"p\"\nenv A = \"a\"\n"
+	cases := map[string]string{
+		"this comparison depends on env.A":           "let v = [env.A] == [env.A]",
+		"this comparison depends on env.A ":          "let v = {a: env.A} != {a: \"a\"}",
+		"the arguments of contains depends on env.A": "let v = contains([env.A], \"a\")",
+		"the arguments of join depends on env.A":     "let v = join([env.A], \",\")",
+		"the arguments of str depends on env.A":      "let v = str([env.A])",
+		"map keys cannot start with $":               "let v = {\"$env\": 1}",
+	}
+	for want, body := range cases {
+		if _, err := run(t, prefix+body, nil); err == nil || !strings.Contains(err.Error(), strings.TrimSpace(want)) {
+			t.Errorf("want %q, got %v", want, err)
+		}
+	}
+	// Reading an element does not look inside the list it came from.
+	if got := mustRun(t, prefix+"let l = [env.A, \"x\"]\ncache c { first = l[0]; all = l }", nil); !strings.Contains(got, `"first":{"$env":"A","default":"a"}`) {
+		t.Fatal(got)
+	}
+}
+
+func TestTemplatesAreSizeLimited(t *testing.T) {
+	src := "project \"p\"\nenv A = \"a\"\nlet a0 = env.A\n"
+	for i := 1; i <= 27; i++ {
+		src += "let a" + strconv.Itoa(i) + " = a" + strconv.Itoa(i-1) + " + a" + strconv.Itoa(i-1) + "\n"
+	}
+	if _, err := run(t, src, nil); err == nil || !strings.Contains(err.Error(), "string is longer than") {
+		t.Fatalf("got %v", err)
+	}
+	src = "project \"p\"\nenv A = \"a\"\nlet a0 = \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\" + env.A\n"
+	for i := 1; i <= 24; i++ {
+		src += "let a" + strconv.Itoa(i) + " = \"${a" + strconv.Itoa(i-1) + "}${a" + strconv.Itoa(i-1) + "}\"\n"
+	}
+	if _, err := run(t, src, nil); err == nil || !strings.Contains(err.Error(), "string is longer than") {
+		t.Fatalf("got %v", err)
+	}
+}
+
+func TestParamAndEnvAreOnlyDeclarationsBeforeAName(t *testing.T) {
+	got := mustRun(t, `project "p"
+let param = 1
+cache c { param = param; env = 2 }`, nil)
+	if !strings.Contains(got, `"param":1,"env":2`) {
+		t.Fatal(got)
 	}
 }

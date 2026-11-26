@@ -49,15 +49,60 @@ type evaluator struct {
 	steps      int
 	usedParams map[string]bool
 	envVars    []EnvVar
-	envByName  map[string]*EnvVar
+	envByName  map[string]EnvVar
 }
 
-// known fails when v holds an env reference, which only exists in the generated code.
+// known fails when v is an env reference, which only exists in the generated code.
 func known(v any, pos syntax.Pos, what string) error {
 	if t, ok := v.(*Template); ok {
-		return fail(pos, "%s depends on %s, which is only known where the generated code runs; use a param for values polymorph needs", what, t.names())
+		return deferredError(t, pos, what)
 	}
 	return nil
+}
+
+// knownDeep also looks inside lists and maps, for operations that read every element.
+func knownDeep(v any, pos syntax.Pos, what string) error {
+	if t := findTemplate(v); t != nil {
+		return deferredError(t, pos, what)
+	}
+	return nil
+}
+
+func deferredError(t *Template, pos syntax.Pos, what string) error {
+	return fail(pos, "%s depends on %s, which is only known where the generated code runs; use a param for values polymorph needs", what, t.names())
+}
+
+func findTemplate(v any) *Template {
+	switch x := v.(type) {
+	case *Template:
+		return x
+	case []any:
+		for _, item := range x {
+			if t := findTemplate(item); t != nil {
+				return t
+			}
+		}
+	case *Map:
+		for _, k := range x.Keys {
+			if t := findTemplate(x.Values[k]); t != nil {
+				return t
+			}
+		}
+	}
+	return nil
+}
+
+func templateSize(parts []any) int {
+	size := 0
+	for _, p := range parts {
+		switch v := p.(type) {
+		case string:
+			size += len(v)
+		case EnvRef:
+			size += 16 + len(v.Name)
+		}
+	}
+	return size
 }
 
 func (ev *evaluator) step(pos syntax.Pos) error {
@@ -69,7 +114,7 @@ func (ev *evaluator) step(pos syntax.Pos) error {
 }
 
 func Evaluate(file *syntax.File, opts Options) (*Result, error) {
-	ev := &evaluator{opts: opts, byName: map[string]*Resource{}, resources: []*Resource{}, usedParams: map[string]bool{}, envByName: map[string]*EnvVar{}}
+	ev := &evaluator{opts: opts, byName: map[string]*Resource{}, resources: []*Resource{}, usedParams: map[string]bool{}, envByName: map[string]EnvVar{}}
 	if err := ev.stmts(file.Stmts, newScope(nil), nil); err != nil {
 		return nil, err
 	}
@@ -258,7 +303,7 @@ func (ev *evaluator) envDecl(s *syntax.EnvDecl, sc *scope, target *Map) error {
 		decl.Default = &text
 	}
 	ev.envVars = append(ev.envVars, decl)
-	ev.envByName[s.Name] = &ev.envVars[len(ev.envVars)-1]
+	ev.envByName[s.Name] = decl
 	return nil
 }
 
@@ -423,6 +468,7 @@ func (ev *evaluator) expr(e syntax.Expr, sc *scope) (any, error) {
 					size += len(text)
 				case *Template:
 					parts = append(parts, s.Parts...)
+					size += templateSize(s.Parts)
 				default:
 					return nil, fail(syntax.PosOf(p), "${...} needs a string, int or bool, not %s", typeName(v))
 				}
@@ -466,6 +512,9 @@ func (ev *evaluator) expr(e syntax.Expr, sc *scope) (any, error) {
 			key, ok := k.(string)
 			if !ok {
 				return nil, fail(syntax.PosOf(entry.Key), "map keys must be strings, not %s", typeName(k))
+			}
+			if strings.HasPrefix(key, "$") {
+				return nil, fail(syntax.PosOf(entry.Key), "map keys cannot start with $, which marks env values in the output")
 			}
 			v, err := ev.expr(entry.Value, sc)
 			if err != nil {
@@ -572,7 +621,7 @@ func (ev *evaluator) call(c *syntax.Call, sc *scope) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		if err := known(v, c.P, "the arguments of "+id.Name); err != nil {
+		if err := knownDeep(v, c.P, "the arguments of "+id.Name); err != nil {
 			return nil, err
 		}
 		args[i] = v
@@ -648,6 +697,9 @@ func (ev *evaluator) binary(b *syntax.Binary, sc *scope) (any, error) {
 			if !lok || !rok {
 				return nil, fail(b.P, "+ cannot be applied to %s and %s", typeName(l), typeName(r))
 			}
+			if templateSize(lp)+templateSize(rp) > maxStringLen {
+				return nil, fail(b.P, "string is longer than %d bytes", maxStringLen)
+			}
 			return newTemplate(append(append([]any{}, lp...), rp...)), nil
 		}
 	} else {
@@ -655,6 +707,14 @@ func (ev *evaluator) binary(b *syntax.Binary, sc *scope) (any, error) {
 			return nil, err
 		}
 		if err := known(r, b.P, "this expression"); err != nil {
+			return nil, err
+		}
+	}
+	if b.Op == "==" || b.Op == "!=" {
+		if err := knownDeep(l, b.P, "this comparison"); err != nil {
+			return nil, err
+		}
+		if err := knownDeep(r, b.P, "this comparison"); err != nil {
 			return nil, err
 		}
 	}

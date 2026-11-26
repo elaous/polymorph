@@ -70,7 +70,11 @@ go run ./cmd/polymorph check --schema testdata/cloudgear.binpb examples/shop.pol
 
   Because the value does not exist yet, an env value can be joined into strings (`+`,
   `${...}`) and put in fields, lists and maps, but it cannot be used in a condition, a loop,
-  a name, a map key, an index, arithmetic or a function call. Use a param for those.
+  a name, a map key, an index, arithmetic, a comparison or a function call, even when it
+  sits inside a list or map that is compared or passed. Use a param for those. Map keys
+  cannot start with `$`, which marks env values in the output.
+- `param` and `env` followed by a name at the top level are declarations, so a resource kind
+  cannot be called `param` or `env`. They are ordinary words everywhere else.
 - Built-ins: `uuid`, `random_int`, `random_string`, `range`, `len`, `join`,
   `upper`, `lower`, `str`, `int`, `contains`. `len` counts characters, not bytes.
 - Integer arithmetic that overflows is an error. Evaluation is limited to 2,000,000 steps,
