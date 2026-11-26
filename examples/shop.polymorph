@@ -29,7 +29,7 @@ for i, region in regions {
 		provider = "aws"
 		region   = region
 		options = {
-			domain: "${region}.uploads.${env.ENV_DOMAIN}"
+			domain: "${region}.uploads.${ENV_DOMAIN}"
 			token:  random_string("uploads-${region}", 8)
 			id:     uuid("uploads-${region}")
 		}

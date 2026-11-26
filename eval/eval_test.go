@@ -187,7 +187,7 @@ func TestErrorsPointAtTheSource(t *testing.T) {
 		"division by zero":                      "project \"p\"\nlet x = 1 / 0",
 		"+ cannot be applied to string and int": "project \"p\"\nlet x = \"a\" + 1",
 		"for needs a list or map, not int":      "project \"p\"\nfor i in 3 { cache c {} }",
-		"is reserved":                           "project \"p\"\nlet len = 1",
+		"is a built-in function":                "project \"p\"\nlet len = 1",
 		"range of 200000 items is too large":    "project \"p\"\nlet x = range(200000)",
 	}
 	for want, src := range cases {
@@ -261,7 +261,7 @@ func TestLoopScopes(t *testing.T) {
 	if got := mustRun(t, "project \"p\"\nfor a in [2] { let a = 3; cache \"c${a}\" {} }", nil); !strings.Contains(got, `"c3"`) {
 		t.Fatal(got)
 	}
-	if _, err := run(t, "project \"p\"\nfor len in [1] { cache c {} }", nil); err == nil || !strings.Contains(err.Error(), "reserved") {
+	if _, err := run(t, "project \"p\"\nfor len in [1] { cache c {} }", nil); err == nil || !strings.Contains(err.Error(), "built-in") {
 		t.Fatalf("got %v", err)
 	}
 }
@@ -303,12 +303,8 @@ for i in range(replicas) { cache "c-${region}-${i}" { debug = debug } }`
 		"no param named other is declared":         {src, map[string]string{"replicas": "1", "other": "1"}},
 		"param n is int but its default is string": {"project \"p\"\nparam n int = \"a\"", nil},
 		"param must be declared at the top level":  {"project \"p\"\nif true { param n = 1 }", nil},
-		"n is reserved":                            {"project \"p\"\nparam env = 1", nil},
 	}
 	for want, c := range cases {
-		if want == "n is reserved" {
-			want = "env is reserved"
-		}
 		if _, err := run(t, c.src, c.params); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("want %q, got %v", want, err)
 		}
@@ -321,12 +317,12 @@ env ENV_DOMAIN
 env STAGE = "dev"
 param region = "eu"
 blob_store b {
-  host = "api.${env.ENV_DOMAIN}"
-  stage = env.STAGE
+  host = "api.${ENV_DOMAIN}"
+  stage = STAGE
   plain = "${region}.example"
-  joined = "a-" + env.ENV_DOMAIN + "-b"
-  opts = { k: env.STAGE }
-  list = [env.ENV_DOMAIN, "x"]
+  joined = "a-" + ENV_DOMAIN + "-b"
+  opts = { k: STAGE }
+  list = [ENV_DOMAIN, "x"]
 }`, nil)
 	for _, want := range []string{
 		`"env":[{"name":"ENV_DOMAIN"},{"name":"STAGE","default":"dev"}]`,
@@ -346,40 +342,46 @@ blob_store b {
 func TestEnvValuesCannotDriveEvaluation(t *testing.T) {
 	prefix := "project \"p\"\nenv X\nenv N = \"3\"\n"
 	cases := map[string]string{
-		"this condition depends on env.X":            "if env.X { cache c {} }",
-		"this expression depends on env.X":           "let a = env.X == \"a\"",
-		"this loop depends on env.N":                 "for i in env.N { cache c {} }",
-		"the name of the cache depends on env.X":     "cache \"${env.X}\" {}",
-		"the arguments of upper depends on env.X":    "let a = upper(env.X)",
-		"a map key depends on env.X":                 "let a = { \"${env.X}\": 1 }",
-		"this index depends on env.X":                "let a = [1][env.X]",
-		"this selection depends on env.X":            "let a = env.X.y",
-		"this expression depends on env.N":           "let a = -env.N",
-		"env.Y is not declared; add the line: env Y": "let a = env.Y",
-		"env X is already declared":                  "env X",
-		"env must be declared at the top level":      "if true { env Z }",
-		"the default of env Z must be a string":      "env Z = 1",
-		"the default of env Z depends on env.X":      "env Z = env.X",
-		"+ cannot be applied to env value and int":   "let a = env.X + 1",
+		"this condition depends on env X":          "if X { cache c {} }",
+		"this expression depends on env X":         "let a = X == \"a\"",
+		"this loop depends on env N":               "for i in N { cache c {} }",
+		"the name of the cache depends on env X":   "cache \"${X}\" {}",
+		"the arguments of upper depends on env X":  "let a = upper(X)",
+		"a map key depends on env X":               "let a = { \"${X}\": 1 }",
+		"this index depends on env X":              "let a = [1][X]",
+		"this selection depends on env X":          "let a = X.y",
+		"this expression depends on env N":         "let a = -N",
+		"Y is not defined":                         "let a = Y",
+		"env X is already declared":                "env X",
+		"env must be declared at the top level":    "if true { env Z }",
+		"the default of env Z must be a string":    "env Z = 1",
+		"the default of env Z depends on env X":    "env Z = X",
+		"+ cannot be applied to env value and int": "let a = X + 1",
 	}
 	for want, body := range cases {
 		if _, err := run(t, prefix+body, nil); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("want %q, got %v", want, err)
 		}
 	}
-	if _, err := run(t, "project \"p\"\nlet env = 1", nil); err == nil || !strings.Contains(err.Error(), "env is reserved") {
-		t.Errorf("env must be reserved, got %v", err)
+	for want, body := range map[string]string{
+		"X is already declared in this scope": "let X = 1",
+		"X is an env variable":                "for X in [1] { cache c {} }",
+		"is an env variable; pick another":    "if true { let X = 1 }",
+	} {
+		if _, err := run(t, prefix+body, nil); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("want %q, got %v", want, err)
+		}
 	}
 }
 
 func TestNestedEnvValuesAreAlsoDeferred(t *testing.T) {
 	prefix := "project \"p\"\nenv A = \"a\"\n"
 	cases := map[string]string{
-		"this comparison depends on env.A":           "let v = [env.A] == [env.A]",
-		"this comparison depends on env.A ":          "let v = {a: env.A} != {a: \"a\"}",
-		"the arguments of contains depends on env.A": "let v = contains([env.A], \"a\")",
-		"the arguments of join depends on env.A":     "let v = join([env.A], \",\")",
-		"the arguments of str depends on env.A":      "let v = str([env.A])",
+		"this comparison depends on env A":           "let v = [A] == [A]",
+		"this comparison depends on env A ":          "let v = {a: A} != {a: \"a\"}",
+		"the arguments of contains depends on env A": "let v = contains([A], \"a\")",
+		"the arguments of join depends on env A":     "let v = join([A], \",\")",
+		"the arguments of str depends on env A":      "let v = str([A])",
 		"map keys cannot start with $":               "let v = {\"$env\": 1}",
 	}
 	for want, body := range cases {
@@ -388,20 +390,20 @@ func TestNestedEnvValuesAreAlsoDeferred(t *testing.T) {
 		}
 	}
 	// Reading an element does not look inside the list it came from.
-	if got := mustRun(t, prefix+"let l = [env.A, \"x\"]\ncache c { first = l[0]; all = l }", nil); !strings.Contains(got, `"first":{"$env":"A","default":"a"}`) {
+	if got := mustRun(t, prefix+"let l = [A, \"x\"]\ncache c { first = l[0]; all = l }", nil); !strings.Contains(got, `"first":{"$env":"A","default":"a"}`) {
 		t.Fatal(got)
 	}
 }
 
 func TestTemplatesAreSizeLimited(t *testing.T) {
-	src := "project \"p\"\nenv A = \"a\"\nlet a0 = env.A\n"
+	src := "project \"p\"\nenv A = \"a\"\nlet a0 = A\n"
 	for i := 1; i <= 27; i++ {
 		src += "let a" + strconv.Itoa(i) + " = a" + strconv.Itoa(i-1) + " + a" + strconv.Itoa(i-1) + "\n"
 	}
 	if _, err := run(t, src, nil); err == nil || !strings.Contains(err.Error(), "string is longer than") {
 		t.Fatalf("got %v", err)
 	}
-	src = "project \"p\"\nenv A = \"a\"\nlet a0 = \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\" + env.A\n"
+	src = "project \"p\"\nenv A = \"a\"\nlet a0 = \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\" + A\n"
 	for i := 1; i <= 24; i++ {
 		src += "let a" + strconv.Itoa(i) + " = \"${a" + strconv.Itoa(i-1) + "}${a" + strconv.Itoa(i-1) + "}\"\n"
 	}
