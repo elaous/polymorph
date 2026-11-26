@@ -17,6 +17,7 @@ import (
 // Field numbers of the cloudgear.v1 options in proto/cloudgear/v1/options.proto.
 const (
 	optDefaultValue protowire.Number = 50002
+	optReferences   protowire.Number = 50003
 	optEnumName     protowire.Number = 50021
 )
 
@@ -141,6 +142,16 @@ func enumNames(ed protoreflect.EnumDescriptor) []string {
 		}
 	}
 	return names
+}
+
+// ReferenceOf returns the resource kind a string field names, from its references option.
+// The option holds the message name, for example "Dns" for the kind dns.
+func ReferenceOf(fd protoreflect.FieldDescriptor) (string, bool) {
+	message, ok := unknownString(fd.Options(), optReferences)
+	if !ok {
+		return "", false
+	}
+	return KindName(protoreflect.Name(message)), true
 }
 
 // DefaultOf returns the field's default_value option.

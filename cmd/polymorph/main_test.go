@@ -110,3 +110,15 @@ func TestParamsAndEnvOnTheCommandLine(t *testing.T) {
 		t.Errorf("got %v", err)
 	}
 }
+
+func TestTheTranquiloExampleEvaluates(t *testing.T) {
+	var out bytes.Buffer
+	if err := run([]string{"eval", "../../examples/tranquilo.polymorph"}, &out); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"name": "web_cert"`, `"name": "cdn_bucket"`, `"name": "api_cdn"`, `"$env": "ENV_DOMAIN"`, `"cron": "27 7 1 * *"`} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("missing %s", want)
+		}
+	}
+}

@@ -12,7 +12,10 @@ import (
 
 // Check returns every problem found, in source order.
 func (s *Schema) Check(result *eval.Result) []*syntax.Error {
-	c := &checker{}
+	c := &checker{resources: map[string]*eval.Resource{}}
+	for _, res := range result.Resources {
+		c.resources[res.Name] = res
+	}
 	for _, res := range result.Resources {
 		md, ok := s.kinds[res.Kind]
 		if !ok {
@@ -32,7 +35,10 @@ func (s *Schema) Check(result *eval.Result) []*syntax.Error {
 	return c.errs
 }
 
-type checker struct{ errs []*syntax.Error }
+type checker struct {
+	errs      []*syntax.Error
+	resources map[string]*eval.Resource
+}
 
 func (c *checker) add(pos syntax.Pos, format string, args ...any) {
 	c.errs = append(c.errs, &syntax.Error{Pos: pos, Msg: fmt.Sprintf(format, args...)})
@@ -76,6 +82,16 @@ func (c *checker) message(md protoreflect.MessageDescriptor, m *eval.Map, at syn
 		if _, set := m.Get(string(fd.Name())); !set {
 			c.add(at, "%s: %s is required; one of %s", owner, prefix+string(fd.Name()), strings.Join(enumNames(fd.Enum()), ", "))
 		}
+	}
+}
+
+func (c *checker) reference(kind, name string, pos syntax.Pos, owner, path string) {
+	target, ok := c.resources[name]
+	switch {
+	case !ok:
+		c.add(pos, "%s: %s refers to %q, which is not declared; it must be a %s", owner, path, name, kind)
+	case target.Kind != kind:
+		c.add(pos, "%s: %s refers to %q, a %s, but it must be a %s", owner, path, name, target.Kind, kind)
 	}
 }
 
@@ -137,13 +153,20 @@ func (c *checker) scalarOrMessage(fd protoreflect.FieldDescriptor, v any, pos sy
 	if _, fromEnv := v.(*eval.Template); fromEnv {
 		if fd.Kind() != protoreflect.StringKind {
 			c.add(pos, "%s: %s cannot be set from an environment variable; only string fields can, use a param instead", owner, path)
+		} else if kind, isRef := ReferenceOf(fd); isRef {
+			c.add(pos, "%s: %s must name a %s declared in the file, not an environment variable", owner, path, kind)
 		}
 		return
 	}
 	switch fd.Kind() {
 	case protoreflect.StringKind:
-		if _, ok := v.(string); !ok {
+		name, ok := v.(string)
+		if !ok {
 			c.add(pos, "%s: %s must be a string, not %s", owner, path, typeName(v))
+			return
+		}
+		if kind, isRef := ReferenceOf(fd); isRef {
+			c.reference(kind, name, pos, owner, path)
 		}
 	case protoreflect.BoolKind:
 		if _, ok := v.(bool); !ok {
