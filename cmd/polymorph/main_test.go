@@ -122,3 +122,19 @@ func TestTheTranquiloExampleEvaluates(t *testing.T) {
 		}
 	}
 }
+
+// The tranquilo example is checked kind by kind as the schema gains them.
+func TestTranquiloExampleHasNoProblemsInKindsTheSchemaCovers(t *testing.T) {
+	var out bytes.Buffer
+	err := run([]string{"check", "--schema", "../../testdata/cloudgear.binpb", "../../examples/tranquilo.polymorph"}, &out)
+	if err == nil {
+		return
+	}
+	for _, line := range strings.Split(out.String(), "\n") {
+		for _, covered := range []string{`: dns `, `: cert `, `kind "dns"`, `kind "cert"`} {
+			if strings.Contains(line, covered) {
+				t.Errorf("a covered kind has a problem: %s", line)
+			}
+		}
+	}
+}
