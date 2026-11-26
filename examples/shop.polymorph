@@ -1,0 +1,29 @@
+// A small shop: one cache, an upload bucket per region.
+project "shop"
+
+const (
+	Micro = iota
+	Small
+	Medium
+)
+
+let stage = env("STAGE", "dev")
+let regions = ["eu-west-1", "us-east-1"]
+
+cache sessions {
+	if stage == "prod" {
+		size = "medium"
+	} else {
+		size = "small"
+	}
+	tier = Small
+}
+
+for i, region in regions {
+	blob "uploads-${i}" {
+		provider = "aws"
+		region   = region
+		token    = random_string("uploads-${region}", 8)
+		id       = uuid("uploads-${region}")
+	}
+}
