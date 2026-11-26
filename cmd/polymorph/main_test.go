@@ -151,3 +151,21 @@ func TestSampleExampleHasOnlyKnownSchemaGaps(t *testing.T) {
 		t.Error("no problems reported")
 	}
 }
+
+func TestCheckReportsMissingRequiredFieldsOfTheCloudgearSchema(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "missing.polymorph")
+	src := "project \"p\"\nsecret_store s { provider = \"aws\" }\ndns d { provider = \"gandi\" }\ncert c { provider = \"aws\" }\ndns t {\n  provider = \"gandi\"\n  domain = \"x.test\"\n  token = { store: s }\n}\n"
+	if err := os.WriteFile(path, []byte(src), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	err := run([]string{"check", "--schema", "../../testdata/cloudgear.binpb", path}, &out)
+	if err == nil || !strings.Contains(err.Error(), "4 problem(s)") {
+		t.Fatalf("got %v\n%s", err, out.String())
+	}
+	for _, want := range []string{"dns d: domain is required", "cert c: dns is required", "dns t: token.path is required", "dns t: token.secret is required"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("missing %q in\n%s", want, out.String())
+		}
+	}
+}
