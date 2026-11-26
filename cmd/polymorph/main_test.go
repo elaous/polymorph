@@ -122,3 +122,33 @@ func TestTheTranquiloExampleEvaluates(t *testing.T) {
 		}
 	}
 }
+
+// Only known schema gaps may remain; shrink the list as kinds are added.
+func TestTranquiloExampleHasOnlyKnownSchemaGaps(t *testing.T) {
+	gaps := []string{
+		`unknown resource kind "secret_store"`,
+		`unknown resource kind "cdn"`,
+		`unknown resource kind "function_router"`,
+		`blob_store web_bucket: unknown field "bucket"`,
+		`blob_store cdn_bucket: unknown field "bucket"`,
+	}
+	var out bytes.Buffer
+	err := run([]string{"check", "--schema", "../../testdata/cloudgear.binpb", "../../examples/tranquilo.polymorph"}, &out)
+	if err == nil || !strings.Contains(err.Error(), "problem(s)") {
+		t.Fatalf("expected the known gaps to be reported, got %v\n%s", err, out.String())
+	}
+	reported := 0
+	for _, line := range strings.Split(strings.TrimSpace(out.String()), "\n") {
+		known := false
+		for _, gap := range gaps {
+			known = known || strings.Contains(line, gap)
+		}
+		if !known {
+			t.Errorf("a problem outside the known gaps: %s", line)
+		}
+		reported++
+	}
+	if reported == 0 {
+		t.Error("no problems reported")
+	}
+}
