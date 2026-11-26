@@ -11,10 +11,11 @@ let shared_secrets = [
 	"SENTRY_TRACES_SAMPLE_RATE", "SUBMIT_NOTIFY_EMAIL", "VERCEL_ENV",
 ]
 
+let secrets_path = "/cloudgear/tranquilo-app"
+
 secret_store app_secrets {
 	provider = "aws"
 	service  = "ssm"
-	path     = "/cloudgear/tranquilo-app"
 }
 
 // web and cdn are the same shape: a CDN in front of a bucket named after its host.
@@ -73,6 +74,7 @@ function_router api {
 			include: ["./dist/index.html"], request: true, response: "vercel",
 			secrets: {
 				store: app_secrets
+				path:  secrets_path
 				names: shared_secrets + ["ITEMS_CURSOR_SECRET", "PATREON_WEBHOOK_SECRET", "RESEND_WEBHOOK_SECRET"]
 			},
 		},
@@ -81,6 +83,7 @@ function_router api {
 			request: true, response: "vercel",
 			secrets: {
 				store: app_secrets
+				path:  secrets_path
 				names: shared_secrets + ["CRON_SECRET", "GITHUB_BACKUP_TOKEN", "VERCEL_API_TOKEN", "VERCEL_ORG_ID", "VERCEL_PROJECT_ID"]
 			},
 			schedule: [

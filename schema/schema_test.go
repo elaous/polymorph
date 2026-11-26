@@ -46,7 +46,7 @@ func problems(t *testing.T, s *schema.Schema, src string) []string {
 
 func TestKinds(t *testing.T) {
 	got := strings.Join(load(t).Kinds(), ",")
-	if got != "blob_store,cache,cert,dns" {
+	if got != "blob_store,cache,cert,dns,secret_store" {
 		t.Fatalf("got %s", got)
 	}
 }
