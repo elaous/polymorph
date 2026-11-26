@@ -257,18 +257,19 @@ func referenceSchema(t *testing.T) *schema.Schema {
 	return s
 }
 
-func TestReferencesMustNameAResourceOfTheRightKind(t *testing.T) {
+func TestReferencesMustBeResourcesOfTheRightKind(t *testing.T) {
 	s := referenceSchema(t)
 	prefix := "project \"p\"\nenv E\ndns a { domain = \"x\" }\ndns b {}\nbucket store {}\n"
-	if got := problems(t, s, prefix+"cert c {\n  dns = \"a\"\n  extra = [\"a\", \"b\"]\n}"); len(got) != 0 {
+	if got := problems(t, s, prefix+"cert c {\n  dns = a\n  extra = [a, b]\n}"); len(got) != 0 {
 		t.Fatalf("valid references: %v", got)
 	}
 	cases := []struct{ body, want string }{
-		{"cert c {\n  dns = \"missing\"\n}", `7:3: cert c: dns refers to "missing", which is not declared; it must be a dns`},
-		{"cert c {\n  dns = \"store\"\n}", `dns refers to "store", a bucket, but it must be a dns`},
-		{"cert c {\n  dns = \"a\"\n  extra = [\"a\", \"nope\"]\n}", `extra[1] refers to "nope", which is not declared`},
-		{"cert c {\n  dns = E\n}", `dns must name a dns declared in the file, not an environment variable`},
-		{"cert c {\n  dns = 1\n}", `dns must be a string, not int`},
+		{"cert c {\n  dns = store\n}", `7:3: cert c: dns refers to "store", a bucket, but it must be a dns`},
+		{"cert c {\n  dns = a\n  extra = [a, store]\n}", `extra[1] refers to "store", a bucket, but it must be a dns`},
+		{"cert c {\n  dns = \"a\"\n}", `dns must be a dns resource, not a string; write its name without quotes`},
+		{"cert c {\n  dns = E\n}", `dns must be a dns resource, not an environment variable`},
+		{"cert c {\n  dns = 1\n}", `dns must be a dns resource, not int`},
+		{"cert c {\n  dns = a.domain\n}", `dns must be a dns resource, not a string`},
 	}
 	for _, c := range cases {
 		got := problems(t, s, prefix+c.body)
@@ -282,16 +283,19 @@ func TestReferencesMustNameAResourceOfTheRightKind(t *testing.T) {
 	}
 }
 
-func TestReferencesMayPointForward(t *testing.T) {
-	s := referenceSchema(t)
-	if got := problems(t, s, "project \"p\"\ncert c {\n  dns = \"later\"\n}\ndns later {}"); len(got) != 0 {
-		t.Fatalf("got %v", got)
+func TestReferencesCannotPointForward(t *testing.T) {
+	file, err := syntax.Parse("project \"p\"\ncert c {\n  dns = later\n}\ndns later {}")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := eval.Evaluate(file, eval.Options{}); err == nil || !strings.Contains(err.Error(), "later is not defined") {
+		t.Fatalf("got %v", err)
 	}
 }
 
 func TestReferencesInsideLoops(t *testing.T) {
 	s := referenceSchema(t)
-	src := "project \"p\"\nfor n in [\"a\", \"b\"] {\n  dns \"${n}_dns\" {}\n  cert \"${n}_cert\" { dns = \"${n}_dns\" }\n}"
+	src := "project \"p\"\nfor n in [\"a\", \"b\"] {\n  let d = dns \"${n}_dns\" {}\n  cert \"${n}_cert\" { dns = d }\n}"
 	if got := problems(t, s, src); len(got) != 0 {
 		t.Fatalf("got %v", got)
 	}
@@ -340,6 +344,7 @@ func TestReferencesOnMapValues(t *testing.T) {
 		Name: proto.String("r.proto"), Package: proto.String("r"), Syntax: proto.String("proto3"),
 		MessageType: []*descriptorpb.DescriptorProto{
 			{Name: proto.String("Dns"), Field: []*descriptorpb.FieldDescriptorProto{stringField("name", 1)}},
+			{Name: proto.String("Bucket"), Field: []*descriptorpb.FieldDescriptorProto{stringField("name", 1)}},
 			{Name: proto.String("Holder"), Field: []*descriptorpb.FieldDescriptorProto{stringField("name", 1), m}, NestedType: []*descriptorpb.DescriptorProto{entry}},
 		},
 	})
@@ -347,11 +352,11 @@ func TestReferencesOnMapValues(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := problems(t, s, "project \"p\"\ndns a {}\nholder h { m = { k: \"a\" } }"); len(got) != 0 {
+	if got := problems(t, s, "project \"p\"\ndns a {}\nholder h { m = { k: a } }"); len(got) != 0 {
 		t.Fatalf("valid: %v", got)
 	}
-	got := problems(t, s, "project \"p\"\ndns a {}\nholder h { m = { k: \"zzz\" } }")
-	if len(got) != 1 || !strings.Contains(got[0], `m.k refers to "zzz", which is not declared`) {
+	got := problems(t, s, "project \"p\"\ndns a {}\nbucket b {}\nholder h { m = { k: b } }")
+	if len(got) != 1 || !strings.Contains(got[0], `m.k refers to "b", a bucket, but it must be a dns`) {
 		t.Fatalf("got %v", got)
 	}
 }
