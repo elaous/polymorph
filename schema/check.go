@@ -97,7 +97,11 @@ func (c *checker) reference(kind string, v any, pos syntax.Pos, owner, path stri
 	switch target := v.(type) {
 	case *eval.Resource:
 		if !c.schema.IsA(target.Kind, kind) {
-			c.add(pos, "%s: %s refers to %q, a %s, but it must be a %s", owner, path, target.Name, target.Kind, kind)
+			wanted := kind
+			if c.schema.hasSubtypes(kind) {
+				wanted += " or a kind that extends it"
+			}
+			c.add(pos, "%s: %s refers to %q, a %s, but it must be a %s", owner, path, target.Name, target.Kind, wanted)
 		}
 	case string:
 		c.add(pos, "%s: %s must be a %s resource, not a string; write its name without quotes, or bind it with let", owner, path, kind)

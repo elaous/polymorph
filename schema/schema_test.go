@@ -581,22 +581,31 @@ func TestExtendedKindsSatisfyReferencesToTheirParent(t *testing.T) {
 		}
 	}
 	got := problems(t, s, prefix+"cdn x { store = o }")
-	if len(got) != 1 || !strings.Contains(got[0], `store refers to "o", a other, but it must be a store`) {
+	if len(got) != 1 || !strings.Contains(got[0], `store refers to "o", a other, but it must be a store or a kind that extends it`) {
 		t.Fatalf("got %v", got)
 	}
 }
 
 func TestLoadRejectsBadExtends(t *testing.T) {
 	unknown, _ := extendsSchema(t, kindMessage("Web", "Nope"))
-	if _, err := schema.Load(unknown); err == nil || !strings.Contains(err.Error(), `r.Web extends "nope", which is not a resource kind`) {
+	if _, err := schema.Load(unknown); err == nil || !strings.Contains(err.Error(), `r.Web extends "Nope", which is not a resource kind in the loaded packages`) {
 		t.Errorf("unknown parent: %v", err)
 	}
 	cycle, _ := extendsSchema(t, kindMessage("A", "B"), kindMessage("B", "A"))
-	if _, err := schema.Load(cycle); err == nil || !strings.Contains(err.Error(), "extends itself") {
+	if _, err := schema.Load(cycle); err == nil || !strings.Contains(err.Error(), "is part of an extends loop") {
 		t.Errorf("cycle: %v", err)
 	}
 	self, _ := extendsSchema(t, kindMessage("A", "A"))
-	if _, err := schema.Load(self); err == nil || !strings.Contains(err.Error(), "extends itself") {
+	if _, err := schema.Load(self); err == nil || !strings.Contains(err.Error(), `kind "a" is part of an extends loop`) {
 		t.Errorf("self: %v", err)
+	}
+	tail, _ := extendsSchema(t, kindMessage("A", "B"), kindMessage("B", "C"), kindMessage("C", "B"))
+	if _, err := schema.Load(tail); err == nil || strings.Contains(err.Error(), `kind "a"`) {
+		t.Errorf("a kind that only leads into a loop is not named: %v", err)
+	}
+	helper := &descriptorpb.DescriptorProto{Name: proto.String("Helper"), Field: []*descriptorpb.FieldDescriptorProto{stringField("x", 1)}, Options: extendsOption("Store")}
+	noName, _ := extendsSchema(t, kindMessage("Store", ""), helper)
+	if _, err := schema.Load(noName); err == nil || !strings.Contains(err.Error(), `r.Helper has an extends option but no string field "name"`) {
+		t.Errorf("an extends option on a non-kind: %v", err)
 	}
 }

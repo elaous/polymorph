@@ -58,7 +58,11 @@ func Load(data []byte, packages ...string) (*Schema, error) {
 		messages := file.Messages()
 		for i := 0; i < messages.Len(); i++ {
 			md := messages.Get(i)
-			if name := md.Fields().ByName("name"); name != nil && name.Kind() == protoreflect.StringKind && !name.IsList() {
+			if _, extends := unknownString(md.Options(), optExtends); extends && !isKindMessage(md) {
+				collision = fmt.Errorf("%s has an extends option but no string field \"name\", so it is not a resource kind", md.FullName())
+				return false
+			}
+			if isKindMessage(md) {
 				kind := KindName(md.Name())
 				if other, taken := s.kinds[kind]; taken {
 					collision = fmt.Errorf("messages %s and %s are both the resource kind %q; limit the schema to one package", other.FullName(), md.FullName(), kind)
@@ -84,6 +88,11 @@ func Load(data []byte, packages ...string) (*Schema, error) {
 	return s, nil
 }
 
+func isKindMessage(md protoreflect.MessageDescriptor) bool {
+	name := md.Fields().ByName("name")
+	return name != nil && name.Kind() == protoreflect.StringKind && !name.IsList()
+}
+
 func inPackages(pkg string, packages []string) bool {
 	if len(packages) == 0 {
 		return pkg != "google" && !strings.HasPrefix(pkg, "google.")
@@ -106,7 +115,7 @@ func (s *Schema) loadExtends() error {
 		}
 		parentKind := KindName(protoreflect.Name(parent))
 		if _, known := s.kinds[parentKind]; !known {
-			return fmt.Errorf("%s extends %q, which is not a resource kind; use the message name, such as \"BlobStore\"", md.FullName(), parentKind)
+			return fmt.Errorf("%s extends %q, which is not a resource kind in the loaded packages; use the message name, such as \"BlobStore\"", md.FullName(), parent)
 		}
 		s.parents[kind] = parentKind
 	}
@@ -114,12 +123,22 @@ func (s *Schema) loadExtends() error {
 		seen := map[string]bool{kind: true}
 		for next, ok := s.parents[kind]; ok; next, ok = s.parents[next] {
 			if seen[next] {
-				return fmt.Errorf("kind %q extends itself through %q", kind, next)
+				return fmt.Errorf("kind %q is part of an extends loop", next)
 			}
 			seen[next] = true
 		}
 	}
 	return nil
+}
+
+// hasSubtypes reports whether any kind extends the given one.
+func (s *Schema) hasSubtypes(kind string) bool {
+	for _, parent := range s.parents {
+		if parent == kind {
+			return true
+		}
+	}
+	return false
 }
 
 // IsA reports whether a resource of kind has, or extends, the wanted kind.
