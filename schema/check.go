@@ -67,6 +67,16 @@ func (c *checker) message(md protoreflect.MessageDescriptor, m *eval.Map, at syn
 	fields := md.Fields()
 	for i := 0; i < fields.Len(); i++ {
 		fd := fields.Get(i)
+		_, set := m.Get(string(fd.Name()))
+		_, defaulted := DefaultOf(fd)
+		if !set && !defaulted && fd.ContainingOneof() == nil && RequiredOf(fd) && !(topLevel && fd.Name() == "name") {
+			if fd.Kind() == protoreflect.EnumKind && !fd.IsList() {
+				c.add(at, "%s: %s is required; one of %s", owner, prefix+string(fd.Name()), strings.Join(enumNames(fd.Enum()), ", "))
+			} else {
+				c.add(at, "%s: %s is required", owner, prefix+string(fd.Name()))
+			}
+			continue
+		}
 		if fd.Kind() != protoreflect.EnumKind || fd.HasOptionalKeyword() || fd.IsList() || fd.ContainingOneof() != nil {
 			continue
 		}

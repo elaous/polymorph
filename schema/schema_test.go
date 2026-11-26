@@ -413,3 +413,127 @@ func TestLoadChecksNestedMessagesNoFieldUses(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 }
+
+func requiredField(name string, number int32) *descriptorpb.FieldDescriptorProto {
+	f := stringField(name, number)
+	opts := &descriptorpb.FieldOptions{}
+	opts.ProtoReflect().SetUnknown(protowire.AppendVarint(protowire.AppendTag(nil, 50004, protowire.VarintType), 1))
+	f.Options = opts
+	return f
+}
+
+func requiredSchema(t *testing.T) *schema.Schema {
+	t.Helper()
+	sub := &descriptorpb.FieldDescriptorProto{
+		Name: proto.String("sub"), Number: proto.Int32(4), JsonName: proto.String("sub"),
+		Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum(), TypeName: proto.String(".r.Sub"),
+	}
+	s, err := schema.Load(descriptorSet(t, &descriptorpb.FileDescriptorProto{
+		Name: proto.String("r.proto"), Package: proto.String("r"), Syntax: proto.String("proto3"),
+		MessageType: []*descriptorpb.DescriptorProto{
+			{Name: proto.String("Thing"), Field: []*descriptorpb.FieldDescriptorProto{requiredField("name", 1), requiredField("domain", 2), stringField("label", 3), sub}},
+			{Name: proto.String("Sub"), Field: []*descriptorpb.FieldDescriptorProto{requiredField("a", 1), stringField("b", 2)}},
+		},
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func TestRequiredFields(t *testing.T) {
+	s := requiredSchema(t)
+	if got := problems(t, s, "project \"p\"\nthing t { domain = \"x\" }"); len(got) != 0 {
+		t.Fatalf("name comes from the declaration and a nested message is optional: %v", got)
+	}
+	cases := []struct{ body, want string }{
+		{"thing t {\n  label = \"l\"\n}", `2:1: thing t: domain is required`},
+		{"thing t {\n  domain = \"x\"\n  sub { b = \"y\" }\n}", `4:3: thing t: sub.a is required`},
+	}
+	for _, c := range cases {
+		got := problems(t, s, "project \"p\"\n"+c.body)
+		found := false
+		for _, g := range got {
+			found = found || strings.Contains(g, c.want)
+		}
+		if !found || len(got) != 1 {
+			t.Errorf("%q: want only %q, got %v", c.body, c.want, got)
+		}
+	}
+	if got := problems(t, s, "project \"p\"\nenv D\nthing t {\n  domain = D\n  sub { a = D }\n}"); len(got) != 0 {
+		t.Fatalf("an env value counts as set: %v", got)
+	}
+	if got := problems(t, s, "project \"p\"\nthing t {\n  domain = \"\"\n}"); len(got) != 0 {
+		t.Fatalf("an empty string is set: %v", got)
+	}
+}
+
+func optionsWith(raw []byte) *descriptorpb.FieldOptions {
+	opts := &descriptorpb.FieldOptions{}
+	opts.ProtoReflect().SetUnknown(raw)
+	return opts
+}
+
+func requiredVarint(value uint64) []byte {
+	return protowire.AppendVarint(protowire.AppendTag(nil, 50004, protowire.VarintType), value)
+}
+
+func TestRequiredFieldEdgeCases(t *testing.T) {
+	enumField := func(name string, number int32, raw []byte) *descriptorpb.FieldDescriptorProto {
+		return &descriptorpb.FieldDescriptorProto{
+			Name: proto.String(name), Number: proto.Int32(number), JsonName: proto.String(name), Options: optionsWith(raw),
+			Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_ENUM.Enum(), TypeName: proto.String(".r.Mode"),
+		}
+	}
+	defaultFast := protowire.AppendString(protowire.AppendTag(nil, 50002, protowire.BytesType), "fast")
+	oneofMember := func(name string, number int32) *descriptorpb.FieldDescriptorProto {
+		f := stringField(name, number)
+		f.OneofIndex = proto.Int32(0)
+		f.Options = optionsWith(requiredVarint(1))
+		return f
+	}
+	tags := stringField("tags", 8)
+	tags.Label = descriptorpb.FieldDescriptorProto_LABEL_REPEATED.Enum()
+	tags.Options = optionsWith(requiredVarint(1))
+	lastWins := stringField("lastwins", 9)
+	lastWins.Options = optionsWith(append(requiredVarint(1), requiredVarint(0)...))
+	sub := &descriptorpb.FieldDescriptorProto{
+		Name: proto.String("sub"), Number: proto.Int32(10), JsonName: proto.String("sub"),
+		Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum(), TypeName: proto.String(".r.Sub"),
+	}
+	s, err := schema.Load(descriptorSet(t, &descriptorpb.FileDescriptorProto{
+		Name: proto.String("r.proto"), Package: proto.String("r"), Syntax: proto.String("proto3"),
+		EnumType: []*descriptorpb.EnumDescriptorProto{{Name: proto.String("Mode"), Value: []*descriptorpb.EnumValueDescriptorProto{
+			{Name: proto.String("MODE_UNSPECIFIED"), Number: proto.Int32(0)},
+			{Name: proto.String("MODE_FAST"), Number: proto.Int32(1)},
+			{Name: proto.String("MODE_SLOW"), Number: proto.Int32(2)},
+		}}},
+		MessageType: []*descriptorpb.DescriptorProto{
+			{
+				Name:      proto.String("Thing"),
+				OneofDecl: []*descriptorpb.OneofDescriptorProto{{Name: proto.String("pick")}},
+				Field: []*descriptorpb.FieldDescriptorProto{
+					stringField("name", 1), enumField("mode", 2, requiredVarint(1)), enumField("withdefault", 3, append(requiredVarint(1), defaultFast...)),
+					oneofMember("a", 4), oneofMember("b", 5), tags, lastWins, sub,
+				},
+			},
+			{Name: proto.String("Sub"), Field: []*descriptorpb.FieldDescriptorProto{requiredField("name", 1)}},
+		},
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := problems(t, s, "project \"p\"\nthing t {\n  tags = []\n  sub {}\n}")
+	want := []string{`thing t: mode is required; one of mode_fast, mode_slow`, `sub.name is required`}
+	if len(got) != len(want) {
+		t.Fatalf("got %v, want problems containing %v", got, want)
+	}
+	for i, w := range want {
+		if !strings.Contains(got[i], w) {
+			t.Errorf("problem %d: want %q in %q", i, w, got[i])
+		}
+	}
+	if got := problems(t, s, "project \"p\"\nthing t {\n  mode = \"mode_slow\"\n  tags = [\"x\"]\n}"); len(got) != 0 {
+		t.Fatalf("a oneof, a default, the last option value and a missing nested message are not reported: %v", got)
+	}
+}
