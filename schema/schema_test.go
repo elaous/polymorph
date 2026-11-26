@@ -360,3 +360,56 @@ func TestReferencesOnMapValues(t *testing.T) {
 		t.Fatalf("got %v", got)
 	}
 }
+
+func sharedRefSchema(t *testing.T, target string) ([]byte, error) {
+	t.Helper()
+	refField := &descriptorpb.FieldDescriptorProto{
+		Name: proto.String("ref"), Number: proto.Int32(2), JsonName: proto.String("ref"),
+		Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum(), TypeName: proto.String(".r.Ref"),
+	}
+	return descriptorSet(t, &descriptorpb.FileDescriptorProto{
+		Name: proto.String("r.proto"), Package: proto.String("r"), Syntax: proto.String("proto3"),
+		MessageType: []*descriptorpb.DescriptorProto{
+			{Name: proto.String("Store"), Field: []*descriptorpb.FieldDescriptorProto{stringField("name", 1)}},
+			{Name: proto.String("Holder"), Field: []*descriptorpb.FieldDescriptorProto{stringField("name", 1), refField}},
+			{Name: proto.String("Ref"), Field: []*descriptorpb.FieldDescriptorProto{referenceField("store", 1, target, false), stringField("path", 2)}},
+		},
+	}), nil
+}
+
+func TestReferencesInASharedNonKindMessage(t *testing.T) {
+	bad, _ := sharedRefSchema(t, "Nope")
+	if _, err := schema.Load(bad); err == nil || !strings.Contains(err.Error(), `r.Ref.store references "nope"`) {
+		t.Fatalf("a bad reference inside a shared message must fail at load: %v", err)
+	}
+	good, _ := sharedRefSchema(t, "Store")
+	s, err := schema.Load(good)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prefix := "project \"p\"\nstore s {}\nholder other {}\n"
+	if got := problems(t, s, prefix+"holder h { ref = { store: s, path: \"/x\" } }"); len(got) != 0 {
+		t.Fatalf("valid: %v", got)
+	}
+	got := problems(t, s, prefix+"holder h { ref = { store: other } }")
+	if len(got) != 1 || !strings.Contains(got[0], `ref.store refers to "other", a holder, but it must be a store`) {
+		t.Fatalf("got %v", got)
+	}
+	got = problems(t, s, prefix+"holder h { ref = { store: \"s\" } }")
+	if len(got) != 1 || !strings.Contains(got[0], "ref.store must be a store resource, not a string") {
+		t.Fatalf("got %v", got)
+	}
+}
+
+func TestLoadChecksNestedMessagesNoFieldUses(t *testing.T) {
+	inner := &descriptorpb.DescriptorProto{Name: proto.String("Inner"), Field: []*descriptorpb.FieldDescriptorProto{referenceField("store", 1, "Nope", false)}}
+	data := descriptorSet(t, &descriptorpb.FileDescriptorProto{
+		Name: proto.String("r.proto"), Package: proto.String("r"), Syntax: proto.String("proto3"),
+		MessageType: []*descriptorpb.DescriptorProto{
+			{Name: proto.String("Holder"), Field: []*descriptorpb.FieldDescriptorProto{stringField("name", 1)}, NestedType: []*descriptorpb.DescriptorProto{inner}},
+		},
+	})
+	if _, err := schema.Load(data); err == nil || !strings.Contains(err.Error(), `r.Holder.Inner.store references "nope"`) {
+		t.Fatalf("got %v", err)
+	}
+}
