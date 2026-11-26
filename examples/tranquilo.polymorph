@@ -1,0 +1,103 @@
+// The tranquilo-app setup. The schema lacks some of its kinds and fields, so this
+// file evaluates but does not pass `check` yet.
+project "tranquilo-app"
+
+env ENV_ZONE   = "tranquilo.art"
+env ENV_DOMAIN = "tranquilo.art"
+
+// Secrets both routes bind to env vars of the same name.
+let shared_secrets = [
+	"BLOB_READ_WRITE_TOKEN", "DATABASE_URL", "RESEND_API_KEY", "SENTRY_DSN",
+	"SENTRY_TRACES_SAMPLE_RATE", "SUBMIT_NOTIFY_EMAIL", "VERCEL_ENV",
+]
+
+secret_store app_secrets {
+	provider = "aws"
+	service  = "ssm"
+	path     = "/cloudgear/tranquilo-app"
+}
+
+// web and cdn are the same shape: a CDN in front of a bucket named after its host.
+let sites = [
+	{ name: "web", host: "web.${ENV_DOMAIN}",      root: "" },
+	{ name: "cdn", host: "cdn.prod.${ENV_DOMAIN}", root: "" },
+]
+
+for site in sites {
+	dns "${site.name}_dns" {
+		provider = "gandi"
+		domain   = site.host
+		zone     = ENV_ZONE
+	}
+	cert "${site.name}_cert" {
+		provider = "aws"
+		dns      = "${site.name}_dns"
+	}
+	blob_store "${site.name}_bucket" {
+		provider = "aws"
+		bucket   = site.host
+	}
+	cdn "${site.name}_cdn" {
+		provider = "aws"
+		cert     = "${site.name}_cert"
+		web_acl  = true
+		bucket   = "${site.name}_bucket"
+		options  = { default_root_object: site.root }
+	}
+}
+
+// api: a function router behind its own CDN
+dns api_dns {
+	provider = "gandi"
+	domain   = "api.${ENV_DOMAIN}"
+	zone     = ENV_ZONE
+}
+cert api_cert {
+	provider = "aws"
+	dns      = "api_dns"
+}
+
+function_router api {
+	provider      = "aws"
+	authenticated = "iam"
+	mode          = "remote"
+	region        = "us-east-1"
+	optional_env  = [
+		"BLOB_USAGE_SOFT_CAP_BYTES", "CANONICAL_ORIGIN", "IMG_ADMIT_FASTPATH_REQUESTS",
+		"IMG_ADMIT_FASTPATH_WINDOW_SECONDS", "ITEMS_CURSOR_SECRET", "OPS_ALERT_EMAIL",
+		"PRINT_REGION_DEV_COUNTRY", "RESEND_FROM_EMAIL", "VERCEL_TEAM_ID", "SENTRY_DSN",
+	]
+	routes = [
+		{
+			method: "*", path: "/", handler: "./api/index.ts",
+			include: ["./dist/index.html"], request: true, response: "vercel",
+			secrets: {
+				store: "app_secrets"
+				names: shared_secrets + ["ITEMS_CURSOR_SECRET", "PATREON_WEBHOOK_SECRET", "RESEND_WEBHOOK_SECRET"]
+			},
+		},
+		{
+			method: "GET", path: "/api/cron", handler: "./api/cron/index.ts",
+			request: true, response: "vercel",
+			secrets: {
+				store: "app_secrets"
+				names: shared_secrets + ["CRON_SECRET", "GITHUB_BACKUP_TOKEN", "VERCEL_API_TOKEN", "VERCEL_ORG_ID", "VERCEL_PROJECT_ID"]
+			},
+			schedule: [
+				{ cron: "11 9 1 1,4,7,10 *", query: { job: "restore-drill-reminder" } },
+				{ cron: "27 7 1 * *",        query: { job: "db-backup" } },
+				{ cron: "41 3 * * *",        query: { job: "db-backup", task: "reshuffle" } },
+				{ cron: "13 8 * * *",        query: { job: "health-check" } },
+				{ cron: "37 4 * * *",        query: { job: "prune-visitor-data" } },
+				{ cron: "19 4 * * *",        query: { job: "vercel-deployment-cleanup", commit: "1" } },
+			],
+		},
+	]
+}
+
+cdn api_cdn {
+	provider = "aws"
+	cert     = "api_cert"
+	web_acl  = true
+	router   = "api"
+}

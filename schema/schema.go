@@ -17,6 +17,7 @@ import (
 // Field numbers of the cloudgear.v1 options in proto/cloudgear/v1/options.proto.
 const (
 	optDefaultValue protowire.Number = 50002
+	optReferences   protowire.Number = 50003
 	optEnumName     protowire.Number = 50021
 )
 
@@ -67,6 +68,9 @@ func Load(data []byte, packages ...string) (*Schema, error) {
 	if collision != nil {
 		return nil, collision
 	}
+	if err := s.validateReferences(); err != nil {
+		return nil, err
+	}
 	if len(s.kinds) == 0 {
 		return nil, fmt.Errorf("schema declares no resource kinds (a message with a string field \"name\")")
 	}
@@ -83,6 +87,35 @@ func inPackages(pkg string, packages []string) bool {
 		}
 	}
 	return false
+}
+
+// validateReferences fails when a references option names something that is not a resource kind.
+func (s *Schema) validateReferences() error {
+	var failure error
+	var walk func(md protoreflect.MessageDescriptor)
+	walk = func(md protoreflect.MessageDescriptor) {
+		fields := md.Fields()
+		for i := 0; i < fields.Len() && failure == nil; i++ {
+			fd := fields.Get(i)
+			if kind, ok := ReferenceOf(fd); ok {
+				if _, known := s.kinds[kind]; !known {
+					failure = fmt.Errorf("%s references %q, which is not a resource kind; use the message name, such as \"Dns\"", fd.FullName(), kind)
+				} else if fd.Kind() != protoreflect.StringKind && !(fd.IsMap() && fd.MapValue().Kind() == protoreflect.StringKind) {
+					failure = fmt.Errorf("%s has a references option but is not a string field", fd.FullName())
+				}
+			}
+		}
+		nested := md.Messages()
+		for i := 0; i < nested.Len() && failure == nil; i++ {
+			walk(nested.Get(i))
+		}
+	}
+	for _, md := range s.kinds {
+		if failure == nil {
+			walk(md)
+		}
+	}
+	return failure
 }
 
 // Kinds returns the resource kinds, sorted.
@@ -141,6 +174,16 @@ func enumNames(ed protoreflect.EnumDescriptor) []string {
 		}
 	}
 	return names
+}
+
+// ReferenceOf returns the resource kind a string field names, from its references option.
+// The option holds the message name, for example "Dns" for the kind dns.
+func ReferenceOf(fd protoreflect.FieldDescriptor) (string, bool) {
+	message, ok := unknownString(fd.Options(), optReferences)
+	if !ok {
+		return "", false
+	}
+	return KindName(protoreflect.Name(message)), true
 }
 
 // DefaultOf returns the field's default_value option.
