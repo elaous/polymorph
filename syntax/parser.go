@@ -5,10 +5,25 @@ import (
 	"strings"
 )
 
+const (
+	maxNesting = 100
+	maxChain   = 1000
+)
+
 type parser struct {
-	toks []Token
-	i    int
+	toks  []Token
+	i     int
+	depth int
 }
+
+func (p *parser) enter(t Token) {
+	p.depth++
+	if p.depth > maxNesting {
+		p.fail(t, "nested more than 100 levels deep")
+	}
+}
+
+func (p *parser) leave() { p.depth-- }
 
 func Parse(src string) (*File, error) {
 	toks, err := Lex(src)
@@ -30,7 +45,11 @@ func parseExprAt(src string, at Pos) (Expr, error) {
 		return nil, err
 	}
 	for k := range toks {
-		toks[k].Pos = Pos{at.Line, at.Col + toks[k].Pos.Col}
+		if toks[k].Pos.Line == 1 {
+			toks[k].Pos = Pos{at.Line, at.Col + toks[k].Pos.Col - 1}
+		} else {
+			toks[k].Pos = Pos{at.Line + toks[k].Pos.Line - 1, toks[k].Pos.Col}
+		}
 	}
 	p := &parser{toks: toks}
 	var e Expr
@@ -124,6 +143,8 @@ func (p *parser) endStatement() {
 }
 
 func (p *parser) block(inBody bool) []Stmt {
+	p.enter(p.peek())
+	defer p.leave()
 	p.expect(Punct, "{")
 	body := p.stmts(inBody, func() bool { return p.is(Punct, "}") })
 	p.expect(Punct, "}")
@@ -141,6 +162,7 @@ func (p *parser) stmts(inBody bool, done func() bool) []Stmt {
 			p.fail(p.peek(), `expected "}", found end of file`)
 		}
 		out = append(out, p.stmt(inBody))
+		p.endStatement()
 	}
 }
 
@@ -276,8 +298,13 @@ var binaryPrec = map[string]int{
 }
 
 func (p *parser) expr(minPrec int) Expr {
+	p.enter(p.peek())
+	defer p.leave()
 	left := p.unary()
-	for {
+	for chain := 0; ; chain++ {
+		if chain > maxChain {
+			p.fail(p.peek(), "expression has more than 1000 operators")
+		}
 		t := p.peek()
 		prec, ok := binaryPrec[t.Text]
 		if t.Kind != Punct || !ok || prec <= minPrec {
@@ -292,13 +319,18 @@ func (p *parser) unary() Expr {
 	t := p.peek()
 	if t.Kind == Punct && (t.Text == "!" || t.Text == "-") {
 		p.next()
+		p.enter(t)
+		defer p.leave()
 		return &Unary{P: t.Pos, Op: t.Text, X: p.unary()}
 	}
 	return p.postfix(p.primary())
 }
 
 func (p *parser) postfix(x Expr) Expr {
-	for {
+	for chain := 0; ; chain++ {
+		if chain > maxChain {
+			p.fail(p.peek(), "expression has more than 1000 calls or selections in a row")
+		}
 		t := p.peek()
 		switch {
 		case t.Kind == Punct && t.Text == "(":
@@ -390,6 +422,19 @@ func (p *parser) mapLit(open Token) Expr {
 	}
 }
 
+// posAfter is where text that follows an opening quote at start ends.
+func posAfter(start Pos, text string) Pos {
+	pos := Pos{start.Line, start.Col + 1}
+	for _, r := range text {
+		if r == '\n' {
+			pos = Pos{pos.Line + 1, 1}
+		} else {
+			pos.Col++
+		}
+	}
+	return pos
+}
+
 func (p *parser) stringLit(t Token) Expr {
 	s := &StringLit{P: t.Pos}
 	raw := t.Text
@@ -418,7 +463,7 @@ func (p *parser) stringLit(t Token) Expr {
 				panic(err)
 			}
 			flush()
-			e, err := parseExprAt(raw[i+2:end-1], Pos{t.Pos.Line, t.Pos.Col + 1 + i + 2})
+			e, err := parseExprAt(raw[i+2:end-1], posAfter(t.Pos, raw[:i+2]))
 			if err != nil {
 				panic(err)
 			}

@@ -2,9 +2,17 @@ package eval
 
 import (
 	"fmt"
+	"math"
 	"strings"
 
 	"github.com/elaous/polymorph/syntax"
+)
+
+const (
+	maxSteps     = 2_000_000
+	maxStringLen = 1 << 20
+	maxListLen   = 100_000
+	maxResources = 10_000
 )
 
 type Options struct {
@@ -36,13 +44,22 @@ type evaluator struct {
 	projectSet bool
 	resources  []*Resource
 	byName     map[string]*Resource
+	steps      int
+}
+
+func (ev *evaluator) step(pos syntax.Pos) error {
+	ev.steps++
+	if ev.steps > maxSteps {
+		return fail(pos, "evaluation needs more than %d steps; reduce the loops", maxSteps)
+	}
+	return nil
 }
 
 func Evaluate(file *syntax.File, opts Options) (*Result, error) {
 	if opts.Env == nil {
 		opts.Env = func(string) (string, bool) { return "", false }
 	}
-	ev := &evaluator{opts: opts, byName: map[string]*Resource{}}
+	ev := &evaluator{opts: opts, byName: map[string]*Resource{}, resources: []*Resource{}}
 	if err := ev.stmts(file.Stmts, newScope(nil), nil); err != nil {
 		return nil, err
 	}
@@ -67,8 +84,17 @@ func (ev *evaluator) stmts(list []syntax.Stmt, sc *scope, target *Map) error {
 }
 
 func (ev *evaluator) stmt(s syntax.Stmt, sc *scope, target *Map) error {
+	if err := ev.step(posOfStmt(s)); err != nil {
+		return err
+	}
 	switch s := s.(type) {
 	case *syntax.Project:
+		if sc.parent != nil || target != nil {
+			return fail(s.P, "project must be declared at the top level, not inside a loop, condition or resource")
+		}
+		if len(ev.resources) > 0 {
+			return fail(s.P, "project must be declared before the first resource")
+		}
 		if ev.projectSet {
 			return fail(s.P, "project is already declared as %q", ev.project)
 		}
@@ -129,6 +155,28 @@ func (ev *evaluator) stmt(s syntax.Stmt, sc *scope, target *Map) error {
 	return nil
 }
 
+func posOfStmt(s syntax.Stmt) syntax.Pos {
+	switch s := s.(type) {
+	case *syntax.Project:
+		return s.P
+	case *syntax.Let:
+		return s.P
+	case *syntax.Const:
+		return s.P
+	case *syntax.For:
+		return s.P
+	case *syntax.If:
+		return s.P
+	case *syntax.Resource:
+		return s.P
+	case *syntax.Field:
+		return s.P
+	case *syntax.Block:
+		return s.P
+	}
+	return syntax.Pos{}
+}
+
 func declare(sc *scope, pos syntax.Pos, name string, v any) error {
 	if _, taken := sc.vars[name]; taken {
 		return fail(pos, "%s is already declared in this scope", name)
@@ -166,13 +214,18 @@ func (ev *evaluator) forLoop(f *syntax.For, sc *scope, target *Map) error {
 	if err != nil {
 		return err
 	}
+	for _, name := range []string{f.Var, f.Index} {
+		if _, builtin := builtins[name]; builtin {
+			return fail(f.P, "%s is a built-in function", name)
+		}
+	}
 	run := func(index, value any) error {
 		inner := newScope(sc)
 		inner.vars[f.Var] = value
 		if f.Index != "" {
 			inner.vars[f.Index] = index
 		}
-		return ev.stmts(f.Body, inner, target)
+		return ev.stmts(f.Body, newScope(inner), target)
 	}
 	switch it := iter.(type) {
 	case []any:
@@ -209,6 +262,9 @@ func (ev *evaluator) resource(r *syntax.Resource, sc *scope) error {
 	if other, taken := ev.byName[name]; taken {
 		return fail(r.P, "%q is already used by the %s declared before it", name, other.Kind)
 	}
+	if len(ev.resources) >= maxResources {
+		return fail(r.P, "more than %d resources", maxResources)
+	}
 	res := &Resource{Kind: r.Kind, Name: name, Fields: NewMap()}
 	if err := ev.stmts(r.Body, newScope(sc), res.Fields); err != nil {
 		return err
@@ -219,6 +275,9 @@ func (ev *evaluator) resource(r *syntax.Resource, sc *scope) error {
 }
 
 func (ev *evaluator) expr(e syntax.Expr, sc *scope) (any, error) {
+	if err := ev.step(syntax.PosOf(e)); err != nil {
+		return nil, err
+	}
 	switch e := e.(type) {
 	case *syntax.IntLit:
 		return e.V, nil
@@ -244,6 +303,9 @@ func (ev *evaluator) expr(e syntax.Expr, sc *scope) (any, error) {
 					return nil, fail(syntax.PosOf(p), "${...} needs a string, int or bool, not %s", typeName(v))
 				}
 			}
+		}
+		if out.Len() > maxStringLen {
+			return nil, fail(e.P, "string is longer than %d bytes", maxStringLen)
 		}
 		return out.String(), nil
 	case *syntax.Ident:
@@ -371,7 +433,7 @@ func (ev *evaluator) call(c *syntax.Call, sc *scope) (any, error) {
 	}
 	v, err := fn(ev, args)
 	if err != nil {
-		return nil, fail(c.P, "%s", err.Error())
+		return nil, fail(id.P, "%s", err.Error())
 	}
 	return v, nil
 }
@@ -388,6 +450,9 @@ func (ev *evaluator) unary(u *syntax.Unary, sc *scope) (any, error) {
 		}
 	case int64:
 		if u.Op == "-" {
+			if v == math.MinInt64 {
+				return nil, fail(u.P, "integer overflow")
+			}
 			return -v, nil
 		}
 	}
@@ -436,6 +501,9 @@ func (ev *evaluator) binary(b *syntax.Binary, sc *scope) (any, error) {
 		if y, ok := r.(string); ok {
 			switch b.Op {
 			case "+":
+				if len(x)+len(y) > maxStringLen {
+					return nil, fail(b.P, "string is longer than %d bytes", maxStringLen)
+				}
 				return x + y, nil
 			case "<":
 				return x < y, nil
@@ -449,6 +517,9 @@ func (ev *evaluator) binary(b *syntax.Binary, sc *scope) (any, error) {
 		}
 	case []any:
 		if y, ok := r.([]any); ok && b.Op == "+" {
+			if len(x)+len(y) > maxListLen {
+				return nil, fail(b.P, "list is longer than %d items", maxListLen)
+			}
 			return append(append([]any{}, x...), y...), nil
 		}
 	}
@@ -456,14 +527,27 @@ func (ev *evaluator) binary(b *syntax.Binary, sc *scope) (any, error) {
 }
 
 func intOp(b *syntax.Binary, x, y int64) (any, error) {
+	overflow := fail(b.P, "integer overflow")
 	switch b.Op {
 	case "+":
+		if (y > 0 && x > math.MaxInt64-y) || (y < 0 && x < math.MinInt64-y) {
+			return nil, overflow
+		}
 		return x + y, nil
 	case "-":
+		if (y < 0 && x > math.MaxInt64+y) || (y > 0 && x < math.MinInt64+y) {
+			return nil, overflow
+		}
 		return x - y, nil
 	case "*":
+		if x != 0 && y != 0 && (x*y/y != x || (x == -1 && y == math.MinInt64) || (y == -1 && x == math.MinInt64)) {
+			return nil, overflow
+		}
 		return x * y, nil
 	case "/", "%":
+		if x == math.MinInt64 && y == -1 {
+			return nil, overflow
+		}
 		if y == 0 {
 			return nil, fail(b.P, "division by zero")
 		}

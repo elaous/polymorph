@@ -3,6 +3,7 @@ package syntax
 import (
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 var twoCharPunct = []string{"==", "!=", "<=", ">=", "&&", "||"}
@@ -25,7 +26,7 @@ func Lex(src string) ([]Token, error) {
 			if src[i] == '\n' {
 				line++
 				col = 1
-			} else {
+			} else if src[i]&0xC0 != 0x80 {
 				col++
 			}
 			i++
@@ -65,10 +66,14 @@ func Lex(src string) ([]Token, error) {
 				advance(1)
 			}
 			emit(Int, src[start:i], pos)
-		case c == '_' || unicode.IsLetter(rune(c)):
+		case isIdentStart(src[i:]):
 			start := i
-			for i < len(src) && (src[i] == '_' || unicode.IsLetter(rune(src[i])) || unicode.IsDigit(rune(src[i]))) {
-				advance(1)
+			for i < len(src) {
+				r, size := utf8.DecodeRuneInString(src[i:])
+				if r != '_' && !unicode.IsLetter(r) && !unicode.IsDigit(r) {
+					break
+				}
+				advance(size)
 			}
 			text := src[start:i]
 			if keywords[text] {
@@ -83,8 +88,9 @@ func Lex(src string) ([]Token, error) {
 					text = two
 				}
 			}
-			if !strings.Contains("()[]{},.=:;+-*/%<>!", text[:1]) {
-				return nil, &Error{pos, "unexpected character " + `"` + text + `"`}
+			if !isPunct(text) {
+				r, _ := utf8.DecodeRuneInString(src[i:])
+				return nil, &Error{pos, "unexpected character " + `"` + string(r) + `"`}
 			}
 			switch text {
 			case "(":
@@ -92,7 +98,9 @@ func Lex(src string) ([]Token, error) {
 				brackets = append(brackets, !afterConst)
 			case "[":
 				brackets = append(brackets, true)
-			case ")", "]":
+			case "{":
+				brackets = append(brackets, false)
+			case ")", "]", "}":
 				if len(brackets) > 0 {
 					brackets = brackets[:len(brackets)-1]
 				}
@@ -106,11 +114,26 @@ func Lex(src string) ([]Token, error) {
 	return tokens, nil
 }
 
+func isIdentStart(rest string) bool {
+	r, _ := utf8.DecodeRuneInString(rest)
+	return r == '_' || unicode.IsLetter(r)
+}
+
+func isPunct(text string) bool {
+	if len(text) == 2 {
+		return text == "==" || text == "!=" || text == "<=" || text == ">=" || text == "&&" || text == "||"
+	}
+	return strings.Contains("()[]{},.=:;+-*/%<>!", text)
+}
+
 // skipString returns the index after the closing quote; i is after the opening one.
 func skipString(src string, i int, start Pos) (int, error) {
 	for i < len(src) {
 		switch {
 		case src[i] == '\\':
+			if i+1 < len(src) && src[i+1] == '\n' {
+				return 0, &Error{start, "unterminated string"}
+			}
 			i += 2
 		case src[i] == '"':
 			return i + 1, nil

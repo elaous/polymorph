@@ -57,3 +57,59 @@ func TestExtensions(t *testing.T) {
 		}
 	}
 }
+
+func TestParseBoundsNesting(t *testing.T) {
+	deep := strings.Repeat("(", 100000) + "1"
+	cases := map[string]string{
+		"parens":     "project \"p\"\nlet x = " + deep,
+		"unary":      "project \"p\"\nlet x = " + strings.Repeat("-", 100000) + "1",
+		"lists":      "project \"p\"\nlet x = " + strings.Repeat("[", 100000),
+		"blocks":     "project \"p\"\n" + strings.Repeat("if true {\n", 100000),
+		"operators":  "project \"p\"\nlet x = 1" + strings.Repeat("+1", 5000),
+		"selections": "project \"p\"\nlet x = a" + strings.Repeat(".b", 5000),
+	}
+	for name, src := range cases {
+		if _, err := syntax.Parse(src); err == nil {
+			t.Errorf("%s: expected an error", name)
+		}
+	}
+	if _, err := syntax.Parse("project \"p\"\nlet x = " + strings.Repeat("(", 50) + "1" + strings.Repeat(")", 50)); err != nil {
+		t.Errorf("50 levels must parse: %v", err)
+	}
+}
+
+func TestInterpolationPositions(t *testing.T) {
+	check := func(src string, wantPrefix string) {
+		t.Helper()
+		_, err := syntax.Parse(src)
+		if err == nil || !strings.HasPrefix(err.Error(), wantPrefix) {
+			t.Errorf("source %q: want prefix %q, got %v", src, wantPrefix, err)
+		}
+	}
+	check("project \"p\"\nlet v = \"${1 +}\"", "2:15:")
+	check("project \"p\"\nlet v = \"ab${1 +}\"", "2:17:")
+	check("project \"p\"\nlet v = \"${1\n+ }\"", "3:1:")
+}
+
+func TestParseLexingDetails(t *testing.T) {
+	accepted := map[string]string{
+		"map inside a list":  "project \"p\"\nlet v = [{a: 1\n b: 2}]",
+		"unicode identifier": "project \"p\"\nlet é = 1",
+		"logical operators":  "project \"p\"\nlet v = true && false || true",
+	}
+	for name, src := range accepted {
+		if _, err := syntax.Parse(src); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	rejected := []struct{ src, want string }{
+		{"project \"p\"\nlet v = \"a\\\nb\"", "unterminated string"},
+		{"project \"p\"\nif true { let a = 1 } let b = 2", `unexpected "let" after statement`},
+		{"project \"p\"\nlet v = ©", `unexpected character "©"`},
+	}
+	for _, c := range rejected {
+		if _, err := syntax.Parse(c.src); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("source %q: want %q, got %v", c.src, c.want, err)
+		}
+	}
+}

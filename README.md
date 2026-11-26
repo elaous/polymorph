@@ -40,7 +40,7 @@ go run ./cmd/polymorph eval examples/shop.polymorph
 ## Language
 
 - Statements end at a newline or `;`. Comments start with `//`.
-- `project "name"` is required and comes first.
+- `project "name"` is required. It MUST be declared at the top level, before the first resource.
 - `let name = expr` binds a value in the current scope. `const` works the same, and a
   `const ( ... )` group supports `iota` and implicit repetition as in Go.
 - `kind name { field = expr  block { ... } }` declares a resource. The name is a bare
@@ -52,7 +52,10 @@ go run ./cmd/polymorph eval examples/shop.polymorph
 - Values are `bool`, `int`, `string`, lists and maps. Operators are `+ - * / %`,
   comparisons, `&&`, `||`, `!`. Strings support `${expr}`.
 - Built-ins: `env`, `uuid`, `random_int`, `random_string`, `range`, `len`, `join`,
-  `upper`, `lower`, `str`, `int`, `contains`.
+  `upper`, `lower`, `str`, `int`, `contains`. `len` counts characters, not bytes.
+- Integer arithmetic that overflows is an error. Evaluation is limited to 2,000,000 steps,
+  strings of 1 MiB, lists of 100,000 items and 10,000 resources; nesting is limited to 100
+  levels.
 
 Loops and conditions run when the file is evaluated, never later, so the output is a
 fixed list of resources.

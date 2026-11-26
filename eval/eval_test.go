@@ -203,3 +203,80 @@ func TestErrorsPointAtTheSource(t *testing.T) {
 		}
 	}
 }
+
+func TestLogicalOperators(t *testing.T) {
+	got := mustRun(t, `project "p"
+cache c { a = true && false; b = true || false; c = !(true && false); d = 1 < 2 && "a" < "b" }`, nil)
+	if !strings.Contains(got, `"a":false,"b":true,"c":true,"d":true`) {
+		t.Fatal(got)
+	}
+	if _, err := run(t, "project \"p\"\nlet x = false && nope", nil); err != nil {
+		t.Fatalf("&& must not evaluate its right side after false: %v", err)
+	}
+}
+
+func TestLimitsAndOverflowAreErrors(t *testing.T) {
+	grow := "project \"p\"\nlet a = \"0123456789\"\n"
+	prev := "a"
+	for i := 0; i < 12; i++ {
+		name := "s" + strings.Repeat("x", i)
+		grow += "let " + name + " = \"" + strings.Repeat("${"+prev+"}", 8) + "\"\n"
+		prev = name
+	}
+	cases := map[string]string{
+		"integer overflow":          "project \"p\"\nlet n = 9223372036854775807 + 1",
+		"integer overflow ":         "project \"p\"\nlet n = 9223372036854775807 * 2",
+		"integer overflow  ":        "project \"p\"\nlet n = -9223372036854775807 - 2",
+		"integer overflow   ":       "project \"p\"\nlet n = -(-9223372036854775807 - 1)",
+		"is too large":              "project \"p\"\nlet r = range(-9223372036854775807 - 1, 9223372036854775807)",
+		"more than 2000000 steps":   "project \"p\"\nfor i in range(100000) { for j in range(100000) { let a = 1 } }",
+		"string is longer":          grow,
+		"list is longer":            "project \"p\"\nlet a = range(100000)\nlet b = a + a",
+		"more than 10000 resources": "project \"p\"\nfor i in range(10001) { cache \"c${i}\" {} }",
+	}
+	for want, src := range cases {
+		if _, err := run(t, src, nil); err == nil || !strings.Contains(err.Error(), strings.TrimSpace(want)) {
+			t.Errorf("want %q, got %v", want, err)
+		}
+	}
+	if got := mustRun(t, "project \"p\"\nlet n = 9223372036854775806 + 1\ncache c { n = n }", nil); !strings.Contains(got, "9223372036854775807") {
+		t.Fatal(got)
+	}
+}
+
+func TestProjectRules(t *testing.T) {
+	cases := map[string]string{
+		"before the first resource": "cache a {}\nproject \"x\"",
+		"at the top level":          "if true { project \"x\" }",
+	}
+	for want, src := range cases {
+		if _, err := run(t, src, nil); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("want %q, got %v", want, err)
+		}
+	}
+	if _, err := run(t, "let stage = env(\"S\", \"d\")\nproject \"x\"\ncache c { s = stage }", nil); err != nil {
+		t.Fatalf("let before project is allowed: %v", err)
+	}
+}
+
+func TestLoopScopes(t *testing.T) {
+	if got := mustRun(t, "project \"p\"\nfor a in [2] { let a = 3; cache \"c${a}\" {} }", nil); !strings.Contains(got, `"c3"`) {
+		t.Fatal(got)
+	}
+	if _, err := run(t, "project \"p\"\nfor len in [1] { cache c {} }", nil); err == nil || !strings.Contains(err.Error(), "built-in") {
+		t.Fatalf("got %v", err)
+	}
+}
+
+func TestSmallDetails(t *testing.T) {
+	if got := mustRun(t, `project "p"`, nil); got != `{"project":"p","resources":[]}` {
+		t.Fatal(got)
+	}
+	if got := mustRun(t, "project \"p\"\ncache c { n = len(\"é\") }", nil); !strings.Contains(got, `"n":1`) {
+		t.Fatal(got)
+	}
+	_, err := run(t, "project \"p\"\nlet x = 1 + len(1)", nil)
+	if err == nil || !strings.HasPrefix(err.Error(), "2:13:") {
+		t.Fatalf("builtin errors point at the function name, got %v", err)
+	}
+}

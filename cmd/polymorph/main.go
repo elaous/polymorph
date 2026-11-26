@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -22,6 +23,15 @@ func main() {
 	}
 }
 
+// located prefixes the file; syntax errors already begin with line:col.
+func located(path string, err error) error {
+	var syntaxErr *syntax.Error
+	if errors.As(err, &syntaxErr) {
+		return fmt.Errorf("%s:%w", path, err)
+	}
+	return fmt.Errorf("%s: %w", path, err)
+}
+
 func run(args []string) error {
 	if len(args) != 2 || args[0] != "eval" {
 		return fmt.Errorf("%s", usage)
@@ -36,11 +46,11 @@ func run(args []string) error {
 	}
 	file, err := syntax.Parse(string(src))
 	if err != nil {
-		return fmt.Errorf("%s:%w", path, err)
+		return located(path, err)
 	}
 	result, err := eval.Evaluate(file, eval.Options{Env: os.LookupEnv})
 	if err != nil {
-		return fmt.Errorf("%s:%w", path, err)
+		return located(path, err)
 	}
 	out := json.NewEncoder(os.Stdout)
 	out.SetIndent("", "  ")

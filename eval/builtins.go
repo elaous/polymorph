@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 type builtin func(ev *evaluator, args []any) (any, error)
@@ -186,8 +187,8 @@ func builtinRange(_ *evaluator, args []any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if hi-lo > maxRange {
-		return nil, fmt.Errorf("range of %d items is too large (limit %d)", hi-lo, maxRange)
+	if hi > lo && uint64(hi)-uint64(lo) > maxRange {
+		return nil, fmt.Errorf("range of %d items is too large (limit %d)", uint64(hi)-uint64(lo), maxRange)
 	}
 	out := []any{}
 	for i := lo; i < hi; i++ {
@@ -202,7 +203,7 @@ func builtinLen(_ *evaluator, args []any) (any, error) {
 	}
 	switch v := args[0].(type) {
 	case string:
-		return int64(len(v)), nil
+		return int64(utf8.RuneCountInString(v)), nil
 	case []any:
 		return int64(len(v)), nil
 	case *Map:
