@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+
+	"github.com/elaous/polymorph/syntax"
 )
 
 // Values are bool, int64, string, []any, *Map or *Resource.
@@ -11,9 +13,16 @@ import (
 type Map struct {
 	Keys   []string
 	Values map[string]any
+	// Positions holds where each key was written, when it came from source.
+	Positions map[string]syntax.Pos
 }
 
-func NewMap() *Map { return &Map{Values: map[string]any{}} }
+func NewMap() *Map { return &Map{Values: map[string]any{}, Positions: map[string]syntax.Pos{}} }
+
+func (m *Map) SetAt(key string, v any, pos syntax.Pos) {
+	m.Set(key, v)
+	m.Positions[key] = pos
+}
 
 func (m *Map) Set(key string, v any) {
 	if _, ok := m.Values[key]; !ok {
@@ -48,9 +57,10 @@ func (m *Map) MarshalJSON() ([]byte, error) {
 }
 
 type Resource struct {
-	Kind   string `json:"kind"`
-	Name   string `json:"name"`
-	Fields *Map   `json:"fields"`
+	Kind   string     `json:"kind"`
+	Name   string     `json:"name"`
+	Fields *Map       `json:"fields"`
+	Pos    syntax.Pos `json:"-"`
 }
 
 type Result struct {

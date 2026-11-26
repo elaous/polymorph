@@ -1,0 +1,149 @@
+// Package schema checks evaluated resources against protobuf descriptors.
+package schema
+
+import (
+	"fmt"
+	"regexp"
+	"sort"
+	"strings"
+
+	"google.golang.org/protobuf/encoding/protowire"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protodesc"
+	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/types/descriptorpb"
+)
+
+// Field numbers of the cloudgear.v1 options in proto/cloudgear/v1/options.proto.
+const (
+	optDefaultValue protowire.Number = 50002
+	optEnumName     protowire.Number = 50021
+)
+
+type Schema struct {
+	kinds map[string]protoreflect.MessageDescriptor
+}
+
+var camelBoundary = regexp.MustCompile(`([a-z0-9])([A-Z])`)
+
+// KindName is the resource kind a message is declared as: BlobStore is blob_store.
+func KindName(message protoreflect.Name) string {
+	return strings.ToLower(camelBoundary.ReplaceAllString(string(message), "${1}_${2}"))
+}
+
+// Load reads a serialized FileDescriptorSet, such as `buf build -o image.binpb` writes.
+// A top-level message with a string field called "name" is a resource kind. With packages
+// given, only messages in those protobuf packages (or below them) count; without, every
+// package except google.* does.
+func Load(data []byte, packages ...string) (*Schema, error) {
+	var set descriptorpb.FileDescriptorSet
+	if err := proto.Unmarshal(data, &set); err != nil {
+		return nil, fmt.Errorf("schema is not a descriptor set: %w", err)
+	}
+	files, err := protodesc.NewFiles(&set)
+	if err != nil {
+		return nil, fmt.Errorf("schema is invalid: %w", err)
+	}
+	s := &Schema{kinds: map[string]protoreflect.MessageDescriptor{}}
+	var collision error
+	files.RangeFiles(func(file protoreflect.FileDescriptor) bool {
+		if !inPackages(string(file.Package()), packages) {
+			return true
+		}
+		messages := file.Messages()
+		for i := 0; i < messages.Len(); i++ {
+			md := messages.Get(i)
+			if name := md.Fields().ByName("name"); name != nil && name.Kind() == protoreflect.StringKind && !name.IsList() {
+				kind := KindName(md.Name())
+				if other, taken := s.kinds[kind]; taken {
+					collision = fmt.Errorf("messages %s and %s are both the resource kind %q; limit the schema to one package", other.FullName(), md.FullName(), kind)
+					return false
+				}
+				s.kinds[kind] = md
+			}
+		}
+		return true
+	})
+	if collision != nil {
+		return nil, collision
+	}
+	if len(s.kinds) == 0 {
+		return nil, fmt.Errorf("schema declares no resource kinds (a message with a string field \"name\")")
+	}
+	return s, nil
+}
+
+func inPackages(pkg string, packages []string) bool {
+	if len(packages) == 0 {
+		return pkg != "google" && !strings.HasPrefix(pkg, "google.")
+	}
+	for _, p := range packages {
+		if pkg == p || strings.HasPrefix(pkg, p+".") {
+			return true
+		}
+	}
+	return false
+}
+
+// Kinds returns the resource kinds, sorted.
+func (s *Schema) Kinds() []string {
+	out := make([]string, 0, len(s.kinds))
+	for k := range s.kinds {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
+
+func (s *Schema) Message(kind string) (protoreflect.MessageDescriptor, bool) {
+	md, ok := s.kinds[kind]
+	return md, ok
+}
+
+// unknownString reads a string option the Go runtime keeps as an unknown field.
+func unknownString(options proto.Message, number protowire.Number) (string, bool) {
+	if options == nil || !options.ProtoReflect().IsValid() {
+		return "", false
+	}
+	raw := options.ProtoReflect().GetUnknown()
+	for len(raw) > 0 {
+		num, typ, n := protowire.ConsumeTag(raw)
+		if n < 0 {
+			return "", false
+		}
+		raw = raw[n:]
+		size := protowire.ConsumeFieldValue(num, typ, raw)
+		if size < 0 {
+			return "", false
+		}
+		if num == number && typ == protowire.BytesType {
+			v, _ := protowire.ConsumeBytes(raw)
+			return string(v), true
+		}
+		raw = raw[size:]
+	}
+	return "", false
+}
+
+// enumNames returns the spellings setup files use for an enum, without the zero value.
+func enumNames(ed protoreflect.EnumDescriptor) []string {
+	var names []string
+	values := ed.Values()
+	for i := 0; i < values.Len(); i++ {
+		v := values.Get(i)
+		if v.Number() == 0 {
+			continue
+		}
+		if name, ok := unknownString(v.Options(), optEnumName); ok {
+			names = append(names, name)
+		} else {
+			names = append(names, strings.ToLower(string(v.Name())))
+		}
+	}
+	return names
+}
+
+// DefaultOf returns the field's default_value option.
+func DefaultOf(fd protoreflect.FieldDescriptor) (string, bool) {
+	return unknownString(fd.Options(), optDefaultValue)
+}
