@@ -2,7 +2,7 @@
 
 Status: the owner approved building it. Build order step 1 is built: `gen go` emits `Location()`, and
 `runtime/` (a separate Go module inside this repository, which can be moved to its own repository
-later) holds the `blob` package with the memory and S3 drivers. The decisions below that were not
+later) holds the `blob` package with the memory, S3 and GCS drivers (build order steps 1 and the blob part of 2). The decisions below that were not
 answered use this document's recommendations: access is declared in polymorph, `aws` and `memory`
 come first, and Go handlers are in scope. The rest of this document is the original proposal.
 

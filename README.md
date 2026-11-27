@@ -342,6 +342,7 @@ keys, err := uploads.List(ctx, "")               // pages through every key, rel
   memory buckets in tests.
 - `blob/aws` is the S3 driver (AWS SDK for Go v2). An S3 `AccessDenied` on a read is reported with a hint
   that S3 answers it for a missing key when the caller cannot list the bucket.
-- Built so far: blob with the memory and S3 drivers. The GCS driver, secrets, events, access
-  declarations and the Go functions runtime follow `docs/go-runtime.md`. `go test` for the library runs in
-  `runtime/`.
+- `blob/gcp` is the Cloud Storage driver (`blobgcp.New(client)`, or `blobgcp.NewDefault(ctx)` for Application
+  Default Credentials); a store's region is ignored because a bucket has one location.
+- Built so far: blob with the memory, S3 and GCS drivers. Secrets, events, access declarations and the Go
+  functions runtime follow `docs/go-runtime.md`. `go test` for the library runs in `runtime/`.
