@@ -5,7 +5,8 @@ the language your application is written in. A `.polymorph` file is evaluated to
 list of typed resources; generators turn that into code for each language.
 
 The language core is a lexer, parser and evaluator. `polymorph check` then checks the
-resources against a protobuf schema, and the Go and TypeScript generators come next.
+resources against a protobuf schema, and `polymorph gen ts` writes a `setup.ts` for cloudgear.
+The Go generator comes next.
 
 ```
 project "shop"
@@ -165,3 +166,40 @@ It reports every problem with its line and column, not only the first.
 `testdata/cloudgear.binpb` is the descriptor set of cloudgear's `proto/` directory, built
 with `buf build --exclude-source-info -o cloudgear.binpb` in that repository. Rebuild it
 when the schema changes.
+
+## The TypeScript generator
+
+`polymorph gen ts --schema <set> [--package <name>] [-p name=value] [--out <file>] <file>` checks the
+file against the schema and writes a `setup.ts` that declares the resources with the cloudgear
+classes. Nothing is written when `check` finds a problem. Without `--out` it prints the code.
+
+```sh
+go run ./cmd/polymorph gen ts --schema testdata/cloudgear.binpb --out setup.ts examples/tranquilo.polymorph
+```
+
+- Each resource becomes a `const` named after it (a character that is not valid in an
+  identifier becomes `_`, and a name that is taken or reserved gets a trailing `_`), in the order
+  the file declares them. A reference to a resource is its constant.
+- `env NAME = default` becomes `process.env.NAME ?? "default"`, and `env NAME` becomes
+  `process.env.NAME!`. Inside a string it is a template literal, so `"api.${DOMAIN}"` becomes
+  `` `api.${process.env.DOMAIN ?? "example.com"}` ``. Params are already values by then.
+- Field names become camelCase (`max_age_seconds` is `maxAgeSeconds`). The keys of a map field,
+  such as `options` or `query`, stay as written.
+- The generator rejects what the schema cannot: a `cdn` without exactly one of `bucket` and
+  `router`, a `cdn` that sets both `web_acl` and `web_acl_arn`, and a secret binding that gives
+  none of `names`, `renamed` and `all` or combines `all` with the others.
+- A `network` block of a `cache` or a `function_router` becomes a `Network` declared just before it,
+  named `<resource>_network`; `vpc = "default"` leaves the VPC out. A `dns` token is
+  `store.path("/path")("SECRET")`. A route's `secrets` become its `env` option, and a router's
+  `secrets` become the router's. A route's `schedule` entries are written with the `cron` tag.
+- A route becomes `router.url(method, path, handler, options)` after the router's declaration.
+  `response = "helper"` is `response` and `"vercel"` is `VercelResponse`. The handler path is
+  written as it is, so it stays relative to the generated file.
+- `blob_store` and `blob_store_web_site` get the provider's URI scheme (`s3://`, `gs://`, `az://`).
+- Route `on` events and `policies` are not in the schema yet, so they cannot be written.
+
+`testdata/tranquilo.setup.ts` and `testdata/platform.setup.ts` are the generated files for
+`examples/tranquilo.polymorph` and `testdata/platform.polymorph`; a test compares them with the
+generator's output (`UPDATE_GOLDEN=1 go test ./gen/...` rewrites them). cloudgear keeps copies in
+`tests/fixtures/polymorph/` and checks that its analyzer reads them and that they type-check.
+Copy them over when they change.

@@ -1,0 +1,361 @@
+package typescript
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/elaous/polymorph/eval"
+	"github.com/elaous/polymorph/schema"
+	"github.com/elaous/polymorph/syntax"
+)
+
+const schemaPath = "../../testdata/cloudgear.binpb"
+
+func load(t *testing.T) *schema.Schema {
+	t.Helper()
+	data, err := os.ReadFile(schemaPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sch, err := schema.Load(data, "cloudgear")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return sch
+}
+
+func generate(t *testing.T, src string) (string, error) {
+	t.Helper()
+	file, err := syntax.Parse(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := eval.Evaluate(file, eval.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sch := load(t)
+	if problems := sch.Check(result); len(problems) > 0 {
+		t.Fatalf("the source does not match the schema: %v", problems[0])
+	}
+	return Generate(result, sch, "x.polymorph")
+}
+
+func mustGenerate(t *testing.T, src string) string {
+	t.Helper()
+	out, err := generate(t, src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func contains(t *testing.T, out string, wants ...string) {
+	t.Helper()
+	for _, want := range wants {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in\n%s", want, out)
+		}
+	}
+}
+
+func TestTheExamplesMatchTheirGoldenFiles(t *testing.T) {
+	for _, c := range []struct{ source, golden string }{
+		{"../../examples/tranquilo.polymorph", "../../testdata/tranquilo.setup.ts"},
+		{"../../testdata/platform.polymorph", "../../testdata/platform.setup.ts"},
+	} {
+		file, err := syntax.Parse(mustRead(t, c.source))
+		if err != nil {
+			t.Fatal(err)
+		}
+		result, err := eval.Evaluate(file, eval.Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := Generate(result, load(t), filepath.Base(c.source))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if os.Getenv("UPDATE_GOLDEN") != "" {
+			if err := os.WriteFile(c.golden, []byte(got), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if want := mustRead(t, c.golden); got != want {
+			t.Errorf("generated code differs from %s; rerun with UPDATE_GOLDEN=1 if the change is intended\n%s", c.golden, got)
+		}
+	}
+}
+
+func mustRead(t *testing.T, path string) string {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+func TestEnvironmentVariablesBecomeProcessEnv(t *testing.T) {
+	out := mustGenerate(t, `project "p"
+env WITH_DEFAULT = "d.test"
+env REQUIRED
+env ODD_NAME_1
+dns a {
+  provider = "gandi"
+  domain = "x.${WITH_DEFAULT}"
+  zone = REQUIRED
+}
+dns b {
+  provider = "gandi"
+  domain = WITH_DEFAULT
+}
+`)
+	contains(t, out,
+		"new DNS(\"gandi\", `x.${process.env.WITH_DEFAULT ?? \"d.test\"}`, { zone: process.env.REQUIRED! })",
+		"new DNS(\"gandi\", process.env.WITH_DEFAULT ?? \"d.test\")",
+	)
+}
+
+func TestStringsAreEscaped(t *testing.T) {
+	out := mustGenerate(t, "project \"p\"\nenv E = \"e\"\nblob_store b {\n  provider = \"aws\"\n  bucket = \"a`b\\\\c${E}\"\n}\n")
+	contains(t, out, "`s3://a\\`b\\\\c${process.env.E ?? \"e\"}`")
+}
+
+func TestBlobStoresUseTheProviderScheme(t *testing.T) {
+	out := mustGenerate(t, `project "p"
+blob_store a {
+  provider = "aws"
+  bucket = "bucket-a"
+  path = "/img/"
+  options = { "x-y": "1", z: "2" }
+}
+blob_store g {
+  provider = "gcp"
+  bucket = "bucket-g"
+  region = "eu"
+}
+`)
+	contains(t, out,
+		`new BlobStore("aws", "s3://bucket-a", { path: "/img/", options: { "x-y": "1", z: "2" } })`,
+		`new BlobStore("gcp", "gs://bucket-g", { region: "eu" })`,
+	)
+}
+
+func TestWebSiteOptionsUseCamelCase(t *testing.T) {
+	out := mustGenerate(t, `project "p"
+blob_store_web_site w {
+  provider = "aws"
+  bucket = "site-bucket"
+  index_document = "home.html"
+  error_document = "404.html"
+  files = { dir: "./dist", include: ["**/*.html"], exclude: ["**/*.map"], prune: true, cache_control: [{ match: "a/**", value: "x" }] }
+  cors = [{ origins: ["*"], methods: ["GET"], expose_headers: ["etag"], max_age_seconds: 60 }]
+}
+`)
+	contains(t, out,
+		`indexDocument: "home.html"`, `errorDocument: "404.html"`,
+		`files: { dir: "./dist", include: ["**/*.html"], exclude: ["**/*.map"], prune: true, cacheControl: [{ match: "a/**", value: "x" }] }`,
+		`cors: [{ origins: ["*"], methods: ["GET"], exposeHeaders: ["etag"], maxAgeSeconds: 60 }]`,
+	)
+}
+
+func TestACacheGetsItsNetworkAsADeclaration(t *testing.T) {
+	out := mustGenerate(t, `project "p"
+cache sessions {
+  provider = "aws"
+  size = "small"
+  allow_destroy = true
+  network {
+    vpc = "vpc-0123456789abcdef0"
+    subnets = ["subnet-0123456789abcdef0"]
+  }
+}
+cache plain {
+  provider = "aws"
+  network { vpc = "default" }
+}
+`)
+	contains(t, out,
+		`const sessions_network = new Network("aws", { vpc: "vpc-0123456789abcdef0", subnets: ["subnet-0123456789abcdef0"] });`,
+		`const sessions = new Cache("aws", "sessions", { size: "small", allowDestroy: true, network: sessions_network });`,
+		`const plain_network = new Network("aws", {});`,
+	)
+	if strings.Index(out, "const sessions_network") > strings.Index(out, "const sessions =") {
+		t.Error("the network must be declared before the cache")
+	}
+}
+
+func TestACdnServesExactlyOneOrigin(t *testing.T) {
+	base := `project "p"
+dns d {
+  provider = "gandi"
+  domain = "x.test"
+}
+cert c {
+  provider = "aws"
+  dns = d
+}
+blob_store b {
+  provider = "aws"
+  bucket = "bucket-b"
+}
+function_router r {
+  provider = "aws"
+}
+`
+	for name, body := range map[string]string{
+		"none": "cdn x {\n provider = \"aws\"\n cert = c\n}\n",
+		"both": "cdn x {\n provider = \"aws\"\n cert = c\n bucket = b\n router = r\n}\n",
+	} {
+		if _, err := generate(t, base+body); err == nil || !strings.Contains(err.Error(), "exactly one of bucket and router") {
+			t.Errorf("%s: got %v", name, err)
+		}
+	}
+	out := mustGenerate(t, base+"cdn x {\n provider = \"aws\"\n cert = c\n router = r\n method_routing = \"function\"\n price_class = \"PriceClass_100\"\n web_acl_arn = \"arn:aws:wafv2:us-east-1:123456789012:global/webacl/n/12345678-1234-1234-1234-123456789012\"\n domain = \"api.x.test\"\n}\n")
+	contains(t, out, `new CDN("aws", c, { methodRouting: "function", priceClass: "PriceClass_100", domain: "api.x.test", router: r, webAcl: "arn:aws:wafv2:us-east-1:123456789012:global/webacl/n/12345678-1234-1234-1234-123456789012" })`)
+}
+
+func TestWebAclAndItsArnAreNotBothAllowed(t *testing.T) {
+	_, err := generate(t, `project "p"
+dns d {
+  provider = "gandi"
+  domain = "x.test"
+}
+cert c {
+  provider = "aws"
+  dns = d
+}
+blob_store b {
+  provider = "aws"
+  bucket = "bucket-b"
+}
+cdn x {
+  provider = "aws"
+  cert = c
+  bucket = b
+  web_acl = true
+  web_acl_arn = "arn:aws:wafv2:us-east-1:123456789012:global/webacl/n/12345678-1234-1234-1234-123456789012"
+}
+`)
+	if err == nil || !strings.Contains(err.Error(), "web_acl or web_acl_arn, not both") {
+		t.Errorf("got %v", err)
+	}
+}
+
+func TestSecretBindingsAndRoutes(t *testing.T) {
+	out := mustGenerate(t, `project "p"
+secret_store s {
+  provider = "aws"
+  service = "secretsmanager"
+  region = "eu-west-1"
+  kms_key = "alias/app"
+}
+function_router r {
+  provider = "aws"
+  authenticated = "none"
+  secrets = [{ store: s, path: "/app", all: true }]
+  function_options = { "env.X": "1" }
+  routes = [
+    { method: "GET", path: "/a/{id}", handler: "./a.ts", name: "a", public: true, response: "helper",
+      secrets: [{ store: s, path: "/app", names: ["A", "B"] }, { store: s, path: "/other", names: ["C"], renamed: { D: "d-secret" } }],
+      schedule: [{ cron: "0 * * * *" }, { cron: "5 4 * * *", query: { job: "x" } }] },
+    { method: "POST", path: "/b", handler: "./b.ts", include: ["./f.txt"], options: { memory: "256" } },
+  ]
+}
+`)
+	contains(t, out,
+		`const s = new SecretStore("aws", { service: "secretsmanager", region: "eu-west-1", kmsKey: "alias/app" });`,
+		`new FunctionRouter("aws", { authenticated: "none", functionOptions: { "env.X": "1" }, env: s.path("/app/*") })`,
+		"r.url(\"GET\", \"/a/{id}\", \"./a.ts\", { name: \"a\", public: true, response: response, env: [s.path(\"/app\")([\"A\", \"B\"]), s.path(\"/other\")({ C: \"C\", D: \"d-secret\" })], schedule: [cron`0 * * * *`, { cron: cron`5 4 * * *`, query: { job: \"x\" } }] });",
+		`r.url("POST", "/b", "./b.ts", { include: ["./f.txt"], options: { memory: "256" } });`,
+		`import { FunctionRouter, cron, response } from "@cloudgear/functions";`,
+	)
+}
+
+func TestABindingMustSayWhatItBinds(t *testing.T) {
+	for name, binding := range map[string]string{
+		"empty":     `{ store: s, path: "/app" }`,
+		"all+names": `{ store: s, path: "/app", all: true, names: ["A"] }`,
+	} {
+		_, err := generate(t, "project \"p\"\nsecret_store s {\n provider = \"aws\"\n}\nfunction_router r {\n provider = \"aws\"\n secrets = ["+binding+"]\n}\n")
+		if err == nil {
+			t.Errorf("%s: expected an error", name)
+		}
+	}
+}
+
+func TestADnsTokenIsASecretOfAStore(t *testing.T) {
+	out := mustGenerate(t, `project "p"
+secret_store s {
+  provider = "aws"
+}
+dns d {
+  provider = "gandi"
+  domain = "x.test"
+  token = { store: s, path: "/app", secret: "GANDI_TOKEN" }
+}
+`)
+	contains(t, out, `new DNS("gandi", "x.test", { token: s.path("/app")("GANDI_TOKEN") })`)
+}
+
+func TestNamesBecomeUniqueIdentifiers(t *testing.T) {
+	out := mustGenerate(t, `project "p"
+blob_store "uploads-0" {
+  provider = "aws"
+  bucket = "bucket-a"
+}
+blob_store "uploads_0" {
+  provider = "aws"
+  bucket = "bucket-b"
+}
+blob_store "class" {
+  provider = "aws"
+  bucket = "bucket-c"
+}
+blob_store "0lead" {
+  provider = "aws"
+  bucket = "bucket-d"
+}
+`)
+	contains(t, out, "const uploads_0 = new BlobStore", "const uploads_0_ = new BlobStore", "const class_ = new BlobStore", "const _0lead = new BlobStore")
+}
+
+func TestLoopsGenerateOneDeclarationEach(t *testing.T) {
+	out := mustGenerate(t, `project "p"
+for i, region in ["eu-west-1", "us-east-1"] {
+  blob_store "uploads-${i}" {
+    provider = "aws"
+    bucket = "uploads-${i}"
+    region = region
+  }
+}
+`)
+	contains(t, out,
+		`const uploads_0 = new BlobStore("aws", "s3://uploads-0", { region: "eu-west-1" });`,
+		`const uploads_1 = new BlobStore("aws", "s3://uploads-1", { region: "us-east-1" });`,
+	)
+}
+
+func TestCacheAndRouterNetworksStayDistinct(t *testing.T) {
+	out := mustGenerate(t, `project "p"
+cache c {
+  provider = "aws"
+  network { vpc = "vpc-0123456789abcdef0" }
+}
+function_router r {
+  provider = "aws"
+  network { vpc = "vpc-0123456789abcdef1" }
+}
+`)
+	contains(t, out, "const c_network = ", "const r_network = ", "network: c_network", "network: r_network")
+}
+
+func TestTheHeaderNamesTheSource(t *testing.T) {
+	out := mustGenerate(t, "project \"p\"\n")
+	if !strings.HasPrefix(out, "// Generated by polymorph from x.polymorph; do not edit.\n") {
+		t.Errorf("got %q", out)
+	}
+}
