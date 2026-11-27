@@ -206,6 +206,11 @@ It reports every problem with its line and column, not only the first.
   A `oneof` is not enforced either: `check` accepts none of its fields and several of them, so
   `cdn` accepts no origin or both `bucket` and `router`; the generators MUST reject those.
 - An enum field that is not `optional`, not in a `oneof` and has no `default_value` option is required.
+- A field of type `google.protobuf.Struct` takes a map of any depth made of strings, ints, bools, lists
+  and maps. A resource inside it is a problem (`policy p: document.X cannot hold resource`). The Go
+  generator writes it as `map[string]any` with ints as `int64`. A field of type `google.protobuf.Value`
+  or `ListValue` is reported, since only `Struct` is supported, and the Go generator does not support a
+  map whose values are messages.
 
 `testdata/cloudgear.binpb` is the descriptor set of cloudgear's `proto/` directory, built
 with `buf build --exclude-source-info -o cloudgear.binpb` in that repository. Rebuild it
@@ -245,7 +250,18 @@ go run ./cmd/polymorph gen ts --schema testdata/cloudgear.binpb --out setup.ts e
   `response = "helper"` is `response` and `"vercel"` is `VercelResponse`. The handler path is
   written as it is, so it stays relative to the generated file.
 - `blob_store` and `blob_store_web_site` get the provider's URI scheme (`s3://`, `gs://`, `az://`).
-- Route `on` events and `policies` are not in the schema yet, so they cannot be written.
+- `event_bus name` is `new EventBus("aws", { name })`, or `new EventBus("aws")` for the bus called
+  `default`. `policy name { document = {...} }` is `new Policy("aws", { name, document })`, with the
+  document written as an object literal. A route's `on` entries are `bus.event("type")`, or
+  `bus.event({ type, source })` with a source, and `policies` (on a route or the router) is a list
+  of the policy constants. Cloudgear reads documents and triggers as literals, so `env` is refused
+  in them.
+  The generator also applies cloudgear's own rules so that a mistake shows up here and not in
+  `cloudgear generate`: a policy name of 1 to 128 letters, digits and `+ = , . @ _ -` that does not
+  start with `cloudgear`, a document with `Version` `2012-10-17` and a statement, a bus name of
+  letters, digits, `.`, `_` and `-`, and event types and sources of letters, digits, spaces and
+  `. _ : / -` (a source MUST NOT start with `aws.`). `check` does not know these rules, and the key
+  `__proto__` cannot be written in a document or map.
 - The project name is not part of the setup. The second line of the output repeats it, and
   cloudgear needs `--project <name>` (or a directory of that name) to prefix the physical names.
 - `--out` is written in one step, creates its directory, and must not be the source file.

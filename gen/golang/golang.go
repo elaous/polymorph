@@ -233,6 +233,7 @@ func (g *generator) addMessage(md protoreflect.MessageDescriptor) {
 		}
 		switch {
 		case fd.IsMap():
+		case fd.Kind() == protoreflect.MessageKind && isStruct(fd):
 		case fd.Kind() == protoreflect.MessageKind:
 			g.addMessage(fd.Message())
 		case fd.Kind() == protoreflect.EnumKind:
@@ -296,10 +297,18 @@ func (g *generator) fieldType(fd protoreflect.FieldDescriptor) string {
 	case fd.IsList():
 		return "[]" + g.elemType(fd)
 	}
+	if isStruct(fd) {
+		return "map[string]any"
+	}
 	if fd.Kind() == protoreflect.MessageKind {
 		return "*" + g.typeName(fd.Message())
 	}
 	return g.elemType(fd)
+}
+
+// isStruct reports whether a field is a free-form object, written as a map[string]any.
+func isStruct(fd protoreflect.FieldDescriptor) bool {
+	return fd.Kind() == protoreflect.MessageKind && fd.Message().FullName() == "google.protobuf.Struct"
 }
 
 func (g *generator) elemType(fd protoreflect.FieldDescriptor) string {
@@ -313,6 +322,9 @@ func (g *generator) elemType(fd protoreflect.FieldDescriptor) string {
 	case protoreflect.EnumKind:
 		return g.enumType(fd.Enum())
 	case protoreflect.MessageKind:
+		if isStruct(fd) {
+			return "map[string]any"
+		}
 		return g.typeName(fd.Message())
 	}
 	return "any"
@@ -447,6 +459,9 @@ func (g *generator) value(fd protoreflect.FieldDescriptor, v any) (string, error
 	}
 	switch {
 	case fd.IsMap():
+		if fd.MapValue().Kind() == protoreflect.MessageKind && !isRef {
+			return "", fmt.Errorf("a map of messages is not supported by the Go generator")
+		}
 		m, ok := v.(*eval.Map)
 		if !ok {
 			return "", fmt.Errorf("must be a map")
@@ -500,7 +515,7 @@ func (g *generator) value(fd protoreflect.FieldDescriptor, v any) (string, error
 	if err != nil {
 		return "", err
 	}
-	if fd.Kind() == protoreflect.MessageKind {
+	if fd.Kind() == protoreflect.MessageKind && !isStruct(fd) {
 		return "&" + s, nil
 	}
 	return s, nil
@@ -539,9 +554,45 @@ func (g *generator) element(fd protoreflect.FieldDescriptor, v any) (string, err
 		if !ok {
 			return "", fmt.Errorf("must be an object")
 		}
+		if isStruct(fd) {
+			return g.anyLiteral(m)
+		}
 		return g.structLiteral(fd.Message(), m, "")
 	}
 	return "", fmt.Errorf("cannot write a %s field", fd.Kind())
+}
+
+// anyLiteral writes a free-form value as Go any: strings, ints, bools, []any and map[string]any.
+func (g *generator) anyLiteral(v any) (string, error) {
+	switch x := v.(type) {
+	case bool:
+		return strconv.FormatBool(x), nil
+	case int64:
+		return "int64(" + strconv.FormatInt(x, 10) + ")", nil
+	case string, eval.EnvRef, *eval.Template:
+		return g.stringValue(v)
+	case []any:
+		items := make([]string, len(x))
+		for i, item := range x {
+			s, err := g.anyLiteral(item)
+			if err != nil {
+				return "", fmt.Errorf("[%d]: %w", i, err)
+			}
+			items[i] = s
+		}
+		return "[]any{" + strings.Join(items, ", ") + "}", nil
+	case *eval.Map:
+		entries := make([]string, 0, len(x.Keys))
+		for _, key := range x.Keys {
+			s, err := g.anyLiteral(x.Values[key])
+			if err != nil {
+				return "", fmt.Errorf("%s: %w", key, err)
+			}
+			entries = append(entries, strconv.Quote(key)+": "+s)
+		}
+		return "map[string]any{" + strings.Join(entries, ", ") + "}", nil
+	}
+	return "", fmt.Errorf("cannot write a %T in a free-form object", v)
 }
 
 // stringValue writes a string, joining literal text and environment reads with +.

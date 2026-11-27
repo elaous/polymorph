@@ -60,6 +60,20 @@ const (
 	DnsProviderAws   DnsProvider = "aws"
 )
 
+// EventProvider is one of the spellings a setup file uses.
+type EventProvider string
+
+const (
+	EventProviderAws EventProvider = "aws"
+)
+
+// PolicyProvider is one of the spellings a setup file uses.
+type PolicyProvider string
+
+const (
+	PolicyProviderAws PolicyProvider = "aws"
+)
+
 // ResponseKind is one of the spellings a setup file uses.
 type ResponseKind string
 
@@ -139,6 +153,17 @@ type Dns struct {
 	Token    *SecretRef
 }
 
+type EventBus struct {
+	Provider EventProvider
+	Name     string
+}
+
+type EventTrigger struct {
+	Bus    *EventBus
+	Type   string
+	Source string
+}
+
 type FunctionRouter struct {
 	Provider        RouterProvider
 	Name            string
@@ -152,6 +177,7 @@ type FunctionRouter struct {
 	Cert            *Cert
 	FunctionOptions map[string]string
 	Network         *Network
+	Policies        []*Policy
 }
 
 type FunctionRouterRoute struct {
@@ -166,12 +192,20 @@ type FunctionRouterRoute struct {
 	Secrets  []SecretBinding
 	Schedule []ScheduleRule
 	Options  map[string]string
+	On       []EventTrigger
+	Policies []*Policy
 }
 
 type Network struct {
 	Vpc            string
 	Subnets        []string
 	SecurityGroups []string
+}
+
+type Policy struct {
+	Provider PolicyProvider
+	Name     string
+	Document map[string]any
 }
 
 type ScheduleRule struct {
@@ -203,11 +237,14 @@ type SecretStore struct {
 
 // Setup holds every resource, by the name it was declared with.
 type Setup struct {
-	Secrets  *SecretStore
-	ApiDns   *Dns
-	ApiCert  *Cert
-	Sessions *Cache
-	Api      *FunctionRouter
+	Secrets     *SecretStore
+	ApiDns      *Dns
+	ApiCert     *Cert
+	Sessions    *Cache
+	Orders      *EventBus
+	ReadLogs    *Policy
+	AuditOrders *Policy
+	Api         *FunctionRouter
 }
 
 type loader struct{ missing []string }
@@ -242,7 +279,10 @@ func Load() (*Setup, error) {
 	s.ApiDns = &Dns{Provider: DnsProviderGandi, Name: "api_dns", Domain: "api.example.test", Token: &SecretRef{Store: s.Secrets, Path: "/gandi", Secret: "GANDI_TOKEN"}}
 	s.ApiCert = &Cert{Provider: CertProviderAws, Name: "api_cert", Dns: s.ApiDns}
 	s.Sessions = &Cache{Provider: CacheProviderAws, Name: "sessions", Engine: CacheEngineValkey, Size: CacheSizeSmall, Network: &Network{Vpc: "vpc-0123456789abcdef0", Subnets: []string{"subnet-0123456789abcdef0", "subnet-0123456789abcdef1"}}}
-	s.Api = &FunctionRouter{Provider: RouterProviderAws, Name: "api", Authenticated: AuthenticationNone, Secrets: []SecretBinding{{Store: s.Secrets, Path: "/shared", All: true}}, Routes: []FunctionRouterRoute{{Method: RouteMethodGet, Path: "/health", Handler: "./health.ts", Public: true, Secrets: []SecretBinding{{Store: s.Secrets, Path: "/app", Names: []string{"API_KEY"}, Renamed: map[string]string{"DB_URL": "database-url"}}}}, {Method: RouteMethodGet, Path: "/tick", Handler: "./tick.ts", Public: true, Schedule: []ScheduleRule{{Cron: "0 * * * *"}}}}, Cert: s.ApiCert, FunctionOptions: map[string]string{"env.STAGE": "prod"}, Network: &Network{Vpc: "vpc-0123456789abcdef0"}}
+	s.Orders = &EventBus{Provider: EventProviderAws, Name: "orders"}
+	s.ReadLogs = &Policy{Provider: PolicyProviderAws, Name: "read_logs", Document: map[string]any{"Version": "2012-10-17", "Statement": []any{map[string]any{"Effect": "Allow", "Action": []any{"logs:GetLogEvents", "logs:FilterLogEvents"}, "Resource": "*"}}}}
+	s.AuditOrders = &Policy{Provider: PolicyProviderAws, Name: "audit_orders", Document: map[string]any{"Version": "2012-10-17", "Statement": []any{map[string]any{"Effect": "Allow", "Action": []any{"logs:PutLogEvents"}, "Resource": "arn:aws:logs:eu-west-1:123456789012:log-group:/orders:*"}}}}
+	s.Api = &FunctionRouter{Provider: RouterProviderAws, Name: "api", Authenticated: AuthenticationNone, Secrets: []SecretBinding{{Store: s.Secrets, Path: "/shared", All: true}}, Routes: []FunctionRouterRoute{{Method: RouteMethodGet, Path: "/health", Handler: "./health.ts", Public: true, Secrets: []SecretBinding{{Store: s.Secrets, Path: "/app", Names: []string{"API_KEY"}, Renamed: map[string]string{"DB_URL": "database-url"}}}}, {Method: RouteMethodGet, Path: "/tick", Handler: "./tick.ts", Public: true, Schedule: []ScheduleRule{{Cron: "0 * * * *"}}}, {Method: RouteMethodPost, Path: "/orders", Handler: "./orders.ts", Public: true, On: []EventTrigger{{Bus: s.Orders, Type: "order.created"}, {Bus: s.Orders, Type: "order.paid", Source: "shop"}}, Policies: []*Policy{s.AuditOrders}}}, Cert: s.ApiCert, FunctionOptions: map[string]string{"env.STAGE": "prod"}, Network: &Network{Vpc: "vpc-0123456789abcdef0"}, Policies: []*Policy{s.ReadLogs}}
 	if err := l.err(); err != nil {
 		return nil, err
 	}

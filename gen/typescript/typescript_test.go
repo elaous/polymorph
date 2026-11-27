@@ -559,3 +559,101 @@ func TestACarriageReturnInTextIsEscaped(t *testing.T) {
 	out := mustGenerate(t, "project \"p\"\nenv E = \"e\"\nblob_store b {\n  provider = \"aws\"\n  bucket = \"a\rb${E}\"\n}\n")
 	contains(t, out, "`s3://a\\rb${process.env.E ?? \"e\"}`")
 }
+
+func TestEventBusesAndPolicies(t *testing.T) {
+	out := mustGenerate(t, `project "p"
+event_bus orders {
+  provider = "aws"
+}
+event_bus default {
+  provider = "aws"
+}
+policy read_logs {
+  provider = "aws"
+  document = {
+    Version: "2012-10-17"
+    Statement: [{ Effect: "Allow", Action: ["logs:GetLogEvents"], Resource: "*", "Sid": "One" }]
+    Count: 2
+    Flag: true
+  }
+}
+function_router r {
+  provider = "aws"
+  policies = [read_logs]
+  routes = [
+    { method: "POST", path: "/a", handler: "./a.ts", policies: [read_logs],
+      on: [{ bus: orders, type: "order.created" }, { bus: default, type: "x", source: "shop" }] },
+  ]
+}
+`)
+	contains(t, out,
+		`export const orders = new EventBus("aws", { name: "orders" });`,
+		`export const default_ = new EventBus("aws");`,
+		`export const read_logs = new Policy("aws", { name: "read_logs", document: { Version: "2012-10-17", Statement: [{ Effect: "Allow", Action: ["logs:GetLogEvents"], Resource: "*", Sid: "One" }], Count: 2, Flag: true } });`,
+		`new FunctionRouter("aws", { policies: [read_logs] })`,
+		`r.url("POST", "/a", "./a.ts", { policies: [read_logs], on: [orders.event("order.created"), default_.event({ type: "x", source: "shop" })] });`,
+		`import { EventBus } from "@cloudgear/events";`,
+		`import { Policy } from "@cloudgear/iam";`,
+	)
+}
+
+func TestPolicyDocumentsAndTriggersAreLiterals(t *testing.T) {
+	head := "project \"p\"\nenv E = \"x\"\nevent_bus b {\n  provider = \"aws\"\n}\n"
+	for name, src := range map[string]string{
+		"document value":  head + "policy p {\n provider = \"aws\"\n document = { Version: \"2012-10-17\", Statement: [{ Resource: E }] }\n}\n",
+		"document nested": head + "policy p {\n provider = \"aws\"\n document = { Version: \"2012-10-17\", Statement: [{ Resource: \"a-${E}\" }] }\n}\n",
+		"trigger type":    head + "function_router r {\n provider = \"aws\"\n routes = [{ method: \"GET\", path: \"/a\", handler: \"./a.ts\", on: [{ bus: b, type: E }] }]\n}\n",
+		"trigger source":  head + "function_router r {\n provider = \"aws\"\n routes = [{ method: \"GET\", path: \"/a\", handler: \"./a.ts\", on: [{ bus: b, type: \"t\", source: E }] }]\n}\n",
+	} {
+		_, err := generate(t, src)
+		if err == nil || !strings.Contains(err.Error(), "must be known when polymorph runs") {
+			t.Errorf("%s: got %v", name, err)
+		}
+	}
+}
+
+func TestNewClassNamesAreReserved(t *testing.T) {
+	out := mustGenerate(t, "project \"p\"\nevent_bus EventBus {\n  provider = \"aws\"\n}\npolicy Policy {\n  provider = \"aws\"\n  document = { Version: \"2012-10-17\", Statement: [{ Effect: \"Allow\", Action: \"s3:*\", Resource: \"x\" }] }\n}\n")
+	contains(t, out, `export const EventBus_ = new EventBus("aws", { name: "EventBus" });`, `export const Policy_ = new Policy("aws", { name: "Policy",`)
+}
+
+func TestCloudgearRulesForPoliciesBusesAndEventsAreChecked(t *testing.T) {
+	okDoc := `{ Version: "2012-10-17", Statement: [{ Effect: "Allow", Action: "a:b", Resource: "*" }] }`
+	for name, c := range map[string]struct{ src, want string }{
+		"reserved policy name": {"policy cloudgear_x {\n provider = \"aws\"\n document = " + okDoc + "\n}\n", `does not start with "cloudgear"`},
+		"policy name chars":    {"policy \"a b\" {\n provider = \"aws\"\n document = " + okDoc + "\n}\n", "1 to 128 letters, digits"},
+		"no version":           {"policy p {\n provider = \"aws\"\n document = { Statement: [{ Effect: \"Allow\" }] }\n}\n", `document needs Version "2012-10-17"`},
+		"old version":          {"policy p {\n provider = \"aws\"\n document = { Version: \"2008-10-17\", Statement: [{}] }\n}\n", `document needs Version "2012-10-17"`},
+		"empty document":       {"policy p {\n provider = \"aws\"\n document = {}\n}\n", `document needs Version "2012-10-17"`},
+		"no statement":         {"policy p {\n provider = \"aws\"\n document = { Version: \"2012-10-17\", Statement: [] }\n}\n", "at least one Statement"},
+		"bus name":             {"event_bus \"a b\" {\n provider = \"aws\"\n}\n", "a bus name uses letters"},
+		"proto key":            {"policy p {\n provider = \"aws\"\n document = { Version: \"2012-10-17\", Statement: [{ __proto__: 1 }] }\n}\n", "document.Statement[0]: the key __proto__ cannot be written"},
+		"env in document":      {"env E = \"x\"\npolicy p {\n provider = \"aws\"\n document = { Version: \"2012-10-17\", Statement: [{ Resource: E }] }\n}\n", "document.Statement[0].Resource must be known when polymorph runs"},
+	} {
+		_, err := generate(t, "project \"p\"\n"+c.src)
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: got %v, want %q", name, err, c.want)
+		}
+	}
+	head := "project \"p\"\nevent_bus b {\n provider = \"aws\"\n}\nfunction_router r {\n provider = \"aws\"\n routes = [{ method: \"GET\", path: \"/a\", handler: \"./a.ts\", on: [{ bus: b, "
+	for name, c := range map[string]struct{ trigger, want string }{
+		"bad type":   {`type: "bad!" }]`, "an event type uses letters"},
+		"empty type": {`type: "" }]`, "an event type uses letters"},
+		"aws source": {`type: "t", source: "aws.x" }]`, `does not start with "aws."`},
+		"bad source": {`type: "t", source: "a!" }]`, "an event source uses letters"},
+	} {
+		_, err := generate(t, head+c.trigger+" }]\n}\n")
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: got %v, want %q", name, err, c.want)
+		}
+	}
+}
+
+func TestEmptyTriggerAndPolicyListsAreLeftOut(t *testing.T) {
+	out := mustGenerate(t, "project \"p\"\nfunction_router r {\n provider = \"aws\"\n policies = []\n routes = [{ method: \"GET\", path: \"/a\", handler: \"./a.ts\", on: [], policies: [] }]\n}\n")
+	for _, unwanted := range []string{"on:", "policies"} {
+		if strings.Contains(out, unwanted) {
+			t.Errorf("%q should be left out:\n%s", unwanted, out)
+		}
+	}
+}
