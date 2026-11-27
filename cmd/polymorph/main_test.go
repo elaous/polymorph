@@ -166,7 +166,16 @@ cdn c2 {
 	if err == nil || !strings.Contains(err.Error(), "problem(s)") {
 		t.Fatalf("got %v\n%s", err, out.String())
 	}
-	for _, want := range []string{"cdn c1: cert is required", "cdn c2: cert", "function_router r: routes[0].path is required", "function_router r: routes[0].secrets[0].store", "function_router r: routes[0].response"} {
+	if !strings.Contains(err.Error(), "5 problem(s)") {
+		t.Errorf("got %v", err)
+	}
+	for _, want := range []string{
+		"cdn c1: cert is required",
+		`cdn c2: cert refers to "d", a dns, but it must be a cert`,
+		"function_router r: routes[0].path is required",
+		`function_router r: routes[0].secrets[0].store refers to "d", a dns, but it must be a secret_store`,
+		`function_router r: routes[0].response must be one of helper, vercel, not "writer"`,
+	} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("missing %q in\n%s", want, out.String())
 		}

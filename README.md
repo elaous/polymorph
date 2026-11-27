@@ -158,6 +158,8 @@ It reports every problem with its line and column, not only the first.
   it applies only when that message is present. An env value, an empty string, an empty list or
   an empty map counts as set, a field with a `default_value` is never reported, a field in a
   `oneof` is ignored, and `name` is never reported because the declaration supplies it.
+  A `oneof` is not enforced either: `check` accepts none of its fields and several of them, so
+  `cdn` accepts no origin or both `bucket` and `router`; the generators MUST reject those.
 - An enum field that is not `optional`, not in a `oneof` and has no `default_value` option is required.
 
 `testdata/cloudgear.binpb` is the descriptor set of cloudgear's `proto/` directory, built
