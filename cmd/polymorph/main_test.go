@@ -355,3 +355,28 @@ func TestGenGoRefusesPackageNamesThatDoNotBuild(t *testing.T) {
 		}
 	}
 }
+
+func TestEvalAndGenUseCel(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "cel.polymorph")
+	src := "project \"p\"\nparam stage = \"prod\"\nlet regions = [\"eu-west-1\", \"us-east-1\", \"eu-central-1\"]\nif cel(\"stage == 'prod' && regions.filter(r, r.startsWith('eu')).size() >= 2\") {\n  cache sessions {\n    provider = \"aws\"\n    size = \"medium\"\n  }\n}\n"
+	if err := os.WriteFile(path, []byte(src), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for args, want := range map[string]string{"prod": `"size": "medium"`, "dev": `"resources": []`} {
+		var out bytes.Buffer
+		argv := []string{"eval", "-p", "stage=" + args, path}
+		if err := run(argv, &out); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("stage %s: missing %s in %s", args, want, out.String())
+		}
+	}
+	var code bytes.Buffer
+	if err := run([]string{"gen", "ts", "--schema", "../../testdata/cloudgear.binpb", path}, &code); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(code.String(), `new Cache("aws", "sessions", { size: "medium" })`) {
+		t.Errorf("got %s", code.String())
+	}
+}
