@@ -335,9 +335,9 @@ s.web_cdn.cert is s.web_cert    # a reference is the same object
   becomes a `str` enum with a member for every value (`RouteMethod.ANY` is `"*"`, `PriceClass.PRICE_CLASS_100`
   is `"PriceClass_100"`). Fields keep the schema's snake_case names, with a trailing `_` on a Python keyword. A field the file does not set keeps its
   default: `""`, `False`, `0`, `None` for a message or enum, and an empty list or dict, so `public = False` and
-  an unset `public` look the same.
-- `Setup` has an attribute for each resource, named after it (`web_cdn` stays `web_cdn`; a name that is not an
-  identifier has its other characters replaced by `_`, and a clash gets a trailing `_`). Resource objects
+  an unset `public` look the same. Objects compare and hash by identity, as the pointers do in Go.
+- `Setup` has an attribute for each resource, named after it (`web_cdn` stays `web_cdn`; a run of characters that are not ASCII letters or digits becomes one `_`, leading and trailing `_` are dropped,
+  a name that starts with a digit gets an `r_` prefix, and a clash or a Python keyword gets a trailing `_`). Resource objects
   also carry their declared name in `name`, and `function_router` keeps its `routes`.
 - A subtype subclasses its parent: `BlobStoreWebSite` is a `BlobStore`, so a field that refers to a
   `BlobStore` is given the site itself.

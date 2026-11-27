@@ -96,7 +96,7 @@ class SecretService(str, enum.Enum):
     SECRETSMANAGER = "secretsmanager"
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(eq=False)
 class BlobStore:
     provider: BlobProvider | None = None
     name: str = ""
@@ -106,7 +106,7 @@ class BlobStore:
     options: dict[str, str] = dataclasses.field(default_factory=dict)
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(eq=False)
 class BlobStoreWebSite(BlobStore):
     index_document: str = ""
     error_document: str = ""
@@ -114,13 +114,13 @@ class BlobStoreWebSite(BlobStore):
     cors: list[CorsRule] = dataclasses.field(default_factory=list)
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(eq=False)
 class CacheControlRule:
     match: str = ""
     value: str = ""
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(eq=False)
 class Cdn:
     provider: CdnProvider | None = None
     name: str = ""
@@ -135,7 +135,7 @@ class Cdn:
     options: dict[str, str] = dataclasses.field(default_factory=dict)
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(eq=False)
 class Cert:
     provider: CertProvider | None = None
     name: str = ""
@@ -144,7 +144,7 @@ class Cert:
     options: dict[str, str] = dataclasses.field(default_factory=dict)
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(eq=False)
 class CorsRule:
     origins: list[str] = dataclasses.field(default_factory=list)
     methods: list[CorsMethod] = dataclasses.field(default_factory=list)
@@ -153,7 +153,7 @@ class CorsRule:
     max_age_seconds: int = 0
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(eq=False)
 class Dns:
     provider: DnsProvider | None = None
     name: str = ""
@@ -162,20 +162,20 @@ class Dns:
     token: SecretRef | None = None
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(eq=False)
 class EventBus:
     provider: EventProvider | None = None
     name: str = ""
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(eq=False)
 class EventTrigger:
     bus: EventBus | None = None
     type: str = ""
     source: str = ""
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(eq=False)
 class FunctionRouter:
     provider: RouterProvider | None = None
     name: str = ""
@@ -192,7 +192,7 @@ class FunctionRouter:
     policies: list[Policy] = dataclasses.field(default_factory=list)
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(eq=False)
 class FunctionRouterRoute:
     method: RouteMethod | None = None
     path: str = ""
@@ -209,27 +209,27 @@ class FunctionRouterRoute:
     policies: list[Policy] = dataclasses.field(default_factory=list)
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(eq=False)
 class Network:
     vpc: str = ""
     subnets: list[str] = dataclasses.field(default_factory=list)
     security_groups: list[str] = dataclasses.field(default_factory=list)
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(eq=False)
 class Policy:
     provider: PolicyProvider | None = None
     name: str = ""
     document: dict[str, Any] = dataclasses.field(default_factory=dict)
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(eq=False)
 class ScheduleRule:
     cron: str = ""
     query: dict[str, str] = dataclasses.field(default_factory=dict)
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(eq=False)
 class SecretBinding:
     store: SecretStore | None = None
     path: str = ""
@@ -238,14 +238,14 @@ class SecretBinding:
     all: bool = False
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(eq=False)
 class SecretRef:
     store: SecretStore | None = None
     path: str = ""
     secret: str = ""
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(eq=False)
 class SecretStore:
     provider: SecretProvider | None = None
     name: str = ""
@@ -254,7 +254,7 @@ class SecretStore:
     kms_key: str = ""
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(eq=False)
 class SiteFiles:
     dir: str = ""
     include: list[str] = dataclasses.field(default_factory=list)
@@ -263,7 +263,7 @@ class SiteFiles:
     cache_control: list[CacheControlRule] = dataclasses.field(default_factory=list)
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(eq=False)
 class Setup:
     app_secrets: SecretStore
     web_dns: Dns
