@@ -382,3 +382,30 @@ keys, err := uploads.List(ctx, "")               // pages through every key, rel
   Default Credentials); a store's region is ignored because a bucket has one location.
 - Built so far: blob with the memory, S3 and GCS drivers. Secrets, events, access declarations and the Go
   functions runtime follow `docs/go-runtime.md`. `go test` for the library runs in `runtime/`.
+
+## The Python runtime library
+
+`python/` is the package `polymorph_runtime` (`pip install ./python`, with the extras `aws` for boto3 and `gcp` for
+google-cloud-storage). It needs Python 3.9 or later and imports nothing from the generated module: `blob.open` takes
+any object with the `location()` method a generated `BlobStore` has.
+
+```python
+from polymorph_runtime import blob
+from polymorph_runtime.blob.s3 import s3
+
+import setup
+
+s = setup.load()
+uploads = blob.open(s.uploads, s3())                  # s3(client) takes your own boto3 client
+uploads.put_text("hello.txt", "hi")
+text = uploads.get_text("hello.txt")                 # blob.NotFoundError (a KeyError) when the key is missing
+keys = uploads.list()                                # every key, relative to the store's path
+```
+
+- The methods are `get`, `get_text`, `get_json`, `put`, `put_text`, `put_json`, `delete` (a missing key is not an
+  error), `list`, `exists` and `url`. `put` of a `str` is `text/plain` and `put_json` is `application/json` unless you
+  pass a content type. Paths, the `CLOUDGEAR_BLOB_<NAME>` variable, `CLOUDGEAR_BLOB_DRIVER=memory` and the URL
+  escaping behave as in the Go library and cloudgear's TypeScript `BlobStore`.
+- `blob.s3` (boto3) and `blob.gcs` (google-cloud-storage) import their SDKs when the first bucket is opened;
+  `blob.memory_opener("aws")` opens in-memory buckets for tests.
+- Built so far: blob with the memory, S3 and GCS drivers. Run the tests with `python -m pytest` in `python/`.

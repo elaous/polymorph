@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "polymorph-runtime"
+version = "0.1.0"
+description = "Clients for the resources of a polymorph setup"
+requires-python = ">=3.9"
+dependencies = []
+
+[project.optional-dependencies]
+aws = ["boto3>=1.34"]
+gcp = ["google-cloud-storage>=2.16"]
+test = ["pytest>=8"]
+
+[tool.setuptools.packages.find]
+include = ["polymorph_runtime*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
