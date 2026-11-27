@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"cel.dev/cel-go/cel"
 	"github.com/elaous/polymorph/syntax"
 )
 
@@ -41,15 +42,16 @@ func (s *scope) lookup(name string) (any, bool) {
 }
 
 type evaluator struct {
-	opts       Options
-	project    string
-	projectSet bool
-	resources  []*Resource
-	byName     map[string]*Resource
-	steps      int
-	usedParams map[string]bool
-	envVars    []EnvVar
-	envByName  map[string]EnvVar
+	opts        Options
+	project     string
+	projectSet  bool
+	resources   []*Resource
+	byName      map[string]*Resource
+	steps       int
+	celPrograms map[string]cel.Program
+	usedParams  map[string]bool
+	envVars     []EnvVar
+	envByName   map[string]EnvVar
 }
 
 // known fails when v is an env reference, which only exists in the generated code.
@@ -654,6 +656,9 @@ func (ev *evaluator) call(c *syntax.Call, sc *scope) (any, error) {
 	id, ok := c.Fn.(*syntax.Ident)
 	if !ok {
 		return nil, fail(c.P, "only built-in functions can be called")
+	}
+	if id.Name == "cel" {
+		return ev.celCall(c, sc)
 	}
 	fn, ok := builtins[id.Name]
 	if !ok {
