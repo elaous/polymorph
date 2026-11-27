@@ -380,8 +380,24 @@ keys, err := uploads.List(ctx, "")               // pages through every key, rel
   that S3 answers it for a missing key when the caller cannot list the bucket.
 - `blob/gcp` is the Cloud Storage driver (`blobgcp.New(client)`, or `blobgcp.NewDefault(ctx)` for Application
   Default Credentials); a store's region is ignored because a bucket has one location.
-- Built so far: blob with the memory, S3 and GCS drivers. Secrets, events, access declarations and the Go
-  functions runtime follow `docs/go-runtime.md`. `go test` for the library runs in `runtime/`.
+- `secrets` reads the secrets of a `secret_store`; a generated `SecretStore` has `Location()` too (provider,
+  service, region, KMS key). `secrets/aws` has the SSM and Secrets Manager drivers:
+
+  ```go
+  store, err := secrets.Open(ctx, secretsaws.New(cfg), s.AppSecrets)
+  prod, err := store.Path("/cloudgear/app")           // "/cloudgear/app/*" says every secret under it is meant
+  url, err := prod.Get(ctx, "DATABASE_URL")           // secrets.ErrNotFound when missing
+  env, err := prod.Env(ctx, map[string]string{"DB": "DATABASE_URL"})  // by variable name; every missing one is listed
+  ```
+
+  `Get` reads the environment variable of the same name first (a runtime that loads secrets into the environment
+  calls `secrets.MarkHydrated` so that a variable another secret filled is not mistaken for this one), then the
+  store. `Put`, `List` (direct children, relative names) and `Names` follow the TypeScript `SecretStore`.
+  Paths and names are checked the same way. An empty service is `ssm`. `CLOUDGEAR_SECRETS_DRIVER=memory`
+  swaps in the in-memory driver, and `secrets.MemoryOpener` opens it in tests.
+- Built so far: blob (memory, S3, GCS) and secrets (memory, SSM, Secrets Manager). Events, cache, access
+  declarations and the Go functions runtime follow `docs/go-runtime.md`. `go test` for the library runs in
+  `runtime/`.
 
 ## The Python runtime library
 
