@@ -85,9 +85,11 @@ class S3Opener:
     def open_bucket(self, bucket: str, region: str) -> S3Driver:
         if self._client is not None:
             return S3Driver(self._client, bucket)
-        import boto3  # imported here so a program without S3 does not need it
+        session = self._session
+        if session is None:
+            import boto3  # imported here so a program without S3 does not need it
 
-        session = self._session or boto3.session.Session()
+            session = boto3.session.Session()
         client = session.client("s3", region_name=region) if region else session.client("s3")
         return S3Driver(client, bucket)
 
