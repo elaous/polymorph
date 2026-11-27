@@ -392,7 +392,10 @@ func (g *generator) depth(md protoreflect.MessageDescriptor) int {
 	return 0
 }
 
-const blobStoreMessage protoreflect.FullName = "cloudgear.v1.BlobStore"
+const (
+	blobStoreMessage   protoreflect.FullName = "cloudgear.v1.BlobStore"
+	secretStoreMessage protoreflect.FullName = "cloudgear.v1.SecretStore"
+)
 
 func (g *generator) typeDecls() string {
 	var out strings.Builder
@@ -437,6 +440,11 @@ func (g *generator) typeDecls() string {
 				out.WriteString("\n")
 			}
 			out.WriteString("    def location(self) -> tuple[str, str, str, str]:\n        \"\"\"Where the store lives: provider, bucket, path and region; the runtime library opens a store from it.\"\"\"\n        provider = self.provider.value if self.provider is not None else \"\"\n        return (provider, self.bucket, self.path, self.region)\n")
+		} else if md.FullName() == secretStoreMessage {
+			if len(own) > 0 {
+				out.WriteString("\n")
+			}
+			out.WriteString("    def location(self) -> tuple[str, str, str, str]:\n        \"\"\"Where the secrets live: provider, service, region and KMS key; an empty service is ssm.\"\"\"\n        provider = self.provider.value if self.provider is not None else \"\"\n        service = self.service.value if self.service is not None else \"\"\n        return (provider, service, self.region, self.kms_key)\n")
 		} else if len(own) == 0 {
 			out.WriteString("    pass\n")
 		}

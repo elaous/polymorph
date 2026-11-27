@@ -395,3 +395,21 @@ func TestTheChecksOfTheGoGeneratorApplyHere(t *testing.T) {
 		t.Errorf("got %v", err)
 	}
 }
+
+func TestASecretStoreHasALocationTheRuntimeCanOpen(t *testing.T) {
+	out := mustGenerate(t, `project "p"
+secret_store a {
+  provider = "aws"
+  service = "secretsmanager"
+  region = "eu-west-1"
+  kms_key = "alias/app"
+}
+secret_store b {
+  provider = "aws"
+}
+`)
+	got := python(t, out, "import setup\ns = setup.load()\nassert s.a.location() == ('aws', 'secretsmanager', 'eu-west-1', 'alias/app'), s.a.location()\nassert s.b.location() == ('aws', '', '', '')\nprint('ok')\n")
+	if !strings.Contains(got, "ok") {
+		t.Fatal(got)
+	}
+}
