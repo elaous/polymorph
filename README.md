@@ -5,8 +5,8 @@ the language your application is written in. A `.polymorph` file is evaluated to
 list of typed resources; generators turn that into code for each language.
 
 The language core is a lexer, parser and evaluator. `polymorph check` then checks the
-resources against a protobuf schema, and `polymorph gen ts` writes a `setup.ts` for cloudgear.
-The Go generator comes next.
+resources against a protobuf schema, `polymorph gen ts` writes a `setup.ts` for cloudgear, and `polymorph gen go` writes a Go package
+of typed values.
 
 ```
 project "shop"
@@ -204,10 +204,51 @@ go run ./cmd/polymorph gen ts --schema testdata/cloudgear.binpb --out setup.ts e
 - Route `on` events and `policies` are not in the schema yet, so they cannot be written.
 - The project name is not part of the setup. The second line of the output repeats it, and
   cloudgear needs `--project <name>` (or a directory of that name) to prefix the physical names.
-- `--out` is written in one step and must not be the source file.
+- `--out` is written in one step, creates its directory, and must not be the source file.
 
 `testdata/sample.setup.ts` and `testdata/platform.setup.ts` are the generated files for
 `examples/sample.polymorph` and `testdata/platform.polymorph`; a test compares them with the
 generator's output (`UPDATE_GOLDEN=1 go test ./gen/...` rewrites them). cloudgear keeps copies in
 `tests/fixtures/polymorph/` and checks that its analyzer reads them and that they type-check.
 Copy them over when they change.
+
+## The Go generator
+
+`polymorph gen go --schema <set> [--package <name>] [--go-package <name>] [-p name=value] [--out <file>] <file>`
+checks the file and writes one Go source file (package `setup` unless `--go-package` says otherwise).
+cloudgear has no Go runtime, so this is a typed view of the setup, not a deployer: the structs and
+references your Go code reads, with the environment variables read when the program asks.
+
+```sh
+go run ./cmd/polymorph gen go --schema testdata/cloudgear.binpb --out setup/setup.go examples/sample.polymorph
+```
+
+```go
+s, err := setup.Load()          // reads the env variables the file declares
+s.WebBucket.Bucket              // "web.sample.example", or whatever ENV_DOMAIN says
+s.WebCdn.Cert == s.WebCert      // a reference is a pointer to the resource
+```
+
+- Each kind a resource uses, and what it reaches, becomes a struct (a nested message is named after its
+  parents, such as `FunctionRouterRoute`; a name that clashes with another gets a trailing `_`), and each enum becomes a string type with a constant for every value
+  (`RouteMethodAny` is `"*"`, `PriceClass100` is `"PriceClass_100"`). Fields are the schema's field
+  names in PascalCase. A field the file does not set keeps Go's zero value, so `public = false` and
+  an unset `public` look the same.
+- `Setup` has a field for each resource, named after it in PascalCase (`web_cdn` is `WebCdn`; a clash
+  or a name that is not an identifier gets a trailing `_` or a leading `R`). Resource structs also
+  carry their declared name in `Name`.
+- A subtype embeds its parent: `BlobStoreWebSite` holds a `BlobStore`, and a field that refers to a
+  `BlobStore` is given `&s.WebBucket.BlobStore`.
+- `env NAME = default` is `os.Getenv` with the default, and `env NAME` without one makes `Load` return
+  an error that lists every required variable that is not set. An empty variable counts as unset.
+- Unlike the TypeScript generator, a string value may use `env` anywhere the schema allows a string:
+  Go has no literal-only places, so `optional_env`, route paths and map values accept it. An empty
+  variable counts as unset here, while the TypeScript `??` keeps an empty string. The generator
+  rejects the same things the TypeScript one does (a `cdn` without exactly one origin, `web_acl`
+  with `web_acl_arn`, a secret binding that binds nothing). The generated file needs Go 1.21 or
+  newer, is gofmt-formatted and carries the `Code generated ... DO NOT EDIT.` line. `--out` creates
+  the directory, and the package name cannot be `_` or `main`.
+
+The golden files `testdata/*.setup.go` are the output for the examples; a test compares them with
+the generator's output (`UPDATE_GOLDEN=1 go test ./gen/...` rewrites them), writes each into a
+temporary module, and runs `go vet` and a `Load()` test on it.
