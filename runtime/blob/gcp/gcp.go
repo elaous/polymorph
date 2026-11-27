@@ -32,6 +32,7 @@ func NewDefault(ctx context.Context, opts ...option.ClientOption) (*Opener, erro
 func (*Opener) Provider() string { return "gcp" }
 
 // OpenBucket returns the driver for a bucket; Cloud Storage has no per-store region.
+// An empty content type on Put is left to Cloud Storage, which sniffs it from the data.
 func (o *Opener) OpenBucket(_ context.Context, bucket, _ string) (blob.Driver, error) {
 	return &driver{bucket: o.client.Bucket(bucket)}, nil
 }
@@ -52,6 +53,8 @@ func (d *driver) Get(ctx context.Context, key string) ([]byte, error) {
 
 func (d *driver) Put(ctx context.Context, key string, data []byte, contentType string) error {
 	w := d.bucket.Object(key).NewWriter(ctx)
+	// One request and no buffer of the default chunk size, as the TypeScript driver's non-resumable save.
+	w.ChunkSize = 0
 	if contentType != "" {
 		w.ContentType = contentType
 	}
@@ -72,7 +75,12 @@ func (d *driver) Delete(ctx context.Context, key string) error {
 
 func (d *driver) List(ctx context.Context, prefix string) ([]string, error) {
 	keys := []string{}
-	it := d.bucket.Objects(ctx, &storage.Query{Prefix: prefix})
+	query := &storage.Query{Prefix: prefix}
+	// Names only: the default asks for every attribute, which needs more than list permission.
+	if err := query.SetAttrSelection([]string{"Name"}); err != nil {
+		return nil, err
+	}
+	it := d.bucket.Objects(ctx, query)
 	for {
 		attrs, err := it.Next()
 		if errors.Is(err, iterator.Done) {

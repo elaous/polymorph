@@ -26,6 +26,8 @@ type fakeGCS struct {
 	objects map[string][]byte
 	types   map[string]string
 	page    int
+	// failPuts answers every upload with 403.
+	failPuts bool
 }
 
 func (f *fakeGCS) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -34,6 +36,10 @@ func (f *fakeGCS) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	path := r.URL.Path
 	switch {
 	case r.Method == http.MethodPost && strings.HasPrefix(path, "/upload/storage/v1/b/bucket-1/o"):
+		if f.failPuts {
+			http.Error(w, `{"error":{"code":403,"message":"forbidden"}}`, http.StatusForbidden)
+			return
+		}
 		f.upload(w, r)
 	case r.Method == http.MethodGet && path == "/storage/v1/b/bucket-1/o":
 		f.list(w, r)
@@ -164,6 +170,23 @@ func TestListPagesThroughEveryKeyAndSorts(t *testing.T) {
 	keys, err := d.List(ctx, "d/")
 	if err != nil || strings.Join(keys, ",") != "d/a,d/b,d/c,d/d,d/e" {
 		t.Fatalf("%v %v", keys, err)
+	}
+}
+
+func TestAFailedUploadIsReported(t *testing.T) {
+	fake := newFake()
+	fake.failPuts = true
+	d := open(t, fake)
+	if err := d.Put(context.Background(), "k", []byte("v"), ""); err == nil {
+		t.Fatal("a refused upload was reported as done")
+	}
+}
+
+func TestAnEmptyListIsNotNil(t *testing.T) {
+	d := open(t, newFake())
+	keys, err := d.List(context.Background(), "nothing/")
+	if err != nil || keys == nil || len(keys) != 0 {
+		t.Fatalf("%#v %v", keys, err)
 	}
 }
 
