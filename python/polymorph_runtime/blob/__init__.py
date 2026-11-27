@@ -83,7 +83,10 @@ class Store:
         return f"https://{self.bucket}/{self.path}{encoded}"
 
     def get(self, key: str) -> bytes:
-        return self._driver.get(self.path + key)
+        try:
+            return self._driver.get(self.path + key)
+        except NotFoundError:
+            raise NotFoundError(key) from None
 
     def get_text(self, key: str) -> str:
         return self.get(key).decode("utf-8")
@@ -98,14 +101,17 @@ class Store:
         """Writes the object; a str is text/plain unless content_type says otherwise."""
         if isinstance(data, str):
             self._driver.put(self.path + key, data.encode("utf-8"), content_type or "text/plain")
-        else:
+        elif isinstance(data, (bytes, bytearray, memoryview)):
             self._driver.put(self.path + key, bytes(data), content_type)
+        else:
+            raise TypeError(f"put takes str or bytes, not {type(data).__name__}; use put_json for other values")
 
     def put_text(self, key: str, text: str, content_type: Optional[str] = None) -> None:
         self.put(key, text, content_type)
 
     def put_json(self, key: str, value: Any, content_type: str = "application/json") -> None:
-        self._driver.put(self.path + key, json.dumps(value).encode("utf-8"), content_type)
+        text = json.dumps(value, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+        self._driver.put(self.path + key, text.encode("utf-8"), content_type)
 
     def delete(self, key: str) -> None:
         self._driver.delete(self.path + key)
@@ -136,5 +142,5 @@ def open(handle: Handle, opener: Optional[Opener] = None) -> Store:  # noqa: A00
 
 __all__ = [
     "Driver", "Handle", "MemoryDriver", "NotFoundError", "Opener", "Store",
-    "env_var_for", "memory_opener", "normalize_path", "open",
+    "env_var_for", "memory_opener", "normalize_path",
 ]

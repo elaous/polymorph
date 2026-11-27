@@ -24,7 +24,8 @@ class GcsDriver:
             raise
 
     def put(self, key: str, data: bytes, content_type: Optional[str] = None) -> None:
-        self._bucket.blob(key).upload_from_string(data, content_type=content_type or "application/octet-stream")
+        # Without a content type the SDK stores application/octet-stream; pass one for objects that are served.
+        self._bucket.blob(key).upload_from_string(data, content_type=content_type)
 
     def delete(self, key: str) -> None:
         try:

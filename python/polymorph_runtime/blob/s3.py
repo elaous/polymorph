@@ -63,14 +63,14 @@ class S3Driver:
 
 
 def _with_access_hint(err: Exception) -> Exception:
-    # A HEAD answer has no body, so the code is 403 or Forbidden.
+    # A HEAD answer has no body, so the code is 403 or Forbidden. The error keeps its type and response.
     if _code(err) not in ("AccessDenied", "Forbidden", "403"):
         return err
-    hint = RuntimeError(
-        f"{err} (AccessDenied; S3 also returns this for a missing key when the caller cannot list the whole bucket, as with a prefix-scoped store)"
+    err.args = (
+        f"{err} (AccessDenied; S3 also returns this for a missing key when the caller cannot list the whole bucket, as with a prefix-scoped store)",
+        *err.args[1:],
     )
-    hint.__cause__ = err
-    return hint
+    return err
 
 
 class S3Opener:

@@ -406,6 +406,11 @@ keys = uploads.list()                                # every key, relative to th
   error), `list`, `exists` and `url`. `put` of a `str` is `text/plain` and `put_json` is `application/json` unless you
   pass a content type. Paths, the `CLOUDGEAR_BLOB_<NAME>` variable, `CLOUDGEAR_BLOB_DRIVER=memory` and the URL
   escaping behave as in the Go library and cloudgear's TypeScript `BlobStore`.
+- `put` takes `str` or bytes and raises `TypeError` for anything else; `put_json` writes compact UTF-8 JSON like the
+  other runtimes and refuses `NaN`. On GCS, a `put` without a content type is stored as `application/octet-stream`
+  (the SDK's default; the Go library lets Cloud Storage sniff it), so pass one for objects that are served.
+  A missing bucket on GCS is reported like a missing key. An S3 access-denied error keeps its botocore type and
+  `response`, with the hint added to its message.
 - `blob.s3` (boto3) and `blob.gcs` (google-cloud-storage) import their SDKs when the first bucket is opened;
   `blob.memory_opener("aws")` opens in-memory buckets for tests.
 - Built so far: blob with the memory, S3 and GCS drivers. Run the tests with `python -m pytest` in `python/`.

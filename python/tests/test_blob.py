@@ -182,9 +182,9 @@ def test_s3_list_pages_through_every_key():
 def test_s3_access_denied_explains_the_missing_key_case():
     fake = FakeS3(deny=True)
     store = s3_store(fake)
-    with pytest.raises(RuntimeError, match="cannot list the whole bucket"):
+    with pytest.raises(ClientError, match="cannot list the whole bucket"):
         store.get("k")
-    with pytest.raises(RuntimeError, match="cannot list the whole bucket"):
+    with pytest.raises(ClientError, match="cannot list the whole bucket"):
         store.exists("k")
 
 
@@ -269,3 +269,136 @@ def test_gcs_opener_is_for_gcp():
     assert GcsOpener(client=object()).provider == "gcp"
     with pytest.raises(ValueError):
         blob.open(Handle(provider="aws"), GcsOpener(client=FakeGcs()))
+
+
+def test_put_refuses_values_that_are_not_text_or_bytes():
+    store = blob.open(Handle(bucket="typed"), blob.memory_opener("aws"))
+    for bad in (5, [1, 2], {"a": 1}, None):
+        with pytest.raises(TypeError):
+            store.put("k", bad)
+    store.put("k", bytearray(b"ab"))
+    store.put("m", memoryview(b"cd"))
+    assert store.get("k") == b"ab" and store.get("m") == b"cd"
+
+
+def test_put_json_is_compact_utf8_and_refuses_nan():
+    store = blob.open(Handle(bucket="json"), blob.memory_opener("aws"))
+    store.put_json("a", {"a": 1, "é": [1, 2]})
+    assert store.get("a") == '{"a":1,"é":[1,2]}'.encode("utf-8")
+    with pytest.raises(ValueError):
+        store.put_json("n", float("nan"))
+
+
+def test_list_honors_its_prefix_and_not_found_names_the_relative_key():
+    store = blob.open(Handle(bucket="prefixes", path="p"), blob.memory_opener("aws"))
+    for key in ["a/1", "a/2", "b/1"]:
+        store.put_text(key, key)
+    assert store.list("a/") == ["a/1", "a/2"]
+    with pytest.raises(blob.NotFoundError) as caught:
+        store.get("nope")
+    assert caught.value.args == ("nope",)
+
+
+def test_the_memory_driver_survives_concurrent_writers():
+    import threading
+
+    driver = blob.MemoryDriver()
+    store = blob.Store(driver, "threads", "")
+
+    def write(n):
+        for i in range(200):
+            store.put_text(f"{n}/{i}", "x")
+            if i % 3 == 0:
+                store.delete(f"{n}/{i}")
+
+    threads = [threading.Thread(target=write, args=(n,)) for n in range(8)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert len(store.list()) == 8 * (200 - 67)
+
+
+def test_s3_not_found_codes_and_the_forbidden_hint_keep_the_error_type():
+    for code in ("NoSuchKey", "404", "NotFound"):
+        fake = FakeS3()
+
+        def missing(Bucket, Key, code=code):
+            raise ClientError(code)
+
+        fake.get_object = missing
+        with pytest.raises(blob.NotFoundError):
+            s3_store(fake).get("k")
+
+    fake = FakeS3()
+
+    def forbidden(Bucket, Key):
+        raise ClientError("Forbidden")
+
+    fake.head_object = forbidden
+    with pytest.raises(ClientError, match="cannot list the whole bucket") as caught:
+        s3_store(fake).exists("k")
+    assert caught.value.response["Error"]["Code"] == "Forbidden"
+
+
+def test_list_results_are_sorted_even_when_a_driver_returns_them_unsorted():
+    class Unsorted(FakeS3):
+        def list_objects_v2(self, Bucket, Prefix, ContinuationToken=None):
+            return {"Contents": [{"Key": "p/b"}, {"Key": "p/a"}], "IsTruncated": False}
+
+    assert s3_store(Unsorted(), "p").list() == ["a", "b"]
+
+    class UnsortedGcs(FakeGcs):
+        def list_blobs(self, bucket, prefix="", fields=None):
+            return [FakeBlob(bucket, "p/b"), FakeBlob(bucket, "p/a")]
+
+    assert blob.open(Handle(provider="gcp", path="p"), GcsOpener(client=UnsortedGcs())).list() == ["a", "b"]
+
+
+def test_the_real_botocore_error_is_understood():
+    exceptions = pytest.importorskip("botocore.exceptions")
+
+    def error(code):
+        return exceptions.ClientError({"Error": {"Code": code, "Message": "m"}}, "GetObject")
+
+    fake = FakeS3()
+
+    def missing(Bucket, Key):
+        raise error("NoSuchKey")
+
+    fake.get_object = missing
+    with pytest.raises(blob.NotFoundError):
+        s3_store(fake).get("k")
+
+    def denied(Bucket, Key):
+        raise error("AccessDenied")
+
+    fake.get_object = denied
+    with pytest.raises(exceptions.ClientError, match="cannot list the whole bucket"):
+        s3_store(fake).get("k")
+
+
+def test_the_real_google_not_found_is_understood():
+    api = pytest.importorskip("google.api_core.exceptions")
+
+    class Raising(FakeGcs):
+        def bucket(self, name):
+            bucket = FakeBucket()
+
+            class B:
+                def download_as_bytes(self):
+                    raise api.NotFound("gone")
+
+                def delete(self):
+                    raise api.NotFound("gone")
+
+                def exists(self):
+                    return False
+
+            bucket.blob = lambda name: B()
+            return bucket
+
+    store = blob.open(Handle(provider="gcp"), GcsOpener(client=Raising()))
+    with pytest.raises(blob.NotFoundError):
+        store.get("k")
+    store.delete("k")

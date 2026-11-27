@@ -17,5 +17,8 @@ test = ["pytest>=8"]
 [tool.setuptools.packages.find]
 include = ["polymorph_runtime*"]
 
+[tool.setuptools.package-data]
+polymorph_runtime = ["py.typed"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
