@@ -6,10 +6,12 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 
 	"github.com/elaous/polymorph/eval"
+	"github.com/elaous/polymorph/gen/typescript"
 	"github.com/elaous/polymorph/schema"
 	"github.com/elaous/polymorph/syntax"
 )
@@ -19,6 +21,8 @@ const usage = `usage:
       print the resources as JSON
   polymorph check --schema <set> [--package <name>] [-p name=value]... <file>
       check the resources against a schema
+  polymorph gen ts --schema <set> [--package <name>] [-p name=value]... [--out <file>] <file>
+      check the resources, then write a setup.ts for them (standard output without --out)
 
 -p sets a param declared in the file with: param name = default
 <set> is a descriptor set, for example from: buf build -o schema.binpb
@@ -37,6 +41,7 @@ type options struct {
 	schemaPath string
 	pkg        string
 	params     map[string]string
+	out        string
 	path       string
 }
 
@@ -60,6 +65,8 @@ func parseArgs(args []string, allowed ...string) (options, bool) {
 			opts.schemaPath = value
 		case "--package":
 			opts.pkg = value
+		case "--out":
+			opts.out = value
 		case "-p":
 			name, val, found := strings.Cut(value, "=")
 			if !found || name == "" {
@@ -96,6 +103,15 @@ func run(args []string, stdout io.Writer) error {
 			return errors.New(usage)
 		}
 		return check(opts, stdout)
+	case "gen":
+		if len(args) < 2 || args[1] != "ts" {
+			return errors.New(usage)
+		}
+		opts, ok := parseArgs(args[2:], "--schema", "--package", "-p", "--out")
+		if !ok || opts.schemaPath == "" {
+			return errors.New(usage)
+		}
+		return generateTypeScript(opts, stdout)
 	}
 	return errors.New(usage)
 }
@@ -157,4 +173,70 @@ func check(opts options, stdout io.Writer) error {
 	}
 	fmt.Fprintf(stdout, "%s: %d resource(s) match the schema\n", path, len(result.Resources))
 	return nil
+}
+
+// generateTypeScript checks the file, then writes its setup.ts.
+func generateTypeScript(opts options, stdout io.Writer) error {
+	data, err := os.ReadFile(opts.schemaPath)
+	if err != nil {
+		return err
+	}
+	sch, err := schema.Load(data, opts.pkg)
+	if err != nil {
+		return fmt.Errorf("%s: %w", opts.schemaPath, err)
+	}
+	result, err := evaluate(opts.path, opts.params)
+	if err != nil {
+		return err
+	}
+	problems := sch.Check(result)
+	for _, p := range problems {
+		fmt.Fprintf(os.Stderr, "%s:%s: %s\n", opts.path, p.Pos, p.Msg)
+	}
+	if len(problems) > 0 {
+		return fmt.Errorf("%d problem(s) in %s; nothing generated", len(problems), opts.path)
+	}
+	if opts.out != "" && sameFile(opts.out, opts.path) {
+		return fmt.Errorf("--out %s is the source file", opts.out)
+	}
+	code, err := typescript.Generate(result, sch, filepath.Base(opts.path))
+	if err != nil {
+		return fmt.Errorf("%s: %w", opts.path, err)
+	}
+	if opts.out == "" {
+		_, err = io.WriteString(stdout, code)
+		return err
+	}
+	return writeFile(opts.out, code)
+}
+
+func sameFile(a, b string) bool {
+	if absA, err := filepath.Abs(a); err == nil {
+		if absB, err := filepath.Abs(b); err == nil && absA == absB {
+			return true
+		}
+	}
+	infoA, errA := os.Stat(a)
+	infoB, errB := os.Stat(b)
+	return errA == nil && errB == nil && os.SameFile(infoA, infoB)
+}
+
+// writeFile replaces the file atomically.
+func writeFile(path, content string) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".polymorph-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	if _, err := tmp.WriteString(content); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if err := os.Chmod(tmp.Name(), 0o644); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), path)
 }
