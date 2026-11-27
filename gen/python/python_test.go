@@ -413,3 +413,25 @@ secret_store b {
 		t.Fatal(got)
 	}
 }
+
+func TestAccessIsGeneratedAndChecked(t *testing.T) {
+	const src = `project "p"
+blob_store uploads {
+  provider = "aws"
+  bucket = "bucket-u"
+  path = "img"
+}
+function_router api {
+  provider = "aws"
+  routes = [{ method: "GET", path: "/a", handler: "./a.go", access: [{ store: uploads, intents: ["read", "list"], path: "img/x" }] }]
+}
+`
+	out := mustGenerate(t, src)
+	got := python(t, out, "import setup\ns = setup.load()\naccess = s.api.routes[0].access[0]\nassert access.store is s.uploads and access.path == 'img/x'\nassert [i.value for i in access.intents] == ['read', 'list']\nprint('ok')\n")
+	if !strings.Contains(got, "ok") {
+		t.Fatal(got)
+	}
+	if _, err := generate(t, strings.Replace(src, `["read", "list"]`, `[]`, 1)); err == nil || !strings.Contains(err.Error(), "give at least one intent") {
+		t.Errorf("an empty intent list was accepted: %v", err)
+	}
+}

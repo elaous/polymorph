@@ -681,3 +681,20 @@ cdn x {
 `)
 	contains(t, out, `new Cert("gcp", d)`, `new CDN("gcp", c, { bucket: b })`)
 }
+
+func TestAccessIsRefusedBecauseTheAnalyzerReadsTheCalls(t *testing.T) {
+	_, err := generate(t, `project "p"
+blob_store uploads {
+  provider = "aws"
+  bucket = "bucket-u"
+  path = "img"
+}
+function_router api {
+  provider = "aws"
+  routes = [{ method: "GET", path: "/a", handler: "./a.go", access: [{ store: uploads, intents: ["read", "list"], path: "img/x" }] }]
+}
+`)
+	if err == nil || !strings.Contains(err.Error(), "access is not supported by this generator") {
+		t.Fatalf("got %v", err)
+	}
+}

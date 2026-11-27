@@ -20,6 +20,15 @@ const (
 	AuthenticationNone Authentication = "none"
 )
 
+// BlobProvider is one of the spellings a setup file uses.
+type BlobProvider string
+
+const (
+	BlobProviderAws   BlobProvider = "aws"
+	BlobProviderGcp   BlobProvider = "gcp"
+	BlobProviderAzure BlobProvider = "azure"
+)
+
 // CacheEngine is one of the spellings a setup file uses.
 type CacheEngine string
 
@@ -66,6 +75,16 @@ type EventProvider string
 
 const (
 	EventProviderAws EventProvider = "aws"
+)
+
+// Intent is one of the spellings a setup file uses.
+type Intent string
+
+const (
+	IntentRead   Intent = "read"
+	IntentWrite  Intent = "write"
+	IntentDelete Intent = "delete"
+	IntentList   Intent = "list"
 )
 
 // PolicyProvider is one of the spellings a setup file uses.
@@ -128,6 +147,26 @@ const (
 	SecretServiceSsm            SecretService = "ssm"
 	SecretServiceSecretsmanager SecretService = "secretsmanager"
 )
+
+type Access struct {
+	Store   *BlobStore
+	Intents []Intent
+	Path    string
+}
+
+type BlobStore struct {
+	Provider BlobProvider
+	Name     string
+	Bucket   string
+	Path     string
+	Region   string
+	Options  map[string]string
+}
+
+// Location is where the store lives; the runtime library opens a store from it.
+func (b *BlobStore) Location() (provider, bucket, path, region string) {
+	return string(b.Provider), b.Bucket, b.Path, b.Region
+}
 
 type Cache struct {
 	Provider     CacheProvider
@@ -195,6 +234,7 @@ type FunctionRouterRoute struct {
 	Options  map[string]string
 	On       []EventTrigger
 	Policies []*Policy
+	Access   []Access
 }
 
 type Network struct {
