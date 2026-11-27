@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/url"
 	"os"
 	"regexp"
 	"strings"
@@ -40,10 +39,9 @@ type Opener interface {
 
 // Store is a bucket and a path inside it.
 type Store struct {
-	driver   Driver
-	provider string
-	bucket   string
-	path     string
+	driver Driver
+	bucket string
+	path   string
 }
 
 // EnvVarFor is the variable a deployed function reads the physical bucket name from.
@@ -53,7 +51,8 @@ func EnvVarFor(name string) string {
 
 var nonName = regexp.MustCompile(`[^A-Z0-9]`)
 
-// Open finds the physical bucket (CLOUDGEAR_BLOB_<NAME>, else the declared bucket) and opens it.
+// Open finds the physical bucket (CLOUDGEAR_BLOB_<NAME>, else the declared bucket; an empty variable counts as unset)
+// and opens it. The handle's Location has a pointer receiver, so pass the pointer a Setup holds.
 // CLOUDGEAR_BLOB_DRIVER=memory swaps in the in-memory driver, whatever the opener.
 func Open(ctx context.Context, opener Opener, h Handle) (*Store, error) {
 	provider, name, path, region := h.Location()
@@ -79,7 +78,7 @@ func Open(ctx context.Context, opener Opener, h Handle) (*Store, error) {
 			return nil, err
 		}
 	}
-	return &Store{driver: driver, provider: provider, bucket: bucket, path: normalized}, nil
+	return &Store{driver: driver, bucket: bucket, path: normalized}, nil
 }
 
 // New builds a Store over a driver, for tests and for providers without an Opener.
@@ -121,9 +120,22 @@ func (s *Store) Path() string { return s.path }
 func (s *Store) URL(key string) string {
 	segments := strings.Split(key, "/")
 	for i, segment := range segments {
-		segments[i] = url.PathEscape(segment)
+		segments[i] = escapeSegment(segment)
 	}
 	return "https://" + s.bucket + "/" + s.path + strings.Join(segments, "/")
+}
+
+// escapeSegment is JavaScript's encodeURIComponent: only A-Z a-z 0-9 - _ . ! ~ * ' ( ) stay as they are.
+func escapeSegment(segment string) string {
+	var b strings.Builder
+	for _, c := range []byte(segment) {
+		if c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || strings.IndexByte("-_.!~*'()", c) >= 0 {
+			b.WriteByte(c)
+		} else {
+			fmt.Fprintf(&b, "%%%02X", c)
+		}
+	}
+	return b.String()
 }
 
 // Get returns the object, or ErrNotFound.
@@ -156,12 +168,12 @@ func (s *Store) Put(ctx context.Context, key string, data []byte, contentType st
 	return s.driver.Put(ctx, s.path+key, data, contentType)
 }
 
-// PutText writes text as text/plain.
+// PutText writes text as text/plain; use Put for another content type.
 func (s *Store) PutText(ctx context.Context, key, text string) error {
 	return s.Put(ctx, key, []byte(text), "text/plain")
 }
 
-// PutJSON writes v as application/json.
+// PutJSON writes v as application/json; use Put for another content type.
 func (s *Store) PutJSON(ctx context.Context, key string, v any) error {
 	data, err := json.Marshal(v)
 	if err != nil {
@@ -181,8 +193,9 @@ func (s *Store) List(ctx context.Context, prefix string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	relative := make([]string, len(keys))
 	for i, key := range keys {
-		keys[i] = strings.TrimPrefix(key, s.path)
+		relative[i] = strings.TrimPrefix(key, s.path)
 	}
-	return keys, nil
+	return relative, nil
 }

@@ -119,3 +119,31 @@ func TestTheMemorySwitchWorksWithoutAnOpener(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestURLEscapesLikeEncodeURIComponent(t *testing.T) {
+	s, _ := blob.New(blob.NewMemory("u"), "u", "p")
+	got := s.URL("a+b:c@d=e&f,g;h$i!j*k'(l)~m n/x")
+	want := "https://u/p/a%2Bb%3Ac%40d%3De%26f%2Cg%3Bh%24i!j*k'(l)~m%20n/x"
+	if got != want {
+		t.Fatalf("got %s want %s", got, want)
+	}
+}
+
+func TestListDoesNotChangeTheDriversSlice(t *testing.T) {
+	keys := []string{"p/a", "p/b"}
+	s, _ := blob.New(listDriver{keys}, "b", "p")
+	if got, _ := s.List(context.Background(), ""); !reflect.DeepEqual(got, []string{"a", "b"}) {
+		t.Fatal(got)
+	}
+	if keys[0] != "p/a" {
+		t.Fatal("the driver's slice was rewritten")
+	}
+}
+
+type listDriver struct{ keys []string }
+
+func (l listDriver) Get(context.Context, string) ([]byte, error)       { return nil, nil }
+func (l listDriver) Put(context.Context, string, []byte, string) error { return nil }
+func (l listDriver) Delete(context.Context, string) error              { return nil }
+func (l listDriver) List(context.Context, string) ([]string, error)    { return l.keys, nil }
+func (l listDriver) Exists(context.Context, string) (bool, error)      { return false, nil }

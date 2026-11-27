@@ -53,6 +53,10 @@ func (f *fakeS3) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		_, _ = w.Write(data)
 	case r.Method == http.MethodHead:
+		if f.denyGets {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
 		if _, ok := f.objects[key]; !ok {
 			w.WriteHeader(http.StatusNotFound)
 			return
@@ -182,5 +186,15 @@ func TestAnAccessDeniedGetExplainsTheMissingKeyCase(t *testing.T) {
 func TestTheOpenerIsForAWS(t *testing.T) {
 	if blobaws.New(awssdk.Config{}).Provider() != "aws" {
 		t.Fatal("wrong provider")
+	}
+}
+
+func TestAForbiddenHeadExplainsTheMissingKeyCase(t *testing.T) {
+	fake := newFake()
+	fake.denyGets = true
+	s := open(t, fake, handle{})
+	_, err := s.Exists(context.Background(), "k")
+	if err == nil || !strings.Contains(err.Error(), "cannot list the whole bucket") {
+		t.Fatalf("got %v", err)
 	}
 }

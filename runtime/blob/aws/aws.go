@@ -68,7 +68,8 @@ func isNotFound(err error) bool {
 
 // S3 answers AccessDenied for a missing key when the caller cannot list the bucket.
 func withAccessHint(err error) error {
-	if code(err) != "AccessDenied" {
+	// A HEAD answer has no body, so the SDK reports it as Forbidden.
+	if c := code(err); c != "AccessDenied" && c != "Forbidden" {
 		return err
 	}
 	return fmt.Errorf("%w (AccessDenied; S3 also returns this for a missing key when the caller cannot list the whole bucket, as with a prefix-scoped store)", err)
@@ -81,6 +82,9 @@ func (d *driver) Get(ctx context.Context, key string) ([]byte, error) {
 			return nil, blob.ErrNotFound
 		}
 		return nil, withAccessHint(err)
+	}
+	if out.Body == nil {
+		return []byte{}, nil
 	}
 	defer out.Body.Close()
 	return io.ReadAll(out.Body)
