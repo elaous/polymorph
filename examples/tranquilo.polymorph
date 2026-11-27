@@ -1,5 +1,4 @@
-// The tranquilo-app setup. The schema lacks the kinds cdn and function_router,
-// so this file evaluates but does not pass `check` yet.
+// The tranquilo-app setup.
 project "tranquilo-app"
 
 env ENV_ZONE   = "tranquilo.art"
@@ -93,20 +92,20 @@ function_router api {
 		{
 			method: "*", path: "/", handler: "./api/index.ts",
 			include: ["./dist/index.html"], request: true, response: "vercel",
-			secrets: {
+			secrets: [{
 				store: app_secrets
 				path:  secrets_path
 				names: shared_secrets + ["ITEMS_CURSOR_SECRET", "PATREON_WEBHOOK_SECRET", "RESEND_WEBHOOK_SECRET"]
-			},
+			}],
 		},
 		{
 			method: "GET", path: "/api/cron", handler: "./api/cron/index.ts",
 			request: true, response: "vercel",
-			secrets: {
+			secrets: [{
 				store: app_secrets
 				path:  secrets_path
 				names: shared_secrets + ["CRON_SECRET", "GITHUB_BACKUP_TOKEN", "VERCEL_API_TOKEN", "VERCEL_ORG_ID", "VERCEL_PROJECT_ID"]
-			},
+			}],
 			schedule: [
 				{ cron: "11 9 1 1,4,7,10 *", query: { job: "restore-drill-reminder" } },
 				{ cron: "27 7 1 * *",        query: { job: "db-backup" } },

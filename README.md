@@ -109,11 +109,10 @@ does not change between runs. Use a different key for each value you want to dif
 
 ### Examples
 
-`examples/shop.polymorph` passes `check`. `examples/tranquilo.polymorph` is the setup of a
-real application (domains, certificates, CDNs, a function router with scheduled routes); it
-evaluates, but the schema lacks some of its kinds (`cdn` and `function_router`), so it does
-not pass `check` yet. It uses `blob_store_web_site`, a bucket that uploads a directory and sets
-CORS rules, for the application's site.
+`examples/shop.polymorph` and `examples/tranquilo.polymorph` pass `check`.
+`examples/tranquilo.polymorph` is the setup of a real application (domains, certificates, CDNs,
+a function router with scheduled routes). It uses `blob_store_web_site`, a bucket that uploads
+a directory and sets CORS rules, for the application's site.
 
 ### Extensions
 
