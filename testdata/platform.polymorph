@@ -29,6 +29,18 @@ cache sessions {
 	}
 }
 
+event_bus orders {
+	provider = "aws"
+}
+
+policy read_logs {
+	provider = "aws"
+	document = {
+		Version: "2012-10-17"
+		Statement: [{ Effect: "Allow", Action: ["logs:GetLogEvents", "logs:FilterLogEvents"], Resource: "*" }]
+	}
+}
+
 function_router api {
 	provider         = "aws"
 	authenticated    = "none"
@@ -38,6 +50,7 @@ function_router api {
 		vpc = "vpc-0123456789abcdef0"
 	}
 	secrets = [{ store: secrets, path: "/shared", all: true }]
+	policies = [read_logs]
 	routes = [
 		{
 			method: "GET", path: "/health", handler: "./health.ts", public: true,
@@ -46,6 +59,11 @@ function_router api {
 		{
 			method: "GET", path: "/tick", handler: "./tick.ts", public: true,
 			schedule: [{ cron: "0 * * * *" }],
+		},
+		{
+			method: "POST", path: "/orders", handler: "./orders.ts", public: true,
+			on: [{ bus: orders, type: "order.created" }, { bus: orders, type: "order.paid", source: "shop" }],
+			policies: [read_logs],
 		},
 	]
 }

@@ -410,7 +410,7 @@ func (g *generator) declare(res *eval.Resource, expr string) []string {
 	return append(lines, fmt.Sprintf("export const %s = %s;", g.names[res.Name], expr), "")
 }
 
-var generated = map[string]bool{"secret_store": true, "dns": true, "cert": true, "blob_store": true, "blob_store_web_site": true, "cache": true, "cdn": true, "function_router": true}
+var generated = map[string]bool{"secret_store": true, "dns": true, "cert": true, "blob_store": true, "blob_store_web_site": true, "cache": true, "cdn": true, "function_router": true, "event_bus": true, "policy": true}
 
 func (g *generator) resource(res *eval.Resource) ([]string, error) {
 	g.pre = nil
@@ -423,6 +423,22 @@ func (g *generator) resource(res *eval.Resource) ([]string, error) {
 	}
 	pv := quote(provider)
 	switch res.Kind {
+	case "event_bus":
+		var opts string
+		if res.Name != "default" {
+			opts = object([]string{"name: " + quote(res.Name)})
+		}
+		return g.declare(res, call(g.use("EventBus", "@cloudgear/events"), pv, opts)), nil
+	case "policy":
+		document, ok := field(res, "document").(*eval.Map)
+		if !ok {
+			return nil, fmt.Errorf("document must be an object")
+		}
+		doc, err := g.document(document)
+		if err != nil {
+			return nil, fmt.Errorf("document: %w", err)
+		}
+		return g.declare(res, call(g.use("Policy", "@cloudgear/iam"), pv, object([]string{"name: " + quote(res.Name), "document: " + doc}))), nil
 	case "secret_store":
 		opts, err := g.options(res, nil, "provider")
 		if err != nil {
@@ -678,7 +694,18 @@ func (g *generator) route(router string, md protoreflect.MessageDescriptor, m *e
 		}
 		extra = append(extra, "schedule: ["+strings.Join(items, ", ")+"]")
 	}
-	entries, err := g.entries(md, m, map[string]bool{"method": true, "path": true, "handler": true, "response": true, "secrets": true, "schedule": true})
+	if triggers, ok := m.Values["on"].([]any); ok && len(triggers) > 0 {
+		items := make([]string, len(triggers))
+		for i, item := range triggers {
+			s, err := g.trigger(item)
+			if err != nil {
+				return "", fmt.Errorf("on[%d]: %w", i, err)
+			}
+			items[i] = s
+		}
+		extra = append(extra, "on: ["+strings.Join(items, ", ")+"]")
+	}
+	entries, err := g.entries(md, m, map[string]bool{"method": true, "path": true, "handler": true, "response": true, "secrets": true, "schedule": true, "on": true})
 	if err != nil {
 		return "", err
 	}
@@ -688,6 +715,66 @@ func (g *generator) route(router string, md protoreflect.MessageDescriptor, m *e
 		args = append(args, object(entries))
 	}
 	return fmt.Sprintf("%s.url(%s);", router, strings.Join(args, ", ")), nil
+}
+
+// trigger writes bus.event("type") or bus.event({ type, source }).
+func (g *generator) trigger(v any) (string, error) {
+	m, ok := v.(*eval.Map)
+	if !ok {
+		return "", fmt.Errorf("a trigger must be an object")
+	}
+	bus, ok := m.Values["bus"].(*eval.Resource)
+	if !ok {
+		return "", fmt.Errorf("bus must refer to an event_bus")
+	}
+	busID, err := g.ref(bus)
+	if err != nil {
+		return "", err
+	}
+	kind, err := literal(m.Values["type"])
+	if err != nil {
+		return "", fmt.Errorf("type %w", err)
+	}
+	source, hasSource := m.Values["source"]
+	if !hasSource {
+		return fmt.Sprintf("%s.event(%s)", busID, kind), nil
+	}
+	src, err := literal(source)
+	if err != nil {
+		return "", fmt.Errorf("source %w", err)
+	}
+	return fmt.Sprintf("%s.event({ type: %s, source: %s })", busID, kind, src), nil
+}
+
+// document writes a policy document as an object literal; cloudgear reads it as a literal.
+func (g *generator) document(v any) (string, error) {
+	switch x := v.(type) {
+	case *eval.Map:
+		entries := make([]string, 0, len(x.Keys))
+		for _, key := range x.Keys {
+			s, err := g.document(x.Values[key])
+			if err != nil {
+				return "", fmt.Errorf("%s: %w", key, err)
+			}
+			entries = append(entries, property(key)+": "+s)
+		}
+		return object(entries), nil
+	case []any:
+		items := make([]string, len(x))
+		for i, item := range x {
+			s, err := g.document(item)
+			if err != nil {
+				return "", fmt.Errorf("[%d]: %w", i, err)
+			}
+			items[i] = s
+		}
+		return "[" + strings.Join(items, ", ") + "]", nil
+	}
+	s, err := literal(v)
+	if err != nil {
+		return "", fmt.Errorf("%w", err)
+	}
+	return s, nil
 }
 
 func (g *generator) schedule(v any) (string, error) {

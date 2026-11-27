@@ -215,6 +215,10 @@ func (c *checker) scalarOrMessage(fd, holder protoreflect.FieldDescriptor, v any
 		}
 		c.add(pos, "%s: %s must be one of %s, not %q", owner, path, strings.Join(names, ", "), s)
 	case protoreflect.MessageKind, protoreflect.GroupKind:
+		if fd.Message().FullName() == "google.protobuf.Struct" {
+			c.freeForm(v, pos, owner, path)
+			return
+		}
 		m, ok := v.(*eval.Map)
 		if !ok {
 			c.add(pos, "%s: %s must be a block or map, not %s", owner, path, typeName(v))
@@ -223,5 +227,31 @@ func (c *checker) scalarOrMessage(fd, holder protoreflect.FieldDescriptor, v any
 		c.message(fd.Message(), m, pos, owner, path+".", false)
 	default:
 		c.add(pos, "%s: %s has a type polymorph cannot check", owner, path)
+	}
+}
+
+// freeForm checks a google.protobuf.Struct: a map of strings, ints, bools, lists and maps.
+func (c *checker) freeForm(v any, pos syntax.Pos, owner, path string) {
+	m, ok := v.(*eval.Map)
+	if !ok {
+		c.add(pos, "%s: %s must be a map, not %s", owner, path, typeName(v))
+		return
+	}
+	c.freeFormValue(m, pos, owner, path)
+}
+
+func (c *checker) freeFormValue(v any, pos syntax.Pos, owner, path string) {
+	switch x := v.(type) {
+	case string, bool, int64, *eval.Template:
+	case []any:
+		for i, item := range x {
+			c.freeFormValue(item, pos, owner, fmt.Sprintf("%s[%d]", path, i))
+		}
+	case *eval.Map:
+		for _, key := range x.Keys {
+			c.freeFormValue(x.Values[key], pos, owner, path+"."+key)
+		}
+	default:
+		c.add(pos, "%s: %s cannot hold %s; use strings, ints, bools, lists and maps", owner, path, typeName(v))
 	}
 }

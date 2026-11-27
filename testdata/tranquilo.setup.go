@@ -62,11 +62,25 @@ const (
 	DnsProviderAws   DnsProvider = "aws"
 )
 
+// EventProvider is one of the spellings a setup file uses.
+type EventProvider string
+
+const (
+	EventProviderAws EventProvider = "aws"
+)
+
 // MethodRouting is one of the spellings a setup file uses.
 type MethodRouting string
 
 const (
 	MethodRoutingFunction MethodRouting = "function"
+)
+
+// PolicyProvider is one of the spellings a setup file uses.
+type PolicyProvider string
+
+const (
+	PolicyProviderAws PolicyProvider = "aws"
 )
 
 // PriceClass is one of the spellings a setup file uses.
@@ -192,6 +206,17 @@ type Dns struct {
 	Token    *SecretRef
 }
 
+type EventBus struct {
+	Provider EventProvider
+	Name     string
+}
+
+type EventTrigger struct {
+	Bus    *EventBus
+	Type   string
+	Source string
+}
+
 type FunctionRouter struct {
 	Provider        RouterProvider
 	Name            string
@@ -205,6 +230,7 @@ type FunctionRouter struct {
 	Cert            *Cert
 	FunctionOptions map[string]string
 	Network         *Network
+	Policies        []*Policy
 }
 
 type FunctionRouterRoute struct {
@@ -219,12 +245,20 @@ type FunctionRouterRoute struct {
 	Secrets  []SecretBinding
 	Schedule []ScheduleRule
 	Options  map[string]string
+	On       []EventTrigger
+	Policies []*Policy
 }
 
 type Network struct {
 	Vpc            string
 	Subnets        []string
 	SecurityGroups []string
+}
+
+type Policy struct {
+	Provider PolicyProvider
+	Name     string
+	Document map[string]any
 }
 
 type ScheduleRule struct {

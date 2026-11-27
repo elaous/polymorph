@@ -530,3 +530,43 @@ func TestNestedEnumsAndNestedMessagesDoNotCollide(t *testing.T) {
 	runGo(t, dir, "vet", "./...")
 	runGo(t, dir, "test", "./...")
 }
+
+const platformTest = `package setup
+
+import "testing"
+
+func TestEventsAndPolicies(t *testing.T) {
+	s, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Orders.Name != "orders" || s.Orders.Provider != EventProviderAws {
+		t.Errorf("bus: %+v", s.Orders)
+	}
+	statements := s.ReadLogs.Document["Statement"].([]any)
+	first := statements[0].(map[string]any)
+	if s.ReadLogs.Document["Version"] != "2012-10-17" || first["Effect"] != "Allow" || first["Resource"] != "*" || len(first["Action"].([]any)) != 2 {
+		t.Errorf("document: %+v", s.ReadLogs.Document)
+	}
+	if len(s.Api.Policies) != 1 || s.Api.Policies[0] != s.ReadLogs {
+		t.Errorf("router policies: %+v", s.Api.Policies)
+	}
+	routes := s.Api.Routes
+	last := routes[len(routes)-1]
+	if len(last.On) != 2 || last.On[0].Bus != s.Orders || last.On[0].Type != "order.created" || last.On[1].Source != "shop" || last.Policies[0] != s.ReadLogs {
+		t.Errorf("route: %+v", last)
+	}
+}
+`
+
+func TestThePlatformSetupLoadsEventsAndPolicies(t *testing.T) {
+	dir := module(t, mustRead(t, "../../testdata/platform.setup.go"), platformTest)
+	runGo(t, dir, "test", "./...")
+}
+
+func TestAFreeFormDocumentMayHoldEnvironmentValuesInGo(t *testing.T) {
+	out := mustGenerate(t, "project \"p\"\nenv E = \"x\"\npolicy p {\n  provider = \"aws\"\n  document = { Id: \"a-${E}\", N: 3, Ok: false, L: [1, \"b\"] }\n}\n")
+	contains(t, out, `Document: map[string]any{"Id": "a-" + l.envOr("E", "x"), "N": 3, "Ok": false, "L": []any{1, "b"}}`, "Document map[string]any")
+	dir := module(t, out, "package setup\n\nimport \"testing\"\n\nfunc TestLoad(t *testing.T) {\n\tt.Setenv(\"E\", \"y\")\n\ts, err := Load()\n\tif err != nil || s.P.Document[\"Id\"] != \"a-y\" {\n\t\tt.Fatal(err, s)\n\t}\n}\n")
+	runGo(t, dir, "test", "./...")
+}

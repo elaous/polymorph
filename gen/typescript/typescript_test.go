@@ -559,3 +559,55 @@ func TestACarriageReturnInTextIsEscaped(t *testing.T) {
 	out := mustGenerate(t, "project \"p\"\nenv E = \"e\"\nblob_store b {\n  provider = \"aws\"\n  bucket = \"a\rb${E}\"\n}\n")
 	contains(t, out, "`s3://a\\rb${process.env.E ?? \"e\"}`")
 }
+
+func TestEventBusesAndPolicies(t *testing.T) {
+	out := mustGenerate(t, `project "p"
+event_bus orders {
+  provider = "aws"
+}
+event_bus default {
+  provider = "aws"
+}
+policy read_logs {
+  provider = "aws"
+  document = {
+    Version: "2012-10-17"
+    Statement: [{ Effect: "Allow", Action: ["logs:GetLogEvents"], Resource: "*", "Sid": "One" }]
+    Count: 2
+    Flag: true
+  }
+}
+function_router r {
+  provider = "aws"
+  policies = [read_logs]
+  routes = [
+    { method: "POST", path: "/a", handler: "./a.ts", policies: [read_logs],
+      on: [{ bus: orders, type: "order.created" }, { bus: default, type: "x", source: "shop" }] },
+  ]
+}
+`)
+	contains(t, out,
+		`export const orders = new EventBus("aws", { name: "orders" });`,
+		`export const default_ = new EventBus("aws");`,
+		`export const read_logs = new Policy("aws", { name: "read_logs", document: { Version: "2012-10-17", Statement: [{ Effect: "Allow", Action: ["logs:GetLogEvents"], Resource: "*", Sid: "One" }], Count: 2, Flag: true } });`,
+		`new FunctionRouter("aws", { policies: [read_logs] })`,
+		`r.url("POST", "/a", "./a.ts", { policies: [read_logs], on: [orders.event("order.created"), default_.event({ type: "x", source: "shop" })] });`,
+		`import { EventBus } from "@cloudgear/events";`,
+		`import { Policy } from "@cloudgear/iam";`,
+	)
+}
+
+func TestPolicyDocumentsAndTriggersAreLiterals(t *testing.T) {
+	head := "project \"p\"\nenv E = \"x\"\nevent_bus b {\n  provider = \"aws\"\n}\n"
+	for name, src := range map[string]string{
+		"document value":  head + "policy p {\n provider = \"aws\"\n document = { Version: E }\n}\n",
+		"document nested": head + "policy p {\n provider = \"aws\"\n document = { Statement: [{ Resource: \"a-${E}\" }] }\n}\n",
+		"trigger type":    head + "function_router r {\n provider = \"aws\"\n routes = [{ method: \"GET\", path: \"/a\", handler: \"./a.ts\", on: [{ bus: b, type: E }] }]\n}\n",
+		"trigger source":  head + "function_router r {\n provider = \"aws\"\n routes = [{ method: \"GET\", path: \"/a\", handler: \"./a.ts\", on: [{ bus: b, type: \"t\", source: E }] }]\n}\n",
+	} {
+		_, err := generate(t, src)
+		if err == nil || !strings.Contains(err.Error(), "must be known when polymorph runs") {
+			t.Errorf("%s: got %v", name, err)
+		}
+	}
+}
