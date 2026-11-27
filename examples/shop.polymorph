@@ -30,7 +30,7 @@ for i, region in regions {
 		bucket   = "uploads-${i}.${ENV_DOMAIN}"
 		region   = region
 		options = {
-			domain: "${region}.uploads.${ENV_DOMAIN}"
+			domain: "${region}.uploads.example.com"
 			token:  random_string("uploads-${region}", 8)
 			id:     uuid("uploads-${region}")
 		}
