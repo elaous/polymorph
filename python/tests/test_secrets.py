@@ -261,3 +261,73 @@ def test_the_real_botocore_error_is_understood():
 
     with pytest.raises(secrets.NotFoundError):
         SsmDriver(Raising({})).get("/app/A")
+
+
+def test_validation_messages_are_the_typescript_ones():
+    with pytest.raises(ValueError, match='^Invalid secret path "app": expected "/segment/segment"'):
+        secrets.parse_path("app")
+    with pytest.raises(ValueError, match='^Invalid secret name "a b": use letters'):
+        secrets.check_name("a b")
+    path = memory_store().path("/p")
+    with pytest.raises(ValueError, match='^Invalid environment variable name "1BAD"$'):
+        path.env({"1BAD": "X"})
+
+
+def test_names_are_checked_before_any_lookup():
+    path = memory_store().path("/app/prod")
+    for bad in ["a/b", "..", "a b", ""]:
+        with pytest.raises(ValueError):
+            path.get(bad)
+        with pytest.raises(ValueError):
+            path.put(bad, "x")
+    for bad in ["A\n", "É", "١"]:
+        with pytest.raises(ValueError):
+            path.env({bad: "X"})
+
+
+def test_a_name_that_only_starts_like_the_prefix_is_not_a_child():
+    store = memory_store()
+    store.path("/app/prod").put("A", "1")
+    store.path("/app").put("prodX", "2")
+    assert store.path("/app/prod").names() == ["A"]
+    assert store.path("/app").names() == ["prodX"]
+
+
+def test_secrets_manager_put_only_creates_on_a_missing_secret():
+    class Denied(FakeSecretsManager):
+        def put_secret_value(self, SecretId, SecretString):
+            raise ClientError("AccessDeniedException")
+
+    fake = Denied({})
+    with pytest.raises(ClientError):
+        SecretsManagerDriver(fake).put("/app/A", "1")
+    assert fake.created is None
+
+
+def test_a_secret_without_a_string_value_is_not_found():
+    class Binary(FakeSecretsManager):
+        def get_secret_value(self, SecretId):
+            return {"SecretBinary": b"x"}
+
+    class NoValue(FakeSsm):
+        def get_parameter(self, Name, WithDecryption):
+            return {"Parameter": {"Name": Name}}
+
+    with pytest.raises(secrets.NotFoundError):
+        SecretsManagerDriver(Binary({})).get("/app/A")
+    with pytest.raises(secrets.NotFoundError):
+        SsmDriver(NoValue({})).get("/app/A")
+
+
+def test_the_opener_makes_a_boto3_client_for_the_stores_region():
+    made = []
+
+    class Session:
+        def client(self, service, region_name=None):
+            made.append((service, region_name))
+            return FakeSsm({}) if service == "ssm" else FakeSecretsManager({})
+
+    opener = AwsOpener(session=Session())
+    opener.open_store("ssm", "eu-west-1", "")
+    opener.open_store("secretsmanager", "", "")
+    assert made == [("ssm", "eu-west-1"), ("secretsmanager", None)]

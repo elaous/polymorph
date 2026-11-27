@@ -431,8 +431,8 @@ keys = uploads.list()                                # every key, relative to th
 - `blob.s3` (boto3) and `blob.gcs` (google-cloud-storage) import their SDKs when the first bucket is opened;
   `blob.memory_opener("aws")` opens in-memory buckets for tests.
 - `polymorph_runtime.secrets` reads the secrets of a `secret_store`, with the same rules as the Go library and the
-  TypeScript `SecretStore` (paths and names, the environment first, direct-child `list` and `names`, the error
-  texts, `CLOUDGEAR_SECRETS_DRIVER=memory`, an empty service is `ssm`):
+  TypeScript `SecretStore` (paths and names, the environment first, direct-child `list` and `names`, the TypeScript
+  error texts, `CLOUDGEAR_SECRETS_DRIVER=memory`, an empty service is `ssm`):
 
   ```python
   from polymorph_runtime import secrets

@@ -68,13 +68,13 @@ def parse_path(path: str) -> tuple[str, bool]:
         or len(segments) > _MAX_DEPTH - 1
         or any(not _SEGMENT.match(s) or _DOTS.match(s) for s in segments)
     ):
-        raise ValueError(f'invalid secret path "{path}": expected "/segment/segment" using letters, digits, "_", "." and "-"')
+        raise ValueError(f'Invalid secret path "{path}": expected "/segment/segment" using letters, digits, "_", "." and "-"')
     return prefix, all_
 
 
 def check_name(name: str) -> str:
     if not _SEGMENT.match(name) or _DOTS.match(name):
-        raise ValueError(f'invalid secret name "{name}": use letters, digits, "_", "." and "-"')
+        raise ValueError(f'Invalid secret name "{name}": use letters, digits, "_", "." and "-"')
     return name
 
 
@@ -133,7 +133,7 @@ class Path:
         wanted: list[str] = []
         for env_name, name in names.items():
             if not _ENV_NAME.match(env_name):
-                raise ValueError(f'invalid environment variable name "{env_name}"')
+                raise ValueError(f'Invalid environment variable name "{env_name}"')
             full = f"{self.prefix}/{check_name(name)}"
             if full not in wanted:
                 wanted.append(full)

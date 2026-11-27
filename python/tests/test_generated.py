@@ -2,7 +2,7 @@ import importlib.util
 import pathlib
 import sys
 
-from polymorph_runtime import blob
+from polymorph_runtime import blob, secrets
 
 GOLDEN = pathlib.Path(__file__).resolve().parents[2] / "testdata" / "tranquilo.setup.py"
 
@@ -28,3 +28,12 @@ def test_a_generated_web_site_is_a_blob_store():
     setup = load_setup().load()
     store = blob.open(setup.web_bucket, blob.memory_opener("aws"))
     assert store.bucket == "web.tranquilo.art"
+
+
+def test_a_generated_secret_store_opens_with_the_runtime(monkeypatch):
+    setup = load_setup().load()
+    assert setup.app_secrets.location() == ("aws", "ssm", "", "")
+    store = secrets.open(setup.app_secrets, secrets.memory_opener("aws"))
+    path = store.path("/cloudgear/tranquilo-app")
+    path.put("TOKEN", "t")
+    assert path.get("TOKEN") == "t"

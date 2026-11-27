@@ -143,9 +143,11 @@ class AwsOpener:
             raise ValueError(f'secrets: aws has no service "{service}" (use ssm or secretsmanager)')
         client = self._clients[service]
         if client is None:
-            import boto3  # imported here so a program without AWS secrets does not need it
+            session = self._session
+            if session is None:
+                import boto3  # imported here so a program without AWS secrets does not need it
 
-            session = self._session or boto3.session.Session()
+                session = boto3.session.Session()
             client = session.client(service, region_name=region) if region else session.client(service)
         return (SsmDriver if service == "ssm" else SecretsManagerDriver)(client, kms_key)
 
