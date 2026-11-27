@@ -104,3 +104,73 @@ func TestTheErrorNamesTheRouteAndTheEntry(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 }
+
+func envSource(storePath, accessPath string) string {
+	return `project "p"
+env ENVP = "x"
+blob_store tpl {
+  provider = "aws"
+  bucket = "bucket-t"
+  path = ` + storePath + `
+}
+function_router api {
+  provider = "aws"
+  routes = [{ method: "GET", path: "/a", handler: "./a.go", access: [{ store: tpl, intents: ["read"], path: ` + accessPath + ` }] }]
+}
+`
+}
+
+func TestPathsSetFromTheEnvironmentAreRefusedWithAdvice(t *testing.T) {
+	err := Check(evaluate(t, envSource(`"a/" + ENVP`, `"a/x"`)), true)
+	if err == nil || !strings.Contains(err.Error(), "the path of store tpl is set from an environment variable") {
+		t.Errorf("store path: %v", err)
+	}
+	err = Check(evaluate(t, envSource(`"a"`, `"a/" + ENVP`)), true)
+	if err == nil || !strings.Contains(err.Error(), "the access path of store tpl must be a literal string") || !strings.Contains(err.Error(), "use a param") {
+		t.Errorf("access path: %v", err)
+	}
+}
+
+func TestMorePathCases(t *testing.T) {
+	cases := map[string]string{
+		`[{ store: uploads, intents: ["read"], path: "" }]`:        `is not inside the path "img/"`,
+		`[{ store: uploads, intents: ["read"], path: "/" }]`:       `is not inside the path "img/"`,
+		`[{ store: uploads, intents: ["read"], path: "img/a?" }]`:  `"*", "?" and "$" are not allowed`,
+		`[{ store: uploads, intents: ["read"], path: "img/$x" }]`:  `"*", "?" and "$" are not allowed`,
+		`[{ store: uploads, intents: ["read"], path: "/img/x/" }]`: "",
+	}
+	for access, want := range cases {
+		err := Check(evaluate(t, router(access)), true)
+		if want == "" {
+			if err != nil {
+				t.Errorf("%s: %v", access, err)
+			}
+			continue
+		}
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: got %v, want %q", access, err, want)
+		}
+	}
+}
+
+func TestAWebSiteWithItsOwnPathAndASecondRouter(t *testing.T) {
+	src := `project "p"
+blob_store_web_site site {
+  provider = "aws"
+  bucket = "bucket-s"
+  path = "www"
+}
+function_router a1 {
+  provider = "aws"
+  routes = [{ method: "GET", path: "/a", handler: "./a.go", access: [{ store: site, intents: ["read"], path: "www/css" }] }]
+}
+function_router a2 {
+  provider = "aws"
+  routes = [{ method: "GET", path: "/b", handler: "./b.go", access: [{ store: site, intents: ["read"], path: "other" }] }]
+}
+`
+	err := Check(evaluate(t, src), true)
+	if err == nil || !strings.HasPrefix(err.Error(), "function_router a2 routes[0] access[0]: ") || !strings.Contains(err.Error(), `inside the path "www/" of store site`) {
+		t.Fatalf("got %v", err)
+	}
+}

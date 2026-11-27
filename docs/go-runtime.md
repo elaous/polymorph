@@ -1,6 +1,8 @@
 # A Go runtime library for polymorph setups
 
-Status: the owner approved building it. Build order step 1 is built: `gen go` emits `Location()`, and
+Status: the owner approved building it. The `Intent` names, the `Access` message and
+`FunctionRouter.Route.access` are in cloudgear's schema, and `gen go`, `gen py` and `gen ts` check access lists
+(the rules under "Access declarations" below are implemented; `gen config` and the run-time check are not). Build order step 1 is built: `gen go` emits `Location()`, and
 `runtime/` (a separate Go module inside this repository, which can be moved to its own repository
 later) holds the `blob` package with the memory, S3 and GCS drivers (step 1 and the blob part of
 step 2). The decisions below that were not answered use this document's recommendations: access is

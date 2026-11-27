@@ -366,10 +366,15 @@ function_router api {
 
 - `store` is a `blob_store` or a `blob_store_web_site`; `intents` are `read`, `write`, `delete` and `list`; `path`
   narrows the grant to keys under it.
-- `gen go` and `gen py` check what the schema cannot say: at least one intent, no intent twice, a `path` that follows
-  the rules of a store path (no empty, `.` or `..` segment, none of `*?$`) and is inside the store's own `path`
-  (access narrows a store's path, it never widens it), and literal paths. `gen ts` refuses a route with `access`,
-  because the TypeScript analyzer grants from the calls it reads. An empty `access` list is no access.
+- `gen go` and `gen py` MUST check what the schema cannot say, and do: an entry has at least one intent and no
+  intent twice; a `path` follows the rules of a store path (no empty, `.` or `..` segment, none of `*?$`) and
+  lies inside the store's own `path` (access narrows a store's path and MUST NOT widen it); an access `path`
+  and the `path` of the store it is checked against are literal, so a value from an `env` variable is refused
+  (use a `param`). `gen ts` refuses a route with `access`, because the TypeScript analyzer grants from the calls it
+  reads. An empty `access` list is no access.
+- `polymorph check` and `polymorph eval` accept what these checks reject: an empty `intents` list passes
+  `check` and fails at `gen go` or `gen py`. The errors name the router, the route and the entry
+  (`function_router api routes[0] access[0]: ...`) and stop at the first one.
 - Go and Python get the fields as they get every other field (`Access`, `Intents`, `Path`). Writing permissions into
   a cloudgear config from them is the job of `polymorph gen config`, which does not exist yet.
 

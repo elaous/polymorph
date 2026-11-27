@@ -9,8 +9,7 @@ import (
 	"github.com/elaous/polymorph/eval"
 )
 
-// Check reports the first access list that breaks a rule. A generator that cannot express access
-// passes supported=false and refuses any route that declares some.
+// Check reports the first access list that breaks a rule.
 func Check(result *eval.Result, supported bool) error {
 	for _, res := range result.Resources {
 		if res.Kind != "function_router" {
@@ -44,6 +43,7 @@ func Check(result *eval.Result, supported bool) error {
 	return nil
 }
 
+// checkEntry applies the rules for one access entry.
 func checkEntry(entry *eval.Map) error {
 	intents, _ := entry.Values["intents"].([]any)
 	if len(intents) == 0 {
@@ -61,15 +61,19 @@ func checkEntry(entry *eval.Map) error {
 	if !hasPath {
 		return nil
 	}
+	store, _ := entry.Values["store"].(*eval.Resource)
+	storeName := "the store"
+	if store != nil {
+		storeName = "store " + store.Name
+	}
 	literal, ok := path.(string)
 	if !ok {
-		return fmt.Errorf("path must be a literal string")
+		return fmt.Errorf("the access path of %s must be a literal string, so it cannot be set from an environment variable; use a param", storeName)
 	}
 	want, err := normalize(literal)
 	if err != nil {
 		return err
 	}
-	store, _ := entry.Values["store"].(*eval.Resource)
 	if store == nil {
 		return nil
 	}
@@ -77,7 +81,7 @@ func checkEntry(entry *eval.Map) error {
 	if raw, set := store.Fields.Values["path"]; set {
 		text, ok := raw.(string)
 		if !ok {
-			return fmt.Errorf("the path of store %s must be a literal string to check access against it", store.Name)
+			return fmt.Errorf("the path of store %s is set from an environment variable, so access cannot be checked against it; use a param or leave the access path out", store.Name)
 		}
 		if own, err = normalize(text); err != nil {
 			return fmt.Errorf("store %s: %w", store.Name, err)
@@ -91,7 +95,7 @@ func checkEntry(entry *eval.Map) error {
 
 var wildcards = regexp.MustCompile(`[*?$]`)
 
-// normalize applies the rules of cloudgear's normalizeBlobPath: a trailing slash, no empty, "." or ".." segment, none of *?$.
+// normalize mirrors cloudgear's normalizeBlobPath.
 func normalize(path string) (string, error) {
 	trimmed := strings.Trim(path, "/")
 	if trimmed == "" {
