@@ -657,3 +657,27 @@ func TestEmptyTriggerAndPolicyListsAreLeftOut(t *testing.T) {
 		}
 	}
 }
+
+func TestAGcpCdnServesAGcpBucket(t *testing.T) {
+	out := mustGenerate(t, `project "p"
+dns d {
+  provider = "gandi"
+  domain = "x.test"
+}
+cert c {
+  provider = "gcp"
+  dns = d
+}
+blob_store b {
+  provider = "gcp"
+  bucket = "bucket-b"
+  options = { public_read: "true" }
+}
+cdn x {
+  provider = "gcp"
+  cert = c
+  bucket = b
+}
+`)
+	contains(t, out, `new Cert("gcp", d)`, `new CDN("gcp", c, { bucket: b })`)
+}

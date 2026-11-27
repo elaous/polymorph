@@ -34,6 +34,7 @@ type CdnProvider string
 
 const (
 	CdnProviderAws CdnProvider = "aws"
+	CdnProviderGcp CdnProvider = "gcp"
 )
 
 // CertProvider is one of the spellings a setup file uses.
@@ -41,6 +42,7 @@ type CertProvider string
 
 const (
 	CertProviderAws CertProvider = "aws"
+	CertProviderGcp CertProvider = "gcp"
 )
 
 // CorsMethod is one of the spellings a setup file uses.
