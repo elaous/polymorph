@@ -101,14 +101,14 @@ func (c *checker) reference(kind string, v any, pos syntax.Pos, owner, path stri
 			if c.schema.hasSubtypes(kind) {
 				wanted += " or a kind that extends it"
 			}
-			c.add(pos, "%s: %s refers to %q, a %s, but it must be a %s", owner, path, target.Name, target.Kind, wanted)
+			c.add(pos, "%s: %s refers to %q, %s %s, but it must be %s %s", owner, path, target.Name, article(target.Kind), target.Kind, article(wanted), wanted)
 		}
 	case string:
-		c.add(pos, "%s: %s must be a %s resource, not a string; write its name without quotes, or bind it with let", owner, path, kind)
+		c.add(pos, "%s: %s must be %s %s resource, not a string; write its name without quotes, or bind it with let", owner, path, article(kind), kind)
 	case *eval.Template:
-		c.add(pos, "%s: %s must be a %s resource, not an environment variable", owner, path, kind)
+		c.add(pos, "%s: %s must be %s %s resource, not an environment variable", owner, path, article(kind), kind)
 	default:
-		c.add(pos, "%s: %s must be a %s resource, not %s", owner, path, kind, typeName(v))
+		c.add(pos, "%s: %s must be %s %s resource, not %s", owner, path, article(kind), kind, typeName(v))
 	}
 }
 
@@ -215,8 +215,12 @@ func (c *checker) scalarOrMessage(fd, holder protoreflect.FieldDescriptor, v any
 		}
 		c.add(pos, "%s: %s must be one of %s, not %q", owner, path, strings.Join(names, ", "), s)
 	case protoreflect.MessageKind, protoreflect.GroupKind:
-		if fd.Message().FullName() == "google.protobuf.Struct" {
+		switch fd.Message().FullName() {
+		case "google.protobuf.Struct":
 			c.freeForm(v, pos, owner, path)
+			return
+		case "google.protobuf.Value", "google.protobuf.ListValue":
+			c.add(pos, "%s: %s has the type %s, which polymorph cannot check; the schema should use google.protobuf.Struct", owner, path, fd.Message().FullName())
 			return
 		}
 		m, ok := v.(*eval.Map)
@@ -254,4 +258,12 @@ func (c *checker) freeFormValue(v any, pos syntax.Pos, owner, path string) {
 	default:
 		c.add(pos, "%s: %s cannot hold %s; use strings, ints, bools, lists and maps", owner, path, typeName(v))
 	}
+}
+
+// article is "an" before a vowel, for messages such as "an event_bus".
+func article(word string) string {
+	if word != "" && strings.ContainsRune("aeiou", rune(word[0])) {
+		return "an"
+	}
+	return "a"
 }

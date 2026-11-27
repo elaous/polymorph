@@ -459,6 +459,9 @@ func (g *generator) value(fd protoreflect.FieldDescriptor, v any) (string, error
 	}
 	switch {
 	case fd.IsMap():
+		if fd.MapValue().Kind() == protoreflect.MessageKind && !isRef {
+			return "", fmt.Errorf("a map of messages is not supported by the Go generator")
+		}
 		m, ok := v.(*eval.Map)
 		if !ok {
 			return "", fmt.Errorf("must be a map")
@@ -565,7 +568,7 @@ func (g *generator) anyLiteral(v any) (string, error) {
 	case bool:
 		return strconv.FormatBool(x), nil
 	case int64:
-		return strconv.FormatInt(x, 10), nil
+		return "int64(" + strconv.FormatInt(x, 10) + ")", nil
 	case string, eval.EnvRef, *eval.Template:
 		return g.stringValue(v)
 	case []any:

@@ -10,8 +10,10 @@ import (
 	"github.com/elaous/polymorph/syntax"
 	"google.golang.org/protobuf/encoding/protowire"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protodesc"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/types/descriptorpb"
+	"google.golang.org/protobuf/types/known/structpb"
 )
 
 func load(t *testing.T) *schema.Schema {
@@ -582,7 +584,7 @@ func TestExtendedKindsSatisfyReferencesToTheirParent(t *testing.T) {
 		}
 	}
 	got := problems(t, s, prefix+"cdn x { store = o }")
-	if len(got) != 1 || !strings.Contains(got[0], `store refers to "o", a other, but it must be a store or a kind that extends it`) {
+	if len(got) != 1 || !strings.Contains(got[0], `store refers to "o", an other, but it must be a store or a kind that extends it`) {
 		t.Fatalf("got %v", got)
 	}
 }
@@ -638,9 +640,32 @@ func TestEventTriggersAndPoliciesAreChecked(t *testing.T) {
 	s := load(t)
 	src := "project \"p\"\nevent_bus b {\n  provider = \"aws\"\n}\ncache c {\n  provider = \"aws\"\n}\nfunction_router r {\n  provider = \"aws\"\n  routes = [{ method: \"GET\", path: \"/a\", handler: \"./a.ts\", on: [{ bus: c }], policies: [b] }]\n}\n"
 	got := strings.Join(problems(t, s, src), "\n")
-	for _, want := range []string{"routes[0].on[0].bus refers to \"c\", a cache, but it must be a event_bus", "routes[0].on[0].type is required", "routes[0].policies[0] refers to \"b\", a event_bus, but it must be a policy"} {
+	for _, want := range []string{"routes[0].on[0].bus refers to \"c\", a cache, but it must be an event_bus", "routes[0].on[0].type is required", "routes[0].policies[0] refers to \"b\", an event_bus, but it must be a policy"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in\n%s", want, got)
 		}
 	}
+}
+
+func TestAFieldOfTypeValueIsReportedNotChecked(t *testing.T) {
+	value := &descriptorpb.FieldDescriptorProto{
+		Name: proto.String("v"), Number: proto.Int32(2), JsonName: proto.String("v"),
+		Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum(), TypeName: proto.String(".google.protobuf.Value"),
+	}
+	s, err := schema.Load(descriptorSet(t, &descriptorpb.FileDescriptorProto{
+		Name: proto.String("r.proto"), Package: proto.String("r"), Syntax: proto.String("proto3"), Dependency: []string{"google/protobuf/struct.proto"},
+		MessageType: []*descriptorpb.DescriptorProto{{Name: proto.String("Thing"), Field: []*descriptorpb.FieldDescriptorProto{stringField("name", 1), value}}},
+	}, structFile()), "r")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := strings.Join(problems(t, s, "project \"p\"\nthing t {\n  v = { A: 1 }\n}\n"), "\n")
+	if !strings.Contains(got, "thing t: v has the type google.protobuf.Value, which polymorph cannot check; the schema should use google.protobuf.Struct") {
+		t.Errorf("got %s", got)
+	}
+}
+
+// structFile is the descriptor of google/protobuf/struct.proto, for schemas that import it.
+func structFile() *descriptorpb.FileDescriptorProto {
+	return protodesc.ToFileDescriptorProto(structpb.File_google_protobuf_struct_proto)
 }

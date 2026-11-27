@@ -208,7 +208,9 @@ It reports every problem with its line and column, not only the first.
 - An enum field that is not `optional`, not in a `oneof` and has no `default_value` option is required.
 - A field of type `google.protobuf.Struct` takes a map of any depth made of strings, ints, bools, lists
   and maps. A resource inside it is a problem (`policy p: document.X cannot hold resource`). The Go
-  generator writes it as `map[string]any`.
+  generator writes it as `map[string]any` with ints as `int64`. A field of type `google.protobuf.Value`
+  or `ListValue` is reported, since only `Struct` is supported, and the Go generator does not support a
+  map whose values are messages.
 
 `testdata/cloudgear.binpb` is the descriptor set of cloudgear's `proto/` directory, built
 with `buf build --exclude-source-info -o cloudgear.binpb` in that repository. Rebuild it
@@ -254,6 +256,12 @@ go run ./cmd/polymorph gen ts --schema testdata/cloudgear.binpb --out setup.ts e
   `bus.event({ type, source })` with a source, and `policies` (on a route or the router) is a list
   of the policy constants. Cloudgear reads documents and triggers as literals, so `env` is refused
   in them.
+  The generator also applies cloudgear's own rules so that a mistake shows up here and not in
+  `cloudgear generate`: a policy name of 1 to 128 letters, digits and `+ = , . @ _ -` that does not
+  start with `cloudgear`, a document with `Version` `2012-10-17` and a statement, a bus name of
+  letters, digits, `.`, `_` and `-`, and event types and sources of letters, digits, spaces and
+  `. _ : / -` (a source MUST NOT start with `aws.`). `check` does not know these rules, and the key
+  `__proto__` cannot be written in a document or map.
 - The project name is not part of the setup. The second line of the output repeats it, and
   cloudgear needs `--project <name>` (or a directory of that name) to prefix the physical names.
 - `--out` is written in one step, creates its directory, and must not be the source file.
