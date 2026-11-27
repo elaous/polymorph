@@ -53,6 +53,9 @@ func (f *fakeSSM) GetParameters(_ context.Context, in *ssm.GetParametersInput, _
 }
 
 func (f *fakeSSM) GetParametersByPath(_ context.Context, in *ssm.GetParametersByPathInput, _ ...func(*ssm.Options)) (*ssm.GetParametersByPathOutput, error) {
+	if awssdk.ToBool(in.Recursive) {
+		panic("the driver must list direct children only")
+	}
 	f.decrypted = append(f.decrypted, awssdk.ToBool(in.WithDecryption))
 	var names []string
 	for name := range f.values {
@@ -212,6 +215,22 @@ func TestSecretsManagerReadsListsAndWrites(t *testing.T) {
 	}
 	if err := d.Put(ctx, "/app/NEW", "n"); err != nil || awssdk.ToString(fake.created.KmsKeyId) != "alias/key" {
 		t.Fatalf("%+v %v", fake.created, err)
+	}
+}
+
+func TestSecretsManagerGetManyReadsEveryNameConcurrently(t *testing.T) {
+	fake := &fakeSM{values: map[string]string{}}
+	var names []string
+	for i := 0; i < 40; i++ {
+		name := fmt.Sprintf("/app/N%02d", i)
+		names = append(names, name)
+		if i%5 != 0 {
+			fake.values[name] = name
+		}
+	}
+	found, err := secretsaws.NewSecretsManager(fake, "").GetMany(context.Background(), names)
+	if err != nil || len(found) != 32 || found["/app/N01"] != "/app/N01" {
+		t.Fatalf("%d %v", len(found), err)
 	}
 }
 

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"sync"
 
 	awssdk "github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
@@ -170,17 +171,39 @@ func (d *smDriver) Get(ctx context.Context, name string) (string, error) {
 	return *out.SecretString, nil
 }
 
+// readers is how many secrets GetMany reads at once.
+const readers = 8
+
 func (d *smDriver) GetMany(ctx context.Context, names []string) (map[string]string, error) {
-	found := map[string]string{}
+	var (
+		mu    sync.Mutex
+		wg    sync.WaitGroup
+		first error
+		found = map[string]string{}
+		slots = make(chan struct{}, readers)
+	)
 	for _, name := range names {
-		value, err := d.Get(ctx, name)
-		if errors.Is(err, secrets.ErrNotFound) {
-			continue
-		}
-		if err != nil {
-			return nil, err
-		}
-		found[name] = value
+		wg.Add(1)
+		slots <- struct{}{}
+		go func() {
+			defer func() { <-slots; wg.Done() }()
+			value, err := d.Get(ctx, name)
+			mu.Lock()
+			defer mu.Unlock()
+			switch {
+			case errors.Is(err, secrets.ErrNotFound):
+			case err != nil:
+				if first == nil {
+					first = err
+				}
+			default:
+				found[name] = value
+			}
+		}()
+	}
+	wg.Wait()
+	if first != nil {
+		return nil, first
 	}
 	return found, nil
 }

@@ -12,8 +12,14 @@ import (
 	"sync"
 )
 
-// ErrNotFound is returned by Get for a secret that does not exist.
+// ErrNotFound is returned by Get for a secret that does not exist; errors.Is finds it behind the longer messages.
 var ErrNotFound = errors.New("secrets: not found")
+
+// notFound carries the message of the TypeScript library and matches ErrNotFound.
+type notFound struct{ message string }
+
+func (e *notFound) Error() string        { return e.message }
+func (e *notFound) Is(target error) bool { return target == ErrNotFound }
 
 // DefaultService is the service of a store that does not name one.
 const DefaultService = "ssm"
@@ -49,9 +55,15 @@ type Store struct {
 
 // Open opens the store. CLOUDGEAR_SECRETS_DRIVER=memory swaps in the in-memory driver, whatever the opener.
 func Open(ctx context.Context, opener Opener, h Handle) (*Store, error) {
+	if h == nil {
+		return nil, errors.New("secrets: no store given")
+	}
 	provider, service, region, kmsKey := h.Location()
 	if service == "" {
 		service = DefaultService
+	}
+	if provider != "aws" {
+		return nil, fmt.Errorf(`secrets: provider "%s" is not supported yet (supported: aws)`, provider)
 	}
 	if os.Getenv("CLOUDGEAR_SECRETS_DRIVER") == "memory" {
 		return &Store{driver: NewMemory()}, nil
@@ -163,7 +175,7 @@ func (p *Path) Get(ctx context.Context, name string) (string, error) {
 	}
 	value, err := p.store.driver.Get(ctx, full)
 	if errors.Is(err, ErrNotFound) {
-		return "", fmt.Errorf("secret %s was not found; set it with `cloudgear secrets set`: %w", full, ErrNotFound)
+		return "", &notFound{fmt.Sprintf("Secret %s was not found; set it with `cloudgear secrets set`", full)}
 	}
 	return value, err
 }
@@ -205,7 +217,8 @@ func (p *Path) Names(ctx context.Context) ([]string, error) {
 // Env reads the named secrets into a map keyed by environment variable name.
 // names maps each variable to the secret it takes; a missing secret is an error that lists every one.
 func (p *Path) Env(ctx context.Context, names map[string]string) (map[string]string, error) {
-	full := make([]string, 0, len(names))
+	var full []string
+	seen := map[string]bool{}
 	for env, name := range names {
 		if !envName.MatchString(env) {
 			return nil, fmt.Errorf("secrets: invalid environment variable name %q", env)
@@ -213,7 +226,10 @@ func (p *Path) Env(ctx context.Context, names map[string]string) (map[string]str
 		if err := CheckName(name); err != nil {
 			return nil, err
 		}
-		full = append(full, p.prefix+"/"+name)
+		if !seen[name] {
+			seen[name] = true
+			full = append(full, p.prefix+"/"+name)
+		}
 	}
 	found, err := p.store.driver.GetMany(ctx, full)
 	if err != nil {
@@ -231,7 +247,17 @@ func (p *Path) Env(ctx context.Context, names map[string]string) (map[string]str
 	}
 	if len(missing) > 0 {
 		sort.Strings(missing)
-		return nil, fmt.Errorf("secrets not found: %s: %w", strings.Join(missing, ", "), ErrNotFound)
+		return nil, &notFound{fmt.Sprintf("Secrets not found: %s; set them with `cloudgear secrets set`", strings.Join(dedupe(missing), ", "))}
 	}
 	return out, nil
+}
+
+func dedupe(sorted []string) []string {
+	var out []string
+	for i, name := range sorted {
+		if i == 0 || name != sorted[i-1] {
+			out = append(out, name)
+		}
+	}
+	return out
 }

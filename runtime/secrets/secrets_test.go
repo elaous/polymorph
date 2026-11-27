@@ -61,7 +61,8 @@ func TestCheckName(t *testing.T) {
 func TestReadingAndWritingSecrets(t *testing.T) {
 	ctx := context.Background()
 	p, _ := open(t).Path("/app/prod")
-	if _, err := p.Get(ctx, "MISSING_ONE"); !errors.Is(err, secrets.ErrNotFound) || !strings.Contains(err.Error(), "/app/prod/MISSING_ONE") {
+	_, err := p.Get(ctx, "MISSING_ONE")
+	if !errors.Is(err, secrets.ErrNotFound) || err.Error() != "Secret /app/prod/MISSING_ONE was not found; set it with `cloudgear secrets set`" {
 		t.Fatalf("got %v", err)
 	}
 	for name, value := range map[string]string{"B": "2", "A": "1"} {
@@ -121,7 +122,7 @@ func TestEnvReadsNamedSecretsAndListsEveryMissingOne(t *testing.T) {
 		t.Fatalf("%v %v", got, err)
 	}
 	_, err = p.Env(ctx, map[string]string{"A_ENV": "NOPE_B", "B_ENV": "NOPE_A", "C_ENV": "DB"})
-	if !errors.Is(err, secrets.ErrNotFound) || !strings.Contains(err.Error(), "/app/prod/NOPE_A, /app/prod/NOPE_B") {
+	if !errors.Is(err, secrets.ErrNotFound) || err.Error() != "Secrets not found: /app/prod/NOPE_A, /app/prod/NOPE_B; set them with `cloudgear secrets set`" {
 		t.Fatalf("got %v", err)
 	}
 	if _, err := p.Env(ctx, map[string]string{"1BAD": "DB"}); err == nil {
@@ -137,8 +138,67 @@ func TestOpenDefaultsAndRefusals(t *testing.T) {
 	if _, err := secrets.Open(ctx, nil, handle{provider: "aws"}); err == nil {
 		t.Fatal("no opener was accepted")
 	}
+	if _, err := secrets.Open(ctx, nil, nil); err == nil {
+		t.Fatal("no store was accepted")
+	}
 	t.Setenv("CLOUDGEAR_SECRETS_DRIVER", "memory")
 	if _, err := secrets.Open(ctx, nil, handle{provider: "aws"}); err != nil {
 		t.Fatal(err)
+	}
+	if _, err := secrets.Open(ctx, nil, handle{provider: "gcp"}); err == nil || !strings.Contains(err.Error(), "supported: aws") {
+		t.Fatalf("the memory driver hid a provider that is not supported: %v", err)
+	}
+}
+
+type recordingOpener struct{ service, region, kms string }
+
+func (*recordingOpener) Provider() string { return "aws" }
+func (o *recordingOpener) OpenStore(_ context.Context, service, region, kms string) (secrets.Driver, error) {
+	o.service, o.region, o.kms = service, region, kms
+	return secrets.NewMemory(), nil
+}
+
+func TestAnEmptyServiceOpensAsSSM(t *testing.T) {
+	opener := &recordingOpener{}
+	if _, err := secrets.Open(context.Background(), opener, handle{provider: "aws", region: "eu-west-1", kms: "alias/k"}); err != nil {
+		t.Fatal(err)
+	}
+	if opener.service != "ssm" || opener.region != "eu-west-1" || opener.kms != "alias/k" {
+		t.Fatalf("%+v", opener)
+	}
+}
+
+type countingDriver struct {
+	secrets.Driver
+	asked [][]string
+}
+
+func (c *countingDriver) GetMany(ctx context.Context, names []string) (map[string]string, error) {
+	c.asked = append(c.asked, names)
+	return c.Driver.GetMany(ctx, names)
+}
+
+func TestEnvAsksForASecretOnceWhateverNumberOfVariablesUseIt(t *testing.T) {
+	ctx := context.Background()
+	secrets.ResetMemory()
+	driver := &countingDriver{Driver: secrets.NewMemory()}
+	p, _ := secrets.New(driver).Path("/p")
+	_ = p.Put(ctx, "X", "v")
+	got, err := p.Env(ctx, map[string]string{"A": "X", "B": "X"})
+	if err != nil || got["A"] != "v" || got["B"] != "v" {
+		t.Fatalf("%v %v", got, err)
+	}
+	if len(driver.asked) != 1 || len(driver.asked[0]) != 1 {
+		t.Fatalf("asked %v", driver.asked)
+	}
+}
+
+func TestThePathDepthLimit(t *testing.T) {
+	deep := func(n int) string { return strings.Repeat("/a", n) }
+	if _, _, err := secrets.ParsePath(deep(14)); err != nil {
+		t.Errorf("14 segments: %v", err)
+	}
+	if _, _, err := secrets.ParsePath(deep(15)); err == nil {
+		t.Error("15 segments accepted")
 	}
 }

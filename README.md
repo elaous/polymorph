@@ -390,8 +390,9 @@ keys, err := uploads.List(ctx, "")               // pages through every key, rel
   env, err := prod.Env(ctx, map[string]string{"DB": "DATABASE_URL"})  // by variable name; every missing one is listed
   ```
 
-  `Get` reads the environment variable of the same name first (a runtime that loads secrets into the environment
-  calls `secrets.MarkHydrated` so that a variable another secret filled is not mistaken for this one), then the
+  `Get` reads the environment variable of the same name first (a runtime that loads secrets into the environment would
+  call `secrets.MarkHydrated` so that a variable another secret filled is not mistaken for this one; the Go
+  functions runtime will, and nothing calls it yet), then the
   store. `Put`, `List` (direct children, relative names) and `Names` follow the TypeScript `SecretStore`.
   Paths and names are checked the same way. An empty service is `ssm`. `CLOUDGEAR_SECRETS_DRIVER=memory`
   swaps in the in-memory driver, and `secrets.MemoryOpener` opens it in tests.
