@@ -84,7 +84,7 @@ class SecretService(str, enum.Enum):
     SECRETSMANAGER = "secretsmanager"
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(eq=False)
 class Cache:
     provider: CacheProvider | None = None
     name: str = ""
@@ -94,7 +94,7 @@ class Cache:
     allow_destroy: bool = False
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(eq=False)
 class Cert:
     provider: CertProvider | None = None
     name: str = ""
@@ -103,7 +103,7 @@ class Cert:
     options: dict[str, str] = dataclasses.field(default_factory=dict)
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(eq=False)
 class Dns:
     provider: DnsProvider | None = None
     name: str = ""
@@ -112,20 +112,20 @@ class Dns:
     token: SecretRef | None = None
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(eq=False)
 class EventBus:
     provider: EventProvider | None = None
     name: str = ""
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(eq=False)
 class EventTrigger:
     bus: EventBus | None = None
     type: str = ""
     source: str = ""
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(eq=False)
 class FunctionRouter:
     provider: RouterProvider | None = None
     name: str = ""
@@ -142,7 +142,7 @@ class FunctionRouter:
     policies: list[Policy] = dataclasses.field(default_factory=list)
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(eq=False)
 class FunctionRouterRoute:
     method: RouteMethod | None = None
     path: str = ""
@@ -159,27 +159,27 @@ class FunctionRouterRoute:
     policies: list[Policy] = dataclasses.field(default_factory=list)
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(eq=False)
 class Network:
     vpc: str = ""
     subnets: list[str] = dataclasses.field(default_factory=list)
     security_groups: list[str] = dataclasses.field(default_factory=list)
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(eq=False)
 class Policy:
     provider: PolicyProvider | None = None
     name: str = ""
     document: dict[str, Any] = dataclasses.field(default_factory=dict)
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(eq=False)
 class ScheduleRule:
     cron: str = ""
     query: dict[str, str] = dataclasses.field(default_factory=dict)
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(eq=False)
 class SecretBinding:
     store: SecretStore | None = None
     path: str = ""
@@ -188,14 +188,14 @@ class SecretBinding:
     all: bool = False
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(eq=False)
 class SecretRef:
     store: SecretStore | None = None
     path: str = ""
     secret: str = ""
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(eq=False)
 class SecretStore:
     provider: SecretProvider | None = None
     name: str = ""
@@ -204,7 +204,7 @@ class SecretStore:
     kms_key: str = ""
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(eq=False)
 class Setup:
     secrets: SecretStore
     api_dns: Dns

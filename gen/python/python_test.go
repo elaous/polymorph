@@ -242,10 +242,14 @@ func TestARequiredVariableThatIsNotSetIsAnError(t *testing.T) {
 env NEEDED
 env OTHER_NEEDED
 env OPTIONAL = "fallback"
+secret_store st {
+  provider = "aws"
+}
 dns d {
   provider = "gandi"
   domain = "x.${NEEDED}.${OPTIONAL}"
   zone = OTHER_NEEDED
+  token = { store: st, path: "/t", secret: NEEDED }
 }
 `)
 	python(t, code, `
@@ -257,12 +261,14 @@ class Required(unittest.TestCase):
         os.environ["NEEDED"] = ""
         with self.assertRaises(setup.MissingEnvironmentError) as raised:
             setup.load()
-        self.assertIn("NEEDED, OTHER_NEEDED", str(raised.exception))
+        self.assertTrue(str(raised.exception).endswith(": NEEDED, OTHER_NEEDED"))
         os.environ["NEEDED"] = "a"
         os.environ["OTHER_NEEDED"] = "b"
         os.environ["OPTIONAL"] = "c"
         s = setup.load()
-        self.assertEqual((s.d.domain, s.d.zone), ("x.a.c", "b"))
+        self.assertEqual((s.d.domain, s.d.zone, s.d.token.secret), ("x.a.c", "b", "a"))
+        self.assertEqual(hash(s.d), hash(s.d))
+        self.assertNotEqual(s.d, setup.Dns(name="d"))
 `)
 }
 

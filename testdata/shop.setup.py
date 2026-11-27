@@ -31,7 +31,7 @@ class CacheSize(str, enum.Enum):
     MEDIUM = "medium"
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(eq=False)
 class BlobStore:
     provider: BlobProvider | None = None
     name: str = ""
@@ -41,7 +41,7 @@ class BlobStore:
     options: dict[str, str] = dataclasses.field(default_factory=dict)
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(eq=False)
 class Cache:
     provider: CacheProvider | None = None
     name: str = ""
@@ -51,14 +51,14 @@ class Cache:
     allow_destroy: bool = False
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(eq=False)
 class Network:
     vpc: str = ""
     subnets: list[str] = dataclasses.field(default_factory=list)
     security_groups: list[str] = dataclasses.field(default_factory=list)
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(eq=False)
 class Setup:
     sessions: Cache
     uploads_0: BlobStore

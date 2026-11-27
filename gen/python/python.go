@@ -49,7 +49,7 @@ func Generate(result *eval.Result, sch *schema.Schema, source string) (string, e
 	}
 	fmt.Fprintf(&out, "\nPROJECT = %s\n\n\n", quote(result.Project))
 	out.WriteString(decls)
-	out.WriteString("@dataclasses.dataclass\nclass Setup:\n")
+	out.WriteString("@dataclasses.dataclass(eq=False)\nclass Setup:\n")
 	if len(result.Resources) == 0 {
 		out.WriteString("    pass\n")
 	}
@@ -416,7 +416,7 @@ func (g *generator) typeDecls() string {
 			emit(g.typeName(parent))
 			base = "(" + g.typeName(parent) + ")"
 		}
-		fmt.Fprintf(&out, "@dataclasses.dataclass\nclass %s%s:\n", name, base)
+		fmt.Fprintf(&out, "@dataclasses.dataclass(eq=False)\nclass %s%s:\n", name, base)
 		own := g.ownFields(md)
 		if len(own) == 0 {
 			out.WriteString("    pass\n")
