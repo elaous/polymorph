@@ -6,7 +6,7 @@ list of typed resources; generators turn that into code for each language.
 
 The language core is a lexer, parser and evaluator. `polymorph check` then checks the
 resources against a protobuf schema, `polymorph gen ts` writes a `setup.ts` for cloudgear, and `polymorph gen go` writes a Go package
-of typed values.
+of typed values, and `polymorph gen py` a Python module of them.
 
 ```
 project "shop"
@@ -312,3 +312,42 @@ s.WebCdn.Cert == s.WebCert      // a reference is a pointer to the resource
 The golden files `testdata/*.setup.go` are the output for the examples; a test compares them with
 the generator's output (`UPDATE_GOLDEN=1 go test ./gen/...` rewrites them), writes each into a
 temporary module, and runs `go vet` and a `Load()` test on it.
+
+## The Python generator
+
+`polymorph gen py --schema <set> [--package <name>] [-p name=value] [--out <file>] <file>`
+checks the file and writes one Python module. Like the Go generator it is a typed view of the setup, not
+a deployer and not a client: it imports nothing from cloudgear, opens no connections and has no
+behavior beyond reading environment variables. A Python runtime for the setup is a separate piece of work.
+
+```sh
+go run ./cmd/polymorph gen py --schema testdata/cloudgear.binpb --out setup.py examples/tranquilo.polymorph
+```
+
+```python
+s = setup.load()                # reads the env variables the file declares
+s.web_bucket.bucket             # "web.tranquilo.art", or whatever ENV_DOMAIN says
+s.web_cdn.cert is s.web_cert    # a reference is the same object
+```
+
+- Each kind a resource uses, and what it reaches, becomes a dataclass (a nested message is named after its
+  parents, such as `FunctionRouterRoute`; a name that clashes with another gets a trailing `_`), and each enum
+  becomes a `str` enum with a member for every value (`RouteMethod.ANY` is `"*"`, `PriceClass.PRICE_CLASS_100`
+  is `"PriceClass_100"`). Fields keep the schema's snake_case names, with a trailing `_` on a Python keyword. A field the file does not set keeps its
+  default: `""`, `False`, `0`, `None` for a message or enum, and an empty list or dict, so `public = False` and
+  an unset `public` look the same.
+- `Setup` has an attribute for each resource, named after it (`web_cdn` stays `web_cdn`; a name that is not an
+  identifier has its other characters replaced by `_`, and a clash gets a trailing `_`). Resource objects
+  also carry their declared name in `name`, and `function_router` keeps its `routes`.
+- A subtype subclasses its parent: `BlobStoreWebSite` is a `BlobStore`, so a field that refers to a
+  `BlobStore` is given the site itself.
+- `env NAME = default` reads `os.environ` with the default, and `env NAME` without one makes `load` raise
+  `MissingEnvironmentError`, listing every required variable that is not set. An empty variable counts as unset.
+- As in the Go generator, a string value may use `env` anywhere the schema allows a string, and the generator
+  rejects a `cdn` without exactly one origin, `web_acl` with `web_acl_arn`, and a secret binding that binds
+  nothing. The module uses only annotations that `from __future__ import annotations` defers, so it SHOULD load on Python 3.9 or newer; the tests run on whatever `python3` is installed. `--out` creates the directory.
+
+The golden files `testdata/*.setup.py` are the output for the examples; a test compares them with the
+generator's output (`UPDATE_GOLDEN=1 go test ./gen/...` rewrites them), loads each with `python3`, and
+checks that it declares the same resources and routes as the source. Those tests are skipped when `python3`
+is not on the path.
