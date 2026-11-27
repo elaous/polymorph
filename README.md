@@ -35,7 +35,7 @@ for i, region in regions {
 		provider = "aws"
 		bucket   = "uploads-${i}.${ENV_DOMAIN}"
 		region   = region
-		options  = { id: uuid("uploads-${region}"), host: "${region}.${ENV_DOMAIN}" }
+		options  = { id: uuid("uploads-${region}"), host: "${region}.example.com" }
 	}
 }
 ```
@@ -177,14 +177,19 @@ classes. Nothing is written when `check` finds a problem. Without `--out` it pri
 go run ./cmd/polymorph gen ts --schema testdata/cloudgear.binpb --out setup.ts examples/tranquilo.polymorph
 ```
 
-- Each resource becomes a `const` named after it (a character that is not valid in an
-  identifier becomes `_`, and a name that is taken or reserved gets a trailing `_`), in the order
+- Each resource becomes an `export const` named after it (a character that is not valid in an
+  identifier becomes `_`, and a name that is taken, reserved or the name of an imported class gets a
+  trailing `_`), in the order
   the file declares them. A reference to a resource is its constant.
 - `env NAME = default` becomes `process.env.NAME ?? "default"`, and `env NAME` becomes
   `process.env.NAME!`. Inside a string it is a template literal, so `"api.${DOMAIN}"` becomes
   `` `api.${process.env.DOMAIN ?? "example.com"}` ``. Params are already values by then.
 - Field names become camelCase (`max_age_seconds` is `maxAgeSeconds`). The keys of a map field,
   such as `options` or `query`, stay as written.
+- Cloudgear reads some places as literals, so the generator rejects an `env` value there: every map
+  (`options`, `function_options`, `query`, `renamed`), a route's `path`, `handler`, `name` and
+  `include`, and `optional_env`. Strings, `region`, `domain`, bucket names, CORS origins and
+  `files.dir` may use `env`. An empty list is left out.
 - The generator rejects what the schema cannot: a `cdn` without exactly one of `bucket` and
   `router`, a `cdn` that sets both `web_acl` and `web_acl_arn`, and a secret binding that gives
   none of `names`, `renamed` and `all` or combines `all` with the others.
@@ -197,6 +202,9 @@ go run ./cmd/polymorph gen ts --schema testdata/cloudgear.binpb --out setup.ts e
   written as it is, so it stays relative to the generated file.
 - `blob_store` and `blob_store_web_site` get the provider's URI scheme (`s3://`, `gs://`, `az://`).
 - Route `on` events and `policies` are not in the schema yet, so they cannot be written.
+- The project name is not part of the setup. The second line of the output repeats it, and
+  cloudgear needs `--project <name>` (or a directory of that name) to prefix the physical names.
+- `--out` is written in one step and must not be the source file.
 
 `testdata/tranquilo.setup.ts` and `testdata/platform.setup.ts` are the generated files for
 `examples/tranquilo.polymorph` and `testdata/platform.polymorph`; a test compares them with the

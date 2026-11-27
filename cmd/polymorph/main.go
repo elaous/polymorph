@@ -175,7 +175,7 @@ func check(opts options, stdout io.Writer) error {
 	return nil
 }
 
-// generateTypeScript checks the file against the schema and writes its setup.ts.
+// generateTypeScript checks the file, then writes its setup.ts.
 func generateTypeScript(opts options, stdout io.Writer) error {
 	data, err := os.ReadFile(opts.schemaPath)
 	if err != nil {
@@ -196,6 +196,9 @@ func generateTypeScript(opts options, stdout io.Writer) error {
 	if len(problems) > 0 {
 		return fmt.Errorf("%d problem(s) in %s; nothing generated", len(problems), opts.path)
 	}
+	if opts.out != "" && sameFile(opts.out, opts.path) {
+		return fmt.Errorf("--out %s is the source file", opts.out)
+	}
 	code, err := typescript.Generate(result, sch, filepath.Base(opts.path))
 	if err != nil {
 		return fmt.Errorf("%s: %w", opts.path, err)
@@ -204,5 +207,36 @@ func generateTypeScript(opts options, stdout io.Writer) error {
 		_, err = io.WriteString(stdout, code)
 		return err
 	}
-	return os.WriteFile(opts.out, []byte(code), 0o644)
+	return writeFile(opts.out, code)
+}
+
+func sameFile(a, b string) bool {
+	if absA, err := filepath.Abs(a); err == nil {
+		if absB, err := filepath.Abs(b); err == nil && absA == absB {
+			return true
+		}
+	}
+	infoA, errA := os.Stat(a)
+	infoB, errB := os.Stat(b)
+	return errA == nil && errB == nil && os.SameFile(infoA, infoB)
+}
+
+// writeFile replaces the file atomically.
+func writeFile(path, content string) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".polymorph-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	if _, err := tmp.WriteString(content); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if err := os.Chmod(tmp.Name(), 0o644); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), path)
 }

@@ -359,3 +359,203 @@ func TestTheHeaderNamesTheSource(t *testing.T) {
 		t.Errorf("got %q", out)
 	}
 }
+
+func TestDollarBraceInTextIsEscaped(t *testing.T) {
+	out := mustGenerate(t, "project \"p\"\nblob_store b {\n  provider = \"aws\"\n  bucket = \"a\\${b}c\"\n}\n")
+	contains(t, out, "new BlobStore(\"aws\", \"s3://a${b}c\")")
+	if strings.Contains(out, "`") {
+		t.Errorf("a plain string must not become a template literal: %s", out)
+	}
+	env := mustGenerate(t, "project \"p\"\nenv E = \"e\"\nblob_store b {\n  provider = \"aws\"\n  bucket = \"a\\${b}${E}\"\n}\n")
+	contains(t, env, "`s3://a\\${b}${process.env.E ?? \"e\"}`")
+}
+
+func TestNamesThatMatchImportedClassesAreRenamed(t *testing.T) {
+	out := mustGenerate(t, `project "p"
+dns DNS {
+  provider = "gandi"
+  domain = "x.test"
+}
+cert Cert {
+  provider = "aws"
+  dns = DNS
+}
+cache Network {
+  provider = "aws"
+  network { vpc = "vpc-0123456789abcdef0" }
+}
+dns public {
+  provider = "gandi"
+  domain = "y.test"
+}
+`)
+	contains(t, out,
+		`export const DNS_ = new DNS("gandi", "x.test");`,
+		`export const Cert_ = new Cert("aws", DNS_);`,
+		`const Network_network = new Network("aws"`,
+		`export const Network_ = new Cache("aws", "Network"`,
+		`export const public_ = new DNS(`,
+	)
+}
+
+func TestEveryResourceIsExported(t *testing.T) {
+	out := mustGenerate(t, "project \"p\"\ncache c {\n  provider = \"aws\"\n}\n")
+	contains(t, out, "export const c = new Cache(")
+}
+
+func TestTheHeaderCarriesTheProjectName(t *testing.T) {
+	out := mustGenerate(t, "project \"my-shop\"\n")
+	contains(t, out, `// Project "my-shop": run cloudgear generate with --project my-shop.`)
+}
+
+func TestEnvironmentValuesAreRefusedWhereCloudgearReadsLiterals(t *testing.T) {
+	head := "project \"p\"\nenv E = \"x\"\nsecret_store s {\n  provider = \"aws\"\n}\n"
+	for name, body := range map[string]string{
+		"route path":     "function_router r {\n provider = \"aws\"\n routes = [{ method: \"GET\", path: \"/${E}\", handler: \"./h.ts\" }]\n}\n",
+		"route handler":  "function_router r {\n provider = \"aws\"\n routes = [{ method: \"GET\", path: \"/a\", handler: \"./${E}.ts\" }]\n}\n",
+		"route name":     "function_router r {\n provider = \"aws\"\n routes = [{ method: \"GET\", path: \"/a\", handler: \"./h.ts\", name: E }]\n}\n",
+		"route include":  "function_router r {\n provider = \"aws\"\n routes = [{ method: \"GET\", path: \"/a\", handler: \"./h.ts\", include: [E] }]\n}\n",
+		"route options":  "function_router r {\n provider = \"aws\"\n routes = [{ method: \"GET\", path: \"/a\", handler: \"./h.ts\", options: { a: E } }]\n}\n",
+		"function opts":  "function_router r {\n provider = \"aws\"\n function_options = { a: E }\n}\n",
+		"optional env":   "function_router r {\n provider = \"aws\"\n optional_env = [E]\n}\n",
+		"schedule query": "function_router r {\n provider = \"aws\"\n routes = [{ method: \"GET\", path: \"/a\", handler: \"./h.ts\", schedule: [{ cron: \"0 * * * *\", query: { j: E } }] }]\n}\n",
+		"blob options":   "blob_store b {\n provider = \"aws\"\n bucket = \"bb\"\n options = { a: E }\n}\n",
+	} {
+		_, err := generate(t, head+body)
+		if err == nil || !strings.Contains(err.Error(), "must be known when polymorph runs") {
+			t.Errorf("%s: got %v", name, err)
+		}
+	}
+}
+
+func TestEnvironmentValuesStayWhereCloudgearAllowsThem(t *testing.T) {
+	out := mustGenerate(t, `project "p"
+env E = "x"
+blob_store_web_site w {
+  provider = "aws"
+  bucket = "site-${E}"
+  region = E
+  files = { dir: "./${E}" }
+  cors = [{ origins: ["https://${E}.test"], methods: ["GET"] }]
+}
+`)
+	contains(t, out, "region: process.env.E ?? \"x\"", "dir: `./${process.env.E ?? \"x\"}`", "origins: [`https://${process.env.E ?? \"x\"}.test`]")
+}
+
+func TestEmptyListsAreLeftOut(t *testing.T) {
+	out := mustGenerate(t, `project "p"
+blob_store_web_site w {
+  provider = "aws"
+  bucket = "site-bucket"
+  cors = []
+}
+cache c {
+  provider = "aws"
+  network {
+    vpc = "vpc-0123456789abcdef0"
+    subnets = []
+  }
+}
+function_router r {
+  provider = "aws"
+  optional_env = []
+  routes = [{ method: "GET", path: "/a", handler: "./h.ts", include: [], secrets: [], schedule: [] }]
+}
+`)
+	for _, unwanted := range []string{"cors", "subnets", "optionalEnv", "include", "env:", "schedule"} {
+		if strings.Contains(out, unwanted) {
+			t.Errorf("%q should be left out:\n%s", unwanted, out)
+		}
+	}
+}
+
+func TestANetworkNeedsAwsAndAVpcForSubnets(t *testing.T) {
+	_, err := generate(t, "project \"p\"\nfunction_router r {\n provider = \"gcp\"\n network { vpc = \"vpc-0123456789abcdef0\" }\n}\n")
+	if err == nil || !strings.Contains(err.Error(), "network needs provider aws") {
+		t.Errorf("got %v", err)
+	}
+	_, err = generate(t, "project \"p\"\ncache c {\n provider = \"aws\"\n network {\n  vpc = \"default\"\n  subnets = [\"subnet-0123456789abcdef0\"]\n }\n}\n")
+	if err == nil || !strings.Contains(err.Error(), "subnets need a vpc id") {
+		t.Errorf("got %v", err)
+	}
+}
+
+func TestANameCannotBeBothPlainAndRenamed(t *testing.T) {
+	_, err := generate(t, "project \"p\"\nsecret_store s {\n provider = \"aws\"\n}\nfunction_router r {\n provider = \"aws\"\n secrets = [{ store: s, path: \"/a\", names: [\"A\"], renamed: { A: \"x\" } }]\n}\n")
+	if err == nil || !strings.Contains(err.Error(), "A is in names and in renamed") {
+		t.Errorf("got %v", err)
+	}
+}
+
+func TestBindingErrorsSaySo(t *testing.T) {
+	head := "project \"p\"\nsecret_store s {\n provider = \"aws\"\n}\nfunction_router r {\n provider = \"aws\"\n secrets = ["
+	for binding, want := range map[string]string{
+		`{ store: s, path: "/app" }`:                          "give names, renamed or all",
+		`{ store: s, path: "/app", all: true, names: ["A"] }`: "all cannot be combined",
+	} {
+		_, err := generate(t, head+binding+"]\n}\n")
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: got %v", binding, err)
+		}
+	}
+}
+
+func TestWebAclFalseAddsNothingAndAzureHasItsScheme(t *testing.T) {
+	out := mustGenerate(t, `project "p"
+dns d {
+  provider = "gandi"
+  domain = "x.test"
+}
+cert c {
+  provider = "aws"
+  dns = d
+}
+blob_store b {
+  provider = "aws"
+  bucket = "bucket-b"
+}
+cdn x {
+  provider = "aws"
+  cert = c
+  bucket = b
+  web_acl = false
+}
+blob_store z {
+  provider = "azure"
+  bucket = "container"
+}
+`)
+	if strings.Contains(out, "webAcl") {
+		t.Errorf("web_acl = false must add nothing:\n%s", out)
+	}
+	contains(t, out, `new BlobStore("azure", "az://container")`)
+}
+
+func TestAScheduleWithoutQueryIsJustTheCronTag(t *testing.T) {
+	out := mustGenerate(t, "project \"p\"\nfunction_router r {\n provider = \"aws\"\n routes = [{ method: \"GET\", path: \"/a\", handler: \"./h.ts\", schedule: [{ cron: \"0 * * * *\", query: {} }] }]\n}\n")
+	contains(t, out, "schedule: [cron`0 * * * *`]")
+}
+
+func TestBindingKeysThatAreNotIdentifiersAreQuoted(t *testing.T) {
+	out := mustGenerate(t, "project \"p\"\nsecret_store s {\n provider = \"aws\"\n}\nfunction_router r {\n provider = \"aws\"\n secrets = [{ store: s, path: \"/a\", names: [\"A-B\"], renamed: { C: \"c\" } }]\n}\n")
+	contains(t, out, `{ "A-B": "A-B", C: "c" }`)
+}
+
+func TestAnUnknownKindIsReportedBeforeItsFields(t *testing.T) {
+	file, err := syntax.Parse("project \"p\"\nfoo f {\n}\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := eval.Evaluate(file, eval.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Generate(result, load(t), "x.polymorph"); err == nil || !strings.Contains(err.Error(), `does not know the kind "foo"`) {
+		t.Errorf("got %v", err)
+	}
+}
+
+func TestACarriageReturnInTextIsEscaped(t *testing.T) {
+	out := mustGenerate(t, "project \"p\"\nenv E = \"e\"\nblob_store b {\n  provider = \"aws\"\n  bucket = \"a\rb${E}\"\n}\n")
+	contains(t, out, "`s3://a\\rb${process.env.E ?? \"e\"}`")
+}
