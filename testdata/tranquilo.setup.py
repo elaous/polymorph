@@ -3,22 +3,22 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass, field
-from enum import Enum
+from dataclasses import dataclass as _dataclass, field as _field
+from enum import Enum as _Enum
 from typing import Any, Optional
 
 # The project name of the setup.
 Project = "tranquilo-app"
 
 
-class Authentication(str, Enum):
+class Authentication(str, _Enum):
     """One of the spellings a setup file uses."""
 
     IAM = "iam"
     NONE = "none"
 
 
-class BlobProvider(str, Enum):
+class BlobProvider(str, _Enum):
     """One of the spellings a setup file uses."""
 
     AWS = "aws"
@@ -26,21 +26,21 @@ class BlobProvider(str, Enum):
     AZURE = "azure"
 
 
-class CdnProvider(str, Enum):
+class CdnProvider(str, _Enum):
     """One of the spellings a setup file uses."""
 
     AWS = "aws"
     GCP = "gcp"
 
 
-class CertProvider(str, Enum):
+class CertProvider(str, _Enum):
     """One of the spellings a setup file uses."""
 
     AWS = "aws"
     GCP = "gcp"
 
 
-class CorsMethod(str, Enum):
+class CorsMethod(str, _Enum):
     """One of the spellings a setup file uses."""
 
     GET = "GET"
@@ -50,32 +50,32 @@ class CorsMethod(str, Enum):
     DELETE = "DELETE"
 
 
-class DnsProvider(str, Enum):
+class DnsProvider(str, _Enum):
     """One of the spellings a setup file uses."""
 
     GANDI = "gandi"
     AWS = "aws"
 
 
-class EventProvider(str, Enum):
+class EventProvider(str, _Enum):
     """One of the spellings a setup file uses."""
 
     AWS = "aws"
 
 
-class MethodRouting(str, Enum):
+class MethodRouting(str, _Enum):
     """One of the spellings a setup file uses."""
 
     FUNCTION = "function"
 
 
-class PolicyProvider(str, Enum):
+class PolicyProvider(str, _Enum):
     """One of the spellings a setup file uses."""
 
     AWS = "aws"
 
 
-class PriceClass(str, Enum):
+class PriceClass(str, _Enum):
     """One of the spellings a setup file uses."""
 
     PRICE_CLASS_100 = "PriceClass_100"
@@ -83,14 +83,14 @@ class PriceClass(str, Enum):
     ALL = "PriceClass_All"
 
 
-class ResponseKind(str, Enum):
+class ResponseKind(str, _Enum):
     """One of the spellings a setup file uses."""
 
     HELPER = "helper"
     VERCEL = "vercel"
 
 
-class RouteMethod(str, Enum):
+class RouteMethod(str, _Enum):
     """One of the spellings a setup file uses."""
 
     GET = "GET"
@@ -103,14 +103,14 @@ class RouteMethod(str, Enum):
     ANY = "*"
 
 
-class RouterMode(str, Enum):
+class RouterMode(str, _Enum):
     """One of the spellings a setup file uses."""
 
     LOCAL = "local"
     REMOTE = "remote"
 
 
-class RouterProvider(str, Enum):
+class RouterProvider(str, _Enum):
     """One of the spellings a setup file uses."""
 
     AWS = "aws"
@@ -118,27 +118,27 @@ class RouterProvider(str, Enum):
     AZURE = "azure"
 
 
-class SecretProvider(str, Enum):
+class SecretProvider(str, _Enum):
     """One of the spellings a setup file uses."""
 
     AWS = "aws"
 
 
-class SecretService(str, Enum):
+class SecretService(str, _Enum):
     """One of the spellings a setup file uses."""
 
     SSM = "ssm"
     SECRETSMANAGER = "secretsmanager"
 
 
-@dataclass
+@_dataclass(eq=False)
 class BlobStore:
     provider: Optional[BlobProvider] = None
     name: str = ""
     bucket: str = ""
     path: str = ""
     region: str = ""
-    options: dict[str, str] = field(default_factory=dict)
+    options: dict[str, str] = _field(default_factory=lambda: {})
 
     def location(self) -> tuple[str, str, str, str]:
         """Where the store lives: provider, bucket, path and region; the runtime library opens a store from it."""
@@ -146,21 +146,13 @@ class BlobStore:
         return (provider, self.bucket, self.path, self.region)
 
 
-@dataclass
-class BlobStoreWebSite(BlobStore):
-    index_document: str = ""
-    error_document: str = ""
-    files: Optional[SiteFiles] = None
-    cors: list[CorsRule] = field(default_factory=list)
-
-
-@dataclass
+@_dataclass(eq=False)
 class CacheControlRule:
     match: str = ""
     value: str = ""
 
 
-@dataclass
+@_dataclass(eq=False)
 class Cdn:
     provider: Optional[CdnProvider] = None
     name: str = ""
@@ -172,28 +164,28 @@ class Cdn:
     web_acl: bool = False
     web_acl_arn: str = ""
     price_class: Optional[PriceClass] = None
-    options: dict[str, str] = field(default_factory=dict)
+    options: dict[str, str] = _field(default_factory=lambda: {})
 
 
-@dataclass
+@_dataclass(eq=False)
 class Cert:
     provider: Optional[CertProvider] = None
     name: str = ""
     dns: Optional[Dns] = None
     region: str = ""
-    options: dict[str, str] = field(default_factory=dict)
+    options: dict[str, str] = _field(default_factory=lambda: {})
 
 
-@dataclass
+@_dataclass(eq=False)
 class CorsRule:
-    origins: list[str] = field(default_factory=list)
-    methods: list[CorsMethod] = field(default_factory=list)
-    headers: list[str] = field(default_factory=list)
-    expose_headers: list[str] = field(default_factory=list)
+    origins: list[str] = _field(default_factory=lambda: [])
+    methods: list[CorsMethod] = _field(default_factory=lambda: [])
+    headers: list[str] = _field(default_factory=lambda: [])
+    expose_headers: list[str] = _field(default_factory=lambda: [])
     max_age_seconds: int = 0
 
 
-@dataclass
+@_dataclass(eq=False)
 class Dns:
     provider: Optional[DnsProvider] = None
     name: str = ""
@@ -202,90 +194,90 @@ class Dns:
     token: Optional[SecretRef] = None
 
 
-@dataclass
+@_dataclass(eq=False)
 class EventBus:
     provider: Optional[EventProvider] = None
     name: str = ""
 
 
-@dataclass
+@_dataclass(eq=False)
 class EventTrigger:
     bus: Optional[EventBus] = None
     type: str = ""
     source: str = ""
 
 
-@dataclass
+@_dataclass(eq=False)
 class FunctionRouter:
     provider: Optional[RouterProvider] = None
     name: str = ""
     authenticated: Optional[Authentication] = None
     mode: Optional[RouterMode] = None
     region: str = ""
-    secrets: list[SecretBinding] = field(default_factory=list)
+    secrets: list[SecretBinding] = _field(default_factory=lambda: [])
     project: str = ""
-    optional_env: list[str] = field(default_factory=list)
-    routes: list[FunctionRouterRoute] = field(default_factory=list)
+    optional_env: list[str] = _field(default_factory=lambda: [])
+    routes: list[FunctionRouterRoute] = _field(default_factory=lambda: [])
     cert: Optional[Cert] = None
-    function_options: dict[str, str] = field(default_factory=dict)
+    function_options: dict[str, str] = _field(default_factory=lambda: {})
     network: Optional[Network] = None
-    policies: list[Policy] = field(default_factory=list)
+    policies: list[Policy] = _field(default_factory=lambda: [])
 
 
-@dataclass
+@_dataclass(eq=False)
 class FunctionRouterRoute:
     method: Optional[RouteMethod] = None
     path: str = ""
     handler: str = ""
     name: str = ""
     public: bool = False
-    include: list[str] = field(default_factory=list)
+    include: list[str] = _field(default_factory=lambda: [])
     request: bool = False
     response: Optional[ResponseKind] = None
-    secrets: list[SecretBinding] = field(default_factory=list)
-    schedule: list[ScheduleRule] = field(default_factory=list)
-    options: dict[str, str] = field(default_factory=dict)
-    on: list[EventTrigger] = field(default_factory=list)
-    policies: list[Policy] = field(default_factory=list)
+    secrets: list[SecretBinding] = _field(default_factory=lambda: [])
+    schedule: list[ScheduleRule] = _field(default_factory=lambda: [])
+    options: dict[str, str] = _field(default_factory=lambda: {})
+    on: list[EventTrigger] = _field(default_factory=lambda: [])
+    policies: list[Policy] = _field(default_factory=lambda: [])
 
 
-@dataclass
+@_dataclass(eq=False)
 class Network:
     vpc: str = ""
-    subnets: list[str] = field(default_factory=list)
-    security_groups: list[str] = field(default_factory=list)
+    subnets: list[str] = _field(default_factory=lambda: [])
+    security_groups: list[str] = _field(default_factory=lambda: [])
 
 
-@dataclass
+@_dataclass(eq=False)
 class Policy:
     provider: Optional[PolicyProvider] = None
     name: str = ""
-    document: dict[str, Any] = field(default_factory=dict)
+    document: dict[str, Any] = _field(default_factory=lambda: {})
 
 
-@dataclass
+@_dataclass(eq=False)
 class ScheduleRule:
     cron: str = ""
-    query: dict[str, str] = field(default_factory=dict)
+    query: dict[str, str] = _field(default_factory=lambda: {})
 
 
-@dataclass
+@_dataclass(eq=False)
 class SecretBinding:
     store: Optional[SecretStore] = None
     path: str = ""
-    names: list[str] = field(default_factory=list)
-    renamed: dict[str, str] = field(default_factory=dict)
+    names: list[str] = _field(default_factory=lambda: [])
+    renamed: dict[str, str] = _field(default_factory=lambda: {})
     all: bool = False
 
 
-@dataclass
+@_dataclass(eq=False)
 class SecretRef:
     store: Optional[SecretStore] = None
     path: str = ""
     secret: str = ""
 
 
-@dataclass
+@_dataclass(eq=False)
 class SecretStore:
     provider: Optional[SecretProvider] = None
     name: str = ""
@@ -294,16 +286,24 @@ class SecretStore:
     kms_key: str = ""
 
 
-@dataclass
+@_dataclass(eq=False)
 class SiteFiles:
     dir: str = ""
-    include: list[str] = field(default_factory=list)
-    exclude: list[str] = field(default_factory=list)
+    include: list[str] = _field(default_factory=lambda: [])
+    exclude: list[str] = _field(default_factory=lambda: [])
     prune: bool = False
-    cache_control: list[CacheControlRule] = field(default_factory=list)
+    cache_control: list[CacheControlRule] = _field(default_factory=lambda: [])
 
 
-@dataclass
+@_dataclass(eq=False)
+class BlobStoreWebSite(BlobStore):
+    index_document: str = ""
+    error_document: str = ""
+    files: Optional[SiteFiles] = None
+    cors: list[CorsRule] = _field(default_factory=lambda: [])
+
+
+@_dataclass(eq=False)
 class Setup:
     """Every resource, by the name it was declared with."""
 

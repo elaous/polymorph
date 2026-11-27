@@ -346,6 +346,7 @@ s.web_cdn.cert is s.web_cert     # a reference is the same object
 - The checks the Go generator makes apply here too: a `cdn` serves exactly one of `bucket` and `router`, `web_acl`
   and `web_acl_arn` are not both set, and a secret binding gives `names`, `renamed` or `all`. A map whose values
   are messages is refused.
+- The classes compare by identity (`eq=False`), so resources can go in sets and dict keys.
 - The module needs Python 3.9 or later.
 
 ## The Go runtime library

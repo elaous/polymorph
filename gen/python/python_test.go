@@ -10,6 +10,9 @@ import (
 	"github.com/elaous/polymorph/eval"
 	"github.com/elaous/polymorph/schema"
 	"github.com/elaous/polymorph/syntax"
+	"google.golang.org/protobuf/encoding/protowire"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/descriptorpb"
 )
 
 const schemaPath = "../../testdata/cloudgear.binpb"
@@ -241,5 +244,154 @@ cdn x {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in\n%s", want, out)
 		}
+	}
+}
+
+// custom writes a one-file schema in package r and generates the module for a source written against it.
+func custom(t *testing.T, messages []*descriptorpb.DescriptorProto, src string) string {
+	t.Helper()
+	data, err := proto.Marshal(&descriptorpb.FileDescriptorSet{File: []*descriptorpb.FileDescriptorProto{{
+		Name: proto.String("r.proto"), Package: proto.String("r"), Syntax: proto.String("proto3"), MessageType: messages,
+	}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sch, err := schema.Load(data, "r")
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, err := syntax.Parse(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := eval.Evaluate(file, eval.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if problems := sch.Check(result); len(problems) > 0 {
+		t.Fatalf("the source does not match the schema: %v", problems[0])
+	}
+	out, err := Generate(result, sch, "r.polymorph")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func strField(name string, number int32) *descriptorpb.FieldDescriptorProto {
+	return &descriptorpb.FieldDescriptorProto{
+		Name: proto.String(name), Number: proto.Int32(number), JsonName: proto.String(name),
+		Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum(),
+	}
+}
+
+func repeated(f *descriptorpb.FieldDescriptorProto) *descriptorpb.FieldDescriptorProto {
+	f.Label = descriptorpb.FieldDescriptorProto_LABEL_REPEATED.Enum()
+	return f
+}
+
+func refTo(f *descriptorpb.FieldDescriptorProto, message string) *descriptorpb.FieldDescriptorProto {
+	opts := &descriptorpb.FieldOptions{}
+	opts.ProtoReflect().SetUnknown(protowire.AppendString(protowire.AppendTag(nil, 50003, protowire.BytesType), message))
+	f.Options = opts
+	return f
+}
+
+func typed(name string, number int32, kind descriptorpb.FieldDescriptorProto_Type, typeName string) *descriptorpb.FieldDescriptorProto {
+	f := strField(name, number)
+	f.Type = kind.Enum()
+	f.TypeName = proto.String(typeName)
+	return f
+}
+
+func message(name string, fields ...*descriptorpb.FieldDescriptorProto) *descriptorpb.DescriptorProto {
+	return &descriptorpb.DescriptorProto{Name: proto.String(name), Field: append([]*descriptorpb.FieldDescriptorProto{strField("name", 1)}, fields...)}
+}
+
+func extending(m *descriptorpb.DescriptorProto, parent string) *descriptorpb.DescriptorProto {
+	opts := &descriptorpb.MessageOptions{}
+	opts.ProtoReflect().SetUnknown(protowire.AppendString(protowire.AppendTag(nil, 50013, protowire.BytesType), parent))
+	m.Options = opts
+	return m
+}
+
+func TestASubtypeThatSortsBeforeItsParentIsDefinedAfterIt(t *testing.T) {
+	out := custom(t, []*descriptorpb.DescriptorProto{
+		extending(message("Alpha", strField("base", 2), strField("extra", 3)), "Zed"),
+		message("Zed", strField("base", 2)),
+	}, "project \"p\"\nalpha a {\n  base = \"b\"\n  extra = \"e\"\n}\n")
+	got := python(t, out, "import setup\ns = setup.load()\nassert isinstance(s.a, setup.Zed) and s.a.base == 'b' and s.a.extra == 'e'\nprint('ok')\n")
+	if !strings.Contains(got, "ok") {
+		t.Fatal(got)
+	}
+}
+
+func TestFieldNamesThatShadowGeneratedNamesStillImport(t *testing.T) {
+	many := func(name string, number int32) *descriptorpb.FieldDescriptorProto {
+		return repeated(strField(name, number))
+	}
+	entry := &descriptorpb.DescriptorProto{
+		Name:    proto.String("DictEntry"),
+		Field:   []*descriptorpb.FieldDescriptorProto{strField("key", 1), strField("value", 2)},
+		Options: &descriptorpb.MessageOptions{MapEntry: proto.Bool(true)},
+	}
+	holder := message("Holder", strField("field", 2), many("list", 3), many("other", 4), repeated(typed("dict", 5, descriptorpb.FieldDescriptorProto_TYPE_MESSAGE, ".r.Holder.DictEntry")), strField("str", 6), strField("class", 7))
+	holder.NestedType = []*descriptorpb.DescriptorProto{entry}
+	out := custom(t, []*descriptorpb.DescriptorProto{holder}, "project \"p\"\nholder h {\n  field = \"f\"\n  list = [\"x\"]\n  other = [\"y\"]\n  dict = { k: \"v\" }\n  class = \"c\"\n}\n")
+	got := python(t, out, "import setup\ns = setup.load()\nh = s.h\nassert h.field == 'f' and h.list == ['x'] and h.other == ['y'] and h.dict == {'k': 'v'} and h.class_ == 'c' and h.str == ''\nprint('ok')\n")
+	if !strings.Contains(got, "ok") {
+		t.Fatal(got)
+	}
+}
+
+func TestEnumMembersAndKindNamesAlwaysBecomeIdentifiers(t *testing.T) {
+	mode := &descriptorpb.EnumDescriptorProto{Name: proto.String("Mode"), Value: []*descriptorpb.EnumValueDescriptorProto{
+		{Name: proto.String("MODE_UNSPECIFIED"), Number: proto.Int32(0)},
+		{Name: proto.String("MODE__X_"), Number: proto.Int32(1)},
+		{Name: proto.String("MODE_1ST"), Number: proto.Int32(2)},
+	}}
+	none := message("None")
+	holder := message("Holder", typed("mode", 2, descriptorpb.FieldDescriptorProto_TYPE_ENUM, ".r.Holder.Mode"))
+	holder.EnumType = []*descriptorpb.EnumDescriptorProto{mode}
+	out := custom(t, []*descriptorpb.DescriptorProto{none, holder}, "project \"p\"\nholder h {\n  mode = \"mode__x_\"\n}\nnone n {\n}\n")
+	got := python(t, out, "import setup\ns = setup.load()\nassert s.h.mode.value == 'mode__x_'\nprint('ok')\n")
+	if !strings.Contains(got, "ok") {
+		t.Fatal(got)
+	}
+}
+
+func TestResourcesCanBeHashedAndCompareByIdentity(t *testing.T) {
+	out := mustGenerate(t, "project \"p\"\ndns a {\n  provider = \"gandi\"\n  domain = \"x.test\"\n  zone = \"x.test\"\n}\ndns b {\n  provider = \"gandi\"\n  domain = \"x.test\"\n  zone = \"x.test\"\n}\n")
+	got := python(t, out, "import setup\ns = setup.load()\nassert len({s.a, s.b}) == 2 and s.a != s.b\nprint('ok')\n")
+	if !strings.Contains(got, "ok") {
+		t.Fatal(got)
+	}
+}
+
+func TestASetupWithoutEnvironmentVariablesHasNoLoader(t *testing.T) {
+	out := mustGenerate(t, "project \"p\"\n")
+	if strings.Contains(out, "_Loader") {
+		t.Error("an unused loader was written")
+	}
+	got := python(t, out, "import setup\nsetup.load()\nprint('ok')\n")
+	if !strings.Contains(got, "ok") {
+		t.Fatal(got)
+	}
+}
+
+func TestAFileNameCannotBreakOutOfTheHeaderComment(t *testing.T) {
+	out, err := Generate(evaluate(t, "project \"p\"\n"), load(t), "a\nimport os; os.system('x')\n.polymorph")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(out, "\nimport os; os.system") {
+		t.Errorf("the file name started a line of code:\n%s", out)
+	}
+}
+
+func TestTheChecksOfTheGoGeneratorApplyHere(t *testing.T) {
+	head := "project \"p\"\ndns d {\n  provider = \"gandi\"\n  domain = \"x.test\"\n}\ncert c {\n  provider = \"aws\"\n  dns = d\n}\nblob_store b {\n  provider = \"aws\"\n  bucket = \"bucket-b\"\n}\n"
+	if _, err := generate(t, head+"cdn x {\n provider = \"aws\"\n cert = c\n bucket = b\n web_acl = true\n web_acl_arn = \"arn:aws:wafv2:us-east-1:123456789012:global/webacl/n/12345678-1234-1234-1234-123456789012\"\n}\n"); err == nil || !strings.Contains(err.Error(), "web_acl or web_acl_arn, not both") {
+		t.Errorf("got %v", err)
 	}
 }

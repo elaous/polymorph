@@ -3,15 +3,15 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass, field
-from enum import Enum
+from dataclasses import dataclass as _dataclass, field as _field
+from enum import Enum as _Enum
 from typing import Any, Optional
 
 # The project name of the setup.
 Project = "shop"
 
 
-class BlobProvider(str, Enum):
+class BlobProvider(str, _Enum):
     """One of the spellings a setup file uses."""
 
     AWS = "aws"
@@ -19,7 +19,7 @@ class BlobProvider(str, Enum):
     AZURE = "azure"
 
 
-class CacheEngine(str, Enum):
+class CacheEngine(str, _Enum):
     """One of the spellings a setup file uses."""
 
     VALKEY = "valkey"
@@ -27,13 +27,13 @@ class CacheEngine(str, Enum):
     MEMCACHED = "memcached"
 
 
-class CacheProvider(str, Enum):
+class CacheProvider(str, _Enum):
     """One of the spellings a setup file uses."""
 
     AWS = "aws"
 
 
-class CacheSize(str, Enum):
+class CacheSize(str, _Enum):
     """One of the spellings a setup file uses."""
 
     MICRO = "micro"
@@ -41,14 +41,14 @@ class CacheSize(str, Enum):
     MEDIUM = "medium"
 
 
-@dataclass
+@_dataclass(eq=False)
 class BlobStore:
     provider: Optional[BlobProvider] = None
     name: str = ""
     bucket: str = ""
     path: str = ""
     region: str = ""
-    options: dict[str, str] = field(default_factory=dict)
+    options: dict[str, str] = _field(default_factory=lambda: {})
 
     def location(self) -> tuple[str, str, str, str]:
         """Where the store lives: provider, bucket, path and region; the runtime library opens a store from it."""
@@ -56,7 +56,7 @@ class BlobStore:
         return (provider, self.bucket, self.path, self.region)
 
 
-@dataclass
+@_dataclass(eq=False)
 class Cache:
     provider: Optional[CacheProvider] = None
     name: str = ""
@@ -66,14 +66,14 @@ class Cache:
     allow_destroy: bool = False
 
 
-@dataclass
+@_dataclass(eq=False)
 class Network:
     vpc: str = ""
-    subnets: list[str] = field(default_factory=list)
-    security_groups: list[str] = field(default_factory=list)
+    subnets: list[str] = _field(default_factory=lambda: [])
+    security_groups: list[str] = _field(default_factory=lambda: [])
 
 
-@dataclass
+@_dataclass(eq=False)
 class Setup:
     """Every resource, by the name it was declared with."""
 
