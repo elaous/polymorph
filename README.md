@@ -127,21 +127,30 @@ if cel("stage == 'prod' && regions.filter(r, r.startsWith('eu')).size() >= 2") {
 
 - The argument is a string known when polymorph runs, at most 4,096 characters. It may be built with
   `+` and `${...}` from params and other values, but not from an `env` value.
-- Every name the expression uses is bound to the value polymorph has under that name: params,
-  `let` and `const` values, loop variables, `iota`, and resources. A resource reads as a map with its `name`,
-  `kind` and fields; a reference inside it is the referenced resource's name. Names that are CEL
-  keywords (`in`, `as`, `if`, ...) cannot be used inside an expression.
+- Each name the expression uses is bound to the value polymorph has under that name: params,
+  `let` and `const` values, loop variables, `iota`, and resources. Only the names the expression
+  refers to are handed over, and at most 1,000,000 items of them. A resource reads as a map with its
+  `name`, `kind` and fields, and a reference inside it is the referenced resource's name. A name that
+  is a CEL keyword (`in`, `as`, `if`, ...) cannot be used inside an expression.
 - An `env` variable, or a value that contains one, is only known where the generated code runs, so
-  `cel` refuses it with an error that names it.
+  `cel` refuses it with an error that names it. A field of a resource that holds an `env` value is
+  there, so `has(res.field)` works, but reading its value is that same error.
 - The result is a bool, int, string, list or map. A map's keys must be strings and are sorted, so the
   output does not change between runs. A double, null, bytes, timestamp or duration has no
   polymorph value and is an error.
 - The standard CEL library and its string extensions (`lowerAscii`, `split`, `format`, ...) are
-  available. The cost of an expression is limited to 1,000,000, the expression's nesting to 32 levels,
-  and the result follows the same size limits as other values. Nothing in it is random or reads the
-  clock, so the same source gives the same resources.
-- Errors point at the `cel` call: a syntax or type error is reported when the call is evaluated, and
-  a runtime error (division by zero, a missing key) carries CEL's message.
+  available, except `timestamp`: a timestamp's fields depend on the host's time zone, and polymorph
+  output must not. Durations work. Nothing reads the clock, the environment or a file, and nothing is
+  random, so the same source gives the same resources.
+- An expression may cost at most 1,000,000 (the error says so) and nest 32 levels. Each call counts 10
+  steps against the evaluator's limit of 2,000,000, a compile counts 200 more, and every ten items
+  handed over count one, so a loop that calls `cel` on a large value many times ends with the usual
+  "needs more than ... steps" error. A compiled expression is reused when the same text is
+  evaluated again with the same names. The result follows the same size limits as other values.
+- Errors point at the `cel` call, with the position inside the expression for a syntax or type error
+  (`2:9: cel: expression 1:4: ...`); a runtime error (division by zero, a missing key) carries CEL's
+  message.
+- `cel` is a built-in name, so a param, variable or resource cannot be called `cel`.
 
 ### Examples
 

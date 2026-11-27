@@ -6,8 +6,11 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 
 	"cel.dev/cel-go/cel"
+	"cel.dev/cel-go/common/ast"
+	"cel.dev/cel-go/common/env"
 	"cel.dev/cel-go/common/types"
 	"cel.dev/cel-go/common/types/ref"
 	"cel.dev/cel-go/common/types/traits"
@@ -19,19 +22,25 @@ const (
 	maxCelSize      = 4096
 	maxCelRecursion = 32
 	maxCelCost      = 1_000_000
+	// maxCelNodes bounds the values handed to one expression.
+	maxCelNodes = 1_000_000
+	// Steps charged to the evaluator: a call, a compile, and ten nodes of bound values.
+	celCallSteps    = 10
+	celCompileSteps = 200
+	celNodesPerStep = 10
+	maxCelDepth     = 1000
 )
 
-var celWord = regexp.MustCompile(`[A-Za-z_][A-Za-z0-9_]*`)
 var celUndeclared = regexp.MustCompile(`undeclared reference to '([^']+)'`)
+var celPosition = regexp.MustCompile(`<input>:(\d+):(\d+)`)
 
-// celReserved are words CEL does not accept as variable names.
-var celReserved = map[string]bool{
-	"as": true, "break": true, "const": true, "continue": true, "else": true, "for": true, "function": true, "if": true,
-	"import": true, "let": true, "loop": true, "package": true, "namespace": true, "return": true, "var": true,
-	"void": true, "while": true, "in": true, "true": true, "false": true, "null": true,
-}
+// celBase is the environment every expression starts from; it has no clock.
+var celBase = sync.OnceValues(func() (*cel.Env, error) {
+	subset := env.NewLibrarySubset().AddExcludedFunctions(env.NewFunction("timestamp"))
+	return cel.NewCustomEnv(cel.StdLib(cel.StdLibSubset(subset)), ext.Strings(), cel.ParserExpressionSizeLimit(maxCelSize), cel.ParserRecursionLimit(maxCelRecursion))
+})
 
-// celCall evaluates cel("expression") with every visible value bound by its name.
+// celCall evaluates cel("expression") with the values it names bound by their names.
 func (ev *evaluator) celCall(c *syntax.Call, sc *scope) (any, error) {
 	pos := c.P
 	if id, ok := c.Fn.(*syntax.Ident); ok {
@@ -54,34 +63,42 @@ func (ev *evaluator) celCall(c *syntax.Call, sc *scope) (any, error) {
 	if len(text) > maxCelSize {
 		return nil, fail(pos, "a cel expression is limited to %d characters", maxCelSize)
 	}
-	if err := ev.step(pos); err != nil {
+	if err := ev.charge(pos, celCallSteps); err != nil {
 		return nil, err
 	}
-	vars, deferred := ev.celScope(sc, text)
-	opts := []cel.EnvOption{ext.Strings(), cel.ParserExpressionSizeLimit(maxCelSize), cel.ParserRecursionLimit(maxCelRecursion)}
-	names := make([]string, 0, len(vars))
-	for name := range vars {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	for _, name := range names {
-		opts = append(opts, cel.Variable(name, cel.DynType))
-	}
-	env, err := cel.NewEnv(opts...)
+	base, err := celBase()
 	if err != nil {
 		return nil, fail(pos, "cel: %v", err)
 	}
-	checked, issues := env.Compile(text)
+	parsed, issues := base.Parse(text)
 	if issues != nil && issues.Err() != nil {
-		return nil, fail(pos, "%s", ev.celProblem(issues.Err().Error(), deferred))
+		return nil, fail(pos, "%s", celProblem(issues.Err().Error()))
 	}
-	program, err := env.Program(checked, cel.CostLimit(maxCelCost))
+	names := celIdents(parsed)
+	vars, deferred, nodes := ev.celScope(sc, names)
+	if err := ev.charge(pos, nodes/celNodesPerStep); err != nil {
+		return nil, err
+	}
+	if nodes > maxCelNodes {
+		return nil, fail(pos, "cel: the values the expression names are too large (more than %d items)", maxCelNodes)
+	}
+	for _, name := range names {
+		if _, isEnv := ev.envByName[name]; isEnv {
+			if _, bound := vars[name]; !bound {
+				return nil, fail(pos, "cel cannot use %s: it is an env variable, only known where the generated code runs; use a param for values polymorph needs", name)
+			}
+		}
+		if t, isDeferred := deferred[name]; isDeferred {
+			return nil, fail(pos, "cel cannot use %s: it depends on %s, which is only known where the generated code runs", name, t.names())
+		}
+	}
+	program, err := ev.celProgram(pos, base, text, vars)
 	if err != nil {
-		return nil, fail(pos, "cel: %v", err)
+		return nil, err
 	}
 	out, _, err := program.Eval(vars)
 	if err != nil {
-		return nil, fail(pos, "cel: %v", err)
+		return nil, fail(pos, "%s", celProblem("cel: "+err.Error()))
 	}
 	value, err := fromCEL(out, 0)
 	if err != nil {
@@ -91,6 +108,68 @@ func (ev *evaluator) celCall(c *syntax.Call, sc *scope) (any, error) {
 		return nil, err
 	}
 	return value, nil
+}
+
+// celProgram compiles the expression for the names it uses, once per expression and set of names.
+func (ev *evaluator) celProgram(pos syntax.Pos, base *cel.Env, text string, vars map[string]any) (cel.Program, error) {
+	names := make([]string, 0, len(vars))
+	for name := range vars {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	key := text + "\x00" + strings.Join(names, "\x00")
+	if program, ok := ev.celPrograms[key]; ok {
+		return program, nil
+	}
+	if err := ev.charge(pos, celCompileSteps); err != nil {
+		return nil, err
+	}
+	options := make([]cel.EnvOption, len(names))
+	for i, name := range names {
+		options[i] = cel.Variable(name, cel.DynType)
+	}
+	extended, err := base.Extend(options...)
+	if err != nil {
+		return nil, fail(pos, "cel: %v", err)
+	}
+	checked, issues := extended.Compile(text)
+	if issues != nil && issues.Err() != nil {
+		return nil, fail(pos, "%s", celProblem(issues.Err().Error()))
+	}
+	program, err := extended.Program(checked, cel.CostLimit(maxCelCost))
+	if err != nil {
+		return nil, fail(pos, "cel: %v", err)
+	}
+	if ev.celPrograms == nil {
+		ev.celPrograms = map[string]cel.Program{}
+	}
+	ev.celPrograms[key] = program
+	return program, nil
+}
+
+// charge counts evaluation work against the evaluator's step limit.
+func (ev *evaluator) charge(pos syntax.Pos, steps int) error {
+	ev.steps += steps
+	if ev.steps > maxSteps {
+		return fail(pos, "evaluation needs more than %d steps; reduce the loops", maxSteps)
+	}
+	return nil
+}
+
+// celIdents lists the names an expression refers to.
+func celIdents(parsed *cel.Ast) []string {
+	seen := map[string]bool{}
+	ast.PreOrderVisit(parsed.NativeRep().Expr(), ast.NewExprVisitor(func(e ast.Expr) {
+		if e.Kind() == ast.IdentKind {
+			seen[e.AsIdent()] = true
+		}
+	}))
+	names := make([]string, 0, len(seen))
+	for name := range seen {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	return names
 }
 
 // checkSize applies the evaluator's limits to a value that came from CEL.
@@ -122,113 +201,104 @@ func (ev *evaluator) checkSize(v any, pos syntax.Pos) error {
 	return nil
 }
 
-// celProblem words a compile error, saying so when the name is an env variable or holds one.
-func (ev *evaluator) celProblem(message string, deferred map[string]*Template) string {
-	if m := celUndeclared.FindStringSubmatch(message); m != nil {
-		name := m[1]
-		if _, isEnv := ev.envByName[name]; isEnv {
-			return fmt.Sprintf("cel cannot use %s: it is an env variable, only known where the generated code runs; use a param for values polymorph needs", name)
-		}
-		if t, isDeferred := deferred[name]; isDeferred {
-			return fmt.Sprintf("cel cannot use %s: it depends on %s, which is only known where the generated code runs", name, t.names())
-		}
-	}
+// celProblem words a CEL error: the position is inside the expression, and the cost limit is named.
+func celProblem(message string) string {
 	first, _, _ := strings.Cut(message, "\n")
-	return "cel: " + strings.TrimPrefix(first, "ERROR: ")
+	first = strings.TrimPrefix(first, "ERROR: ")
+	first = celPosition.ReplaceAllString(first, "expression $1:$2")
+	if strings.Contains(first, "cost limit exceeded") {
+		return fmt.Sprintf("cel: the expression costs more than %d", maxCelCost)
+	}
+	if strings.HasPrefix(first, "cel: ") {
+		return first
+	}
+	return "cel: " + first
 }
 
-// celScope binds the values the expression may name: the scope chain, innermost first, then the resources.
-func (ev *evaluator) celScope(sc *scope, text string) (map[string]any, map[string]*Template) {
-	wanted := map[string]bool{}
-	for _, word := range celWord.FindAllString(text, -1) {
-		if !celReserved[word] {
-			wanted[word] = true
-		}
-	}
+// celScope binds the names the expression uses: the scope chain, innermost first, then the resources.
+// A name that holds an env value is returned as deferred, and nodes counts what was handed over.
+func (ev *evaluator) celScope(sc *scope, names []string) (map[string]any, map[string]*Template, int) {
 	vars := map[string]any{}
 	deferred := map[string]*Template{}
+	nodes := 0
 	bind := func(name string, v any) {
-		if !wanted[name] {
-			return
-		}
 		if _, done := vars[name]; done {
 			return
 		}
 		if _, done := deferred[name]; done {
 			return
 		}
-		if t := findTemplate(v); t != nil {
-			deferred[name] = t
+		converted, n, template := toCEL(v, maxCelNodes-nodes)
+		nodes += n
+		if template != nil {
+			deferred[name] = template
 			return
 		}
-		vars[name] = toCEL(v)
+		vars[name] = converted
 	}
-	for c := sc; c != nil; c = c.parent {
-		for name, v := range c.vars {
+	for _, name := range names {
+		if v, ok := sc.lookup(name); ok {
 			bind(name, v)
+		} else if r, isResource := ev.byName[name]; isResource {
+			bind(name, r)
 		}
 	}
-	for name, r := range ev.byName {
-		bind(name, r)
-	}
-	return vars, deferred
+	return vars, deferred, nodes
 }
 
-// toCEL converts a polymorph value; a resource becomes its name, kind and fields, and a reference inside it its name.
-func toCEL(v any) any {
-	switch x := v.(type) {
-	case []any:
-		out := make([]any, len(x))
-		for i, item := range x {
-			out[i] = toCEL(item)
+// toCEL converts a polymorph value and counts its nodes, stopping once budget is spent. A resource becomes its name,
+// kind and fields: a reference inside it is the referenced name, and an env value an error that names it.
+// The template is the first env value found outside a resource's fields.
+func toCEL(v any, budget int) (any, int, *Template) {
+	count := 0
+	var found *Template
+	var convert func(v any, shallow bool) any
+	convert = func(v any, shallow bool) any {
+		count++
+		if count > budget {
+			return nil
 		}
-		return out
-	case *Map:
-		out := make(map[string]any, len(x.Keys))
-		for _, k := range x.Keys {
-			out[k] = toCEL(x.Values[k])
-		}
-		return out
-	case *Resource:
-		out := map[string]any{"name": x.Name, "kind": x.Kind}
-		for _, k := range x.Fields.Keys {
-			field := x.Fields.Values[k]
-			if findTemplate(field) != nil {
-				continue
+		switch x := v.(type) {
+		case *Template:
+			if found == nil {
+				found = x
 			}
-			if inner, isRef := field.(*Resource); isRef {
-				out[k] = inner.Name
-				continue
+			return nil
+		case []any:
+			out := make([]any, len(x))
+			for i, item := range x {
+				out[i] = convert(item, shallow)
 			}
-			out[k] = toCELShallow(field)
+			return out
+		case *Map:
+			out := make(map[string]any, len(x.Keys))
+			for _, k := range x.Keys {
+				out[k] = convert(x.Values[k], shallow)
+			}
+			return out
+		case *Resource:
+			if shallow {
+				return x.Name
+			}
+			out := map[string]any{"name": x.Name, "kind": x.Kind}
+			for _, k := range x.Fields.Keys {
+				outer := found
+				found = nil
+				value := convert(x.Fields.Values[k], true)
+				if found != nil {
+					out[k] = types.NewErr("%s of %s depends on %s, which is only known where the generated code runs", k, x.Name, found.names())
+				} else {
+					out[k] = value
+				}
+				found = outer
+			}
+			return out
 		}
-		return out
+		return v
 	}
-	return v
+	out := convert(v, false)
+	return out, count, found
 }
-
-// toCELShallow converts a field of a resource, turning references into names.
-func toCELShallow(v any) any {
-	switch x := v.(type) {
-	case *Resource:
-		return x.Name
-	case []any:
-		out := make([]any, len(x))
-		for i, item := range x {
-			out[i] = toCELShallow(item)
-		}
-		return out
-	case *Map:
-		out := make(map[string]any, len(x.Keys))
-		for _, k := range x.Keys {
-			out[k] = toCELShallow(x.Values[k])
-		}
-		return out
-	}
-	return v
-}
-
-const maxCelDepth = 64
 
 // fromCEL converts a CEL result into a polymorph value.
 func fromCEL(val ref.Val, depth int) (any, error) {
@@ -282,7 +352,7 @@ func fromCEL(val ref.Val, depth int) (any, error) {
 			key := it.Next()
 			name, isString := key.(types.String)
 			if !isString {
-				return nil, fmt.Errorf("a result map key is a %s; keys must be strings", key.Type().TypeName())
+				return nil, fmt.Errorf("a result map key has the type %s; keys must be strings", key.Type().TypeName())
 			}
 			value, err := fromCEL(mapper.Get(key), depth+1)
 			if err != nil {
