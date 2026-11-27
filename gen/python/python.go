@@ -10,12 +10,16 @@ import (
 	"unicode/utf8"
 
 	"github.com/elaous/polymorph/eval"
+	"github.com/elaous/polymorph/gen/access"
 	"github.com/elaous/polymorph/schema"
 	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
 // Generate returns the Python source of the module; source names the .polymorph file.
 func Generate(result *eval.Result, sch *schema.Schema, source string) (string, error) {
+	if err := access.Check(result, true); err != nil {
+		return "", err
+	}
 	g := &generator{
 		schema: sch, fields: map[string]string{}, types: map[string]protoreflect.MessageDescriptor{}, enums: map[string]protoreflect.EnumDescriptor{},
 		typeNames: map[protoreflect.FullName]string{}, taken: map[string]bool{},
