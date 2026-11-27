@@ -376,7 +376,7 @@ function_router api {
   `check` and fails at `gen go` or `gen py`. The errors name the router, the route and the entry
   (`function_router api routes[0] access[0]: ...`) and stop at the first one.
 - Go and Python get the fields as they get every other field (`Access`, `Intents`, `Path`). Writing permissions into
-  a cloudgear config from them is the job of `polymorph gen config`, which does not exist yet.
+  a cloudgear config from them is not built; `docs/foreign-handlers.md` proposes how.
 
 ## The Go runtime library
 
