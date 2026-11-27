@@ -625,5 +625,5 @@ cdn x {
   bucket = b
 }
 `)
-	contains(t, out, "CertProviderGcp", "CdnProviderGcp")
+	contains(t, out, "Provider: CertProviderGcp", "Provider: CdnProviderGcp, Name: \"x\", Cert: s.C, Bucket: s.B")
 }
