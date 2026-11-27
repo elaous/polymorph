@@ -41,6 +41,14 @@ policy read_logs {
 	}
 }
 
+policy audit_orders {
+	provider = "aws"
+	document = {
+		Version: "2012-10-17"
+		Statement: [{ Effect: "Allow", Action: ["logs:PutLogEvents"], Resource: "arn:aws:logs:eu-west-1:123456789012:log-group:/orders:*" }]
+	}
+}
+
 function_router api {
 	provider         = "aws"
 	authenticated    = "none"
@@ -63,7 +71,7 @@ function_router api {
 		{
 			method: "POST", path: "/orders", handler: "./orders.ts", public: true,
 			on: [{ bus: orders, type: "order.created" }, { bus: orders, type: "order.paid", source: "shop" }],
-			policies: [read_logs],
+			policies: [audit_orders],
 		},
 	]
 }

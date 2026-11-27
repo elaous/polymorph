@@ -553,7 +553,7 @@ func TestEventsAndPolicies(t *testing.T) {
 	}
 	routes := s.Api.Routes
 	last := routes[len(routes)-1]
-	if len(last.On) != 2 || last.On[0].Bus != s.Orders || last.On[0].Type != "order.created" || last.On[1].Source != "shop" || last.Policies[0] != s.ReadLogs {
+	if len(last.On) != 2 || last.On[0].Bus != s.Orders || last.On[0].Type != "order.created" || last.On[1].Source != "shop" || len(last.Policies) != 1 || last.Policies[0] != s.AuditOrders {
 		t.Errorf("route: %+v", last)
 	}
 }
