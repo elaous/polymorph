@@ -285,6 +285,12 @@ class SecretStore:
     region: str = ""
     kms_key: str = ""
 
+    def location(self) -> tuple[str, str, str, str]:
+        """Where the secrets live: provider, service, region and KMS key; an empty service is ssm."""
+        provider = self.provider.value if self.provider is not None else ""
+        service = self.service.value if self.service is not None else ""
+        return (provider, service, self.region, self.kms_key)
+
 
 @_dataclass(eq=False)
 class SiteFiles:

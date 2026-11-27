@@ -341,8 +341,8 @@ s.web_cdn.cert is s.web_cert     # a reference is the same object
   name that is not an identifier gets a trailing `_` or a leading `r_`). Resource objects carry their declared
   name in `name`.
 - A subtype is a subclass: `BlobStoreWebSite` extends `BlobStore`, so it can be passed wherever a store is
-  wanted. `BlobStore` has `location()`, returning `(provider, bucket, path, region)`, which the Python runtime
-  library opens a store from.
+  wanted. `BlobStore` has `location()`, returning `(provider, bucket, path, region)`, and `SecretStore` has
+  `location()` returning `(provider, service, region, kms_key)`; the Python runtime library opens stores from them.
 - The checks the Go generator makes apply here too: a `cdn` serves exactly one of `bucket` and `router`, `web_acl`
   and `web_acl_arn` are not both set, and a secret binding gives `names`, `renamed` or `all`. A map whose values
   are messages is refused.
@@ -430,4 +430,22 @@ keys = uploads.list()                                # every key, relative to th
   `response`, with the hint added to its message.
 - `blob.s3` (boto3) and `blob.gcs` (google-cloud-storage) import their SDKs when the first bucket is opened;
   `blob.memory_opener("aws")` opens in-memory buckets for tests.
-- Built so far: blob with the memory, S3 and GCS drivers. Run the tests with `python -m pytest` in `python/`.
+- `polymorph_runtime.secrets` reads the secrets of a `secret_store`, with the same rules as the Go library and the
+  TypeScript `SecretStore` (paths and names, the environment first, direct-child `list` and `names`, the error
+  texts, `CLOUDGEAR_SECRETS_DRIVER=memory`, an empty service is `ssm`):
+
+  ```python
+  from polymorph_runtime import secrets
+  from polymorph_runtime.secrets.aws import aws
+
+  prod = secrets.open(s.app_secrets, aws()).path("/cloudgear/app")   # "/cloudgear/app/*" says every secret is meant
+  url = prod.get("DATABASE_URL")                                       # secrets.NotFoundError (a KeyError) when missing
+  env = prod.env({"DB": "DATABASE_URL"})                               # by variable name; every missing one is listed
+  ```
+
+  `get` reads the environment variable of the same name first; a runtime that loads secrets into the environment
+  would call `secrets.mark_hydrated` so a variable another secret filled is not mistaken for this one (nothing
+  calls it yet). `secrets.aws` has the SSM and Secrets Manager drivers over boto3 clients, made on first use unless
+  you pass your own; `secrets.memory_opener("aws")` opens the in-memory store in tests.
+- Built so far: blob (memory, S3, GCS) and secrets (memory, SSM, Secrets Manager). Run the tests with
+  `python -m pytest` in `python/`.
