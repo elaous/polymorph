@@ -50,6 +50,7 @@ type CertProvider string
 
 const (
 	CertProviderAws CertProvider = "aws"
+	CertProviderGcp CertProvider = "gcp"
 )
 
 // DnsProvider is one of the spellings a setup file uses.
