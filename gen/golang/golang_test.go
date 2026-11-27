@@ -627,3 +627,20 @@ cdn x {
 `)
 	contains(t, out, "Provider: CertProviderGcp", "Provider: CdnProviderGcp, Name: \"x\", Cert: s.C, Bucket: s.B")
 }
+
+func TestABlobStoreHasALocationTheRuntimeCanOpen(t *testing.T) {
+	out := mustGenerate(t, `project "p"
+blob_store b {
+  provider = "aws"
+  bucket = "bucket-b"
+}
+blob_store_web_site w {
+  provider = "aws"
+  bucket = "bucket-w"
+}
+`)
+	contains(t, out, "func (b *BlobStore) Location() (provider, bucket, path, region string) {", "return string(b.Provider), b.Bucket, b.Path, b.Region")
+	if strings.Count(out, ") Location()") != 1 {
+		t.Error("the web site has to inherit Location from the embedded BlobStore")
+	}
+}

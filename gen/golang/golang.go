@@ -360,9 +360,14 @@ func (g *generator) typeDecls() string {
 			fmt.Fprintf(&out, "\t%s %s\n", pascal(string(fd.Name())), g.fieldType(fd))
 		}
 		out.WriteString("}\n\n")
+		if md.FullName() == blobStoreMessage {
+			fmt.Fprintf(&out, "// Location is where the store lives; the runtime library opens a store from it.\nfunc (b *%s) Location() (provider, bucket, path, region string) {\n\treturn string(b.Provider), b.Bucket, b.Path, b.Region\n}\n\n", name)
+		}
 	}
 	return out.String()
 }
+
+const blobStoreMessage protoreflect.FullName = "cloudgear.v1.BlobStore"
 
 // resource writes the statement that fills a field of Setup.
 func (g *generator) resource(res *eval.Resource) (string, error) {

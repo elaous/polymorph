@@ -312,3 +312,36 @@ s.WebCdn.Cert == s.WebCert      // a reference is a pointer to the resource
 The golden files `testdata/*.setup.go` are the output for the examples; a test compares them with
 the generator's output (`UPDATE_GOLDEN=1 go test ./gen/...` rewrites them), writes each into a
 temporary module, and runs `go vet` and a `Load()` test on it.
+
+## The Go runtime library
+
+`runtime/` is a separate Go module (`github.com/elaous/polymorph/runtime`) so that the compiler does not depend on
+cloud SDKs, and generated code imports nothing from it. A generated `BlobStore` has a
+`Location()` method (a `BlobStoreWebSite` inherits it), and `blob.Open` turns it into a client:
+
+```go
+import (
+    "github.com/aws/aws-sdk-go-v2/config"
+    "github.com/elaous/polymorph/runtime/blob"
+    blobaws "github.com/elaous/polymorph/runtime/blob/aws"
+)
+
+cfg, _ := config.LoadDefaultConfig(ctx)
+uploads, err := blob.Open(ctx, blobaws.New(cfg), s.Uploads)
+err = uploads.PutText(ctx, "hello.txt", "hi")
+text, err := uploads.GetText(ctx, "hello.txt")   // blob.ErrNotFound when the key is missing
+keys, err := uploads.List(ctx, "")               // pages through every key, relative to the store's path
+```
+
+- The methods are `Get`, `GetText`, `GetJSON`, `Put`, `PutText`, `PutJSON`, `Delete` (a missing key is not
+  an error), `List`, `Exists` and `URL`. A store's `path` is normalized the way cloudgear's TypeScript
+  `BlobStore` does it (no empty, `.` or `..` segments, none of `*?$`).
+- The bucket is the value of `CLOUDGEAR_BLOB_<NAME>` when set (`<NAME>` is the declared bucket,
+  upper-cased, every character outside `A-Z0-9` replaced by `_`), the declared bucket otherwise.
+  `CLOUDGEAR_BLOB_DRIVER=memory` swaps in the in-memory driver, and `blob.MemoryOpener` opens
+  memory buckets in tests.
+- `blob/aws` is the S3 driver (AWS SDK for Go v2). An S3 `AccessDenied` on a read is reported with a hint
+  that S3 answers it for a missing key when the caller cannot list the bucket.
+- Built so far: blob with the memory and S3 drivers. The GCS driver, secrets, events, access
+  declarations and the Go functions runtime follow `docs/go-runtime.md`. `go test` for the library runs in
+  `runtime/`.

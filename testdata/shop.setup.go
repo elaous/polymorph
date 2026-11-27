@@ -55,6 +55,11 @@ type BlobStore struct {
 	Options  map[string]string
 }
 
+// Location is where the store lives; the runtime library opens a store from it.
+func (b *BlobStore) Location() (provider, bucket, path, region string) {
+	return string(b.Provider), b.Bucket, b.Path, b.Region
+}
+
 type Cache struct {
 	Provider     CacheProvider
 	Name         string
