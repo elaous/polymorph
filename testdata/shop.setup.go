@@ -5,6 +5,7 @@ package setup
 import (
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 )
 
@@ -80,7 +81,7 @@ type loader struct{ missing []string }
 
 func (l *loader) env(name string) string {
 	value := os.Getenv(name)
-	if value == "" {
+	if value == "" && !slices.Contains(l.missing, name) {
 		l.missing = append(l.missing, name)
 	}
 	return value

@@ -5,6 +5,7 @@ package setup
 import (
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 )
 
@@ -282,7 +283,7 @@ type loader struct{ missing []string }
 
 func (l *loader) env(name string) string {
 	value := os.Getenv(name)
-	if value == "" {
+	if value == "" && !slices.Contains(l.missing, name) {
 		l.missing = append(l.missing, name)
 	}
 	return value
@@ -311,13 +312,13 @@ func Load() (*Setup, error) {
 	s.WebCert = &Cert{Provider: CertProviderAws, Name: "web_cert", Dns: s.WebDns}
 	s.CdnDns = &Dns{Provider: DnsProviderGandi, Name: "cdn_dns", Domain: "cdn.prod." + l.envOr("ENV_DOMAIN", "tranquilo.art"), Zone: l.envOr("ENV_ZONE", "tranquilo.art")}
 	s.CdnCert = &Cert{Provider: CertProviderAws, Name: "cdn_cert", Dns: s.CdnDns}
-	s.WebBucket = &BlobStoreWebSite{BlobStore: BlobStore{Provider: BlobProviderAws, Name: "web_bucket", Bucket: "web." + l.envOr("ENV_DOMAIN", "tranquilo.art")}, Files: &SiteFiles{Dir: "./dist", CacheControl: []CacheControlRule{CacheControlRule{Match: "assets/**", Value: "public, max-age=31536000, immutable"}}}, Cors: []CorsRule{CorsRule{Origins: []string{"https://web." + l.envOr("ENV_DOMAIN", "tranquilo.art")}, Methods: []CorsMethod{CorsMethodGet, CorsMethodHead}, MaxAgeSeconds: 3600}}}
+	s.WebBucket = &BlobStoreWebSite{BlobStore: BlobStore{Provider: BlobProviderAws, Name: "web_bucket", Bucket: "web." + l.envOr("ENV_DOMAIN", "tranquilo.art")}, Files: &SiteFiles{Dir: "./dist", CacheControl: []CacheControlRule{{Match: "assets/**", Value: "public, max-age=31536000, immutable"}}}, Cors: []CorsRule{{Origins: []string{"https://web." + l.envOr("ENV_DOMAIN", "tranquilo.art")}, Methods: []CorsMethod{CorsMethodGet, CorsMethodHead}, MaxAgeSeconds: 3600}}}
 	s.CdnBucket = &BlobStore{Provider: BlobProviderAws, Name: "cdn_bucket", Bucket: "cdn.prod." + l.envOr("ENV_DOMAIN", "tranquilo.art")}
 	s.WebCdn = &Cdn{Provider: CdnProviderAws, Name: "web_cdn", Cert: s.WebCert, Bucket: &s.WebBucket.BlobStore, WebAcl: true, Options: map[string]string{"default_root_object": ""}}
 	s.CdnCdn = &Cdn{Provider: CdnProviderAws, Name: "cdn_cdn", Cert: s.CdnCert, Bucket: s.CdnBucket, WebAcl: true, Options: map[string]string{"default_root_object": ""}}
 	s.ApiDns = &Dns{Provider: DnsProviderGandi, Name: "api_dns", Domain: "api." + l.envOr("ENV_DOMAIN", "tranquilo.art"), Zone: l.envOr("ENV_ZONE", "tranquilo.art")}
 	s.ApiCert = &Cert{Provider: CertProviderAws, Name: "api_cert", Dns: s.ApiDns}
-	s.Api = &FunctionRouter{Provider: RouterProviderAws, Name: "api", Authenticated: AuthenticationIam, Mode: RouterModeRemote, Region: "us-east-1", OptionalEnv: []string{"BLOB_USAGE_SOFT_CAP_BYTES", "CANONICAL_ORIGIN", "IMG_ADMIT_FASTPATH_REQUESTS", "IMG_ADMIT_FASTPATH_WINDOW_SECONDS", "ITEMS_CURSOR_SECRET", "OPS_ALERT_EMAIL", "PRINT_REGION_DEV_COUNTRY", "RESEND_FROM_EMAIL", "VERCEL_TEAM_ID", "SENTRY_DSN"}, Routes: []FunctionRouterRoute{FunctionRouterRoute{Method: RouteMethodAny, Path: "/", Handler: "./api/index.ts", Include: []string{"./dist/index.html"}, Request: true, Response: ResponseKindVercel, Secrets: []SecretBinding{SecretBinding{Store: s.AppSecrets, Path: "/cloudgear/tranquilo-app", Names: []string{"BLOB_READ_WRITE_TOKEN", "DATABASE_URL", "RESEND_API_KEY", "SENTRY_DSN", "SENTRY_TRACES_SAMPLE_RATE", "SUBMIT_NOTIFY_EMAIL", "VERCEL_ENV", "ITEMS_CURSOR_SECRET", "PATREON_WEBHOOK_SECRET", "RESEND_WEBHOOK_SECRET"}}}}, FunctionRouterRoute{Method: RouteMethodGet, Path: "/api/cron", Handler: "./api/cron/index.ts", Request: true, Response: ResponseKindVercel, Secrets: []SecretBinding{SecretBinding{Store: s.AppSecrets, Path: "/cloudgear/tranquilo-app", Names: []string{"BLOB_READ_WRITE_TOKEN", "DATABASE_URL", "RESEND_API_KEY", "SENTRY_DSN", "SENTRY_TRACES_SAMPLE_RATE", "SUBMIT_NOTIFY_EMAIL", "VERCEL_ENV", "CRON_SECRET", "GITHUB_BACKUP_TOKEN", "VERCEL_API_TOKEN", "VERCEL_ORG_ID", "VERCEL_PROJECT_ID"}}}, Schedule: []ScheduleRule{ScheduleRule{Cron: "11 9 1 1,4,7,10 *", Query: map[string]string{"job": "restore-drill-reminder"}}, ScheduleRule{Cron: "27 7 1 * *", Query: map[string]string{"job": "db-backup"}}, ScheduleRule{Cron: "41 3 * * *", Query: map[string]string{"job": "db-backup", "task": "reshuffle"}}, ScheduleRule{Cron: "13 8 * * *", Query: map[string]string{"job": "health-check"}}, ScheduleRule{Cron: "37 4 * * *", Query: map[string]string{"job": "prune-visitor-data"}}, ScheduleRule{Cron: "19 4 * * *", Query: map[string]string{"job": "vercel-deployment-cleanup", "commit": "1"}}}}}}
+	s.Api = &FunctionRouter{Provider: RouterProviderAws, Name: "api", Authenticated: AuthenticationIam, Mode: RouterModeRemote, Region: "us-east-1", OptionalEnv: []string{"BLOB_USAGE_SOFT_CAP_BYTES", "CANONICAL_ORIGIN", "IMG_ADMIT_FASTPATH_REQUESTS", "IMG_ADMIT_FASTPATH_WINDOW_SECONDS", "ITEMS_CURSOR_SECRET", "OPS_ALERT_EMAIL", "PRINT_REGION_DEV_COUNTRY", "RESEND_FROM_EMAIL", "VERCEL_TEAM_ID", "SENTRY_DSN"}, Routes: []FunctionRouterRoute{{Method: RouteMethodAny, Path: "/", Handler: "./api/index.ts", Include: []string{"./dist/index.html"}, Request: true, Response: ResponseKindVercel, Secrets: []SecretBinding{{Store: s.AppSecrets, Path: "/cloudgear/tranquilo-app", Names: []string{"BLOB_READ_WRITE_TOKEN", "DATABASE_URL", "RESEND_API_KEY", "SENTRY_DSN", "SENTRY_TRACES_SAMPLE_RATE", "SUBMIT_NOTIFY_EMAIL", "VERCEL_ENV", "ITEMS_CURSOR_SECRET", "PATREON_WEBHOOK_SECRET", "RESEND_WEBHOOK_SECRET"}}}}, {Method: RouteMethodGet, Path: "/api/cron", Handler: "./api/cron/index.ts", Request: true, Response: ResponseKindVercel, Secrets: []SecretBinding{{Store: s.AppSecrets, Path: "/cloudgear/tranquilo-app", Names: []string{"BLOB_READ_WRITE_TOKEN", "DATABASE_URL", "RESEND_API_KEY", "SENTRY_DSN", "SENTRY_TRACES_SAMPLE_RATE", "SUBMIT_NOTIFY_EMAIL", "VERCEL_ENV", "CRON_SECRET", "GITHUB_BACKUP_TOKEN", "VERCEL_API_TOKEN", "VERCEL_ORG_ID", "VERCEL_PROJECT_ID"}}}, Schedule: []ScheduleRule{{Cron: "11 9 1 1,4,7,10 *", Query: map[string]string{"job": "restore-drill-reminder"}}, {Cron: "27 7 1 * *", Query: map[string]string{"job": "db-backup"}}, {Cron: "41 3 * * *", Query: map[string]string{"job": "db-backup", "task": "reshuffle"}}, {Cron: "13 8 * * *", Query: map[string]string{"job": "health-check"}}, {Cron: "37 4 * * *", Query: map[string]string{"job": "prune-visitor-data"}}, {Cron: "19 4 * * *", Query: map[string]string{"job": "vercel-deployment-cleanup", "commit": "1"}}}}}}
 	s.ApiCdn = &Cdn{Provider: CdnProviderAws, Name: "api_cdn", Cert: s.ApiCert, Router: s.Api, WebAcl: true}
 	if err := l.err(); err != nil {
 		return nil, err

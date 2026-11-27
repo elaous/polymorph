@@ -238,6 +238,9 @@ func sameFile(a, b string) bool {
 
 // writeFile replaces the file atomically.
 func writeFile(path, content string) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
 	tmp, err := os.CreateTemp(filepath.Dir(path), ".polymorph-*")
 	if err != nil {
 		return err

@@ -204,7 +204,7 @@ go run ./cmd/polymorph gen ts --schema testdata/cloudgear.binpb --out setup.ts e
 - Route `on` events and `policies` are not in the schema yet, so they cannot be written.
 - The project name is not part of the setup. The second line of the output repeats it, and
   cloudgear needs `--project <name>` (or a directory of that name) to prefix the physical names.
-- `--out` is written in one step and must not be the source file.
+- `--out` is written in one step, creates its directory, and must not be the source file.
 
 `testdata/tranquilo.setup.ts` and `testdata/platform.setup.ts` are the generated files for
 `examples/tranquilo.polymorph` and `testdata/platform.polymorph`; a test compares them with the
@@ -229,8 +229,8 @@ s.WebBucket.Bucket              // "web.tranquilo.art", or whatever ENV_DOMAIN s
 s.WebCdn.Cert == s.WebCert      // a reference is a pointer to the resource
 ```
 
-- Each kind in the schema becomes a struct (a nested message is named after its parents, such as
-  `FunctionRouterRoute`), and each enum becomes a string type with a constant for every value
+- Each kind a resource uses, and what it reaches, becomes a struct (a nested message is named after its
+  parents, such as `FunctionRouterRoute`; a name that clashes with another gets a trailing `_`), and each enum becomes a string type with a constant for every value
   (`RouteMethodAny` is `"*"`, `PriceClass100` is `"PriceClass_100"`). Fields are the schema's field
   names in PascalCase. A field the file does not set keeps Go's zero value, so `public = false` and
   an unset `public` look the same.
@@ -241,8 +241,13 @@ s.WebCdn.Cert == s.WebCert      // a reference is a pointer to the resource
   `BlobStore` is given `&s.WebBucket.BlobStore`.
 - `env NAME = default` is `os.Getenv` with the default, and `env NAME` without one makes `Load` return
   an error that lists every required variable that is not set. An empty variable counts as unset.
-- Unlike the TypeScript generator, any value may use `env`: Go has no literal-only places. The
-  generated file is gofmt-formatted and carries the `Code generated ... DO NOT EDIT.` line.
+- Unlike the TypeScript generator, a string value may use `env` anywhere the schema allows a string:
+  Go has no literal-only places, so `optional_env`, route paths and map values accept it. An empty
+  variable counts as unset here, while the TypeScript `??` keeps an empty string. The generator
+  rejects the same things the TypeScript one does (a `cdn` without exactly one origin, `web_acl`
+  with `web_acl_arn`, a secret binding that binds nothing). The generated file needs Go 1.21 or
+  newer, is gofmt-formatted and carries the `Code generated ... DO NOT EDIT.` line. `--out` creates
+  the directory, and the package name cannot be `_` or `main`.
 
 The golden files `testdata/*.setup.go` are the output for the examples; a test compares them with
 the generator's output (`UPDATE_GOLDEN=1 go test ./gen/...` rewrites them), writes each into a

@@ -11,6 +11,9 @@ import (
 	"github.com/elaous/polymorph/eval"
 	"github.com/elaous/polymorph/schema"
 	"github.com/elaous/polymorph/syntax"
+	"google.golang.org/protobuf/encoding/protowire"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/descriptorpb"
 )
 
 const schemaPath = "../../testdata/cloudgear.binpb"
@@ -287,7 +290,7 @@ cache Setup {
   provider = "aws"
 }
 `)
-	contains(t, out, "Uploads0 *Cache", "Uploads0_ *Cache", "R0lead *Cache", "Setup_ *Cache")
+	contains(t, out, "Uploads0 *Cache", "Uploads0_ *Cache", "R0lead *Cache", "Setup *Cache")
 }
 
 func TestEnumValuesBecomeConstants(t *testing.T) {
@@ -345,4 +348,185 @@ func TestAnUnknownKindIsRefused(t *testing.T) {
 	if _, err := Generate(result, load(t), "x.polymorph", "setup"); err == nil || !strings.Contains(err.Error(), `unknown resource kind "foo"`) {
 		t.Errorf("got %v", err)
 	}
+}
+
+func TestASubtypeAloneDeclaresItsParent(t *testing.T) {
+	out := mustGenerate(t, "project \"p\"\nblob_store_web_site w {\n  provider = \"aws\"\n  bucket = \"site-bucket\"\n}\n")
+	contains(t, out, "type BlobStore struct", "type BlobStoreWebSite struct")
+	dir := module(t, out, "package setup\n\nimport \"testing\"\n\nfunc TestLoad(t *testing.T) {\n\ts, err := Load()\n\tif err != nil || s.W.Bucket != \"site-bucket\" || s.W.BlobStore.Name != \"w\" {\n\t\tt.Fatal(err)\n\t}\n}\n")
+	runGo(t, dir, "test", "./...")
+}
+
+func TestAnUnexpectedRequiredVariableIsListedOnce(t *testing.T) {
+	code := mustGenerate(t, `project "p"
+env NEEDED
+dns a {
+  provider = "gandi"
+  domain = "a.${NEEDED}"
+  zone = NEEDED
+}
+dns b {
+  provider = "gandi"
+  domain = "b.${NEEDED}"
+  zone = NEEDED
+}
+`)
+	dir := module(t, code, `package setup
+
+import "testing"
+
+func TestOnce(t *testing.T) {
+	t.Setenv("NEEDED", "")
+	if _, err := Load(); err == nil || err.Error() != "environment variables not set: NEEDED" {
+		t.Fatalf("got %v", err)
+	}
+}
+`)
+	runGo(t, dir, "test", "./...")
+}
+
+func TestTheGoGeneratorRefusesWhatTheSchemaCannotSay(t *testing.T) {
+	base := `project "p"
+dns d {
+  provider = "gandi"
+  domain = "x.test"
+}
+cert c {
+  provider = "aws"
+  dns = d
+}
+blob_store b {
+  provider = "aws"
+  bucket = "bucket-b"
+}
+function_router r {
+  provider = "aws"
+}
+secret_store st {
+  provider = "aws"
+}
+`
+	for name, c := range map[string]struct{ body, want string }{
+		"no origin":       {"cdn x {\n provider = \"aws\"\n cert = c\n}\n", "exactly one of bucket and router"},
+		"both origins":    {"cdn x {\n provider = \"aws\"\n cert = c\n bucket = b\n router = r\n}\n", "exactly one of bucket and router"},
+		"both acls":       {"cdn x {\n provider = \"aws\"\n cert = c\n bucket = b\n web_acl = true\n web_acl_arn = \"arn:aws:wafv2:us-east-1:123456789012:global/webacl/n/12345678-1234-1234-1234-123456789012\"\n}\n", "web_acl or web_acl_arn, not both"},
+		"empty binding":   {"function_router r2 {\n provider = \"aws\"\n secrets = [{ store: st, path: \"/a\" }]\n}\n", "give names, renamed or all"},
+		"all and names":   {"function_router r2 {\n provider = \"aws\"\n secrets = [{ store: st, path: \"/a\", all: true, names: [\"A\"] }]\n}\n", "all cannot be combined"},
+		"name and rename": {"function_router r2 {\n provider = \"aws\"\n secrets = [{ store: st, path: \"/a\", names: [\"A\"], renamed: { A: \"x\" } }]\n}\n", "A is in names and in renamed"},
+	} {
+		if _, err := generate(t, base+c.body); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: got %v", name, err)
+		}
+	}
+}
+
+func TestListsOfStructsLeaveOutTheElementType(t *testing.T) {
+	out := mustGenerate(t, "project \"p\"\nblob_store_web_site w {\n  provider = \"aws\"\n  bucket = \"site-bucket\"\n  cors = [{ origins: [\"*\"], methods: [\"GET\"] }]\n}\n")
+	contains(t, out, "Cors: []CorsRule{{Origins: []string{\"*\"}, Methods: []CorsMethod{CorsMethodGet}}}")
+}
+
+func TestPackageNamesThatDoNotBuildAreRefused(t *testing.T) {
+	for _, name := range []string{"_", "main"} {
+		if _, err := Generate(evaluate(t, "project \"p\"\n"), load(t), "x.polymorph", name); err == nil {
+			t.Errorf("package %q was accepted", name)
+		}
+	}
+}
+
+// custom writes a one-file schema in package r and generates the package for a source written against it.
+func custom(t *testing.T, messages []*descriptorpb.DescriptorProto, src string) string {
+	t.Helper()
+	data, err := proto.Marshal(&descriptorpb.FileDescriptorSet{File: []*descriptorpb.FileDescriptorProto{{
+		Name: proto.String("r.proto"), Package: proto.String("r"), Syntax: proto.String("proto3"), MessageType: messages,
+	}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sch, err := schema.Load(data, "r")
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, err := syntax.Parse(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := eval.Evaluate(file, eval.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if problems := sch.Check(result); len(problems) > 0 {
+		t.Fatalf("the source does not match the schema: %v", problems[0])
+	}
+	out, err := Generate(result, sch, "r.polymorph", "setup")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func strField(name string, number int32) *descriptorpb.FieldDescriptorProto {
+	return &descriptorpb.FieldDescriptorProto{
+		Name: proto.String(name), Number: proto.Int32(number), JsonName: proto.String(name),
+		Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum(),
+	}
+}
+
+func refTo(f *descriptorpb.FieldDescriptorProto, message string) *descriptorpb.FieldDescriptorProto {
+	opts := &descriptorpb.FieldOptions{}
+	opts.ProtoReflect().SetUnknown(protowire.AppendString(protowire.AppendTag(nil, 50003, protowire.BytesType), message))
+	f.Options = opts
+	return f
+}
+
+func repeated(f *descriptorpb.FieldDescriptorProto) *descriptorpb.FieldDescriptorProto {
+	f.Label = descriptorpb.FieldDescriptorProto_LABEL_REPEATED.Enum()
+	return f
+}
+
+func typed(name string, number int32, kind descriptorpb.FieldDescriptorProto_Type, typeName string) *descriptorpb.FieldDescriptorProto {
+	f := strField(name, number)
+	f.Type = kind.Enum()
+	f.TypeName = proto.String(typeName)
+	return f
+}
+
+func TestRepeatedAndMappedReferencesAreLists(t *testing.T) {
+	entry := &descriptorpb.DescriptorProto{
+		Name:    proto.String("ByEntry"),
+		Field:   []*descriptorpb.FieldDescriptorProto{strField("key", 1), strField("value", 2)},
+		Options: &descriptorpb.MessageOptions{MapEntry: proto.Bool(true)},
+	}
+	by := repeated(typed("by", 3, descriptorpb.FieldDescriptorProto_TYPE_MESSAGE, ".r.Holder.ByEntry"))
+	out := custom(t, []*descriptorpb.DescriptorProto{
+		{Name: proto.String("Store"), Field: []*descriptorpb.FieldDescriptorProto{strField("name", 1)}},
+		{
+			Name:       proto.String("Holder"),
+			NestedType: []*descriptorpb.DescriptorProto{entry},
+			Field:      []*descriptorpb.FieldDescriptorProto{strField("name", 1), refTo(repeated(strField("many", 2)), "Store"), by},
+		},
+	}, "project \"p\"\nstore a {\n}\nstore b {\n}\nholder h {\n  many = [a, b]\n}\n")
+	contains(t, out, "Many []*Store", "Many: []*Store{s.A, s.B}")
+}
+
+func TestNestedEnumsAndNestedMessagesDoNotCollide(t *testing.T) {
+	mode := func() *descriptorpb.EnumDescriptorProto {
+		return &descriptorpb.EnumDescriptorProto{Name: proto.String("Mode"), Value: []*descriptorpb.EnumValueDescriptorProto{
+			{Name: proto.String("MODE_UNSPECIFIED"), Number: proto.Int32(0)},
+			{Name: proto.String("FAST"), Number: proto.Int32(1)},
+		}}
+	}
+	inner := func(name, field string) *descriptorpb.DescriptorProto {
+		return &descriptorpb.DescriptorProto{Name: proto.String(name), Field: []*descriptorpb.FieldDescriptorProto{strField(field, 1)}}
+	}
+	out := custom(t, []*descriptorpb.DescriptorProto{
+		{Name: proto.String("One"), EnumType: []*descriptorpb.EnumDescriptorProto{mode()}, Field: []*descriptorpb.FieldDescriptorProto{strField("name", 1), typed("mode", 2, descriptorpb.FieldDescriptorProto_TYPE_ENUM, ".r.One.Mode")}},
+		{Name: proto.String("Two"), EnumType: []*descriptorpb.EnumDescriptorProto{mode()}, Field: []*descriptorpb.FieldDescriptorProto{strField("name", 1), typed("mode", 2, descriptorpb.FieldDescriptorProto_TYPE_ENUM, ".r.Two.Mode")}},
+		{Name: proto.String("AB"), NestedType: []*descriptorpb.DescriptorProto{inner("C", "x")}, Field: []*descriptorpb.FieldDescriptorProto{strField("name", 1), typed("c", 2, descriptorpb.FieldDescriptorProto_TYPE_MESSAGE, ".r.AB.C")}},
+		{Name: proto.String("A"), NestedType: []*descriptorpb.DescriptorProto{inner("BC", "y")}, Field: []*descriptorpb.FieldDescriptorProto{strField("name", 1), typed("bc", 2, descriptorpb.FieldDescriptorProto_TYPE_MESSAGE, ".r.A.BC")}},
+		{Name: proto.String("Setup"), Field: []*descriptorpb.FieldDescriptorProto{strField("name", 1)}},
+		{Name: proto.String("Load"), Field: []*descriptorpb.FieldDescriptorProto{strField("name", 1)}},
+	}, "project \"p\"\none o {\n  mode = \"fast\"\n}\ntwo t {\n  mode = \"fast\"\n}\nab q {\n  c { x = \"1\" }\n}\na z {\n  bc { y = \"2\" }\n}\nsetup s {\n}\nload l {\n}\n")
+	dir := module(t, out, "package setup\n\nimport \"testing\"\n\nfunc TestLoad(t *testing.T) {\n\tif _, err := Load(); err != nil {\n\t\tt.Fatal(err)\n\t}\n}\n")
+	runGo(t, dir, "vet", "./...")
+	runGo(t, dir, "test", "./...")
 }

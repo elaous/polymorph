@@ -5,6 +5,7 @@ package setup
 import (
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 )
 
@@ -213,7 +214,7 @@ type loader struct{ missing []string }
 
 func (l *loader) env(name string) string {
 	value := os.Getenv(name)
-	if value == "" {
+	if value == "" && !slices.Contains(l.missing, name) {
 		l.missing = append(l.missing, name)
 	}
 	return value
@@ -241,7 +242,7 @@ func Load() (*Setup, error) {
 	s.ApiDns = &Dns{Provider: DnsProviderGandi, Name: "api_dns", Domain: "api.example.test", Token: &SecretRef{Store: s.Secrets, Path: "/gandi", Secret: "GANDI_TOKEN"}}
 	s.ApiCert = &Cert{Provider: CertProviderAws, Name: "api_cert", Dns: s.ApiDns}
 	s.Sessions = &Cache{Provider: CacheProviderAws, Name: "sessions", Engine: CacheEngineValkey, Size: CacheSizeSmall, Network: &Network{Vpc: "vpc-0123456789abcdef0", Subnets: []string{"subnet-0123456789abcdef0", "subnet-0123456789abcdef1"}}}
-	s.Api = &FunctionRouter{Provider: RouterProviderAws, Name: "api", Authenticated: AuthenticationNone, Secrets: []SecretBinding{SecretBinding{Store: s.Secrets, Path: "/shared", All: true}}, Routes: []FunctionRouterRoute{FunctionRouterRoute{Method: RouteMethodGet, Path: "/health", Handler: "./health.ts", Public: true, Secrets: []SecretBinding{SecretBinding{Store: s.Secrets, Path: "/app", Names: []string{"API_KEY"}, Renamed: map[string]string{"DB_URL": "database-url"}}}}, FunctionRouterRoute{Method: RouteMethodGet, Path: "/tick", Handler: "./tick.ts", Public: true, Schedule: []ScheduleRule{ScheduleRule{Cron: "0 * * * *"}}}}, Cert: s.ApiCert, FunctionOptions: map[string]string{"env.STAGE": "prod"}, Network: &Network{Vpc: "vpc-0123456789abcdef0"}}
+	s.Api = &FunctionRouter{Provider: RouterProviderAws, Name: "api", Authenticated: AuthenticationNone, Secrets: []SecretBinding{{Store: s.Secrets, Path: "/shared", All: true}}, Routes: []FunctionRouterRoute{{Method: RouteMethodGet, Path: "/health", Handler: "./health.ts", Public: true, Secrets: []SecretBinding{{Store: s.Secrets, Path: "/app", Names: []string{"API_KEY"}, Renamed: map[string]string{"DB_URL": "database-url"}}}}, {Method: RouteMethodGet, Path: "/tick", Handler: "./tick.ts", Public: true, Schedule: []ScheduleRule{{Cron: "0 * * * *"}}}}, Cert: s.ApiCert, FunctionOptions: map[string]string{"env.STAGE": "prod"}, Network: &Network{Vpc: "vpc-0123456789abcdef0"}}
 	if err := l.err(); err != nil {
 		return nil, err
 	}

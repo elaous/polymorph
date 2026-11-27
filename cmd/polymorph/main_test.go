@@ -334,3 +334,24 @@ func TestGenGoNeverOverwritesItsSource(t *testing.T) {
 		t.Errorf("got %v", err)
 	}
 }
+
+func TestGenCreatesTheDirectoryOfTheOutputFile(t *testing.T) {
+	for _, lang := range []string{"ts", "go"} {
+		out := filepath.Join(t.TempDir(), "deep", "er", "setup."+lang)
+		if err := run([]string{"gen", lang, "--schema", "../../testdata/cloudgear.binpb", "--out", out, "../../examples/shop.polymorph"}, io.Discard); err != nil {
+			t.Fatalf("%s: %v", lang, err)
+		}
+		if _, err := os.Stat(out); err != nil {
+			t.Errorf("%s: %v", lang, err)
+		}
+	}
+}
+
+func TestGenGoRefusesPackageNamesThatDoNotBuild(t *testing.T) {
+	for _, name := range []string{"_", "main"} {
+		err := run([]string{"gen", "go", "--go-package", name, "--schema", "../../testdata/cloudgear.binpb", "../../examples/shop.polymorph"}, io.Discard)
+		if err == nil || !strings.Contains(err.Error(), "not a usable Go package name") {
+			t.Errorf("%s: got %v", name, err)
+		}
+	}
+}
