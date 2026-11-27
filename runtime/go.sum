@@ -50,6 +50,10 @@ github.com/aws/aws-sdk-go-v2/service/internal/s3shared v1.20.13 h1:MJaFheEZeJDd2
 github.com/aws/aws-sdk-go-v2/service/internal/s3shared v1.20.13/go.mod h1:BH0PWDkM/i0ewpxH5g6tELXxzS933YZ3Q/PTGWc8+9c=
 github.com/aws/aws-sdk-go-v2/service/s3 v1.116.1 h1:qFQ1JjNGG8fdKBFNdQ641PXCaPdDulXlIpk3kntgqb0=
 github.com/aws/aws-sdk-go-v2/service/s3 v1.116.1/go.mod h1:VRFKxGYoQGYL9sQM49YVbB8TlgRnBkfqURzqesn06jA=
+github.com/aws/aws-sdk-go-v2/service/secretsmanager v1.51.1 h1:s2y5SXMn0eJ0Ls7lBqbPA6YrGTlJJUnloswP/NFYLy4=
+github.com/aws/aws-sdk-go-v2/service/secretsmanager v1.51.1/go.mod h1:aY+LWYDPBUJt5UJQmJ+FjfZuydOZAhNw5Rc6S18LmGA=
+github.com/aws/aws-sdk-go-v2/service/ssm v1.84.1 h1:dVEWQQ6Yju23P5lu6R1kAUO0B0A8VVU8JOcgHR6SGy8=
+github.com/aws/aws-sdk-go-v2/service/ssm v1.84.1/go.mod h1:FioQwsYCjkOtp/0W6eFAM1BuAJxcI5W/pDCmdqq68WI=
 github.com/aws/smithy-go v1.28.11 h1:2aArhkXe0dFld6IFMlaVy47SbSdU/ZGbDaE7X2DjZkI=
 github.com/aws/smithy-go v1.28.11/go.mod h1:YE2RhdIuDbA5E5bTdciG9KrW3+TiEONeUWCqxX9i1Fc=
 github.com/cespare/xxhash/v2 v2.3.0 h1:UL815xU9SqsFlibzuggzjXhog7bL6oX9BbNZnL2UFvs=

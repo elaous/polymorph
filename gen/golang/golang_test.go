@@ -644,3 +644,14 @@ blob_store_web_site w {
 		t.Error("the web site has to inherit Location from the embedded BlobStore")
 	}
 }
+
+func TestASecretStoreHasALocationTheRuntimeCanOpen(t *testing.T) {
+	out := mustGenerate(t, `project "p"
+secret_store s {
+  provider = "aws"
+  service = "secretsmanager"
+  kms_key = "alias/app"
+}
+`)
+	contains(t, out, "func (s *SecretStore) Location() (provider, service, region, kmsKey string) {", "return string(s.Provider), string(s.Service), s.Region, s.KmsKey")
+}

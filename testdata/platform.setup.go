@@ -236,6 +236,11 @@ type SecretStore struct {
 	KmsKey   string
 }
 
+// Location is where the secrets live; the runtime library opens a store from it. An empty service is the default, ssm.
+func (s *SecretStore) Location() (provider, service, region, kmsKey string) {
+	return string(s.Provider), string(s.Service), s.Region, s.KmsKey
+}
+
 // Setup holds every resource, by the name it was declared with.
 type Setup struct {
 	Secrets     *SecretStore
