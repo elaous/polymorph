@@ -530,3 +530,76 @@ func TestNestedEnumsAndNestedMessagesDoNotCollide(t *testing.T) {
 	runGo(t, dir, "vet", "./...")
 	runGo(t, dir, "test", "./...")
 }
+
+const platformTest = `package setup
+
+import "testing"
+
+func TestEventsAndPolicies(t *testing.T) {
+	s, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Orders.Name != "orders" || s.Orders.Provider != EventProviderAws {
+		t.Errorf("bus: %+v", s.Orders)
+	}
+	statements := s.ReadLogs.Document["Statement"].([]any)
+	first := statements[0].(map[string]any)
+	if s.ReadLogs.Document["Version"] != "2012-10-17" || first["Effect"] != "Allow" || first["Resource"] != "*" || len(first["Action"].([]any)) != 2 {
+		t.Errorf("document: %+v", s.ReadLogs.Document)
+	}
+	if len(s.Api.Policies) != 1 || s.Api.Policies[0] != s.ReadLogs {
+		t.Errorf("router policies: %+v", s.Api.Policies)
+	}
+	routes := s.Api.Routes
+	last := routes[len(routes)-1]
+	if len(last.On) != 2 || last.On[0].Bus != s.Orders || last.On[0].Type != "order.created" || last.On[1].Source != "shop" || len(last.Policies) != 1 || last.Policies[0] != s.AuditOrders {
+		t.Errorf("route: %+v", last)
+	}
+}
+`
+
+func TestThePlatformSetupLoadsEventsAndPolicies(t *testing.T) {
+	dir := module(t, mustRead(t, "../../testdata/platform.setup.go"), platformTest)
+	runGo(t, dir, "test", "./...")
+}
+
+func TestAFreeFormDocumentMayHoldEnvironmentValuesInGo(t *testing.T) {
+	out := mustGenerate(t, "project \"p\"\nenv E = \"x\"\npolicy p {\n  provider = \"aws\"\n  document = { Id: \"a-${E}\", N: 3, Ok: false, L: [1, \"b\"] }\n}\n")
+	contains(t, out, `Document: map[string]any{"Id": "a-" + l.envOr("E", "x"), "N": int64(3), "Ok": false, "L": []any{int64(1), "b"}}`, "Document map[string]any")
+	dir := module(t, out, "package setup\n\nimport \"testing\"\n\nfunc TestLoad(t *testing.T) {\n\tt.Setenv(\"E\", \"y\")\n\ts, err := Load()\n\tif err != nil || s.P.Document[\"Id\"] != \"a-y\" {\n\t\tt.Fatal(err, s)\n\t}\n}\n")
+	runGo(t, dir, "test", "./...")
+}
+
+func TestAMapOfMessagesIsRefusedClearly(t *testing.T) {
+	entry := &descriptorpb.DescriptorProto{
+		Name:    proto.String("ByEntry"),
+		Field:   []*descriptorpb.FieldDescriptorProto{strField("key", 1), typed("value", 2, descriptorpb.FieldDescriptorProto_TYPE_MESSAGE, ".r.Part")},
+		Options: &descriptorpb.MessageOptions{MapEntry: proto.Bool(true)},
+	}
+	data, err := proto.Marshal(&descriptorpb.FileDescriptorSet{File: []*descriptorpb.FileDescriptorProto{{
+		Name: proto.String("r.proto"), Package: proto.String("r"), Syntax: proto.String("proto3"),
+		MessageType: []*descriptorpb.DescriptorProto{
+			{Name: proto.String("Part"), Field: []*descriptorpb.FieldDescriptorProto{strField("x", 1)}},
+			{Name: proto.String("Holder"), NestedType: []*descriptorpb.DescriptorProto{entry}, Field: []*descriptorpb.FieldDescriptorProto{strField("name", 1), repeated(typed("by", 2, descriptorpb.FieldDescriptorProto_TYPE_MESSAGE, ".r.Holder.ByEntry"))}},
+		},
+	}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sch, err := schema.Load(data, "r")
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, err := syntax.Parse("project \"p\"\nholder h {\n  by = { a: { x: \"1\" } }\n}\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := eval.Evaluate(file, eval.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Generate(result, sch, "r.polymorph", "setup"); err == nil || !strings.Contains(err.Error(), "a map of messages is not supported by the Go generator") {
+		t.Errorf("got %v", err)
+	}
+}

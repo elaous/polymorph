@@ -101,14 +101,14 @@ func (c *checker) reference(kind string, v any, pos syntax.Pos, owner, path stri
 			if c.schema.hasSubtypes(kind) {
 				wanted += " or a kind that extends it"
 			}
-			c.add(pos, "%s: %s refers to %q, a %s, but it must be a %s", owner, path, target.Name, target.Kind, wanted)
+			c.add(pos, "%s: %s refers to %q, %s %s, but it must be %s %s", owner, path, target.Name, article(target.Kind), target.Kind, article(wanted), wanted)
 		}
 	case string:
-		c.add(pos, "%s: %s must be a %s resource, not a string; write its name without quotes, or bind it with let", owner, path, kind)
+		c.add(pos, "%s: %s must be %s %s resource, not a string; write its name without quotes, or bind it with let", owner, path, article(kind), kind)
 	case *eval.Template:
-		c.add(pos, "%s: %s must be a %s resource, not an environment variable", owner, path, kind)
+		c.add(pos, "%s: %s must be %s %s resource, not an environment variable", owner, path, article(kind), kind)
 	default:
-		c.add(pos, "%s: %s must be a %s resource, not %s", owner, path, kind, typeName(v))
+		c.add(pos, "%s: %s must be %s %s resource, not %s", owner, path, article(kind), kind, typeName(v))
 	}
 }
 
@@ -215,6 +215,14 @@ func (c *checker) scalarOrMessage(fd, holder protoreflect.FieldDescriptor, v any
 		}
 		c.add(pos, "%s: %s must be one of %s, not %q", owner, path, strings.Join(names, ", "), s)
 	case protoreflect.MessageKind, protoreflect.GroupKind:
+		switch fd.Message().FullName() {
+		case "google.protobuf.Struct":
+			c.freeForm(v, pos, owner, path)
+			return
+		case "google.protobuf.Value", "google.protobuf.ListValue":
+			c.add(pos, "%s: %s has the type %s, which polymorph cannot check; the schema should use google.protobuf.Struct", owner, path, fd.Message().FullName())
+			return
+		}
 		m, ok := v.(*eval.Map)
 		if !ok {
 			c.add(pos, "%s: %s must be a block or map, not %s", owner, path, typeName(v))
@@ -224,4 +232,38 @@ func (c *checker) scalarOrMessage(fd, holder protoreflect.FieldDescriptor, v any
 	default:
 		c.add(pos, "%s: %s has a type polymorph cannot check", owner, path)
 	}
+}
+
+// freeForm checks a google.protobuf.Struct: a map of strings, ints, bools, lists and maps.
+func (c *checker) freeForm(v any, pos syntax.Pos, owner, path string) {
+	m, ok := v.(*eval.Map)
+	if !ok {
+		c.add(pos, "%s: %s must be a map, not %s", owner, path, typeName(v))
+		return
+	}
+	c.freeFormValue(m, pos, owner, path)
+}
+
+func (c *checker) freeFormValue(v any, pos syntax.Pos, owner, path string) {
+	switch x := v.(type) {
+	case string, bool, int64, *eval.Template:
+	case []any:
+		for i, item := range x {
+			c.freeFormValue(item, pos, owner, fmt.Sprintf("%s[%d]", path, i))
+		}
+	case *eval.Map:
+		for _, key := range x.Keys {
+			c.freeFormValue(x.Values[key], pos, owner, path+"."+key)
+		}
+	default:
+		c.add(pos, "%s: %s cannot hold %s; use strings, ints, bools, lists and maps", owner, path, typeName(v))
+	}
+}
+
+// article is "an" before a vowel, for messages such as "an event_bus".
+func article(word string) string {
+	if word != "" && strings.ContainsRune("aeiou", rune(word[0])) {
+		return "an"
+	}
+	return "a"
 }

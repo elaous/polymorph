@@ -17,7 +17,7 @@ import (
 // Generate returns the TypeScript source; source names the .polymorph file.
 func Generate(result *eval.Result, sch *schema.Schema, source string) (string, error) {
 	g := &generator{schema: sch, uses: map[string]string{}, names: map[string]string{}, taken: map[string]bool{}}
-	for _, reserved := range []string{"process", "response", "VercelResponse", "cron", "undefined", "SecretStore", "DNS", "Cert", "BlobStore", "BlobStoreWebSite", "Cache", "CDN", "FunctionRouter", "Network"} {
+	for _, reserved := range []string{"process", "response", "VercelResponse", "cron", "undefined", "SecretStore", "DNS", "Cert", "BlobStore", "BlobStoreWebSite", "Cache", "CDN", "FunctionRouter", "Network", "EventBus", "Policy"} {
 		g.taken[reserved] = true
 	}
 	for _, res := range result.Resources {
@@ -260,6 +260,9 @@ func (g *generator) prefixed(prefix string, v any) (string, error) {
 func (g *generator) freeMap(m *eval.Map) (string, error) {
 	entries := make([]string, 0, len(m.Keys))
 	for _, key := range m.Keys {
+		if key == "__proto__" {
+			return "", fmt.Errorf("the key __proto__ cannot be written")
+		}
 		s, err := literal(m.Values[key])
 		if err != nil {
 			return "", fmt.Errorf("%s %w", key, err)
@@ -410,7 +413,7 @@ func (g *generator) declare(res *eval.Resource, expr string) []string {
 	return append(lines, fmt.Sprintf("export const %s = %s;", g.names[res.Name], expr), "")
 }
 
-var generated = map[string]bool{"secret_store": true, "dns": true, "cert": true, "blob_store": true, "blob_store_web_site": true, "cache": true, "cdn": true, "function_router": true}
+var generated = map[string]bool{"secret_store": true, "dns": true, "cert": true, "blob_store": true, "blob_store_web_site": true, "cache": true, "cdn": true, "function_router": true, "event_bus": true, "policy": true}
 
 func (g *generator) resource(res *eval.Resource) ([]string, error) {
 	g.pre = nil
@@ -423,6 +426,34 @@ func (g *generator) resource(res *eval.Resource) ([]string, error) {
 	}
 	pv := quote(provider)
 	switch res.Kind {
+	case "event_bus":
+		var opts string
+		if res.Name != "default" {
+			if !busName.MatchString(res.Name) {
+				return nil, fmt.Errorf("a bus name uses letters, digits, \".\", \"_\" and \"-\" (1 to 200 characters)")
+			}
+			opts = object([]string{"name: " + quote(res.Name)})
+		}
+		return g.declare(res, call(g.use("EventBus", "@cloudgear/events"), pv, opts)), nil
+	case "policy":
+		if !policyName.MatchString(res.Name) || strings.HasPrefix(strings.ToLower(res.Name), "cloudgear") {
+			return nil, fmt.Errorf("a policy name has 1 to 128 letters, digits and + = , . @ _ -, and does not start with \"cloudgear\"")
+		}
+		document, ok := field(res, "document").(*eval.Map)
+		if !ok {
+			return nil, fmt.Errorf("document must be an object")
+		}
+		if version, _ := document.Values["Version"].(string); version != "2012-10-17" {
+			return nil, fmt.Errorf("document needs Version \"2012-10-17\"")
+		}
+		if !hasStatement(document.Values["Statement"]) {
+			return nil, fmt.Errorf("document needs at least one Statement")
+		}
+		doc, err := g.document(document, "document")
+		if err != nil {
+			return nil, err
+		}
+		return g.declare(res, call(g.use("Policy", "@cloudgear/iam"), pv, object([]string{"name: " + quote(res.Name), "document: " + doc}))), nil
 	case "secret_store":
 		opts, err := g.options(res, nil, "provider")
 		if err != nil {
@@ -678,7 +709,18 @@ func (g *generator) route(router string, md protoreflect.MessageDescriptor, m *e
 		}
 		extra = append(extra, "schedule: ["+strings.Join(items, ", ")+"]")
 	}
-	entries, err := g.entries(md, m, map[string]bool{"method": true, "path": true, "handler": true, "response": true, "secrets": true, "schedule": true})
+	if triggers, ok := m.Values["on"].([]any); ok && len(triggers) > 0 {
+		items := make([]string, len(triggers))
+		for i, item := range triggers {
+			s, err := g.trigger(item)
+			if err != nil {
+				return "", fmt.Errorf("on[%d]: %w", i, err)
+			}
+			items[i] = s
+		}
+		extra = append(extra, "on: ["+strings.Join(items, ", ")+"]")
+	}
+	entries, err := g.entries(md, m, map[string]bool{"method": true, "path": true, "handler": true, "response": true, "secrets": true, "schedule": true, "on": true})
 	if err != nil {
 		return "", err
 	}
@@ -688,6 +730,91 @@ func (g *generator) route(router string, md protoreflect.MessageDescriptor, m *e
 		args = append(args, object(entries))
 	}
 	return fmt.Sprintf("%s.url(%s);", router, strings.Join(args, ", ")), nil
+}
+
+// trigger writes bus.event("type") or bus.event({ type, source }).
+func (g *generator) trigger(v any) (string, error) {
+	m, ok := v.(*eval.Map)
+	if !ok {
+		return "", fmt.Errorf("a trigger must be an object")
+	}
+	bus, ok := m.Values["bus"].(*eval.Resource)
+	if !ok {
+		return "", fmt.Errorf("bus must refer to an event_bus")
+	}
+	busID, err := g.ref(bus)
+	if err != nil {
+		return "", err
+	}
+	kind, err := literal(m.Values["type"])
+	if err != nil {
+		return "", fmt.Errorf("type %w", err)
+	}
+	if text, _ := m.Values["type"].(string); !eventText.MatchString(text) {
+		return "", fmt.Errorf("an event type uses letters, digits, spaces and . _ : / - (1 to 128 characters)")
+	}
+	source, hasSource := m.Values["source"]
+	if !hasSource {
+		return fmt.Sprintf("%s.event(%s)", busID, kind), nil
+	}
+	src, err := literal(source)
+	if err != nil {
+		return "", fmt.Errorf("source %w", err)
+	}
+	if text, _ := source.(string); !eventText.MatchString(text) || strings.HasPrefix(text, "aws.") {
+		return "", fmt.Errorf("an event source uses letters, digits, spaces and . _ : / - (1 to 128 characters) and does not start with \"aws.\"")
+	}
+	return fmt.Sprintf("%s.event({ type: %s, source: %s })", busID, kind, src), nil
+}
+
+var (
+	busName    = regexp.MustCompile(`^[A-Za-z0-9._-]{1,200}$`)
+	policyName = regexp.MustCompile(`^[\w+=,.@-]{1,128}$`)
+	eventText  = regexp.MustCompile(`^[A-Za-z0-9._:/ -]{1,128}$`)
+)
+
+func hasStatement(v any) bool {
+	switch x := v.(type) {
+	case []any:
+		return len(x) > 0
+	case *eval.Map:
+		return len(x.Keys) > 0
+	}
+	return false
+}
+
+// document writes a policy document as an object literal; cloudgear reads it as a literal.
+func (g *generator) document(v any, path string) (string, error) {
+	switch x := v.(type) {
+	case *eval.Map:
+		entries := make([]string, 0, len(x.Keys))
+		for _, key := range x.Keys {
+			if key == "__proto__" {
+				return "", fmt.Errorf("%s: the key __proto__ cannot be written", path)
+			}
+			s, err := g.document(x.Values[key], path+"."+key)
+			if err != nil {
+				return "", err
+			}
+			entries = append(entries, property(key)+": "+s)
+		}
+		return object(entries), nil
+	case []any:
+		items := make([]string, len(x))
+		for i, item := range x {
+			s, err := g.document(item, fmt.Sprintf("%s[%d]", path, i))
+			if err != nil {
+				return "", err
+			}
+			items[i] = s
+		}
+		return "[" + strings.Join(items, ", ") + "]", nil
+	}
+	s, err := literal(v)
+	if err != nil {
+		return "", fmt.Errorf("%s %w", path, err)
+	}
+	return s, nil
 }
 
 func (g *generator) schedule(v any) (string, error) {
