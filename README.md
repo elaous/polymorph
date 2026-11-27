@@ -5,8 +5,8 @@ the language your application is written in. A `.polymorph` file is evaluated to
 list of typed resources; generators turn that into code for each language.
 
 The language core is a lexer, parser and evaluator. `polymorph check` then checks the
-resources against a protobuf schema, and `polymorph gen ts` writes a `setup.ts` for cloudgear.
-The Go generator comes next.
+resources against a protobuf schema, `polymorph gen ts` writes a `setup.ts` for cloudgear, and `polymorph gen go` writes a Go package
+of typed values.
 
 ```
 project "shop"
@@ -211,3 +211,39 @@ go run ./cmd/polymorph gen ts --schema testdata/cloudgear.binpb --out setup.ts e
 generator's output (`UPDATE_GOLDEN=1 go test ./gen/...` rewrites them). cloudgear keeps copies in
 `tests/fixtures/polymorph/` and checks that its analyzer reads them and that they type-check.
 Copy them over when they change.
+
+## The Go generator
+
+`polymorph gen go --schema <set> [--package <name>] [--go-package <name>] [-p name=value] [--out <file>] <file>`
+checks the file and writes one Go source file (package `setup` unless `--go-package` says otherwise).
+cloudgear has no Go runtime, so this is a typed view of the setup, not a deployer: the structs and
+references your Go code reads, with the environment variables read when the program asks.
+
+```sh
+go run ./cmd/polymorph gen go --schema testdata/cloudgear.binpb --out setup/setup.go examples/tranquilo.polymorph
+```
+
+```go
+s, err := setup.Load()          // reads the env variables the file declares
+s.WebBucket.Bucket              // "web.tranquilo.art", or whatever ENV_DOMAIN says
+s.WebCdn.Cert == s.WebCert      // a reference is a pointer to the resource
+```
+
+- Each kind in the schema becomes a struct (a nested message is named after its parents, such as
+  `FunctionRouterRoute`), and each enum becomes a string type with a constant for every value
+  (`RouteMethodAny` is `"*"`, `PriceClass100` is `"PriceClass_100"`). Fields are the schema's field
+  names in PascalCase. A field the file does not set keeps Go's zero value, so `public = false` and
+  an unset `public` look the same.
+- `Setup` has a field for each resource, named after it in PascalCase (`web_cdn` is `WebCdn`; a clash
+  or a name that is not an identifier gets a trailing `_` or a leading `R`). Resource structs also
+  carry their declared name in `Name`.
+- A subtype embeds its parent: `BlobStoreWebSite` holds a `BlobStore`, and a field that refers to a
+  `BlobStore` is given `&s.WebBucket.BlobStore`.
+- `env NAME = default` is `os.Getenv` with the default, and `env NAME` without one makes `Load` return
+  an error that lists every required variable that is not set. An empty variable counts as unset.
+- Unlike the TypeScript generator, any value may use `env`: Go has no literal-only places. The
+  generated file is gofmt-formatted and carries the `Code generated ... DO NOT EDIT.` line.
+
+The golden files `testdata/*.setup.go` are the output for the examples; a test compares them with
+the generator's output (`UPDATE_GOLDEN=1 go test ./gen/...` rewrites them), writes each into a
+temporary module, and runs `go vet` and a `Load()` test on it.
