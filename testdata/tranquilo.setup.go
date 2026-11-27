@@ -71,6 +71,16 @@ const (
 	EventProviderAws EventProvider = "aws"
 )
 
+// Intent is one of the spellings a setup file uses.
+type Intent string
+
+const (
+	IntentRead   Intent = "read"
+	IntentWrite  Intent = "write"
+	IntentDelete Intent = "delete"
+	IntentList   Intent = "list"
+)
+
 // MethodRouting is one of the spellings a setup file uses.
 type MethodRouting string
 
@@ -147,6 +157,12 @@ const (
 	SecretServiceSsm            SecretService = "ssm"
 	SecretServiceSecretsmanager SecretService = "secretsmanager"
 )
+
+type Access struct {
+	Store   *BlobStore
+	Intents []Intent
+	Path    string
+}
 
 type BlobStore struct {
 	Provider BlobProvider
@@ -254,6 +270,7 @@ type FunctionRouterRoute struct {
 	Options  map[string]string
 	On       []EventTrigger
 	Policies []*Policy
+	Access   []Access
 }
 
 type Network struct {

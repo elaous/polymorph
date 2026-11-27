@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/elaous/polymorph/eval"
+	"github.com/elaous/polymorph/gen/access"
 	"github.com/elaous/polymorph/schema"
 	"google.golang.org/protobuf/reflect/protoreflect"
 )
@@ -18,6 +19,9 @@ import (
 func Generate(result *eval.Result, sch *schema.Schema, source, pkg string) (string, error) {
 	if !goIdent.MatchString(pkg) || goKeywords[pkg] || pkg == "_" || pkg == "main" {
 		return "", fmt.Errorf("%q is not a usable Go package name", pkg)
+	}
+	if err := access.Check(result, true); err != nil {
+		return "", err
 	}
 	g := &generator{
 		schema: sch, fields: map[string]string{}, taken: map[string]bool{}, types: map[string]protoreflect.MessageDescriptor{}, enums: map[string]protoreflect.EnumDescriptor{},

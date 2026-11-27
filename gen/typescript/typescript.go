@@ -10,12 +10,16 @@ import (
 	"strings"
 
 	"github.com/elaous/polymorph/eval"
+	"github.com/elaous/polymorph/gen/access"
 	"github.com/elaous/polymorph/schema"
 	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
 // Generate returns the TypeScript source; source names the .polymorph file.
 func Generate(result *eval.Result, sch *schema.Schema, source string) (string, error) {
+	if err := access.Check(result, false); err != nil {
+		return "", err
+	}
 	g := &generator{schema: sch, uses: map[string]string{}, names: map[string]string{}, taken: map[string]bool{}}
 	for _, reserved := range []string{"process", "response", "VercelResponse", "cron", "undefined", "SecretStore", "DNS", "Cert", "BlobStore", "BlobStoreWebSite", "Cache", "CDN", "FunctionRouter", "Network", "EventBus", "Policy"} {
 		g.taken[reserved] = true

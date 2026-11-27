@@ -655,3 +655,31 @@ secret_store s {
 `)
 	contains(t, out, "func (s *SecretStore) Location() (provider, service, region, kmsKey string) {", "return string(s.Provider), string(s.Service), s.Region, s.KmsKey")
 }
+
+func TestAccessIsGeneratedAndChecked(t *testing.T) {
+	out := mustGenerate(t, `project "p"
+blob_store uploads {
+  provider = "aws"
+  bucket = "bucket-u"
+  path = "img"
+}
+function_router api {
+  provider = "aws"
+  routes = [{ method: "GET", path: "/a", handler: "./a.go", access: [{ store: uploads, intents: ["read", "list"], path: "img/x" }] }]
+}
+`)
+	contains(t, out, "Access []Access", "Intents: []Intent{IntentRead, IntentList}", "Path: \"img/x\"", "Store: s.Uploads")
+	if _, err := generate(t, strings.Replace(`project "p"
+blob_store uploads {
+  provider = "aws"
+  bucket = "bucket-u"
+  path = "img"
+}
+function_router api {
+  provider = "aws"
+  routes = [{ method: "GET", path: "/a", handler: "./a.go", access: [{ store: uploads, intents: ["read", "list"], path: "img/x" }] }]
+}
+`, `["read", "list"]`, `[]`, 1)); err == nil || !strings.Contains(err.Error(), "give at least one intent") {
+		t.Errorf("an empty intent list was accepted: %v", err)
+	}
+}

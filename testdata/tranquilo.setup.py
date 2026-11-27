@@ -63,6 +63,15 @@ class EventProvider(str, _Enum):
     AWS = "aws"
 
 
+class Intent(str, _Enum):
+    """One of the spellings a setup file uses."""
+
+    READ = "read"
+    WRITE = "write"
+    DELETE = "delete"
+    LIST = "list"
+
+
 class MethodRouting(str, _Enum):
     """One of the spellings a setup file uses."""
 
@@ -129,6 +138,13 @@ class SecretService(str, _Enum):
 
     SSM = "ssm"
     SECRETSMANAGER = "secretsmanager"
+
+
+@_dataclass(eq=False)
+class Access:
+    store: Optional[BlobStore] = None
+    intents: list[Intent] = _field(default_factory=lambda: [])
+    path: str = ""
 
 
 @_dataclass(eq=False)
@@ -239,6 +255,7 @@ class FunctionRouterRoute:
     options: dict[str, str] = _field(default_factory=lambda: {})
     on: list[EventTrigger] = _field(default_factory=lambda: [])
     policies: list[Policy] = _field(default_factory=lambda: [])
+    access: list[Access] = _field(default_factory=lambda: [])
 
 
 @_dataclass(eq=False)
