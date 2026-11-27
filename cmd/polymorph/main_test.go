@@ -123,30 +123,62 @@ func TestTheTranquiloExampleEvaluates(t *testing.T) {
 	}
 }
 
-// Only known schema gaps may remain; shrink the list as kinds are added.
-func TestTranquiloExampleHasOnlyKnownSchemaGaps(t *testing.T) {
-	gaps := []string{
-		`unknown resource kind "cdn"`,
-		`unknown resource kind "function_router"`,
+func TestTheTranquiloExamplePassesCheck(t *testing.T) {
+	var out bytes.Buffer
+	if err := run([]string{"check", "--schema", "../../testdata/cloudgear.binpb", "../../examples/tranquilo.polymorph"}, &out); err != nil {
+		t.Fatalf("%v\n%s", err, out.String())
+	}
+	if !strings.Contains(out.String(), "13 resource(s) match the schema") {
+		t.Errorf("got %q", out.String())
+	}
+}
+
+func TestCheckReportsCdnAndFunctionRouterProblems(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "cdn.polymorph")
+	src := `project "p"
+dns d {
+  provider = "gandi"
+  domain = "x.test"
+}
+blob_store b {
+  provider = "aws"
+  bucket = "b"
+}
+function_router r {
+  provider = "aws"
+  routes = [{ method: "GET", handler: "./h.ts", secrets: [{ store: d, path: "/app", names: ["A"] }], response: "writer" }]
+}
+cdn c1 {
+  provider = "aws"
+  bucket = b
+}
+cdn c2 {
+  provider = "aws"
+  cert = d
+  router = r
+}
+`
+	if err := os.WriteFile(path, []byte(src), 0o600); err != nil {
+		t.Fatal(err)
 	}
 	var out bytes.Buffer
-	err := run([]string{"check", "--schema", "../../testdata/cloudgear.binpb", "../../examples/tranquilo.polymorph"}, &out)
+	err := run([]string{"check", "--schema", "../../testdata/cloudgear.binpb", path}, &out)
 	if err == nil || !strings.Contains(err.Error(), "problem(s)") {
-		t.Fatalf("expected the known gaps to be reported, got %v\n%s", err, out.String())
+		t.Fatalf("got %v\n%s", err, out.String())
 	}
-	reported := 0
-	for _, line := range strings.Split(strings.TrimSpace(out.String()), "\n") {
-		known := false
-		for _, gap := range gaps {
-			known = known || strings.Contains(line, gap)
-		}
-		if !known {
-			t.Errorf("a problem outside the known gaps: %s", line)
-		}
-		reported++
+	if !strings.Contains(err.Error(), "5 problem(s)") {
+		t.Errorf("got %v", err)
 	}
-	if reported == 0 {
-		t.Error("no problems reported")
+	for _, want := range []string{
+		"cdn c1: cert is required",
+		`cdn c2: cert refers to "d", a dns, but it must be a cert`,
+		"function_router r: routes[0].path is required",
+		`function_router r: routes[0].secrets[0].store refers to "d", a dns, but it must be a secret_store`,
+		`function_router r: routes[0].response must be one of helper, vercel, not "writer"`,
+	} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("missing %q in\n%s", want, out.String())
+		}
 	}
 }
 
