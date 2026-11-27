@@ -109,11 +109,10 @@ does not change between runs. Use a different key for each value you want to dif
 
 ### Examples
 
-`examples/shop.polymorph` passes `check`. `examples/sample.polymorph` is the setup of a
-real application (domains, certificates, CDNs, a function router with scheduled routes); it
-evaluates, but the schema lacks some of its kinds (`cdn` and `function_router`), so it does
-not pass `check` yet. It uses `blob_store_web_site`, a bucket that uploads a directory and sets
-CORS rules, for the application's site.
+`examples/shop.polymorph` and `examples/sample.polymorph` pass `check`.
+`examples/sample.polymorph` is the setup of a real application (domains, certificates, CDNs,
+a function router with scheduled routes). It uses `blob_store_web_site`, a bucket that uploads
+a directory and sets CORS rules, for the application's site.
 
 ### Extensions
 
@@ -159,6 +158,8 @@ It reports every problem with its line and column, not only the first.
   it applies only when that message is present. An env value, an empty string, an empty list or
   an empty map counts as set, a field with a `default_value` is never reported, a field in a
   `oneof` is ignored, and `name` is never reported because the declaration supplies it.
+  A `oneof` is not enforced either: `check` accepts none of its fields and several of them, so
+  `cdn` accepts no origin or both `bucket` and `router`; the generators MUST reject those.
 - An enum field that is not `optional`, not in a `oneof` and has no `default_value` option is required.
 
 `testdata/cloudgear.binpb` is the descriptor set of cloudgear's `proto/` directory, built
