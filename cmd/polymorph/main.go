@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/elaous/polymorph/eval"
+	"github.com/elaous/polymorph/gen/golang"
 	"github.com/elaous/polymorph/gen/typescript"
 	"github.com/elaous/polymorph/schema"
 	"github.com/elaous/polymorph/syntax"
@@ -23,6 +24,8 @@ const usage = `usage:
       check the resources against a schema
   polymorph gen ts --schema <set> [--package <name>] [-p name=value]... [--out <file>] <file>
       check the resources, then write a setup.ts for them (standard output without --out)
+  polymorph gen go --schema <set> [--package <name>] [--go-package <name>] [-p name=value]... [--out <file>] <file>
+      check the resources, then write a Go package of typed values for them (default package: setup)
 
 -p sets a param declared in the file with: param name = default
 <set> is a descriptor set, for example from: buf build -o schema.binpb
@@ -42,12 +45,13 @@ type options struct {
 	pkg        string
 	params     map[string]string
 	out        string
+	goPackage  string
 	path       string
 }
 
 // parseArgs reads the flags of a command; allowed lists the flags it accepts.
 func parseArgs(args []string, allowed ...string) (options, bool) {
-	opts := options{pkg: "cloudgear", params: map[string]string{}}
+	opts := options{pkg: "cloudgear", goPackage: "setup", params: map[string]string{}}
 	var rest []string
 	for i := 0; i < len(args); i++ {
 		flag := args[i]
@@ -67,6 +71,8 @@ func parseArgs(args []string, allowed ...string) (options, bool) {
 			opts.pkg = value
 		case "--out":
 			opts.out = value
+		case "--go-package":
+			opts.goPackage = value
 		case "-p":
 			name, val, found := strings.Cut(value, "=")
 			if !found || name == "" {
@@ -104,14 +110,18 @@ func run(args []string, stdout io.Writer) error {
 		}
 		return check(opts, stdout)
 	case "gen":
-		if len(args) < 2 || args[1] != "ts" {
+		if len(args) < 2 || (args[1] != "ts" && args[1] != "go") {
 			return errors.New(usage)
 		}
-		opts, ok := parseArgs(args[2:], "--schema", "--package", "-p", "--out")
+		allowed := []string{"--schema", "--package", "-p", "--out"}
+		if args[1] == "go" {
+			allowed = append(allowed, "--go-package")
+		}
+		opts, ok := parseArgs(args[2:], allowed...)
 		if !ok || opts.schemaPath == "" {
 			return errors.New(usage)
 		}
-		return generateTypeScript(opts, stdout)
+		return generateCode(args[1], opts, stdout)
 	}
 	return errors.New(usage)
 }
@@ -175,8 +185,8 @@ func check(opts options, stdout io.Writer) error {
 	return nil
 }
 
-// generateTypeScript checks the file, then writes its setup.ts.
-func generateTypeScript(opts options, stdout io.Writer) error {
+// generateCode checks the file, then writes the code of one language.
+func generateCode(lang string, opts options, stdout io.Writer) error {
 	data, err := os.ReadFile(opts.schemaPath)
 	if err != nil {
 		return err
@@ -199,7 +209,12 @@ func generateTypeScript(opts options, stdout io.Writer) error {
 	if opts.out != "" && sameFile(opts.out, opts.path) {
 		return fmt.Errorf("--out %s is the source file", opts.out)
 	}
-	code, err := typescript.Generate(result, sch, filepath.Base(opts.path))
+	var code string
+	if lang == "go" {
+		code, err = golang.Generate(result, sch, filepath.Base(opts.path), opts.goPackage)
+	} else {
+		code, err = typescript.Generate(result, sch, filepath.Base(opts.path))
+	}
 	if err != nil {
 		return fmt.Errorf("%s: %w", opts.path, err)
 	}
@@ -223,6 +238,9 @@ func sameFile(a, b string) bool {
 
 // writeFile replaces the file atomically.
 func writeFile(path, content string) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
 	tmp, err := os.CreateTemp(filepath.Dir(path), ".polymorph-*")
 	if err != nil {
 		return err

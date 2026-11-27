@@ -141,6 +141,36 @@ func (s *Schema) hasSubtypes(kind string) bool {
 	return false
 }
 
+// Parent returns the kind a kind extends.
+func (s *Schema) Parent(kind string) (string, bool) {
+	parent, ok := s.parents[kind]
+	return parent, ok
+}
+
+// EnumValue is a value of an enum: the protobuf name and the spelling setup files use.
+type EnumValue struct {
+	ProtoName string
+	Spelling  string
+}
+
+// EnumValues returns the values of an enum without the zero value.
+func EnumValues(ed protoreflect.EnumDescriptor) []EnumValue {
+	var out []EnumValue
+	values := ed.Values()
+	for i := 0; i < values.Len(); i++ {
+		v := values.Get(i)
+		if v.Number() == 0 {
+			continue
+		}
+		spelling := strings.ToLower(string(v.Name()))
+		if name, ok := unknownString(v.Options(), optEnumName); ok {
+			spelling = name
+		}
+		out = append(out, EnumValue{ProtoName: string(v.Name()), Spelling: spelling})
+	}
+	return out
+}
+
 // IsA reports whether a resource of kind has, or extends, the wanted kind.
 func (s *Schema) IsA(kind, want string) bool {
 	for {
