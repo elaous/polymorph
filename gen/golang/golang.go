@@ -360,14 +360,20 @@ func (g *generator) typeDecls() string {
 			fmt.Fprintf(&out, "\t%s %s\n", pascal(string(fd.Name())), g.fieldType(fd))
 		}
 		out.WriteString("}\n\n")
-		if md.FullName() == blobStoreMessage {
+		switch md.FullName() {
+		case blobStoreMessage:
 			fmt.Fprintf(&out, "// Location is where the store lives; the runtime library opens a store from it.\nfunc (b *%s) Location() (provider, bucket, path, region string) {\n\treturn string(b.Provider), b.Bucket, b.Path, b.Region\n}\n\n", name)
+		case secretStoreMessage:
+			fmt.Fprintf(&out, "// Location is where the secrets live; the runtime library opens a store from it. An empty service is the default, ssm.\nfunc (s *%s) Location() (provider, service, region, kmsKey string) {\n\treturn string(s.Provider), string(s.Service), s.Region, s.KmsKey\n}\n\n", name)
 		}
 	}
 	return out.String()
 }
 
-const blobStoreMessage protoreflect.FullName = "cloudgear.v1.BlobStore"
+const (
+	blobStoreMessage   protoreflect.FullName = "cloudgear.v1.BlobStore"
+	secretStoreMessage protoreflect.FullName = "cloudgear.v1.SecretStore"
+)
 
 // resource writes the statement that fills a field of Setup.
 func (g *generator) resource(res *eval.Resource) (string, error) {
