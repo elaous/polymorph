@@ -12,6 +12,7 @@ import (
 
 	"github.com/elaous/polymorph/eval"
 	"github.com/elaous/polymorph/gen/golang"
+	"github.com/elaous/polymorph/gen/python"
 	"github.com/elaous/polymorph/gen/typescript"
 	"github.com/elaous/polymorph/schema"
 	"github.com/elaous/polymorph/syntax"
@@ -26,6 +27,8 @@ const usage = `usage:
       check the resources, then write a setup.ts for them (standard output without --out)
   polymorph gen go --schema <set> [--package <name>] [--go-package <name>] [-p name=value]... [--out <file>] <file>
       check the resources, then write a Go package of typed values for them (default package: setup)
+  polymorph gen py --schema <set> [--package <name>] [-p name=value]... [--out <file>] <file>
+      check the resources, then write a Python module of typed values for them
 
 -p sets a param declared in the file with: param name = default
 <set> is a descriptor set, for example from: buf build -o schema.binpb
@@ -110,7 +113,7 @@ func run(args []string, stdout io.Writer) error {
 		}
 		return check(opts, stdout)
 	case "gen":
-		if len(args) < 2 || (args[1] != "ts" && args[1] != "go") {
+		if len(args) < 2 || (args[1] != "ts" && args[1] != "go" && args[1] != "py") {
 			return errors.New(usage)
 		}
 		allowed := []string{"--schema", "--package", "-p", "--out"}
@@ -210,9 +213,12 @@ func generateCode(lang string, opts options, stdout io.Writer) error {
 		return fmt.Errorf("--out %s is the source file", opts.out)
 	}
 	var code string
-	if lang == "go" {
+	switch lang {
+	case "go":
 		code, err = golang.Generate(result, sch, filepath.Base(opts.path), opts.goPackage)
-	} else {
+	case "py":
+		code, err = python.Generate(result, sch, filepath.Base(opts.path))
+	default:
 		code, err = typescript.Generate(result, sch, filepath.Base(opts.path))
 	}
 	if err != nil {

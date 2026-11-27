@@ -313,6 +313,41 @@ The golden files `testdata/*.setup.go` are the output for the examples; a test c
 the generator's output (`UPDATE_GOLDEN=1 go test ./gen/...` rewrites them), writes each into a
 temporary module, and runs `go vet` and a `Load()` test on it.
 
+## The Python generator
+
+`polymorph gen py --schema <set> [--package <name>] [-p name=value] [--out <file>] <file>` checks the file against the
+schema and writes a Python module of typed values, the counterpart of the Go generator. It imports nothing from
+cloudgear and has no behavior beyond reading the `env` variables.
+
+```sh
+go run ./cmd/polymorph gen py --schema testdata/cloudgear.binpb --out setup.py examples/tranquilo.polymorph
+```
+
+```python
+import setup
+
+s = setup.load()                 # reads the env variables the file declares; RuntimeError if one is missing
+s.web_bucket.bucket              # "web.tranquilo.art", or whatever ENV_DOMAIN says
+s.web_cdn.cert is s.web_cert     # a reference is the same object
+```
+
+- Each kind a resource uses, and what it reaches, becomes a `@dataclass` (a nested message is named after its
+  parents, such as `FunctionRouterRoute`), and each enum becomes a `str` `Enum` with a member for every value
+  (`RouteMethod.ANY` is `"*"`, `PriceClass.PRICE_CLASS_100` is `"PriceClass_100"`). Fields are the schema's
+  field names, which are already snake case; a Python keyword gets a trailing `_`.
+- Every field has a default (`""`, `False`, `0`, `None`, an empty list or dict), so an unset field and a zero
+  value look the same. Message-valued fields are `Optional`.
+- `Setup` has an attribute for each resource, named after it in snake case (`web_cdn`; a clash, a keyword or a
+  name that is not an identifier gets a trailing `_` or a leading `r_`). Resource objects carry their declared
+  name in `name`.
+- A subtype is a subclass: `BlobStoreWebSite` extends `BlobStore`, so it can be passed wherever a store is
+  wanted. `BlobStore` has `location()`, returning `(provider, bucket, path, region)`, which the Python runtime
+  library opens a store from.
+- The checks the Go generator makes apply here too: a `cdn` serves exactly one of `bucket` and `router`, `web_acl`
+  and `web_acl_arn` are not both set, and a secret binding gives `names`, `renamed` or `all`. A map whose values
+  are messages is refused.
+- The module needs Python 3.9 or later.
+
 ## The Go runtime library
 
 `runtime/` is a separate Go module (`github.com/elaous/polymorph/runtime`) so that the compiler does not depend on
