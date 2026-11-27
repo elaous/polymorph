@@ -655,6 +655,9 @@ func (ev *evaluator) call(c *syntax.Call, sc *scope) (any, error) {
 	if !ok {
 		return nil, fail(c.P, "only built-in functions can be called")
 	}
+	if id.Name == "cel" {
+		return ev.celCall(c, sc)
+	}
 	fn, ok := builtins[id.Name]
 	if !ok {
 		return nil, fail(id.P, "unknown function %s", id.Name)

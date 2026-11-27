@@ -28,6 +28,8 @@ func init() {
 		"str":           builtinStr,
 		"int":           builtinInt,
 		"contains":      builtinContains,
+		// cel needs the scope, so the evaluator calls it directly.
+		"cel": func(*evaluator, []any) (any, error) { return nil, fmt.Errorf("cel needs a scope") },
 	}
 }
 

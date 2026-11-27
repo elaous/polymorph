@@ -108,6 +108,41 @@ A resource used as a value is written as `{"$ref": "name"}`; `resources` lists e
 project name and the key, so the same source always gives the same values and a plan
 does not change between runs. Use a different key for each value you want to differ.
 
+### CEL expressions
+
+`cel("expression")` evaluates a [Common Expression Language](https://cel.dev) expression and returns its
+value, so a condition can be written the way a policy is.
+
+```
+param stage = "prod"
+let regions = ["eu-west-1", "us-east-1", "eu-central-1"]
+
+if cel("stage == 'prod' && regions.filter(r, r.startsWith('eu')).size() >= 2") {
+	cache sessions {
+		provider = "aws"
+		size     = "medium"
+	}
+}
+```
+
+- The argument is a string known when polymorph runs, at most 4,096 characters. It may be built with
+  `+` and `${...}` from params and other values, but not from an `env` value.
+- Every name the expression uses is bound to the value polymorph has under that name: params,
+  `let` and `const` values, loop variables, `iota`, and resources. A resource reads as a map with its `name`,
+  `kind` and fields; a reference inside it is the referenced resource's name. Names that are CEL
+  keywords (`in`, `as`, `if`, ...) cannot be used inside an expression.
+- An `env` variable, or a value that contains one, is only known where the generated code runs, so
+  `cel` refuses it with an error that names it.
+- The result is a bool, int, string, list or map. A map's keys must be strings and are sorted, so the
+  output does not change between runs. A double, null, bytes, timestamp or duration has no
+  polymorph value and is an error.
+- The standard CEL library and its string extensions (`lowerAscii`, `split`, `format`, ...) are
+  available. The cost of an expression is limited to 1,000,000, the expression's nesting to 32 levels,
+  and the result follows the same size limits as other values. Nothing in it is random or reads the
+  clock, so the same source gives the same resources.
+- Errors point at the `cel` call: a syntax or type error is reported when the call is evaluated, and
+  a runtime error (division by zero, a missing key) carries CEL's message.
+
 ### Examples
 
 `examples/shop.polymorph` and `examples/tranquilo.polymorph` pass `check`.
