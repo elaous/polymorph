@@ -200,6 +200,8 @@ The reference is `cel-go`. Every backend MUST give the same value, or fail where
 - `ForEach.List` is a parameter, local or field. `ForRange.Count` cannot fail and does not change during the
   loop. `ForEach.Item` is nil when unused. `NewList.Cap` is set when the final size is known.
 - `Let` with a nil value declares a variable that every path assigns before reading it.
+- Every list or bytes value that `At` reads at a `ForRange` variable starting at 0 has exactly as many elements as
+  the loop has steps, so a backend MAY iterate over it directly. Lowering MUST keep this true.
 - `Clone` marks a list or bytes value that would otherwise alias an argument.
 - `Call` names a function: `math.sqrt`, `math.abs`, `math.least` or `math.greatest`. A backend renders it
   from a table by name.
@@ -216,6 +218,8 @@ Generated code is meant to be read and reviewed like handwritten code. It MUST:
 - carry a generated-code marker on the first line, and only the helpers the file uses.
 
 Index values stay `number` in TypeScript.
+Python writes one package directory, `vector_v1` for `vector.v1`: nested ones can be shadowed by the standard
+library.
 Targets: Go 1.21, Python 3.9, TypeScript 5 (ES2022), Rust 2021, C++20 and .NET 8.
 
 ## Command

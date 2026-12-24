@@ -1,0 +1,106 @@
+package python
+
+import (
+	"strings"
+	"unicode"
+
+	"github.com/elaous/polymorph/fn/emit"
+	"github.com/elaous/polymorph/fn/ir"
+)
+
+var keywords = set(`False None True and as assert async await break class continue def del elif else
+	except finally for from global if import in is lambda nonlocal not or pass raise return try while
+	with yield _`)
+
+// reserved holds what generated code or a reader takes for granted.
+var reserved = set(`abs all any bin bool bytearray bytes chr complex dict dir divmod enumerate eval exec
+	filter float format hash hex id input int isinstance iter len list map max memoryview min next object
+	oct open ord pow print range repr reversed round set slice sorted str sum super tuple type vars zip
+	ArithmeticError Exception IndexError OverflowError UnicodeDecodeError ValueError ZeroDivisionError
+	ctypes math dataclass Sequence TypeVar`)
+
+var fieldReserved = set(`bool bytes float int list str dataclass Sequence`)
+
+func set(words string) map[string]bool {
+	out := map[string]bool{}
+	for _, w := range strings.Fields(words) {
+		out[w] = true
+	}
+	return out
+}
+
+func snake(name string) string {
+	s := strings.Join(emit.Words(name), "_")
+	if s == "" || unicode.IsDigit([]rune(s)[0]) {
+		return "x" + s
+	}
+	return s
+}
+
+func pascal(name string) string {
+	var out strings.Builder
+	for _, w := range emit.Words(name) {
+		r := []rune(w)
+		r[0] = unicode.ToUpper(r[0])
+		out.WriteString(string(r))
+	}
+	return out.String()
+}
+
+// escape adds the trailing underscore of PEP 8 to a taken name.
+func escape(name string, taken ...map[string]bool) string {
+	for _, t := range taken {
+		if t[name] {
+			return name + "_"
+		}
+	}
+	return name
+}
+
+func moduleName(name string) string {
+	name = strings.Map(func(r rune) rune {
+		if r < unicode.MaxASCII && (unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_') {
+			return r
+		}
+		return '_'
+	}, name)
+	if name == "" || unicode.IsDigit(rune(name[0])) {
+		name = "_" + name
+	}
+	return escape(name, keywords)
+}
+
+func (g *generator) declareNames() {
+	top := emit.NewNamer()
+	for _, m := range g.file.Messages {
+		g.types[m] = top.Unique(escape(pascal(m.Name), keywords, reserved))
+		fields := emit.NewNamer()
+		for _, f := range m.Fields {
+			g.fields[f] = fields.Unique(escape(snake(f.Name), keywords, fieldReserved))
+		}
+	}
+	count := map[string]int{}
+	for _, f := range g.file.Functions {
+		count[snake(f.Name)]++
+	}
+	for _, f := range g.file.Functions {
+		name := snake(f.Name)
+		if count[name] > 1 {
+			name = snake(f.Service) + "_" + name
+		}
+		g.funcs[f] = top.Unique(escape(name, keywords, reserved))
+	}
+}
+
+// FunctionNames returns the Python name of each function of the file, in order.
+func FunctionNames(file *ir.File) []string {
+	g := newGenerator(file)
+	names := make([]string, len(file.Functions))
+	for i, f := range file.Functions {
+		names[i] = g.funcs[f]
+	}
+	return names
+}
+
+// ClassNames returns the Python class of each message of the file.
+func ClassNames(file *ir.File) map[*ir.Message]string { return newGenerator(file).types }

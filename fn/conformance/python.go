@@ -1,0 +1,64 @@
+package conformance
+
+import (
+	_ "embed"
+	"fmt"
+	"strings"
+
+	"github.com/elaous/polymorph/fn/emit/python"
+	"github.com/elaous/polymorph/fn/ir"
+)
+
+func init() { Register(pythonRunner{}) }
+
+//go:embed driver.py.txt
+var pythonDriver string
+
+type pythonRunner struct{}
+
+func (pythonRunner) Language() string { return "python" }
+
+func (pythonRunner) Tools() []string { return []string{"python3"} }
+
+func (pythonRunner) Program(f *ir.File, generated map[string]string) (Program, error) {
+	files := map[string]string{"driver.py": pythonDriver}
+	compile := []string{"python3", "-W", "error", "-m", "py_compile", "driver.py", "functions.py"}
+	for name, content := range generated {
+		files[name] = content
+		compile = append(compile, name)
+	}
+
+	classes := python.ClassNames(f)
+	var describe func(t ir.Type) string
+	describe = func(t ir.Type) string {
+		switch t.Kind {
+		case ir.List:
+			return fmt.Sprintf("[%s]", describe(*t.Elem))
+		case ir.Record:
+			var fields strings.Builder
+			for _, field := range t.Message.Fields {
+				fields.WriteString(describe(field.Type) + ", ")
+			}
+			return fmt.Sprintf("(generated.%s, (%s))", classes[t.Message], fields.String())
+		}
+		if t.Kind.Integer() {
+			return `"int"`
+		}
+		return fmt.Sprintf("%q", t.Kind.String())
+	}
+
+	var list strings.Builder
+	fmt.Fprintf(&list, "import %s as generated\n\nfunctions = [\n",
+		strings.ReplaceAll(python.ModulePath(f), "/", "."))
+	for i, name := range python.FunctionNames(f) {
+		fn := f.Functions[i]
+		var params strings.Builder
+		for _, p := range fn.Params {
+			params.WriteString(describe(p.Type) + ", ")
+		}
+		fmt.Fprintf(&list, "    (generated.%s, (%s), %s),\n", name, params.String(), describe(fn.Result))
+	}
+	list.WriteString("]\n")
+	files["functions.py"] = list.String()
+	return Program{Files: files, Build: [][]string{compile}, Run: []string{"python3", "driver.py"}}, nil
+}
