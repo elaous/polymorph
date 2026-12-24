@@ -1,0 +1,339 @@
+package python
+
+import (
+	"fmt"
+	"math"
+	"strconv"
+	"strings"
+
+	"github.com/elaous/polymorph/fn/ir"
+)
+
+const (
+	precCond = iota + 1
+	precOr
+	precAnd
+	precNot
+	precCompare
+	precAdd
+	precMul
+	precUnary
+	precAtom
+)
+
+var operators = map[ir.BinaryOp]struct {
+	text string
+	prec int
+}{
+	ir.Add: {"+", precAdd}, ir.Sub: {"-", precAdd}, ir.Mul: {"*", precMul}, ir.Div: {"/", precMul}, ir.Rem: {"%", precMul},
+	ir.Eq: {"==", precCompare}, ir.Ne: {"!=", precCompare}, ir.Lt: {"<", precCompare}, ir.Le: {"<=", precCompare},
+	ir.Gt: {">", precCompare}, ir.Ge: {">=", precCompare}, ir.And: {"and", precAnd}, ir.Or: {"or", precOr},
+}
+
+// negation is exact: float orderings are wrapped, never flipped.
+func negation(e ir.Expr) ir.Expr {
+	switch e := e.(type) {
+	case *ir.Const:
+		return &ir.Const{T: e.T, Value: !e.Value.(bool)}
+	case *ir.Unary:
+		if e.Op == ir.Not {
+			return e.X
+		}
+	case *ir.Binary:
+		flip := map[ir.BinaryOp]ir.BinaryOp{ir.Eq: ir.Ne, ir.Ne: ir.Eq, ir.Lt: ir.Ge, ir.Ge: ir.Lt, ir.Gt: ir.Le, ir.Le: ir.Gt}
+		if op, ok := flip[e.Op]; ok && (e.Op <= ir.Ne || !e.X.Type().Kind.Float()) {
+			return &ir.Binary{Op: op, X: e.X, Y: e.Y}
+		}
+	}
+	return &ir.Unary{Op: ir.Not, X: e}
+}
+
+func (b *body) expr(e ir.Expr) string {
+	s, _ := b.print(e)
+	return s
+}
+
+// operand parenthesizes e when it binds looser than prec.
+func (b *body) operand(e ir.Expr, prec int) string {
+	s, p := b.print(e)
+	if p < prec {
+		return "(" + s + ")"
+	}
+	return s
+}
+
+func (b *body) call(name string, args ...ir.Expr) (string, int) {
+	out := make([]string, len(args))
+	for i, a := range args {
+		out[i] = b.expr(a)
+	}
+	return name + "(" + strings.Join(out, ", ") + ")", precAtom
+}
+
+func wrap(name, inner string) string { return name + "(" + inner + ")" }
+
+func (b *body) print(e ir.Expr) (string, int) {
+	switch e := e.(type) {
+	case *ir.Const:
+		return b.constant(e)
+	case *ir.Ref:
+		return b.vars[e.Var], precAtom
+	case *ir.Select:
+		return b.operand(e.X, precAtom) + "." + b.fields[e.Field], precAtom
+	case *ir.Len:
+		return b.call("len", e.X)
+	case *ir.RuneCount:
+		return b.call("len", e.X)
+	case *ir.At:
+		if r, ok := e.Index.(*ir.Ref); ok {
+			list, _ := listPath(e.X)
+			if item, ok := b.items[element{r.Var, list}]; ok {
+				return item, precAtom
+			}
+		}
+		x := b.operand(e.X, precAtom)
+		return x + "[" + b.expr(e.Index) + "]", precAtom
+	case *ir.CheckedAt:
+		return b.call(b.helper("_at"), e.X, e.Index)
+	case *ir.IndexToInt64:
+		return b.print(e.X)
+	case *ir.Count:
+		if e.Checked {
+			return b.call(b.helper("_range_size"), e.X)
+		}
+		return b.print(e.X)
+	case *ir.Convert:
+		return b.convert(e)
+	case *ir.Unary:
+		if e.Op == ir.Not {
+			switch inner := e.X.(type) {
+			case *ir.Unary:
+				if inner.Op == ir.Not {
+					return b.print(inner.X)
+				}
+			case *ir.Binary:
+				if inner.Op == ir.Eq || inner.Op == ir.Ne {
+					return b.print(negation(inner))
+				}
+			}
+			return "not " + b.operand(e.X, precNot), precNot
+		}
+		x := b.operand(e.X, precUnary)
+		if strings.HasPrefix(x, "-") {
+			x = "(" + x + ")"
+		}
+		if e.Checked {
+			return wrap(b.checked(e.X.Type().Kind), "-"+x), precAtom
+		}
+		return "-" + x, precUnary
+	case *ir.Binary:
+		return b.binary(e)
+	case *ir.Cond:
+		then := b.operand(e.Then, precOr)
+		cond := b.operand(e.If, precOr)
+		return then + " if " + cond + " else " + b.operand(e.Else, precCond), precCond
+	case *ir.Call:
+		return b.library(e)
+	case *ir.Clone:
+		if e.Type().Kind == ir.Bytes {
+			return b.call("bytes", e.X)
+		}
+		return b.call("list", e.X)
+	}
+	panic(fmt.Sprintf("python: expression %T", e))
+}
+
+func (b *body) convert(e *ir.Convert) (string, int) {
+	from := e.X.Type().Kind
+	switch {
+	case e.To == ir.String:
+		return b.call(b.helper("_decode"), e.X)
+	case e.To == ir.Bytes:
+		return b.operand(e.X, precAtom) + ".encode()", precAtom
+	case e.To.Integer():
+		switch {
+		case !e.Checked:
+			return b.print(e.X)
+		case from.Float():
+			return b.call(b.helper("_float_to_"+e.To.String()), e.X)
+		}
+		return b.call(b.helper("_to_"+e.To.String()), e.X)
+	case e.To == ir.Float64:
+		if from == ir.Float32 {
+			return b.print(e.X)
+		}
+		return b.call("float", e.X)
+	// float64 would round a 64-bit integer twice.
+	case from == ir.Int64 || from == ir.Uint64:
+		return b.call(b.helper("_int_to_float32"), e.X)
+	}
+	return b.call(b.helper("_float32"), e.X)
+}
+
+// checked names the helper that fails outside the range of k.
+func (b *body) checked(k ir.Kind) string { return b.helper("_" + k.String()) }
+
+func (b *body) binary(e *ir.Binary) (string, int) {
+	k := e.X.Type().Kind
+	op := operators[e.Op]
+	switch {
+	case e.Op == ir.Div && k.Float():
+		s, prec := b.divide(e)
+		if k == ir.Float32 {
+			return wrap(b.helper("_float32"), s), precAtom
+		}
+		return s, prec
+	case (e.Op == ir.Div || e.Op == ir.Rem) && k.Integer():
+		return b.integerDivision(e)
+	}
+	left, right := op.prec, op.prec+1
+	switch e.Op {
+	case ir.And, ir.Or:
+		// Lazy operands cannot fail; regrouping is safe.
+		right = op.prec
+	default:
+		// Python chains comparisons.
+		if op.prec == precCompare {
+			left = right
+		}
+	}
+	x := b.operand(e.X, left)
+	s := x + " " + op.text + " " + b.operand(e.Y, right)
+	switch {
+	case e.Checked:
+		return wrap(b.checked(k), s), precAtom
+	case k == ir.Float32 && !e.Op.Comparison():
+		return wrap(b.helper("_float32"), s), precAtom
+	}
+	return s, op.prec
+}
+
+func (b *body) divide(e *ir.Binary) (string, int) {
+	if c, ok := e.Y.(*ir.Const); ok && c.Value.(float64) != 0 {
+		x := b.operand(e.X, precMul)
+		return x + " / " + b.operand(e.Y, precMul+1), precMul
+	}
+	return b.call(b.helper("_divide"), e.X, e.Y)
+}
+
+// integerDivision truncates toward zero, unlike // and % on negatives.
+func (b *body) integerDivision(e *ir.Binary) (string, int) {
+	k := e.X.Type().Kind
+	if k.Unsigned() && !e.Checked {
+		text := map[ir.BinaryOp]string{ir.Div: " // ", ir.Rem: " % "}[e.Op]
+		x := b.operand(e.X, precMul)
+		return x + text + b.operand(e.Y, precMul+1), precMul
+	}
+	if e.Op == ir.Div {
+		s, _ := b.call(b.helper("_quotient"), e.X, e.Y)
+		if e.Checked && k.Signed() {
+			s = wrap(b.checked(k), s)
+		}
+		return s, precAtom
+	}
+	s, _ := b.call(b.helper("_remainder"), e.X, e.Y)
+	if e.Checked && k.Signed() {
+		s = fmt.Sprintf("%s, -(2**%d))", strings.TrimSuffix(s, ")"), k.Bits()-1)
+	}
+	return s, precAtom
+}
+
+func (b *body) library(c *ir.Call) (string, int) {
+	k := c.T.Kind
+	switch c.Func {
+	case ir.Sqrt:
+		s, _ := b.call(b.helper("_sqrt"), c.Args...)
+		if k == ir.Float32 {
+			s = wrap(b.helper("_float32"), s)
+		}
+		return s, precAtom
+	case ir.Abs:
+		s, _ := b.call("abs", c.Args...)
+		if c.Checked {
+			s = wrap(b.checked(k), s)
+		}
+		return s, precAtom
+	}
+	name := "min"
+	if c.Func == ir.Greatest {
+		name = "max"
+	}
+	if c.Checked {
+		return b.call(b.helper("_"+strings.TrimPrefix(c.Func, "math.")), c.Args...)
+	}
+	// min(min(a, b), c) is min(a, b, c).
+	args := c.Args
+	for {
+		first, ok := args[0].(*ir.Call)
+		if !ok || first.Func != c.Func || first.Checked {
+			break
+		}
+		args = append(append([]ir.Expr{}, first.Args...), args[1:]...)
+	}
+	return b.call(name, args...)
+}
+
+func (b *body) constant(c *ir.Const) (string, int) {
+	switch v := c.Value.(type) {
+	case int64:
+		if v < 0 {
+			return strconv.FormatInt(v, 10), precUnary
+		}
+		return strconv.FormatInt(v, 10), precAtom
+	case uint64:
+		return strconv.FormatUint(v, 10), precAtom
+	case float64:
+		return b.float(v)
+	case bool:
+		if v {
+			return "True", precAtom
+		}
+		return "False", precAtom
+	case string:
+		return strconv.Quote(v), precAtom
+	case []byte:
+		return bytesLiteral(v), precAtom
+	}
+	panic(fmt.Sprintf("python: constant %T", c.Value))
+}
+
+// float prints the double, which a float32 constant already is.
+func (b *body) float(v float64) (string, int) {
+	switch {
+	case math.IsNaN(v):
+		b.imports["math"] = true
+		return "math.nan", precAtom
+	case math.IsInf(v, 0):
+		b.imports["math"] = true
+		if v < 0 {
+			return "-math.inf", precUnary
+		}
+		return "math.inf", precAtom
+	}
+	s := strconv.FormatFloat(v, 'g', -1, 64)
+	if !strings.ContainsAny(s, ".e") {
+		s += ".0"
+	}
+	if math.Signbit(v) {
+		return s, precUnary
+	}
+	return s, precAtom
+}
+
+func bytesLiteral(data []byte) string {
+	var out strings.Builder
+	out.WriteString(`b"`)
+	for _, c := range data {
+		switch {
+		case c == '"' || c == '\\':
+			out.WriteByte('\\')
+			out.WriteByte(c)
+		case c >= 0x20 && c < 0x7f:
+			out.WriteByte(c)
+		default:
+			fmt.Fprintf(&out, `\x%02x`, c)
+		}
+	}
+	out.WriteString(`"`)
+	return out.String()
+}

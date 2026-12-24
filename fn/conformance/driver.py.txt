@@ -1,0 +1,88 @@
+import dataclasses
+import struct
+import sys
+
+from functions import functions
+
+FORMATS = {"float32": ">f", "float64": ">d"}
+FAILURES = (ValueError, OverflowError, ZeroDivisionError, IndexError)
+
+
+def decode(kind, tokens):
+    if isinstance(kind, list):
+        # A tuple cannot be changed and is never a valid result.
+        return tuple(decode(kind[0], tokens) for _ in range(int(next(tokens))))
+    if isinstance(kind, tuple):
+        cls, fields = kind
+        return cls(*[decode(field, tokens) for field in fields])
+    token = next(tokens)
+    if kind == "bool":
+        return token == "1"
+    if kind == "int":
+        return int(token)
+    if kind == "string":
+        return bytes.fromhex(token[1:]).decode()
+    if kind == "bytes":
+        return bytes(int(next(tokens)) for _ in range(int(token)))
+    return struct.unpack(FORMATS[kind], bytes.fromhex(token))[0]
+
+
+def expect(value, cls):
+    if type(value) is not cls:
+        raise TypeError(f"{value!r} is not a {cls.__name__}")
+
+
+def encode(kind, value, out):
+    if isinstance(kind, list):
+        # Records hold the decoded tuples.
+        if type(value) is not tuple:
+            expect(value, list)
+        out.append(str(len(value)))
+        for item in value:
+            encode(kind[0], item, out)
+    elif isinstance(kind, tuple):
+        cls, fields = kind
+        expect(value, cls)
+        for field, description in zip(fields, dataclasses.fields(value)):
+            encode(field, getattr(value, description.name), out)
+    elif kind == "bool":
+        expect(value, bool)
+        out.append("1" if value else "0")
+    elif kind == "int":
+        expect(value, int)
+        out.append(str(value))
+    elif kind == "string":
+        expect(value, str)
+        out.append("s" + value.encode().hex())
+    elif kind == "bytes":
+        expect(value, bytes)
+        out.append(str(len(value)))
+        out.extend(str(byte) for byte in value)
+    else:
+        expect(value, float)
+        data = struct.pack(FORMATS[kind], value)
+        if value == value and struct.unpack(FORMATS[kind], data)[0] != value:
+            raise ValueError(f"{value!r} is not a {kind}")
+        out.append(data.hex())
+
+
+def main():
+    for line in sys.stdin:
+        tokens = iter(line.split())
+        function, params, result = functions[int(next(tokens))]
+        args = [decode(kind, tokens) for kind in params]
+        try:
+            value = function(*args)
+        except FAILURES as error:
+            if type(error) not in FAILURES:
+                raise
+            print("fail s" + str(error).encode().hex())
+            continue
+        out = ["ok"]
+        if isinstance(result, list):
+            expect(value, list)
+        encode(result, value, out)
+        print(" ".join(out))
+
+
+main()
