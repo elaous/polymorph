@@ -29,6 +29,9 @@ const usage = `usage:
       check the resources, then write a Go package of typed values for them (default package: setup)
   polymorph gen py --schema <set> [--package <name>] [-p name=value]... [--out <file>] <file>
       check the resources, then write a Python module of typed values for them
+  polymorph compile --lang <language,...> --out <dir> <file.proto>
+      compile the portable functions of a file to <dir>/<language>/
+      (go, python, typescript, rust, cpp, csharp)
 
 -p sets a param declared in the file with: param name = default
 <set> is a descriptor set, for example from: buf build -o schema.binpb
@@ -96,6 +99,8 @@ func run(args []string, stdout io.Writer) error {
 		return errors.New(usage)
 	}
 	switch args[0] {
+	case "compile":
+		return compile(args[1:], stdout)
 	case "eval":
 		opts, ok := parseArgs(args[1:], "-p")
 		if !ok {

@@ -1,0 +1,58 @@
+package ir
+
+type File struct {
+	// Source is named in the generated-code marker.
+	Source string
+	// Package is the protobuf package, possibly empty.
+	Package string
+	// Messages are the used records, dependencies first.
+	Messages  []*Message
+	Functions []*Function
+}
+
+type Function struct {
+	// Service and Name are the protobuf names of the service and method.
+	Service, Name string
+	Doc           string
+	Params        []*Var
+	Result        Type
+	// Every path ends in Return or Fail.
+	Body []Stmt
+	// Fails says whether any statement or expression in Body can fail.
+	Fails bool
+}
+
+// Var is identified by pointer; local names may repeat.
+type Var struct {
+	Name string
+	Type Type
+}
+
+// FailKind says why a function fails.
+type FailKind int
+
+const (
+	NoFailure FailKind = iota
+	RequireFailed
+	Overflow
+	DivisionByZero
+	ModulusByZero
+	IndexOutOfRange
+	RangeOutOfBounds
+	ConversionOutOfRange
+	NaNComparison
+	EmptyList
+	InvalidUTF8
+)
+
+var failMessages = [...]string{
+	"", "requirement failed", "integer overflow", "division by zero", "modulus by zero",
+	"index out of range", "range size out of bounds", "value out of range for conversion",
+	"NaN values cannot be ordered", "empty list", "invalid UTF-8",
+}
+
+// Message is every backend's text, except for RequireFailed.
+func (k FailKind) Message() string { return failMessages[k] }
+
+// MaxRange is the largest size of lists.range that does not fail.
+const MaxRange = 1<<31 - 1

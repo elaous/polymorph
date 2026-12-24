@@ -1,0 +1,166 @@
+package ir
+
+// Operands evaluate left to right. Lazy operands never fail.
+type Expr interface {
+	Type() Type
+	expr()
+}
+
+// Value: int64, uint64, float64, bool, string or []byte.
+type Const struct {
+	T     Type
+	Value any
+}
+
+// Ref reads a parameter or local.
+type Ref struct{ Var *Var }
+
+// Select reads a field of a record.
+type Select struct {
+	X     Expr
+	Field *Field
+}
+
+// Len is the Index-typed element count of a list, or byte count of bytes.
+type Len struct{ X Expr }
+
+// RuneCount is the Index-typed number of code points of a string.
+type RuneCount struct{ X Expr }
+
+// At reads a list element or byte at a proven index of type Index.
+type At struct{ X, Index Expr }
+
+// CheckedAt is At with an Int64 index; it fails with IndexOutOfRange.
+type CheckedAt struct{ X, Index Expr }
+
+// IndexToInt64 converts an Index to Int64.
+type IndexToInt64 struct{ X Expr }
+
+// Checked fails outside [0, MaxRange].
+type Count struct {
+	X       Expr
+	Checked bool
+}
+
+// Float to integer truncates. Checked: range, NaN or UTF-8.
+type Convert struct {
+	X       Expr
+	To      Kind
+	Checked bool
+}
+
+type UnaryOp int
+
+const (
+	// Not negates a Bool.
+	Not UnaryOp = iota
+	// Neg negates a signed integer or float.
+	Neg
+)
+
+// Unary is checked only for the negation of a signed integer: Overflow.
+type Unary struct {
+	Op      UnaryOp
+	X       Expr
+	Checked bool
+}
+
+type BinaryOp int
+
+const (
+	// Add also concatenates Bytes.
+	Add BinaryOp = iota
+	Sub
+	Mul
+	Div
+	Rem
+	// Eq and Ne follow IEEE 754 for floats and compare Bytes by content.
+	Eq
+	Ne
+	// False with NaN; strings order by code point.
+	Lt
+	Le
+	Gt
+	Ge
+	And
+	Or
+)
+
+func (op BinaryOp) Comparison() bool { return op >= Eq && op <= Ge }
+
+// Checked integer arithmetic can fail. Float Mul rounds before use.
+type Binary struct {
+	Op      BinaryOp
+	X, Y    Expr
+	Checked bool
+}
+
+// Cond is c ? a : b.
+type Cond struct{ If, Then, Else Expr }
+
+// Builtin identifiers of Call.
+const (
+	// Sqrt takes a float, or an Int64 or Uint64 and returns Float64.
+	Sqrt = "math.sqrt"
+	// Abs takes a float or signed integer; checked integers fail with Overflow.
+	Abs = "math.abs"
+	// Ties and -0.0 keep the first; checked floats reject NaN.
+	Least    = "math.least"
+	Greatest = "math.greatest"
+)
+
+// Call applies a library function named by Func.
+type Call struct {
+	Func    string
+	Args    []Expr
+	T       Type
+	Checked bool
+}
+
+// Clone copies a list or bytes value that would otherwise alias an input.
+type Clone struct{ X Expr }
+
+func (e *Const) Type() Type        { return e.T }
+func (e *Ref) Type() Type          { return e.Var.Type }
+func (e *Select) Type() Type       { return e.Field.Type }
+func (e *Len) Type() Type          { return Scalar(Index) }
+func (e *RuneCount) Type() Type    { return Scalar(Index) }
+func (e *At) Type() Type           { return elem(e.X.Type()) }
+func (e *CheckedAt) Type() Type    { return elem(e.X.Type()) }
+func (e *IndexToInt64) Type() Type { return Scalar(Int64) }
+func (e *Count) Type() Type        { return Scalar(Index) }
+func (e *Convert) Type() Type      { return Scalar(e.To) }
+func (e *Unary) Type() Type        { return e.X.Type() }
+func (e *Cond) Type() Type         { return e.Then.Type() }
+func (e *Call) Type() Type         { return e.T }
+func (e *Clone) Type() Type        { return e.X.Type() }
+
+func (e *Binary) Type() Type {
+	if e.Op.Comparison() || e.Op == And || e.Op == Or {
+		return Scalar(Bool)
+	}
+	return e.X.Type()
+}
+
+func elem(t Type) Type {
+	if t.Kind == Bytes {
+		return Scalar(Uint8)
+	}
+	return *t.Elem
+}
+
+func (*Const) expr()        {}
+func (*Ref) expr()          {}
+func (*Select) expr()       {}
+func (*Len) expr()          {}
+func (*RuneCount) expr()    {}
+func (*At) expr()           {}
+func (*CheckedAt) expr()    {}
+func (*IndexToInt64) expr() {}
+func (*Count) expr()        {}
+func (*Convert) expr()      {}
+func (*Unary) expr()        {}
+func (*Binary) expr()       {}
+func (*Cond) expr()         {}
+func (*Call) expr()         {}
+func (*Clone) expr()        {}

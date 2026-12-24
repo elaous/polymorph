@@ -47,6 +47,8 @@ message DotResponse { double value = 1; }
   the body.
 - Types in this version: the numbers under "Numbers", `bool`, `string`, `bytes`, `repeated` of those, and messages
   made of those (read by field, singly or in a list). Everything else MUST be rejected with its position.
+- Messages MUST be proto3. Maps, enums, oneofs, `optional` fields, `sint`, `fixed` and `sfixed` integers,
+  recursive messages and `google.protobuf` types MUST be rejected.
 - The type of the body MUST equal the type of the response field. A body cannot construct a message yet.
 - Leading comments on the method become the documentation comment of the generated function.
 
@@ -79,6 +81,9 @@ code keeps the declared range and precision.
   plain literal.
 - Integer operations fail when the result is outside the type's range, at every width. Every `float32`
   operation rounds to `float32` (`Math.fround` in TypeScript).
+- `int()`, `uint()` and `double()` MUST be rejected with a message that names `int64`, `uint64` or `float64`.
+- The minimum of a signed type divided by `-1`, or its remainder by `-1`, fails at every width.
+- Unary minus on an unsigned value MUST be rejected.
 - In TypeScript, lists of numbers are `ArrayLike<number>`, so `Float32Array`, `Uint8Array` and plain arrays all
   work, and lists of 64-bit integers are `ArrayLike<bigint>`.
 - A value passed from Python or TypeScript outside its declared range is a caller error that generated code
@@ -103,6 +108,9 @@ code keeps the declared range and precision.
 - Parameters are read-only views and are never kept or changed. Results are newly allocated. Writing into a
   buffer that the caller supplies is an optimization and comes with the tuning section.
 
+- Concatenation and ordering follow `cel-go`. A bytes or list result is a new buffer; buffers nested in it
+  MAY be shared with the arguments. String concatenation is not supported yet.
+
 ## Expressions
 
 Supported: literals, parameters, field access, indexing, `size`, arithmetic, comparisons, `&&`, `||`, `!`,
@@ -112,6 +120,11 @@ Supported: literals, parameters, field access, indexing, `size`, arithmetic, com
 
 Functions beyond operators, sizes and conversions are one kind of IR node, a call that names the function. The
 [catalog](catalog.md) will map each to its equivalent in every language.
+
+- `math.sqrt` takes a float, `int64` or `uint64`; other integers MUST be converted first. `math.abs`,
+  `math.least` and `math.greatest` take every width. `least` and `greatest` also take one list.
+- `==` and `!=` take numbers, `bool`, `string` and `bytes`; ordering excludes `bool`. Comparing lists or
+  messages, `in`, list and map literals, `has` and `exists_one` MUST be rejected.
 
 Any other function that CEL knows MUST be reported as unsupported at compile time, naming it. It MUST NOT
 reach an emitter.
@@ -129,6 +142,22 @@ The reference is `cel-go`. Every backend MUST give the same value, or fail where
   when the right one decides; generated code does not, and the compiler MUST reject a left operand that can
   fail. It MUST NOT silently differ.
 - `size` of a string counts code points.
+- `math.least` and `math.greatest` return the first argument when neither is smaller, so `-0.0` and `0.0`
+  keep their order. With floats they fail on a NaN operand, and over an empty list they fail.
+- `lists.range(n)` fails when `n` is negative or above 2147483647. The reference is configured with that
+  limit.
+- A constant expression is evaluated at compile time. One that always fails MUST be rejected.
+
+### What CEL would hide
+
+`cel-go` can drop a failure that generated code would report. The compiler MUST reject these:
+
+- an `all` or `exists` predicate that can fail, because another element may decide;
+- a `reduce` whose initial value or step can fail, unless the step always uses the accumulator;
+- a `cel.bind` whose value can fail, unless the body always uses the variable.
+
+"Always uses" means that no `&&`, `||`, untaken branch or empty loop can skip it.
+
 - Failures use the language's own convention: an `error` result in Go, an exception in Python, TypeScript,
   C++ and C#, a `Result` in Rust. A function that cannot fail MUST NOT have a failure in its signature.
 
@@ -139,16 +168,41 @@ The reference is `cel-go`. Every backend MUST give the same value, or fail where
 ```
 
 - `fn/load` reads the file and builds one typed CEL environment for each function.
-- `fn/ir` is the typed tree all backends share. Lowering turns comprehensions into explicit loops with an
+- `fn/ir` is the typed tree all backends share. `fn/lower` builds it: it turns comprehensions into explicit loops with an
   accumulator (`reduce`, `filter`, `map`, `all`, `exists`), so no backend has to recognise CEL shapes.
-  A loop over `lists.range(n)` is a counting loop and allocates nothing.
+  A loop over `lists.range(n)` is a counting loop and allocates nothing. A `map` or `filter` that feeds
+  another loop is fused into it, unless `all` or `exists` would then skip a failure.
 - Lowering decides, once for all backends, which operations can fail. An index is proven when it is the
   counter of a range over `size(x)` and the list is `x`, or a `require` equates the two sizes. A proven
-  index has no check of its own.
+  index has no check of its own. An integer operation whose operand ranges cannot leave the result type
+  has no check either.
+- Lazy operands in the IR (the branches of `?:` and the right side of `&&` and `||`) never fail. Lowering
+  turns the others into statements.
 - The IR separates `Index` (a list position or size, the language's natural index type) from `Int64`, with
   an explicit conversion between them.
 - `fn/emit/<language>` turns the IR into source. An emitter MUST NOT make a semantic decision; one it needs
   belongs in the IR.
+
+### For emitter authors
+
+`fn/ir` is the contract between lowering and a backend.
+
+- A `Var` is identified by pointer. Only parameter names are unique, so an emitter MUST choose local names
+  (`emit.Namer`). Every path of a body ends in `Return` or `Fail`; requirements are ordinary statements.
+- Operands evaluate left to right. `Cond.Then`, `Cond.Else` and the right side of `And` and `Or` never fail.
+- An operation can fail only where `ir.Failure` says so. A `Checked` flag that is false is a proof; the
+  emitter MUST NOT add a check. `Function.Fails` decides the signature.
+- A float `Mul` MUST be rounded to its type before any other use.
+- `Const.Value` is `int64` for signed kinds and `Index`, `uint64` for unsigned kinds, `float64` for floats
+  (already rounded for `float32`; it may be infinite, NaN or `-0.0`), `bool`, `string` or `[]byte`.
+- `Index` is the type of `Len`, `RuneCount`, `Count` and a `ForRange` variable. `IndexToInt64` leaves it.
+  `At` takes a proven `Index`; `CheckedAt` takes an `int64`. Both also read bytes, giving `uint8`.
+- `ForEach.List` is a parameter, local or field. `ForRange.Count` cannot fail and does not change during the
+  loop. `ForEach.Item` is nil when unused. `NewList.Cap` is set when the final size is known.
+- `Let` with a nil value declares a variable that every path assigns before reading it.
+- `Clone` marks a list or bytes value that would otherwise alias an argument.
+- `Call` names a function: `math.sqrt`, `math.abs`, `math.least` or `math.greatest`. A backend renders it
+  from a table by name.
 
 ## Output
 
@@ -180,6 +234,25 @@ fixed edge cases and seeded random inputs, and compares value or failure with `c
 process boundary as text that keeps every bit (the hexadecimal bits of a double, decimal integers). A language
 whose toolchain is missing is skipped locally; with `POLYMORPH_REQUIRE_TOOLCHAINS=1`, as in CI, it MUST
 fail instead.
+
+A language adds one file, `fn/conformance/<language>.go`, which imports its emitter and registers a
+`Runner`. The runner returns the files of a driver, its build commands and its run command.
+
+The driver reads one case per line from standard input and writes one line per case, in order. A case is the
+index of the function in `ir.File.Functions` followed by the tokens of its arguments, separated by single
+spaces:
+
+| Type | Tokens |
+| --- | --- |
+| `bool` | `0` or `1` |
+| integer | decimal |
+| `float32`, `float64` | 8 or 16 hex digits, the IEEE 754 bits |
+| `string` | `s` and the hex of its UTF-8 bytes |
+| list, `bytes` | the element count, then each element (bytes as `uint8`) |
+| message | each field in declaration order |
+
+The answer is `ok` and the tokens of the result, or `fail s<hex of the failure message>`. A failed `require`
+MUST answer with its message.
 
 ## Proof before more work
 

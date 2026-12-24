@@ -1,0 +1,68 @@
+syntax = "proto3";
+package shop.v1;
+
+import "polymorph/v1/function.proto";
+
+service Shop {
+  // Total returns the price of the order in cents.
+  // Quantities are widened before they are multiplied.
+  rpc Total(Order) returns (Int64) {
+    option (polymorph.v1.function) = {
+      body: "reduce(lines, l, sum, 0, sum + l.cents * int64(l.quantity))"
+    };
+  }
+  rpc Names(Order) returns (Strings) {
+    option (polymorph.v1.function) = { body: "lines.map(l, l.item.name)" };
+  }
+  rpc Expensive(Order) returns (Lines) {
+    option (polymorph.v1.function) = { body: "lines.filter(l, l.cents > limit)" };
+  }
+  rpc First(Order) returns (LineResult) {
+    option (polymorph.v1.function) = { body: "lines[0]" };
+  }
+  rpc Featured(Order) returns (ItemResult) {
+    option (polymorph.v1.function) = { body: "size(lines) > 0 ? lines[0].item : featured" };
+  }
+  rpc Tags(Order) returns (Strings) {
+    option (polymorph.v1.function) = { body: "featured.tags" };
+  }
+  rpc Tagged(Order) returns (Int64) {
+    option (polymorph.v1.function) = {
+      body: "size(lines.filter(l, l.item.tags.exists(t, featured.tags.exists(u, t == u))))"
+    };
+  }
+  rpc Weight(Order) returns (Float) {
+    option (polymorph.v1.function) = {
+      body: "reduce(lines, l, sum, float32(0.0), sum + l.item.weight * float32(l.quantity))"
+    };
+  }
+  rpc Levels(Order) returns (LevelList) {
+    option (polymorph.v1.function) = { body: "lines.map(l, l.item.level + uint8(1))" };
+  }
+}
+
+// An item of the catalog.
+message Item {
+  string name = 1;
+  // Weight in kilograms.
+  float weight = 2;
+  uint32 level = 3 [(polymorph.v1.type) = UINT8];
+  repeated string tags = 4;
+}
+message Line {
+  Item item = 1;
+  int64 cents = 2;
+  uint32 quantity = 3;
+}
+message Order {
+  repeated Line lines = 1;
+  int64 limit = 2;
+  Item featured = 3;
+}
+message Int64 { int64 value = 1; }
+message Float { float value = 1; }
+message Strings { repeated string value = 1; }
+message Lines { repeated Line value = 1; }
+message LineResult { Line value = 1; }
+message ItemResult { Item value = 1; }
+message LevelList { repeated uint32 value = 1 [(polymorph.v1.type) = UINT8]; }
