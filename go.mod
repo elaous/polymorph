@@ -2,7 +2,12 @@ module github.com/elaous/polymorph
 
 go 1.24
 
-require google.golang.org/protobuf v1.36.10
+require (
+	github.com/bufbuild/protocompile v0.14.1
+	google.golang.org/protobuf v1.36.10
+)
+
+require golang.org/x/sync v0.11.0 // indirect
 
 require (
 	cel.dev/cel-go v0.33.4

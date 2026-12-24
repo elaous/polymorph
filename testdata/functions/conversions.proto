@@ -1,0 +1,559 @@
+syntax = "proto3";
+package numbers.conversions.v1;
+
+import "polymorph/v1/function.proto";
+
+service Conversions {
+  rpc Int8ToInt16(Int8) returns (Int16) {
+    option (polymorph.v1.function) = {
+      body: "int16(value)"
+    };
+  }
+  rpc Int8ToInt32(Int8) returns (Int32) {
+    option (polymorph.v1.function) = {
+      body: "int32(value)"
+    };
+  }
+  rpc Int8ToInt64(Int8) returns (Int64) {
+    option (polymorph.v1.function) = {
+      body: "int64(value)"
+    };
+  }
+  rpc Int8ToUint8(Int8) returns (Uint8) {
+    option (polymorph.v1.function) = {
+      body: "uint8(value)"
+    };
+  }
+  rpc Int8ToUint16(Int8) returns (Uint16) {
+    option (polymorph.v1.function) = {
+      body: "uint16(value)"
+    };
+  }
+  rpc Int8ToUint32(Int8) returns (Uint32) {
+    option (polymorph.v1.function) = {
+      body: "uint32(value)"
+    };
+  }
+  rpc Int8ToUint64(Int8) returns (Uint64) {
+    option (polymorph.v1.function) = {
+      body: "uint64(value)"
+    };
+  }
+  rpc Int8ToFloat32(Int8) returns (Float32) {
+    option (polymorph.v1.function) = {
+      body: "float32(value)"
+    };
+  }
+  rpc Int8ToFloat64(Int8) returns (Float64) {
+    option (polymorph.v1.function) = {
+      body: "float64(value)"
+    };
+  }
+  rpc Int16ToInt8(Int16) returns (Int8) {
+    option (polymorph.v1.function) = {
+      body: "int8(value)"
+    };
+  }
+  rpc Int16ToInt32(Int16) returns (Int32) {
+    option (polymorph.v1.function) = {
+      body: "int32(value)"
+    };
+  }
+  rpc Int16ToInt64(Int16) returns (Int64) {
+    option (polymorph.v1.function) = {
+      body: "int64(value)"
+    };
+  }
+  rpc Int16ToUint8(Int16) returns (Uint8) {
+    option (polymorph.v1.function) = {
+      body: "uint8(value)"
+    };
+  }
+  rpc Int16ToUint16(Int16) returns (Uint16) {
+    option (polymorph.v1.function) = {
+      body: "uint16(value)"
+    };
+  }
+  rpc Int16ToUint32(Int16) returns (Uint32) {
+    option (polymorph.v1.function) = {
+      body: "uint32(value)"
+    };
+  }
+  rpc Int16ToUint64(Int16) returns (Uint64) {
+    option (polymorph.v1.function) = {
+      body: "uint64(value)"
+    };
+  }
+  rpc Int16ToFloat32(Int16) returns (Float32) {
+    option (polymorph.v1.function) = {
+      body: "float32(value)"
+    };
+  }
+  rpc Int16ToFloat64(Int16) returns (Float64) {
+    option (polymorph.v1.function) = {
+      body: "float64(value)"
+    };
+  }
+  rpc Int32ToInt8(Int32) returns (Int8) {
+    option (polymorph.v1.function) = {
+      body: "int8(value)"
+    };
+  }
+  rpc Int32ToInt16(Int32) returns (Int16) {
+    option (polymorph.v1.function) = {
+      body: "int16(value)"
+    };
+  }
+  rpc Int32ToInt64(Int32) returns (Int64) {
+    option (polymorph.v1.function) = {
+      body: "int64(value)"
+    };
+  }
+  rpc Int32ToUint8(Int32) returns (Uint8) {
+    option (polymorph.v1.function) = {
+      body: "uint8(value)"
+    };
+  }
+  rpc Int32ToUint16(Int32) returns (Uint16) {
+    option (polymorph.v1.function) = {
+      body: "uint16(value)"
+    };
+  }
+  rpc Int32ToUint32(Int32) returns (Uint32) {
+    option (polymorph.v1.function) = {
+      body: "uint32(value)"
+    };
+  }
+  rpc Int32ToUint64(Int32) returns (Uint64) {
+    option (polymorph.v1.function) = {
+      body: "uint64(value)"
+    };
+  }
+  rpc Int32ToFloat32(Int32) returns (Float32) {
+    option (polymorph.v1.function) = {
+      body: "float32(value)"
+    };
+  }
+  rpc Int32ToFloat64(Int32) returns (Float64) {
+    option (polymorph.v1.function) = {
+      body: "float64(value)"
+    };
+  }
+  rpc Int64ToInt8(Int64) returns (Int8) {
+    option (polymorph.v1.function) = {
+      body: "int8(value)"
+    };
+  }
+  rpc Int64ToInt16(Int64) returns (Int16) {
+    option (polymorph.v1.function) = {
+      body: "int16(value)"
+    };
+  }
+  rpc Int64ToInt32(Int64) returns (Int32) {
+    option (polymorph.v1.function) = {
+      body: "int32(value)"
+    };
+  }
+  rpc Int64ToUint8(Int64) returns (Uint8) {
+    option (polymorph.v1.function) = {
+      body: "uint8(value)"
+    };
+  }
+  rpc Int64ToUint16(Int64) returns (Uint16) {
+    option (polymorph.v1.function) = {
+      body: "uint16(value)"
+    };
+  }
+  rpc Int64ToUint32(Int64) returns (Uint32) {
+    option (polymorph.v1.function) = {
+      body: "uint32(value)"
+    };
+  }
+  rpc Int64ToUint64(Int64) returns (Uint64) {
+    option (polymorph.v1.function) = {
+      body: "uint64(value)"
+    };
+  }
+  rpc Int64ToFloat32(Int64) returns (Float32) {
+    option (polymorph.v1.function) = {
+      body: "float32(value)"
+    };
+  }
+  rpc Int64ToFloat64(Int64) returns (Float64) {
+    option (polymorph.v1.function) = {
+      body: "float64(value)"
+    };
+  }
+  rpc Uint8ToInt8(Uint8) returns (Int8) {
+    option (polymorph.v1.function) = {
+      body: "int8(value)"
+    };
+  }
+  rpc Uint8ToInt16(Uint8) returns (Int16) {
+    option (polymorph.v1.function) = {
+      body: "int16(value)"
+    };
+  }
+  rpc Uint8ToInt32(Uint8) returns (Int32) {
+    option (polymorph.v1.function) = {
+      body: "int32(value)"
+    };
+  }
+  rpc Uint8ToInt64(Uint8) returns (Int64) {
+    option (polymorph.v1.function) = {
+      body: "int64(value)"
+    };
+  }
+  rpc Uint8ToUint16(Uint8) returns (Uint16) {
+    option (polymorph.v1.function) = {
+      body: "uint16(value)"
+    };
+  }
+  rpc Uint8ToUint32(Uint8) returns (Uint32) {
+    option (polymorph.v1.function) = {
+      body: "uint32(value)"
+    };
+  }
+  rpc Uint8ToUint64(Uint8) returns (Uint64) {
+    option (polymorph.v1.function) = {
+      body: "uint64(value)"
+    };
+  }
+  rpc Uint8ToFloat32(Uint8) returns (Float32) {
+    option (polymorph.v1.function) = {
+      body: "float32(value)"
+    };
+  }
+  rpc Uint8ToFloat64(Uint8) returns (Float64) {
+    option (polymorph.v1.function) = {
+      body: "float64(value)"
+    };
+  }
+  rpc Uint16ToInt8(Uint16) returns (Int8) {
+    option (polymorph.v1.function) = {
+      body: "int8(value)"
+    };
+  }
+  rpc Uint16ToInt16(Uint16) returns (Int16) {
+    option (polymorph.v1.function) = {
+      body: "int16(value)"
+    };
+  }
+  rpc Uint16ToInt32(Uint16) returns (Int32) {
+    option (polymorph.v1.function) = {
+      body: "int32(value)"
+    };
+  }
+  rpc Uint16ToInt64(Uint16) returns (Int64) {
+    option (polymorph.v1.function) = {
+      body: "int64(value)"
+    };
+  }
+  rpc Uint16ToUint8(Uint16) returns (Uint8) {
+    option (polymorph.v1.function) = {
+      body: "uint8(value)"
+    };
+  }
+  rpc Uint16ToUint32(Uint16) returns (Uint32) {
+    option (polymorph.v1.function) = {
+      body: "uint32(value)"
+    };
+  }
+  rpc Uint16ToUint64(Uint16) returns (Uint64) {
+    option (polymorph.v1.function) = {
+      body: "uint64(value)"
+    };
+  }
+  rpc Uint16ToFloat32(Uint16) returns (Float32) {
+    option (polymorph.v1.function) = {
+      body: "float32(value)"
+    };
+  }
+  rpc Uint16ToFloat64(Uint16) returns (Float64) {
+    option (polymorph.v1.function) = {
+      body: "float64(value)"
+    };
+  }
+  rpc Uint32ToInt8(Uint32) returns (Int8) {
+    option (polymorph.v1.function) = {
+      body: "int8(value)"
+    };
+  }
+  rpc Uint32ToInt16(Uint32) returns (Int16) {
+    option (polymorph.v1.function) = {
+      body: "int16(value)"
+    };
+  }
+  rpc Uint32ToInt32(Uint32) returns (Int32) {
+    option (polymorph.v1.function) = {
+      body: "int32(value)"
+    };
+  }
+  rpc Uint32ToInt64(Uint32) returns (Int64) {
+    option (polymorph.v1.function) = {
+      body: "int64(value)"
+    };
+  }
+  rpc Uint32ToUint8(Uint32) returns (Uint8) {
+    option (polymorph.v1.function) = {
+      body: "uint8(value)"
+    };
+  }
+  rpc Uint32ToUint16(Uint32) returns (Uint16) {
+    option (polymorph.v1.function) = {
+      body: "uint16(value)"
+    };
+  }
+  rpc Uint32ToUint64(Uint32) returns (Uint64) {
+    option (polymorph.v1.function) = {
+      body: "uint64(value)"
+    };
+  }
+  rpc Uint32ToFloat32(Uint32) returns (Float32) {
+    option (polymorph.v1.function) = {
+      body: "float32(value)"
+    };
+  }
+  rpc Uint32ToFloat64(Uint32) returns (Float64) {
+    option (polymorph.v1.function) = {
+      body: "float64(value)"
+    };
+  }
+  rpc Uint64ToInt8(Uint64) returns (Int8) {
+    option (polymorph.v1.function) = {
+      body: "int8(value)"
+    };
+  }
+  rpc Uint64ToInt16(Uint64) returns (Int16) {
+    option (polymorph.v1.function) = {
+      body: "int16(value)"
+    };
+  }
+  rpc Uint64ToInt32(Uint64) returns (Int32) {
+    option (polymorph.v1.function) = {
+      body: "int32(value)"
+    };
+  }
+  rpc Uint64ToInt64(Uint64) returns (Int64) {
+    option (polymorph.v1.function) = {
+      body: "int64(value)"
+    };
+  }
+  rpc Uint64ToUint8(Uint64) returns (Uint8) {
+    option (polymorph.v1.function) = {
+      body: "uint8(value)"
+    };
+  }
+  rpc Uint64ToUint16(Uint64) returns (Uint16) {
+    option (polymorph.v1.function) = {
+      body: "uint16(value)"
+    };
+  }
+  rpc Uint64ToUint32(Uint64) returns (Uint32) {
+    option (polymorph.v1.function) = {
+      body: "uint32(value)"
+    };
+  }
+  rpc Uint64ToFloat32(Uint64) returns (Float32) {
+    option (polymorph.v1.function) = {
+      body: "float32(value)"
+    };
+  }
+  rpc Uint64ToFloat64(Uint64) returns (Float64) {
+    option (polymorph.v1.function) = {
+      body: "float64(value)"
+    };
+  }
+  rpc Float32ToInt8(Float32) returns (Int8) {
+    option (polymorph.v1.function) = {
+      body: "int8(value)"
+    };
+  }
+  rpc Float32ToInt16(Float32) returns (Int16) {
+    option (polymorph.v1.function) = {
+      body: "int16(value)"
+    };
+  }
+  rpc Float32ToInt32(Float32) returns (Int32) {
+    option (polymorph.v1.function) = {
+      body: "int32(value)"
+    };
+  }
+  rpc Float32ToInt64(Float32) returns (Int64) {
+    option (polymorph.v1.function) = {
+      body: "int64(value)"
+    };
+  }
+  rpc Float32ToUint8(Float32) returns (Uint8) {
+    option (polymorph.v1.function) = {
+      body: "uint8(value)"
+    };
+  }
+  rpc Float32ToUint16(Float32) returns (Uint16) {
+    option (polymorph.v1.function) = {
+      body: "uint16(value)"
+    };
+  }
+  rpc Float32ToUint32(Float32) returns (Uint32) {
+    option (polymorph.v1.function) = {
+      body: "uint32(value)"
+    };
+  }
+  rpc Float32ToUint64(Float32) returns (Uint64) {
+    option (polymorph.v1.function) = {
+      body: "uint64(value)"
+    };
+  }
+  rpc Float32ToFloat64(Float32) returns (Float64) {
+    option (polymorph.v1.function) = {
+      body: "float64(value)"
+    };
+  }
+  rpc Float64ToInt8(Float64) returns (Int8) {
+    option (polymorph.v1.function) = {
+      body: "int8(value)"
+    };
+  }
+  rpc Float64ToInt16(Float64) returns (Int16) {
+    option (polymorph.v1.function) = {
+      body: "int16(value)"
+    };
+  }
+  rpc Float64ToInt32(Float64) returns (Int32) {
+    option (polymorph.v1.function) = {
+      body: "int32(value)"
+    };
+  }
+  rpc Float64ToInt64(Float64) returns (Int64) {
+    option (polymorph.v1.function) = {
+      body: "int64(value)"
+    };
+  }
+  rpc Float64ToUint8(Float64) returns (Uint8) {
+    option (polymorph.v1.function) = {
+      body: "uint8(value)"
+    };
+  }
+  rpc Float64ToUint16(Float64) returns (Uint16) {
+    option (polymorph.v1.function) = {
+      body: "uint16(value)"
+    };
+  }
+  rpc Float64ToUint32(Float64) returns (Uint32) {
+    option (polymorph.v1.function) = {
+      body: "uint32(value)"
+    };
+  }
+  rpc Float64ToUint64(Float64) returns (Uint64) {
+    option (polymorph.v1.function) = {
+      body: "uint64(value)"
+    };
+  }
+  rpc Float64ToFloat32(Float64) returns (Float32) {
+    option (polymorph.v1.function) = {
+      body: "float32(value)"
+    };
+  }
+}
+
+message Int8 {
+  int32 value = 1 [(polymorph.v1.type) = INT8];
+}
+message Int8Pair {
+  int32 a = 1 [(polymorph.v1.type) = INT8];
+  int32 b = 2 [(polymorph.v1.type) = INT8];
+}
+message Int8List {
+  repeated int32 values = 1 [(polymorph.v1.type) = INT8];
+}
+message Int16 {
+  int32 value = 1 [(polymorph.v1.type) = INT16];
+}
+message Int16Pair {
+  int32 a = 1 [(polymorph.v1.type) = INT16];
+  int32 b = 2 [(polymorph.v1.type) = INT16];
+}
+message Int16List {
+  repeated int32 values = 1 [(polymorph.v1.type) = INT16];
+}
+message Int32 {
+  int32 value = 1;
+}
+message Int32Pair {
+  int32 a = 1;
+  int32 b = 2;
+}
+message Int32List {
+  repeated int32 values = 1;
+}
+message Int64 {
+  int64 value = 1;
+}
+message Int64Pair {
+  int64 a = 1;
+  int64 b = 2;
+}
+message Int64List {
+  repeated int64 values = 1;
+}
+message Uint8 {
+  uint32 value = 1 [(polymorph.v1.type) = UINT8];
+}
+message Uint8Pair {
+  uint32 a = 1 [(polymorph.v1.type) = UINT8];
+  uint32 b = 2 [(polymorph.v1.type) = UINT8];
+}
+message Uint8List {
+  repeated uint32 values = 1 [(polymorph.v1.type) = UINT8];
+}
+message Uint16 {
+  uint32 value = 1 [(polymorph.v1.type) = UINT16];
+}
+message Uint16Pair {
+  uint32 a = 1 [(polymorph.v1.type) = UINT16];
+  uint32 b = 2 [(polymorph.v1.type) = UINT16];
+}
+message Uint16List {
+  repeated uint32 values = 1 [(polymorph.v1.type) = UINT16];
+}
+message Uint32 {
+  uint32 value = 1;
+}
+message Uint32Pair {
+  uint32 a = 1;
+  uint32 b = 2;
+}
+message Uint32List {
+  repeated uint32 values = 1;
+}
+message Uint64 {
+  uint64 value = 1;
+}
+message Uint64Pair {
+  uint64 a = 1;
+  uint64 b = 2;
+}
+message Uint64List {
+  repeated uint64 values = 1;
+}
+message Float32 {
+  float value = 1;
+}
+message Float32Pair {
+  float a = 1;
+  float b = 2;
+}
+message Float32List {
+  repeated float values = 1;
+}
+message Float64 {
+  double value = 1;
+}
+message Float64Pair {
+  double a = 1;
+  double b = 2;
+}
+message Float64List {
+  repeated double values = 1;
+}
+message Bool { bool value = 1; }

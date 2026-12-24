@@ -1,0 +1,880 @@
+// Package lower turns checked CEL into the IR.
+package lower
+
+import (
+	"fmt"
+	"math/big"
+	"slices"
+
+	"cel.dev/cel-go/common/ast"
+	"cel.dev/cel-go/common/operators"
+	"cel.dev/cel-go/common/types"
+	"github.com/elaous/polymorph/fn/ir"
+	"github.com/elaous/polymorph/fn/load"
+)
+
+// The error is load.Problems, including loading problems.
+func File(f *load.File) (*ir.File, error) {
+	out := &ir.File{Source: f.Source, Package: f.Package, Messages: f.Messages}
+	problems := slices.Clone(f.Problems)
+	for _, fn := range f.Functions {
+		lowered, err := function(fn)
+		if err != nil {
+			problems = append(problems, fn.Problem(err.Error()))
+			continue
+		}
+		out.Functions = append(out.Functions, lowered)
+	}
+	if len(problems) > 0 {
+		return nil, problems
+	}
+	return out, nil
+}
+
+type rejection struct{ message string }
+
+func (r rejection) Error() string { return r.message }
+
+type scope struct {
+	name   string
+	value  ir.Expr
+	parent *scope
+}
+
+func (s *scope) with(name string, value ir.Expr) *scope { return &scope{name, value, s} }
+
+type lowerer struct {
+	ast *ast.AST
+	// label names the CEL source in messages.
+	label string
+	at    int64
+	out   []ir.Stmt
+
+	// ranges bounds integer variables.
+	ranges map[*ir.Var]interval
+	// sizeVars maps a variable to the size it holds.
+	sizeVars map[*ir.Var]ir.Expr
+	// counters maps a loop counter to the path whose size bounds it.
+	counters map[*ir.Var]string
+	// sizes unites the paths known to have equal sizes.
+	sizes map[string]string
+	// fresh holds results of comprehensions that a binding may rename.
+	fresh map[*ir.Var]bool
+	// borrowed holds locals that may alias an input buffer.
+	borrowed map[*ir.Var]bool
+}
+
+func function(fn *load.Function) (result *ir.Function, err error) {
+	l := &lowerer{
+		ranges: map[*ir.Var]interval{}, sizeVars: map[*ir.Var]ir.Expr{}, counters: map[*ir.Var]string{},
+		sizes: map[string]string{}, fresh: map[*ir.Var]bool{}, borrowed: map[*ir.Var]bool{},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			rejected, ok := r.(rejection)
+			if !ok {
+				panic(r)
+			}
+			err = rejected
+		}
+	}()
+
+	out := &ir.Function{Service: fn.Service, Name: fn.Name, Doc: fn.Doc, Result: fn.Result}
+	var env *scope
+	for _, p := range fn.Params {
+		v := &ir.Var{Name: p.Name, Type: p.Type}
+		l.borrowed[v] = true
+		out.Params = append(out.Params, v)
+		env = env.with(p.Name, &ir.Ref{Var: v})
+	}
+	for i, r := range fn.Requires {
+		l.ast, l.label = r.AST.NativeRep(), fmt.Sprintf("require %d", i+1)
+		l.requirement(l.ast.Expr(), env, r.Message)
+	}
+	l.ast, l.label = fn.Body.NativeRep(), "body"
+	l.tail(l.ast.Expr(), env)
+	out.Body = l.out
+	out.Fails = ir.CanFail(out.Body)
+	return out, nil
+}
+
+func (l *lowerer) fail(format string, args ...any) {
+	at := l.ast.SourceInfo().GetStartLocation(l.at)
+	panic(rejection{fmt.Sprintf("%s:%d:%d: %s", l.label, at.Line(), at.Column()+1, fmt.Sprintf(format, args...))})
+}
+
+func (l *lowerer) emit(s ...ir.Stmt) { l.out = append(l.out, s...) }
+
+// capture returns the statements that f emits instead of emitting them.
+func (l *lowerer) capture(f func()) []ir.Stmt {
+	outer := l.out
+	l.out = nil
+	f()
+	inner := l.out
+	l.out = outer
+	return inner
+}
+
+func (l *lowerer) captured(e ast.Expr, env *scope) ([]ir.Stmt, ir.Expr) {
+	var x ir.Expr
+	stmts := l.capture(func() { x = l.lower(e, env) })
+	return stmts, x
+}
+
+func canFail(stmts []ir.Stmt, x ir.Expr) bool {
+	return ir.CanFail(append(slices.Clip(stmts), &ir.Return{Value: x}))
+}
+
+func (l *lowerer) declare(name string, value ir.Expr) *ir.Var {
+	v := &ir.Var{Name: name, Type: value.Type()}
+	l.emit(&ir.Let{Var: v, Value: value})
+	l.borrowed[v] = l.aliases(value)
+	if v.Type.Kind.Integer() {
+		l.ranges[v] = l.bounds(value)
+	}
+	return v
+}
+
+func (l *lowerer) requirement(e ast.Expr, env *scope, message string) {
+	l.at = e.ID()
+	failure := &ir.Fail{Kind: ir.RequireFailed, Message: message}
+	if e.Kind() == ast.CallKind && e.AsCall().FunctionName() == operators.LogicalAnd {
+		args := e.AsCall().Args()
+		l.leftOperand(args[0], env, "&&", func(stmts []ir.Stmt, x ir.Expr) {})
+		l.requirement(args[0], env, message)
+		l.requirement(args[1], env, message)
+		return
+	}
+	if e.Kind() == ast.ComprehensionKind {
+		if c := e.AsComprehension(); quantifier(c) == "all" {
+			l.quantify(c, env, failure)
+			return
+		}
+	}
+	cond := l.lower(e, env)
+	l.emit(&ir.If{Cond: l.not(cond), Then: []ir.Stmt{failure}})
+	if eq, ok := cond.(*ir.Binary); ok && eq.Op == ir.Eq {
+		a, aok := eq.X.(*ir.Len)
+		b, bok := eq.Y.(*ir.Len)
+		if aok && bok {
+			l.unite(path(a.X), path(b.X))
+		}
+	}
+}
+
+// tail lowers an expression whose value the function returns.
+func (l *lowerer) tail(e ast.Expr, env *scope) {
+	l.at = e.ID()
+	switch e.Kind() {
+	case ast.CallKind:
+		call := e.AsCall()
+		args := call.Args()
+		switch call.FunctionName() {
+		case operators.Conditional:
+			cond := l.lower(args[0], env)
+			then := l.capture(func() { l.tail(args[1], env) })
+			l.emit(&ir.If{Cond: cond, Then: then})
+			l.tail(args[2], env)
+			return
+		case operators.LogicalAnd, operators.LogicalOr:
+			and := call.FunctionName() == operators.LogicalAnd
+			var x ir.Expr
+			l.leftOperand(args[0], env, call.FunctionName(), func(stmts []ir.Stmt, left ir.Expr) {
+				l.emit(stmts...)
+				x = left
+			})
+			rest := l.capture(func() { l.tail(args[1], env) })
+			if ret, ok := rest[0].(*ir.Return); ok && len(rest) == 1 && !canFail(nil, ret.Value) {
+				op := ir.Or
+				if and {
+					op = ir.And
+				}
+				l.emit(&ir.Return{Value: &ir.Binary{Op: op, X: x, Y: ret.Value}})
+				return
+			}
+			if and {
+				x = l.not(x)
+			}
+			l.emit(&ir.If{Cond: x, Then: []ir.Stmt{&ir.Return{Value: boolConst(!and)}}})
+			l.emit(rest...)
+			return
+		}
+	case ast.ComprehensionKind:
+		c := e.AsComprehension()
+		if isBind(c) {
+			l.tail(c.Result(), l.bind(c, env))
+			return
+		}
+		if q := quantifier(c); q != "" {
+			l.quantify(c, env, &ir.Return{Value: boolConst(q == "exists")})
+			l.emit(&ir.Return{Value: boolConst(q == "all")})
+			return
+		}
+	}
+	l.emit(&ir.Return{Value: l.owned(l.lower(e, env))})
+}
+
+// owned copies a buffer that would otherwise alias an input.
+func (l *lowerer) owned(x ir.Expr) ir.Expr {
+	k := x.Type().Kind
+	if (k == ir.List || k == ir.Bytes) && l.aliases(x) {
+		return &ir.Clone{X: x}
+	}
+	return x
+}
+
+func (l *lowerer) aliases(x ir.Expr) bool {
+	switch x := x.(type) {
+	case *ir.Ref:
+		return l.borrowed[x.Var]
+	case *ir.Select, *ir.At, *ir.CheckedAt:
+		return true
+	case *ir.Cond:
+		return l.aliases(x.Then) || l.aliases(x.Else)
+	}
+	return false
+}
+
+func (l *lowerer) lower(e ast.Expr, env *scope) ir.Expr {
+	l.at = e.ID()
+	switch e.Kind() {
+	case ast.LiteralKind:
+		switch v := e.AsLiteral().(type) {
+		case types.Int:
+			return &ir.Const{T: ir.Scalar(ir.Int64), Value: int64(v)}
+		case types.Uint:
+			return &ir.Const{T: ir.Scalar(ir.Uint64), Value: uint64(v)}
+		case types.Double:
+			return &ir.Const{T: ir.Scalar(ir.Float64), Value: float64(v)}
+		case types.Bool:
+			return boolConst(bool(v))
+		case types.String:
+			return &ir.Const{T: ir.Scalar(ir.String), Value: string(v)}
+		case types.Bytes:
+			return &ir.Const{T: ir.Scalar(ir.Bytes), Value: []byte(v)}
+		}
+		l.fail("null is not supported")
+	case ast.IdentKind:
+		for s := env; s != nil; s = s.parent {
+			if s.name == e.AsIdent() {
+				return s.value
+			}
+		}
+		l.fail("%s is not supported as a value", e.AsIdent())
+	case ast.SelectKind:
+		sel := e.AsSelect()
+		if sel.IsTestOnly() {
+			l.fail("function has is not supported")
+		}
+		x := l.lower(sel.Operand(), env)
+		if x.Type().Kind == ir.Record {
+			for _, f := range x.Type().Message.Fields {
+				if f.Name == sel.FieldName() {
+					return &ir.Select{X: x, Field: f}
+				}
+			}
+		}
+		l.fail("field %s is not supported", sel.FieldName())
+	case ast.CallKind:
+		return l.call(e, env)
+	case ast.ComprehensionKind:
+		return l.comprehension(e.AsComprehension(), env)
+	case ast.ListKind:
+		l.fail("list literals are not supported")
+	case ast.MapKind:
+		l.fail("map literals are not supported")
+	case ast.StructKind:
+		l.fail("a body cannot construct a message")
+	}
+	l.fail("unsupported expression")
+	return nil
+}
+
+var arithmeticOps = map[string]ir.BinaryOp{
+	operators.Add: ir.Add, operators.Subtract: ir.Sub, operators.Multiply: ir.Mul,
+	operators.Divide: ir.Div, operators.Modulo: ir.Rem,
+}
+
+var comparisonOps = map[string]ir.BinaryOp{
+	operators.Equals: ir.Eq, operators.NotEquals: ir.Ne, operators.Less: ir.Lt,
+	operators.LessEquals: ir.Le, operators.Greater: ir.Gt, operators.GreaterEquals: ir.Ge,
+}
+
+var conversions = map[string]ir.Kind{
+	"int8": ir.Int8, "int16": ir.Int16, "int32": ir.Int32, "int64": ir.Int64,
+	"uint8": ir.Uint8, "uint16": ir.Uint16, "uint32": ir.Uint32, "uint64": ir.Uint64,
+	"float32": ir.Float32, "float64": ir.Float64, "bytes": ir.Bytes, "string": ir.String,
+}
+
+func (l *lowerer) call(e ast.Expr, env *scope) ir.Expr {
+	call := e.AsCall()
+	name := call.FunctionName()
+	args := call.Args()
+	if call.IsMemberFunction() {
+		args = append([]ast.Expr{call.Target()}, args...)
+	}
+	operand := func(i int) ir.Expr {
+		x := l.lower(args[i], env)
+		l.at = e.ID()
+		return x
+	}
+
+	if op, ok := arithmeticOps[name]; ok {
+		x := operand(0)
+		return l.arithmetic(op, x, operand(1))
+	}
+	if op, ok := comparisonOps[name]; ok {
+		x := operand(0)
+		return l.compare(op, x, operand(1))
+	}
+	switch name {
+	case operators.LogicalAnd, operators.LogicalOr:
+		return l.logical(name, args, env)
+	case operators.Conditional:
+		return l.conditional(args, env)
+	case operators.LogicalNot:
+		x := operand(0)
+		if _, ok := constant(x); ok {
+			return l.not(x)
+		}
+		return &ir.Unary{Op: ir.Not, X: x}
+	case operators.Negate:
+		return l.negate(operand(0))
+	case operators.Index:
+		return l.index(operand(0), operand(1))
+	case "at":
+		x := operand(0)
+		return l.index(x, operand(1))
+	case "size":
+		x := operand(0)
+		switch x.Type().Kind {
+		case ir.List, ir.Bytes:
+			return &ir.IndexToInt64{X: &ir.Len{X: x}}
+		case ir.String:
+			return &ir.IndexToInt64{X: &ir.RuneCount{X: x}}
+		}
+		l.fail("size of %s is not supported", x.Type())
+	case ir.Sqrt, ir.Abs:
+		return l.math(name, operand(0))
+	case "math.@min":
+		return l.extreme(ir.Least, args, env)
+	case "math.@max":
+		return l.extreme(ir.Greatest, args, env)
+	case "lists.range":
+		return l.materialize(l.count(operand(0)))
+	case "int", "uint", "double":
+		wider := map[string]string{"int": "int64", "uint": "uint64", "double": "float64"}[name]
+		l.fail("%s() is not supported, use %s()", name, wider)
+	}
+	if to, ok := conversions[name]; ok && len(args) == 1 {
+		x := operand(0)
+		from := x.Type().Kind
+		text := from == ir.String || from == ir.Bytes
+		if from != to && text != (to == ir.String || to == ir.Bytes) || !text && !from.Numeric() {
+			l.fail("function %s on %s is not supported", name, x.Type())
+		}
+		return l.convert(to, x)
+	}
+	if symbol, ok := operators.FindReverse(name); ok && symbol != "" {
+		l.fail("operator %s is not supported", symbol)
+	}
+	if name == operators.In {
+		l.fail("operator in is not supported")
+	}
+	l.fail("function %s is not supported", name)
+	return nil
+}
+
+func (l *lowerer) leftOperand(e ast.Expr, env *scope, op string, use func([]ir.Stmt, ir.Expr)) {
+	stmts, x := l.captured(e, env)
+	if canFail(stmts, x) {
+		l.at = e.ID()
+		symbol := "&&"
+		if op == operators.LogicalOr {
+			symbol = "||"
+		}
+		l.fail("the left side of %s can fail, and CEL would ignore that failure when the right side decides", symbol)
+	}
+	use(stmts, x)
+}
+
+func (l *lowerer) logical(name string, args []ast.Expr, env *scope) ir.Expr {
+	var x ir.Expr
+	l.leftOperand(args[0], env, name, func(stmts []ir.Stmt, left ir.Expr) {
+		l.emit(stmts...)
+		x = left
+	})
+	op := ir.And
+	if name == operators.LogicalOr {
+		op = ir.Or
+	}
+	stmts, y := l.captured(args[1], env)
+	if len(stmts) == 0 && !canFail(nil, y) {
+		return &ir.Binary{Op: op, X: x, Y: y}
+	}
+	v := l.declare("ok", x)
+	var cond ir.Expr = &ir.Ref{Var: v}
+	if op == ir.Or {
+		cond = l.not(cond)
+	}
+	l.emit(&ir.If{Cond: cond, Then: append(stmts, &ir.Assign{Var: v, Value: y})})
+	return &ir.Ref{Var: v}
+}
+
+func (l *lowerer) conditional(args []ast.Expr, env *scope) ir.Expr {
+	cond := l.lower(args[0], env)
+	thenStmts, then := l.captured(args[1], env)
+	elseStmts, other := l.captured(args[2], env)
+	if len(thenStmts)+len(elseStmts) == 0 && !canFail(nil, then) && !canFail(nil, other) {
+		return &ir.Cond{If: cond, Then: then, Else: other}
+	}
+	v := &ir.Var{Name: "result", Type: then.Type()}
+	l.borrowed[v] = l.aliases(then) || l.aliases(other)
+	l.fresh[v] = true
+	l.emit(&ir.Let{Var: v}, &ir.If{
+		Cond: cond,
+		Then: append(thenStmts, &ir.Assign{Var: v, Value: then}),
+		Else: append(elseStmts, &ir.Assign{Var: v, Value: other}),
+	})
+	return &ir.Ref{Var: v}
+}
+
+func path(e ir.Expr) string {
+	switch e := e.(type) {
+	case *ir.Ref:
+		return fmt.Sprintf("%p", e.Var)
+	case *ir.Select:
+		if p := path(e.X); p != "" {
+			return p + "." + e.Field.Name
+		}
+	}
+	return ""
+}
+
+func (l *lowerer) class(p string) string {
+	for l.sizes[p] != "" {
+		p = l.sizes[p]
+	}
+	return p
+}
+
+func (l *lowerer) unite(a, b string) {
+	if a != "" && b != "" && l.class(a) != l.class(b) {
+		l.sizes[l.class(a)] = l.class(b)
+	}
+}
+
+func (l *lowerer) index(x, i ir.Expr) ir.Expr {
+	if k := x.Type().Kind; k != ir.List && k != ir.Bytes {
+		l.fail("indexing %s is not supported", x.Type())
+	}
+	if c, ok := asIndex(i).(*ir.Ref); ok {
+		if bound := l.counters[c.Var]; bound != "" && path(x) != "" && l.class(bound) == l.class(path(x)) {
+			return &ir.At{X: x, Index: c}
+		}
+	}
+	return &ir.CheckedAt{X: x, Index: i}
+}
+
+// extreme lowers math.least and math.greatest, over arguments or one list.
+func (l *lowerer) extreme(name string, args []ast.Expr, env *scope) ir.Expr {
+	if len(args) == 1 && args[0].Kind() == ast.ListKind {
+		args = args[0].AsList().Elements()
+	}
+	if len(args) == 0 {
+		l.fail("%s needs an argument", name)
+	}
+	best := l.lower(args[0], env)
+	if len(args) == 1 && best.Type().Kind == ir.List {
+		return l.extremeOfList(name, best)
+	}
+	if !best.Type().Kind.Numeric() {
+		l.fail("%s of %s is not supported", name, best.Type())
+	}
+	for _, a := range args[1:] {
+		y := l.lower(a, env)
+		best = l.pick(name, best, y)
+	}
+	return best
+}
+
+func (l *lowerer) stable(name string, x ir.Expr) ir.Expr {
+	if path(x) != "" {
+		return x
+	}
+	return &ir.Ref{Var: l.declare(name, x)}
+}
+
+func (l *lowerer) extremeOfList(name string, list ir.Expr) ir.Expr {
+	list = l.stable("items", list)
+	size := &ir.Len{X: list}
+	zero := &ir.Const{T: ir.Scalar(ir.Index), Value: int64(0)}
+	l.emit(&ir.If{
+		Cond: &ir.Binary{Op: ir.Eq, X: size, Y: zero},
+		Then: []ir.Stmt{&ir.Fail{Kind: ir.EmptyList, Message: ir.EmptyList.Message()}},
+	})
+	short := "smallest"
+	if name == ir.Greatest {
+		short = "largest"
+	}
+	best := l.declare(short, &ir.At{X: list, Index: zero})
+	l.fresh[best] = true
+	i := &ir.Var{Name: "i", Type: ir.Scalar(ir.Index)}
+	item := &ir.At{X: list, Index: &ir.Ref{Var: i}}
+	l.emit(&ir.ForRange{Var: i, Start: 1, Count: size, Body: []ir.Stmt{
+		&ir.Assign{Var: best, Value: l.pick(name, &ir.Ref{Var: best}, item)},
+	}})
+	return &ir.Ref{Var: best}
+}
+
+// Fused map and filter stages allocate no list.
+type loop struct {
+	list, count ir.Expr
+	stages      []stage
+}
+
+type stage struct {
+	name          string
+	filter, value ast.Expr
+	env           *scope
+}
+
+func (p loop) filtered() bool {
+	return slices.ContainsFunc(p.stages, func(s stage) bool { return s.filter != nil })
+}
+
+func (p loop) size() ir.Expr {
+	if p.list != nil {
+		return &ir.Len{X: p.list}
+	}
+	return p.count
+}
+
+// sized is the path whose size the loop follows.
+func (l *lowerer) sized(p loop) string {
+	if p.list != nil {
+		return path(p.list)
+	}
+	count := p.count
+	if r, ok := count.(*ir.Ref); ok && l.sizeVars[r.Var] != nil {
+		count = l.sizeVars[r.Var]
+	}
+	if n, ok := count.(*ir.Len); ok {
+		return path(n.X)
+	}
+	return ""
+}
+
+// mapping returns the stage of a map or filter call.
+func mapping(c ast.ComprehensionExpr, env *scope) (stage, bool) {
+	if isBind(c) || isReduce(c) || c.AccuInit().Kind() != ast.ListKind {
+		return stage{}, false
+	}
+	step := c.LoopStep().AsCall()
+	s := stage{name: c.IterVar(), env: env}
+	if step.FunctionName() == operators.Conditional {
+		s.filter, step = step.Args()[0], step.Args()[1].AsCall()
+	}
+	s.value = step.Args()[1].AsList().Elements()[0]
+	return s, true
+}
+
+func (s stage) keeps() bool { return s.value.Kind() == ast.IdentKind && s.value.AsIdent() == s.name }
+
+// source fuses e into the loop when the consumer reads every item.
+func (l *lowerer) source(e ast.Expr, env *scope, fuse bool) loop {
+	l.at = e.ID()
+	if fuse && e.Kind() == ast.ComprehensionKind {
+		c := e.AsComprehension()
+		if s, ok := mapping(c, env); ok && (s.keeps() || refs(s.value, s.name)) {
+			p := l.source(c.IterRange(), env, true)
+			p.stages = append(p.stages, s)
+			return p
+		}
+	}
+	if e.Kind() == ast.CallKind && e.AsCall().FunctionName() == "lists.range" {
+		return loop{count: l.fixed(l.count(l.lower(e.AsCall().Args()[0], env)))}
+	}
+	x := l.lower(e, env)
+	if x.Type().Kind != ir.List {
+		l.fail("iterating %s is not supported", x.Type())
+	}
+	return loop{list: l.stable("items", x)}
+}
+
+// consume is source for a consumer that may stop early or ignore items.
+func (l *lowerer) consume(e ast.Expr, env *scope, name string, used bool) loop {
+	if !used {
+		return l.source(e, env, false)
+	}
+	var p loop
+	setup := l.capture(func() { p = l.source(e, env, true) })
+	dry := l.capture(func() { l.iterate(p, name, true, func(ir.Expr) {}) })
+	if ir.CanFail(dry) {
+		return l.source(e, env, false)
+	}
+	l.emit(setup...)
+	return p
+}
+
+// fixed gives a count a variable unless reading it again is trivial.
+func (l *lowerer) fixed(count ir.Expr) ir.Expr {
+	switch c := count.(type) {
+	case *ir.Const, *ir.Ref:
+		return count
+	case *ir.Len:
+		if path(c.X) != "" {
+			return count
+		}
+	}
+	return &ir.Ref{Var: l.declare("count", count)}
+}
+
+// iterate emits a loop whose body sees the current item; used says whether it reads it.
+func (l *lowerer) iterate(p loop, name string, used bool, body func(item ir.Expr)) {
+	var apply func(i int, item ir.Expr)
+	apply = func(i int, item ir.Expr) {
+		if i == len(p.stages) {
+			body(item)
+			return
+		}
+		s := p.stages[i]
+		inner := s.env.with(s.name, item)
+		next := func() {
+			out := item
+			if !s.keeps() {
+				target := name
+				if i+1 < len(p.stages) {
+					target = p.stages[i+1].name
+				}
+				out = l.lower(s.value, inner)
+				if !trivial(out) {
+					out = &ir.Ref{Var: l.declare(target, out)}
+				}
+			}
+			apply(i+1, out)
+		}
+		if s.filter == nil {
+			next()
+			return
+		}
+		cond := l.lower(s.filter, inner)
+		l.emit(&ir.If{Cond: cond, Then: l.capture(next)})
+	}
+	first := name
+	if len(p.stages) > 0 {
+		first, used = p.stages[0].name, true
+	}
+	if p.list != nil {
+		v := &ir.Var{Name: first, Type: *p.list.Type().Elem}
+		l.borrowed[v] = true
+		stmts := l.capture(func() { apply(0, &ir.Ref{Var: v}) })
+		if !used {
+			v = nil
+		}
+		l.emit(&ir.ForEach{Item: v, List: p.list, Body: stmts})
+		return
+	}
+	i := &ir.Var{Name: first, Type: ir.Scalar(ir.Index)}
+	bound := l.bounds(p.count)
+	l.ranges[i] = interval{new(big.Int), new(big.Int).Sub(bound.hi, big.NewInt(1))}
+	l.counters[i] = l.sized(p)
+	stmts := l.capture(func() { apply(0, &ir.IndexToInt64{X: &ir.Ref{Var: i}}) })
+	l.emit(&ir.ForRange{Var: i, Count: p.count, Body: stmts})
+}
+
+func trivial(x ir.Expr) bool {
+	switch x := x.(type) {
+	case *ir.Const, *ir.Ref:
+		return true
+	case *ir.IndexToInt64:
+		return trivial(x.X)
+	}
+	return false
+}
+
+// materialize builds the list that lists.range stands for outside a loop.
+func (l *lowerer) materialize(count ir.Expr) ir.Expr {
+	count = l.fixed(count)
+	out := &ir.Var{Name: "out", Type: ir.ListOf(ir.Scalar(ir.Int64))}
+	l.fresh[out] = true
+	l.emit(&ir.NewList{Var: out, Cap: count})
+	l.iterate(loop{count: count}, "i", true, func(item ir.Expr) {
+		l.emit(&ir.Append{Var: out, Value: item})
+	})
+	return &ir.Ref{Var: out}
+}
+
+func quantifier(c ast.ComprehensionExpr) string {
+	if isBind(c) || isReduce(c) || c.AccuInit().Kind() != ast.LiteralKind {
+		return ""
+	}
+	switch c.AccuInit().AsLiteral() {
+	case types.True:
+		return "all"
+	case types.False:
+		return "exists"
+	}
+	return ""
+}
+
+// quantify runs decided at the deciding element.
+func (l *lowerer) quantify(c ast.ComprehensionExpr, env *scope, decided ...ir.Stmt) {
+	kind := quantifier(c)
+	predicate := c.LoopStep().AsCall().Args()[1]
+	used := refs(predicate, c.IterVar())
+	p := l.consume(c.IterRange(), env, c.IterVar(), used)
+	l.iterate(p, c.IterVar(), used, func(item ir.Expr) {
+		x := l.lower(predicate, env.with(c.IterVar(), item))
+		if canFail(l.out, x) {
+			l.at = predicate.ID()
+			l.fail("the predicate of %s() can fail, and CEL would ignore that failure when another element decides", kind)
+		}
+		if kind == "all" {
+			x = l.not(x)
+		}
+		l.emit(&ir.If{Cond: x, Then: decided})
+	})
+}
+
+func (l *lowerer) comprehension(c ast.ComprehensionExpr, env *scope) ir.Expr {
+	switch {
+	case isBind(c):
+		env = l.bind(c, env)
+		return l.lower(c.Result(), env)
+	case isReduce(c):
+		return l.reduce(c, env)
+	}
+	if kind := quantifier(c); kind != "" {
+		name := map[string]string{"all": "ok", "exists": "found"}[kind]
+		v := l.declare(name, boolConst(kind == "all"))
+		l.fresh[v] = true
+		l.quantify(c, env, &ir.Assign{Var: v, Value: boolConst(kind == "exists")}, &ir.Break{})
+		return &ir.Ref{Var: v}
+	}
+	if c.AccuInit().Kind() != ast.ListKind {
+		l.fail("function exists_one is not supported")
+	}
+	return l.transform(c, env)
+}
+
+func (l *lowerer) bind(c ast.ComprehensionExpr, env *scope) *scope {
+	name, body := c.AccuVar(), c.Result()
+	stmts, x := l.captured(c.AccuInit(), env)
+	if canFail(stmts, x) && !strict(body, name) {
+		l.at = c.AccuInit().ID()
+		l.fail("cel.bind of %s can fail but the body does not always use it, and CEL would ignore that failure", name)
+	}
+	if !refs(body, name) {
+		return env
+	}
+	l.emit(stmts...)
+	if v, ok := x.(*ir.Ref); ok && l.fresh[v.Var] {
+		v.Var.Name = name
+		delete(l.fresh, v.Var)
+	}
+	switch size := asIndex(x).(type) {
+	case *ir.Len, *ir.RuneCount:
+		// A bound size stays an Index, so it can count a range.
+		v := l.declare(name, size)
+		l.sizeVars[v] = size
+		x = &ir.IndexToInt64{X: &ir.Ref{Var: v}}
+	}
+	if !trivial(x) {
+		x = &ir.Ref{Var: l.declare(name, x)}
+	}
+	return env.with(name, x)
+}
+
+func (l *lowerer) reduce(c ast.ComprehensionExpr, env *scope) ir.Expr {
+	item, name, step := c.IterVar(), c.AccuVar(), c.LoopStep()
+	used := refs(step, item)
+	p := l.source(c.IterRange(), env, used)
+	initStmts, init := l.captured(c.AccuInit(), env)
+	l.emit(initStmts...)
+	acc := l.declare(name, init)
+	l.fresh[acc] = true
+	delete(l.ranges, acc)
+	fails := canFail(initStmts, init)
+	l.iterate(p, item, used, func(x ir.Expr) {
+		body := l.capture(func() {
+			l.assignInto(acc, step, env.with(item, x).with(name, &ir.Ref{Var: acc}))
+		})
+		fails = fails || ir.CanFail(body)
+		l.emit(body...)
+	})
+	if fails && !strict(step, name) {
+		l.at = step.ID()
+		l.fail("reduce can fail but its step does not always use %s, and CEL would drop that failure", name)
+	}
+	return &ir.Ref{Var: acc}
+}
+
+// assignInto lowers e into acc, leaving out assignments of acc to itself.
+func (l *lowerer) assignInto(acc *ir.Var, e ast.Expr, env *scope) {
+	l.at = e.ID()
+	if e.Kind() == ast.CallKind && e.AsCall().FunctionName() == operators.Conditional {
+		args := e.AsCall().Args()
+		setup, cond := l.captured(args[0], env)
+		then := l.capture(func() { l.assignInto(acc, args[1], env) })
+		other := l.capture(func() { l.assignInto(acc, args[2], env) })
+		if len(then)+len(other) == 0 && !canFail(setup, cond) {
+			return
+		}
+		l.emit(setup...)
+		switch {
+		case len(then) > 0:
+			l.emit(&ir.If{Cond: cond, Then: then, Else: other})
+		case len(other) > 0:
+			l.emit(&ir.If{Cond: l.not(cond), Then: other})
+		default:
+			same := &ir.Ref{Var: acc}
+			l.emit(&ir.Assign{Var: acc, Value: &ir.Cond{If: cond, Then: same, Else: same}})
+		}
+		return
+	}
+	x := l.lower(e, env)
+	if r, ok := x.(*ir.Ref); ok && r.Var == acc {
+		return
+	}
+	l.borrowed[acc] = l.borrowed[acc] || l.aliases(x)
+	l.emit(&ir.Assign{Var: acc, Value: x})
+}
+
+// transform lowers map and filter.
+func (l *lowerer) transform(c ast.ComprehensionExpr, env *scope) ir.Expr {
+	item := c.IterVar()
+	own, _ := mapping(c, env)
+	used := refs(own.value, item) || own.filter != nil && refs(own.filter, item)
+	p := l.source(c.IterRange(), env, used)
+
+	out := &ir.Var{Name: "out"}
+	l.fresh[out] = true
+	declared := &ir.NewList{Var: out}
+	sized := own.filter == nil && !p.filtered()
+	if sized {
+		declared.Cap = p.size()
+	}
+	l.emit(declared)
+	l.iterate(p, item, used, func(x ir.Expr) {
+		inner := env.with(item, x)
+		add := func() {
+			v := l.lower(own.value, inner)
+			out.Type = ir.ListOf(v.Type())
+			if v.Type().Kind == ir.Bytes {
+				v = l.owned(v)
+			}
+			l.emit(&ir.Append{Var: out, Value: v})
+		}
+		if own.filter == nil {
+			add()
+			return
+		}
+		cond := l.lower(own.filter, inner)
+		l.emit(&ir.If{Cond: cond, Then: l.capture(add)})
+	})
+	if sized {
+		l.unite(path(&ir.Ref{Var: out}), l.sized(p))
+	}
+	return &ir.Ref{Var: out}
+}

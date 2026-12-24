@@ -1,0 +1,81 @@
+syntax = "proto3";
+package text.v1;
+
+import "polymorph/v1/function.proto";
+
+service Text {
+  rpc Length(Strings) returns (Int64) {
+    option (polymorph.v1.function) = { body: "size(s) + s.size()" };
+  }
+  rpc Order(Strings) returns (Int64) {
+    option (polymorph.v1.function) = {
+      body: "s < t ? -1 : s > t ? 1 : s == t && s <= t && s >= t && !(s != t) ? 0 : 2"
+    };
+  }
+  rpc Longest(Strings) returns (String) {
+    option (polymorph.v1.function) = { body: "reduce(list, w, best, s, size(w) > size(best) ? w : best)" };
+  }
+  rpc Encode(Strings) returns (Bytes) {
+    option (polymorph.v1.function) = { body: "bytes(s) + b'-' + bytes(t)" };
+  }
+  rpc Decode(Blobs) returns (String) {
+    option (polymorph.v1.function) = { body: "string(a)" };
+  }
+  rpc DecodeBoth(Blobs) returns (Strings2) {
+    option (polymorph.v1.function) = { body: "parts.map(p, string(p))" };
+  }
+  rpc Count(Blobs) returns (Int64) {
+    option (polymorph.v1.function) = { body: "size(a) + a.size()" };
+  }
+  rpc At(Blobs) returns (Uint8) {
+    option (polymorph.v1.function) = { body: "a.at(i)" };
+  }
+  rpc Checksum(Blobs) returns (Uint32) {
+    option (polymorph.v1.function) = {
+      body: "reduce(lists.range(size(a)), i, acc, uint32(0), acc * uint32(31) % uint32(65521) + uint32(a.at(i)))"
+    };
+  }
+  rpc Compare(Blobs) returns (Int64) {
+    option (polymorph.v1.function) = {
+      body: "a < b ? -1 : a > b ? 1 : a == b && a <= b && a >= b && !(a != b) ? 0 : 2"
+    };
+  }
+  rpc Join(Blobs) returns (Bytes) {
+    option (polymorph.v1.function) = { body: "reduce(parts, p, acc, a, acc + p)" };
+  }
+  rpc Echo(Blobs) returns (Bytes) {
+    option (polymorph.v1.function) = { body: "a" };
+  }
+  rpc Either(Blobs) returns (Bytes) {
+    option (polymorph.v1.function) = { body: "i == 0 ? a : i == 1 ? parts[0] : b" };
+  }
+  rpc NonEmpty(Blobs) returns (Parts) {
+    option (polymorph.v1.function) = { body: "parts.filter(p, size(p) > 0)" };
+  }
+  rpc Literals(Blobs) returns (Bytes) {
+    option (polymorph.v1.function) = { body: "b'\\xff\\x00' + bytes('é日') + b''" };
+  }
+  rpc Quote(Strings) returns (Bool) {
+    option (polymorph.v1.function) = { body: "s == '\\\"é\\\\n𝔘' || t == ''" };
+  }
+}
+
+message Strings {
+  string s = 1;
+  string t = 2;
+  repeated string list = 3;
+}
+message Blobs {
+  bytes a = 1;
+  bytes b = 2;
+  repeated bytes parts = 3;
+  int64 i = 4;
+}
+message Int64 { int64 value = 1; }
+message Uint8 { uint32 value = 1 [(polymorph.v1.type) = UINT8]; }
+message Uint32 { uint32 value = 1; }
+message String { string value = 1; }
+message Strings2 { repeated string value = 1; }
+message Bytes { bytes value = 1; }
+message Parts { repeated bytes value = 1; }
+message Bool { bool value = 1; }

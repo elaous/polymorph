@@ -1,0 +1,829 @@
+syntax = "proto3";
+package numbers.arithmetic.v1;
+
+import "polymorph/v1/function.proto";
+
+service Arithmetic {
+  rpc AddInt8(Int8Pair) returns (Int8) {
+    option (polymorph.v1.function) = {
+      body: "a + b"
+    };
+  }
+  rpc SubInt8(Int8Pair) returns (Int8) {
+    option (polymorph.v1.function) = {
+      body: "a - b"
+    };
+  }
+  rpc MulInt8(Int8Pair) returns (Int8) {
+    option (polymorph.v1.function) = {
+      body: "a * b"
+    };
+  }
+  rpc DivInt8(Int8Pair) returns (Int8) {
+    option (polymorph.v1.function) = {
+      body: "a / b"
+    };
+  }
+  rpc RemInt8(Int8Pair) returns (Int8) {
+    option (polymorph.v1.function) = {
+      body: "a % b"
+    };
+  }
+  rpc NegInt8(Int8Pair) returns (Int8) {
+    option (polymorph.v1.function) = {
+      body: "-a"
+    };
+  }
+  rpc AbsInt8(Int8Pair) returns (Int8) {
+    option (polymorph.v1.function) = {
+      body: "math.abs(a)"
+    };
+  }
+  rpc LeastInt8(Int8Pair) returns (Int8) {
+    option (polymorph.v1.function) = {
+      body: "math.least(a, b)"
+    };
+  }
+  rpc GreatestInt8(Int8Pair) returns (Int8) {
+    option (polymorph.v1.function) = {
+      body: "math.greatest(a, b)"
+    };
+  }
+  rpc LeastOfInt8(Int8List) returns (Int8) {
+    option (polymorph.v1.function) = {
+      body: "math.least(values)"
+    };
+  }
+  rpc GreatestOfInt8(Int8List) returns (Int8) {
+    option (polymorph.v1.function) = {
+      body: "math.greatest(values)"
+    };
+  }
+  rpc SumInt8(Int8List) returns (Int8) {
+    option (polymorph.v1.function) = {
+      body: "reduce(values, v, acc, int8(0), acc + v)"
+    };
+  }
+  rpc CompareInt8(Int8Pair) returns (Int32) {
+    option (polymorph.v1.function) = {
+      body: "a < b ? int32(-1) : a > b ? int32(1) : a == b ? int32(0) : int32(2)"
+    };
+  }
+  rpc BetweenInt8(Int8Pair) returns (Bool) {
+    option (polymorph.v1.function) = {
+      body: "a <= b && a != b || !(a >= b)"
+    };
+  }
+  rpc LimitInt8(Int8Pair) returns (Int8) {
+    option (polymorph.v1.function) = {
+      body: "a == b ? int8(-128) : math.least(int8(-128), int8(-128))"
+    };
+  }
+  rpc AddInt16(Int16Pair) returns (Int16) {
+    option (polymorph.v1.function) = {
+      body: "a + b"
+    };
+  }
+  rpc SubInt16(Int16Pair) returns (Int16) {
+    option (polymorph.v1.function) = {
+      body: "a - b"
+    };
+  }
+  rpc MulInt16(Int16Pair) returns (Int16) {
+    option (polymorph.v1.function) = {
+      body: "a * b"
+    };
+  }
+  rpc DivInt16(Int16Pair) returns (Int16) {
+    option (polymorph.v1.function) = {
+      body: "a / b"
+    };
+  }
+  rpc RemInt16(Int16Pair) returns (Int16) {
+    option (polymorph.v1.function) = {
+      body: "a % b"
+    };
+  }
+  rpc NegInt16(Int16Pair) returns (Int16) {
+    option (polymorph.v1.function) = {
+      body: "-a"
+    };
+  }
+  rpc AbsInt16(Int16Pair) returns (Int16) {
+    option (polymorph.v1.function) = {
+      body: "math.abs(a)"
+    };
+  }
+  rpc LeastInt16(Int16Pair) returns (Int16) {
+    option (polymorph.v1.function) = {
+      body: "math.least(a, b)"
+    };
+  }
+  rpc GreatestInt16(Int16Pair) returns (Int16) {
+    option (polymorph.v1.function) = {
+      body: "math.greatest(a, b)"
+    };
+  }
+  rpc LeastOfInt16(Int16List) returns (Int16) {
+    option (polymorph.v1.function) = {
+      body: "math.least(values)"
+    };
+  }
+  rpc GreatestOfInt16(Int16List) returns (Int16) {
+    option (polymorph.v1.function) = {
+      body: "math.greatest(values)"
+    };
+  }
+  rpc SumInt16(Int16List) returns (Int16) {
+    option (polymorph.v1.function) = {
+      body: "reduce(values, v, acc, int16(0), acc + v)"
+    };
+  }
+  rpc CompareInt16(Int16Pair) returns (Int32) {
+    option (polymorph.v1.function) = {
+      body: "a < b ? int32(-1) : a > b ? int32(1) : a == b ? int32(0) : int32(2)"
+    };
+  }
+  rpc BetweenInt16(Int16Pair) returns (Bool) {
+    option (polymorph.v1.function) = {
+      body: "a <= b && a != b || !(a >= b)"
+    };
+  }
+  rpc LimitInt16(Int16Pair) returns (Int16) {
+    option (polymorph.v1.function) = {
+      body: "a == b ? int16(-32768) : math.least(int16(-32768), int16(-32768))"
+    };
+  }
+  rpc AddInt32(Int32Pair) returns (Int32) {
+    option (polymorph.v1.function) = {
+      body: "a + b"
+    };
+  }
+  rpc SubInt32(Int32Pair) returns (Int32) {
+    option (polymorph.v1.function) = {
+      body: "a - b"
+    };
+  }
+  rpc MulInt32(Int32Pair) returns (Int32) {
+    option (polymorph.v1.function) = {
+      body: "a * b"
+    };
+  }
+  rpc DivInt32(Int32Pair) returns (Int32) {
+    option (polymorph.v1.function) = {
+      body: "a / b"
+    };
+  }
+  rpc RemInt32(Int32Pair) returns (Int32) {
+    option (polymorph.v1.function) = {
+      body: "a % b"
+    };
+  }
+  rpc NegInt32(Int32Pair) returns (Int32) {
+    option (polymorph.v1.function) = {
+      body: "-a"
+    };
+  }
+  rpc AbsInt32(Int32Pair) returns (Int32) {
+    option (polymorph.v1.function) = {
+      body: "math.abs(a)"
+    };
+  }
+  rpc LeastInt32(Int32Pair) returns (Int32) {
+    option (polymorph.v1.function) = {
+      body: "math.least(a, b)"
+    };
+  }
+  rpc GreatestInt32(Int32Pair) returns (Int32) {
+    option (polymorph.v1.function) = {
+      body: "math.greatest(a, b)"
+    };
+  }
+  rpc LeastOfInt32(Int32List) returns (Int32) {
+    option (polymorph.v1.function) = {
+      body: "math.least(values)"
+    };
+  }
+  rpc GreatestOfInt32(Int32List) returns (Int32) {
+    option (polymorph.v1.function) = {
+      body: "math.greatest(values)"
+    };
+  }
+  rpc SumInt32(Int32List) returns (Int32) {
+    option (polymorph.v1.function) = {
+      body: "reduce(values, v, acc, int32(0), acc + v)"
+    };
+  }
+  rpc CompareInt32(Int32Pair) returns (Int32) {
+    option (polymorph.v1.function) = {
+      body: "a < b ? int32(-1) : a > b ? int32(1) : a == b ? int32(0) : int32(2)"
+    };
+  }
+  rpc BetweenInt32(Int32Pair) returns (Bool) {
+    option (polymorph.v1.function) = {
+      body: "a <= b && a != b || !(a >= b)"
+    };
+  }
+  rpc LimitInt32(Int32Pair) returns (Int32) {
+    option (polymorph.v1.function) = {
+      body: "a == b ? int32(-2147483648) : math.least(int32(-2147483648), int32(-2147483648))"
+    };
+  }
+  rpc AddInt64(Int64Pair) returns (Int64) {
+    option (polymorph.v1.function) = {
+      body: "a + b"
+    };
+  }
+  rpc SubInt64(Int64Pair) returns (Int64) {
+    option (polymorph.v1.function) = {
+      body: "a - b"
+    };
+  }
+  rpc MulInt64(Int64Pair) returns (Int64) {
+    option (polymorph.v1.function) = {
+      body: "a * b"
+    };
+  }
+  rpc DivInt64(Int64Pair) returns (Int64) {
+    option (polymorph.v1.function) = {
+      body: "a / b"
+    };
+  }
+  rpc RemInt64(Int64Pair) returns (Int64) {
+    option (polymorph.v1.function) = {
+      body: "a % b"
+    };
+  }
+  rpc NegInt64(Int64Pair) returns (Int64) {
+    option (polymorph.v1.function) = {
+      body: "-a"
+    };
+  }
+  rpc AbsInt64(Int64Pair) returns (Int64) {
+    option (polymorph.v1.function) = {
+      body: "math.abs(a)"
+    };
+  }
+  rpc LeastInt64(Int64Pair) returns (Int64) {
+    option (polymorph.v1.function) = {
+      body: "math.least(a, b)"
+    };
+  }
+  rpc GreatestInt64(Int64Pair) returns (Int64) {
+    option (polymorph.v1.function) = {
+      body: "math.greatest(a, b)"
+    };
+  }
+  rpc LeastOfInt64(Int64List) returns (Int64) {
+    option (polymorph.v1.function) = {
+      body: "math.least(values)"
+    };
+  }
+  rpc GreatestOfInt64(Int64List) returns (Int64) {
+    option (polymorph.v1.function) = {
+      body: "math.greatest(values)"
+    };
+  }
+  rpc SumInt64(Int64List) returns (Int64) {
+    option (polymorph.v1.function) = {
+      body: "reduce(values, v, acc, 0, acc + v)"
+    };
+  }
+  rpc CompareInt64(Int64Pair) returns (Int32) {
+    option (polymorph.v1.function) = {
+      body: "a < b ? int32(-1) : a > b ? int32(1) : a == b ? int32(0) : int32(2)"
+    };
+  }
+  rpc BetweenInt64(Int64Pair) returns (Bool) {
+    option (polymorph.v1.function) = {
+      body: "a <= b && a != b || !(a >= b)"
+    };
+  }
+  rpc LimitInt64(Int64Pair) returns (Int64) {
+    option (polymorph.v1.function) = {
+      body: "a == b ? -9223372036854775808 : math.least(-9223372036854775808, -9223372036854775808)"
+    };
+  }
+  rpc AddUint8(Uint8Pair) returns (Uint8) {
+    option (polymorph.v1.function) = {
+      body: "a + b"
+    };
+  }
+  rpc SubUint8(Uint8Pair) returns (Uint8) {
+    option (polymorph.v1.function) = {
+      body: "a - b"
+    };
+  }
+  rpc MulUint8(Uint8Pair) returns (Uint8) {
+    option (polymorph.v1.function) = {
+      body: "a * b"
+    };
+  }
+  rpc DivUint8(Uint8Pair) returns (Uint8) {
+    option (polymorph.v1.function) = {
+      body: "a / b"
+    };
+  }
+  rpc RemUint8(Uint8Pair) returns (Uint8) {
+    option (polymorph.v1.function) = {
+      body: "a % b"
+    };
+  }
+  rpc AbsUint8(Uint8Pair) returns (Uint8) {
+    option (polymorph.v1.function) = {
+      body: "math.abs(a)"
+    };
+  }
+  rpc LeastUint8(Uint8Pair) returns (Uint8) {
+    option (polymorph.v1.function) = {
+      body: "math.least(a, b)"
+    };
+  }
+  rpc GreatestUint8(Uint8Pair) returns (Uint8) {
+    option (polymorph.v1.function) = {
+      body: "math.greatest(a, b)"
+    };
+  }
+  rpc LeastOfUint8(Uint8List) returns (Uint8) {
+    option (polymorph.v1.function) = {
+      body: "math.least(values)"
+    };
+  }
+  rpc GreatestOfUint8(Uint8List) returns (Uint8) {
+    option (polymorph.v1.function) = {
+      body: "math.greatest(values)"
+    };
+  }
+  rpc SumUint8(Uint8List) returns (Uint8) {
+    option (polymorph.v1.function) = {
+      body: "reduce(values, v, acc, uint8(0), acc + v)"
+    };
+  }
+  rpc CompareUint8(Uint8Pair) returns (Int32) {
+    option (polymorph.v1.function) = {
+      body: "a < b ? int32(-1) : a > b ? int32(1) : a == b ? int32(0) : int32(2)"
+    };
+  }
+  rpc BetweenUint8(Uint8Pair) returns (Bool) {
+    option (polymorph.v1.function) = {
+      body: "a <= b && a != b || !(a >= b)"
+    };
+  }
+  rpc LimitUint8(Uint8Pair) returns (Uint8) {
+    option (polymorph.v1.function) = {
+      body: "a == b ? uint8(255) : math.least(uint8(255), uint8(255))"
+    };
+  }
+  rpc AddUint16(Uint16Pair) returns (Uint16) {
+    option (polymorph.v1.function) = {
+      body: "a + b"
+    };
+  }
+  rpc SubUint16(Uint16Pair) returns (Uint16) {
+    option (polymorph.v1.function) = {
+      body: "a - b"
+    };
+  }
+  rpc MulUint16(Uint16Pair) returns (Uint16) {
+    option (polymorph.v1.function) = {
+      body: "a * b"
+    };
+  }
+  rpc DivUint16(Uint16Pair) returns (Uint16) {
+    option (polymorph.v1.function) = {
+      body: "a / b"
+    };
+  }
+  rpc RemUint16(Uint16Pair) returns (Uint16) {
+    option (polymorph.v1.function) = {
+      body: "a % b"
+    };
+  }
+  rpc AbsUint16(Uint16Pair) returns (Uint16) {
+    option (polymorph.v1.function) = {
+      body: "math.abs(a)"
+    };
+  }
+  rpc LeastUint16(Uint16Pair) returns (Uint16) {
+    option (polymorph.v1.function) = {
+      body: "math.least(a, b)"
+    };
+  }
+  rpc GreatestUint16(Uint16Pair) returns (Uint16) {
+    option (polymorph.v1.function) = {
+      body: "math.greatest(a, b)"
+    };
+  }
+  rpc LeastOfUint16(Uint16List) returns (Uint16) {
+    option (polymorph.v1.function) = {
+      body: "math.least(values)"
+    };
+  }
+  rpc GreatestOfUint16(Uint16List) returns (Uint16) {
+    option (polymorph.v1.function) = {
+      body: "math.greatest(values)"
+    };
+  }
+  rpc SumUint16(Uint16List) returns (Uint16) {
+    option (polymorph.v1.function) = {
+      body: "reduce(values, v, acc, uint16(0), acc + v)"
+    };
+  }
+  rpc CompareUint16(Uint16Pair) returns (Int32) {
+    option (polymorph.v1.function) = {
+      body: "a < b ? int32(-1) : a > b ? int32(1) : a == b ? int32(0) : int32(2)"
+    };
+  }
+  rpc BetweenUint16(Uint16Pair) returns (Bool) {
+    option (polymorph.v1.function) = {
+      body: "a <= b && a != b || !(a >= b)"
+    };
+  }
+  rpc LimitUint16(Uint16Pair) returns (Uint16) {
+    option (polymorph.v1.function) = {
+      body: "a == b ? uint16(65535) : math.least(uint16(65535), uint16(65535))"
+    };
+  }
+  rpc AddUint32(Uint32Pair) returns (Uint32) {
+    option (polymorph.v1.function) = {
+      body: "a + b"
+    };
+  }
+  rpc SubUint32(Uint32Pair) returns (Uint32) {
+    option (polymorph.v1.function) = {
+      body: "a - b"
+    };
+  }
+  rpc MulUint32(Uint32Pair) returns (Uint32) {
+    option (polymorph.v1.function) = {
+      body: "a * b"
+    };
+  }
+  rpc DivUint32(Uint32Pair) returns (Uint32) {
+    option (polymorph.v1.function) = {
+      body: "a / b"
+    };
+  }
+  rpc RemUint32(Uint32Pair) returns (Uint32) {
+    option (polymorph.v1.function) = {
+      body: "a % b"
+    };
+  }
+  rpc AbsUint32(Uint32Pair) returns (Uint32) {
+    option (polymorph.v1.function) = {
+      body: "math.abs(a)"
+    };
+  }
+  rpc LeastUint32(Uint32Pair) returns (Uint32) {
+    option (polymorph.v1.function) = {
+      body: "math.least(a, b)"
+    };
+  }
+  rpc GreatestUint32(Uint32Pair) returns (Uint32) {
+    option (polymorph.v1.function) = {
+      body: "math.greatest(a, b)"
+    };
+  }
+  rpc LeastOfUint32(Uint32List) returns (Uint32) {
+    option (polymorph.v1.function) = {
+      body: "math.least(values)"
+    };
+  }
+  rpc GreatestOfUint32(Uint32List) returns (Uint32) {
+    option (polymorph.v1.function) = {
+      body: "math.greatest(values)"
+    };
+  }
+  rpc SumUint32(Uint32List) returns (Uint32) {
+    option (polymorph.v1.function) = {
+      body: "reduce(values, v, acc, uint32(0), acc + v)"
+    };
+  }
+  rpc CompareUint32(Uint32Pair) returns (Int32) {
+    option (polymorph.v1.function) = {
+      body: "a < b ? int32(-1) : a > b ? int32(1) : a == b ? int32(0) : int32(2)"
+    };
+  }
+  rpc BetweenUint32(Uint32Pair) returns (Bool) {
+    option (polymorph.v1.function) = {
+      body: "a <= b && a != b || !(a >= b)"
+    };
+  }
+  rpc LimitUint32(Uint32Pair) returns (Uint32) {
+    option (polymorph.v1.function) = {
+      body: "a == b ? uint32(4294967295u) : math.least(uint32(4294967295u), uint32(4294967295u))"
+    };
+  }
+  rpc AddUint64(Uint64Pair) returns (Uint64) {
+    option (polymorph.v1.function) = {
+      body: "a + b"
+    };
+  }
+  rpc SubUint64(Uint64Pair) returns (Uint64) {
+    option (polymorph.v1.function) = {
+      body: "a - b"
+    };
+  }
+  rpc MulUint64(Uint64Pair) returns (Uint64) {
+    option (polymorph.v1.function) = {
+      body: "a * b"
+    };
+  }
+  rpc DivUint64(Uint64Pair) returns (Uint64) {
+    option (polymorph.v1.function) = {
+      body: "a / b"
+    };
+  }
+  rpc RemUint64(Uint64Pair) returns (Uint64) {
+    option (polymorph.v1.function) = {
+      body: "a % b"
+    };
+  }
+  rpc AbsUint64(Uint64Pair) returns (Uint64) {
+    option (polymorph.v1.function) = {
+      body: "math.abs(a)"
+    };
+  }
+  rpc LeastUint64(Uint64Pair) returns (Uint64) {
+    option (polymorph.v1.function) = {
+      body: "math.least(a, b)"
+    };
+  }
+  rpc GreatestUint64(Uint64Pair) returns (Uint64) {
+    option (polymorph.v1.function) = {
+      body: "math.greatest(a, b)"
+    };
+  }
+  rpc LeastOfUint64(Uint64List) returns (Uint64) {
+    option (polymorph.v1.function) = {
+      body: "math.least(values)"
+    };
+  }
+  rpc GreatestOfUint64(Uint64List) returns (Uint64) {
+    option (polymorph.v1.function) = {
+      body: "math.greatest(values)"
+    };
+  }
+  rpc SumUint64(Uint64List) returns (Uint64) {
+    option (polymorph.v1.function) = {
+      body: "reduce(values, v, acc, 0u, acc + v)"
+    };
+  }
+  rpc CompareUint64(Uint64Pair) returns (Int32) {
+    option (polymorph.v1.function) = {
+      body: "a < b ? int32(-1) : a > b ? int32(1) : a == b ? int32(0) : int32(2)"
+    };
+  }
+  rpc BetweenUint64(Uint64Pair) returns (Bool) {
+    option (polymorph.v1.function) = {
+      body: "a <= b && a != b || !(a >= b)"
+    };
+  }
+  rpc LimitUint64(Uint64Pair) returns (Uint64) {
+    option (polymorph.v1.function) = {
+      body: "a == b ? 18446744073709551615u : math.least(18446744073709551615u, 18446744073709551615u)"
+    };
+  }
+  rpc AddFloat32(Float32Pair) returns (Float32) {
+    option (polymorph.v1.function) = {
+      body: "a + b"
+    };
+  }
+  rpc SubFloat32(Float32Pair) returns (Float32) {
+    option (polymorph.v1.function) = {
+      body: "a - b"
+    };
+  }
+  rpc MulFloat32(Float32Pair) returns (Float32) {
+    option (polymorph.v1.function) = {
+      body: "a * b"
+    };
+  }
+  rpc DivFloat32(Float32Pair) returns (Float32) {
+    option (polymorph.v1.function) = {
+      body: "a / b"
+    };
+  }
+  rpc NegFloat32(Float32Pair) returns (Float32) {
+    option (polymorph.v1.function) = {
+      body: "-a"
+    };
+  }
+  rpc AbsFloat32(Float32Pair) returns (Float32) {
+    option (polymorph.v1.function) = {
+      body: "math.abs(a)"
+    };
+  }
+  rpc LeastFloat32(Float32Pair) returns (Float32) {
+    option (polymorph.v1.function) = {
+      body: "math.least(a, b)"
+    };
+  }
+  rpc GreatestFloat32(Float32Pair) returns (Float32) {
+    option (polymorph.v1.function) = {
+      body: "math.greatest(a, b)"
+    };
+  }
+  rpc LeastOfFloat32(Float32List) returns (Float32) {
+    option (polymorph.v1.function) = {
+      body: "math.least(values)"
+    };
+  }
+  rpc GreatestOfFloat32(Float32List) returns (Float32) {
+    option (polymorph.v1.function) = {
+      body: "math.greatest(values)"
+    };
+  }
+  rpc SumFloat32(Float32List) returns (Float32) {
+    option (polymorph.v1.function) = {
+      body: "reduce(values, v, acc, float32(0.0), acc + v)"
+    };
+  }
+  rpc CompareFloat32(Float32Pair) returns (Int32) {
+    option (polymorph.v1.function) = {
+      body: "a < b ? int32(-1) : a > b ? int32(1) : a == b ? int32(0) : int32(2)"
+    };
+  }
+  rpc BetweenFloat32(Float32Pair) returns (Bool) {
+    option (polymorph.v1.function) = {
+      body: "a <= b && a != b || !(a >= b)"
+    };
+  }
+  rpc LimitFloat32(Float32Pair) returns (Float32) {
+    option (polymorph.v1.function) = {
+      body: "a == b ? float32(-0.0) : math.least(float32(-0.0), float32(-0.0))"
+    };
+  }
+  rpc AddFloat64(Float64Pair) returns (Float64) {
+    option (polymorph.v1.function) = {
+      body: "a + b"
+    };
+  }
+  rpc SubFloat64(Float64Pair) returns (Float64) {
+    option (polymorph.v1.function) = {
+      body: "a - b"
+    };
+  }
+  rpc MulFloat64(Float64Pair) returns (Float64) {
+    option (polymorph.v1.function) = {
+      body: "a * b"
+    };
+  }
+  rpc DivFloat64(Float64Pair) returns (Float64) {
+    option (polymorph.v1.function) = {
+      body: "a / b"
+    };
+  }
+  rpc NegFloat64(Float64Pair) returns (Float64) {
+    option (polymorph.v1.function) = {
+      body: "-a"
+    };
+  }
+  rpc AbsFloat64(Float64Pair) returns (Float64) {
+    option (polymorph.v1.function) = {
+      body: "math.abs(a)"
+    };
+  }
+  rpc LeastFloat64(Float64Pair) returns (Float64) {
+    option (polymorph.v1.function) = {
+      body: "math.least(a, b)"
+    };
+  }
+  rpc GreatestFloat64(Float64Pair) returns (Float64) {
+    option (polymorph.v1.function) = {
+      body: "math.greatest(a, b)"
+    };
+  }
+  rpc LeastOfFloat64(Float64List) returns (Float64) {
+    option (polymorph.v1.function) = {
+      body: "math.least(values)"
+    };
+  }
+  rpc GreatestOfFloat64(Float64List) returns (Float64) {
+    option (polymorph.v1.function) = {
+      body: "math.greatest(values)"
+    };
+  }
+  rpc SumFloat64(Float64List) returns (Float64) {
+    option (polymorph.v1.function) = {
+      body: "reduce(values, v, acc, 0.0, acc + v)"
+    };
+  }
+  rpc CompareFloat64(Float64Pair) returns (Int32) {
+    option (polymorph.v1.function) = {
+      body: "a < b ? int32(-1) : a > b ? int32(1) : a == b ? int32(0) : int32(2)"
+    };
+  }
+  rpc BetweenFloat64(Float64Pair) returns (Bool) {
+    option (polymorph.v1.function) = {
+      body: "a <= b && a != b || !(a >= b)"
+    };
+  }
+  rpc LimitFloat64(Float64Pair) returns (Float64) {
+    option (polymorph.v1.function) = {
+      body: "a == b ? -0.0 : math.least(-0.0, -0.0)"
+    };
+  }
+}
+
+message Int8 {
+  int32 value = 1 [(polymorph.v1.type) = INT8];
+}
+message Int8Pair {
+  int32 a = 1 [(polymorph.v1.type) = INT8];
+  int32 b = 2 [(polymorph.v1.type) = INT8];
+}
+message Int8List {
+  repeated int32 values = 1 [(polymorph.v1.type) = INT8];
+}
+message Int16 {
+  int32 value = 1 [(polymorph.v1.type) = INT16];
+}
+message Int16Pair {
+  int32 a = 1 [(polymorph.v1.type) = INT16];
+  int32 b = 2 [(polymorph.v1.type) = INT16];
+}
+message Int16List {
+  repeated int32 values = 1 [(polymorph.v1.type) = INT16];
+}
+message Int32 {
+  int32 value = 1;
+}
+message Int32Pair {
+  int32 a = 1;
+  int32 b = 2;
+}
+message Int32List {
+  repeated int32 values = 1;
+}
+message Int64 {
+  int64 value = 1;
+}
+message Int64Pair {
+  int64 a = 1;
+  int64 b = 2;
+}
+message Int64List {
+  repeated int64 values = 1;
+}
+message Uint8 {
+  uint32 value = 1 [(polymorph.v1.type) = UINT8];
+}
+message Uint8Pair {
+  uint32 a = 1 [(polymorph.v1.type) = UINT8];
+  uint32 b = 2 [(polymorph.v1.type) = UINT8];
+}
+message Uint8List {
+  repeated uint32 values = 1 [(polymorph.v1.type) = UINT8];
+}
+message Uint16 {
+  uint32 value = 1 [(polymorph.v1.type) = UINT16];
+}
+message Uint16Pair {
+  uint32 a = 1 [(polymorph.v1.type) = UINT16];
+  uint32 b = 2 [(polymorph.v1.type) = UINT16];
+}
+message Uint16List {
+  repeated uint32 values = 1 [(polymorph.v1.type) = UINT16];
+}
+message Uint32 {
+  uint32 value = 1;
+}
+message Uint32Pair {
+  uint32 a = 1;
+  uint32 b = 2;
+}
+message Uint32List {
+  repeated uint32 values = 1;
+}
+message Uint64 {
+  uint64 value = 1;
+}
+message Uint64Pair {
+  uint64 a = 1;
+  uint64 b = 2;
+}
+message Uint64List {
+  repeated uint64 values = 1;
+}
+message Float32 {
+  float value = 1;
+}
+message Float32Pair {
+  float a = 1;
+  float b = 2;
+}
+message Float32List {
+  repeated float values = 1;
+}
+message Float64 {
+  double value = 1;
+}
+message Float64Pair {
+  double a = 1;
+  double b = 2;
+}
+message Float64List {
+  repeated double values = 1;
+}
+message Bool { bool value = 1; }

@@ -1,0 +1,96 @@
+package lower
+
+import (
+	"cel.dev/cel-go/common/ast"
+	"cel.dev/cel-go/common/operators"
+)
+
+// children returns the subexpressions of e with the names each one hides.
+func children(e ast.Expr) (out []ast.Expr, hidden []map[string]bool) {
+	add := func(c ast.Expr, names ...string) {
+		m := map[string]bool{}
+		for _, n := range names {
+			m[n] = true
+		}
+		out, hidden = append(out, c), append(hidden, m)
+	}
+	switch e.Kind() {
+	case ast.SelectKind:
+		add(e.AsSelect().Operand())
+	case ast.CallKind:
+		if e.AsCall().IsMemberFunction() {
+			add(e.AsCall().Target())
+		}
+		for _, a := range e.AsCall().Args() {
+			add(a)
+		}
+	case ast.ListKind:
+		for _, a := range e.AsList().Elements() {
+			add(a)
+		}
+	case ast.ComprehensionKind:
+		c := e.AsComprehension()
+		add(c.IterRange())
+		add(c.AccuInit())
+		add(c.LoopCondition(), c.IterVar(), c.AccuVar())
+		add(c.LoopStep(), c.IterVar(), c.AccuVar())
+		add(c.Result(), c.AccuVar())
+	}
+	return out, hidden
+}
+
+// refs reports whether e reads the variable.
+func refs(e ast.Expr, name string) bool {
+	if e.Kind() == ast.IdentKind {
+		return e.AsIdent() == name
+	}
+	kids, hidden := children(e)
+	for i, c := range kids {
+		if !hidden[i][name] && refs(c, name) {
+			return true
+		}
+	}
+	return false
+}
+
+// strict reports whether a failed value of the variable always makes e fail in CEL.
+func strict(e ast.Expr, name string) bool {
+	switch e.Kind() {
+	case ast.IdentKind:
+		return e.AsIdent() == name
+	case ast.CallKind:
+		args := e.AsCall().Args()
+		switch e.AsCall().FunctionName() {
+		case operators.LogicalAnd, operators.LogicalOr:
+			return false
+		case operators.Conditional:
+			return strict(args[0], name) || strict(args[1], name) && strict(args[2], name)
+		}
+	case ast.ComprehensionKind:
+		c := e.AsComprehension()
+		acc := c.AccuVar()
+		switch {
+		case isBind(c):
+			return acc != name && strict(c.Result(), name) ||
+				strict(c.Result(), acc) && strict(c.AccuInit(), name)
+		case strict(c.IterRange(), name):
+			return true
+		case isReduce(c):
+			return strict(c.AccuInit(), name) && strict(c.LoopStep(), acc)
+		}
+		return false
+	}
+	kids, _ := children(e)
+	for _, c := range kids {
+		if strict(c, name) {
+			return true
+		}
+	}
+	return false
+}
+
+func isBind(c ast.ComprehensionExpr) bool { return c.IterVar() == "#unused" }
+
+func isReduce(c ast.ComprehensionExpr) bool {
+	return !isBind(c) && c.AccuVar() != "__result__" && c.AccuVar() != "@result"
+}

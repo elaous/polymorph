@@ -1,0 +1,109 @@
+package golang
+
+import (
+	"go/token"
+	"strings"
+	"unicode"
+
+	"github.com/elaous/polymorph/fn/emit"
+	"github.com/elaous/polymorph/fn/ir"
+)
+
+var predeclared = strings.Fields(`any append bool byte cap clear close comparable complex complex64 complex128
+	copy delete error false float32 float64 imag int int8 int16 int32 int64 iota len make max min new nil
+	panic print println real recover rune string true uint uint8 uint16 uint32 uint64 uintptr
+	break case chan const continue default defer else fallthrough for func go goto if import interface
+	map package range return select struct switch type var _ init main
+	bytes errors math slices utf8 err`)
+
+var helperNames = strings.Fields(`addInt subInt mulInt divInt remInt negInt absInt addUint subUint mulUint
+	divUint remUint convert toInt8 toInt16 toInt32 toInt64 toUint8 toUint16 toUint32 toUint64 decode concat
+	at rangeLen least greatest signed unsigned integer
+	errOverflow errDivisionByZero errModulusByZero errIndex errRange errConversion errNaN errUTF8`)
+
+var initialisms = map[string]string{"api": "API", "id": "ID", "url": "URL", "uri": "URI", "http": "HTTP", "json": "JSON"}
+
+func camel(name string, exported bool) string {
+	var out strings.Builder
+	for i, w := range emit.Words(name) {
+		if i == 0 && !exported {
+			out.WriteString(w)
+			continue
+		}
+		if up, ok := initialisms[w]; ok {
+			out.WriteString(up)
+			continue
+		}
+		r := []rune(w)
+		r[0] = unicode.ToUpper(r[0])
+		out.WriteString(string(r))
+	}
+	s := out.String()
+	if s == "" || unicode.IsDigit([]rune(s)[0]) {
+		if exported {
+			return "X" + s
+		}
+		return "x" + s
+	}
+	return s
+}
+
+func packageName(pkg, base string) string {
+	name := pkg
+	if name == "" {
+		name = base
+	}
+	name = strings.Map(func(r rune) rune {
+		if r < unicode.MaxASCII && (unicode.IsLetter(r) || unicode.IsDigit(r)) {
+			return unicode.ToLower(r)
+		}
+		return -1
+	}, name)
+	if name == "" || unicode.IsDigit(rune(name[0])) || token.IsKeyword(name) || name == "main" {
+		name = "pkg" + name
+	}
+	return name
+}
+
+func (g *generator) declareNames() {
+	top := emit.NewNamer(helperNames...)
+	for _, m := range g.file.Messages {
+		g.types[m] = top.Unique(camel(m.Name, true))
+		fields := emit.NewNamer()
+		for _, f := range m.Fields {
+			g.fields[f] = fields.Unique(camel(f.Name, true))
+		}
+	}
+	count := map[string]int{}
+	for _, f := range g.file.Functions {
+		count[camel(f.Name, true)]++
+	}
+	for _, f := range g.file.Functions {
+		name := camel(f.Name, true)
+		if count[name] > 1 {
+			name = camel(f.Service, true) + name
+		}
+		g.funcs[f] = top.Unique(name)
+	}
+}
+
+func (g *generator) namer() *emit.Namer {
+	reserved := append(append([]string{}, predeclared...), helperNames...)
+	for _, n := range g.types {
+		reserved = append(reserved, n)
+	}
+	for _, n := range g.funcs {
+		reserved = append(reserved, n)
+	}
+	return emit.NewNamer(reserved...)
+}
+
+// FunctionNames returns the Go name of each function of the file, in order.
+func FunctionNames(file *ir.File) []string {
+	g := newGenerator(file)
+	names := make([]string, len(file.Functions))
+	for i, f := range file.Functions {
+		names[i] = g.funcs[f]
+	}
+	return names
+}
