@@ -45,7 +45,7 @@ message DotResponse { double value = 1; }
   have exactly one field; the function returns that field's value directly.
 - `require` is repeated. Each entry is a boolean CEL expression and a message, checked in order before
   the body.
-- Types in this version: the numbers under "Numbers", `bool`, `string`, `repeated` of those, and messages
+- Types in this version: the numbers under "Numbers", `bool`, `string`, `bytes`, `repeated` of those, and messages
   made of those (read by field, singly or in a list). Everything else MUST be rejected with its position.
 - The type of the body MUST equal the type of the response field. A body cannot construct a message yet.
 - Leading comments on the method become the documentation comment of the generated function.
@@ -86,12 +86,32 @@ code keeps the declared range and precision.
 - `float16` is not included: Go, Python and stable Rust have no such type. It is reserved for GPU output,
   where it is a storage format.
 
+## Strings and bytes
+
+| Type | Go | Rust | C++ | C# | Python | TypeScript |
+| --- | --- | --- | --- | --- | --- | --- |
+| `string` parameter | `string` | `&str` | `std::string_view` | `string` | `str` | `string` |
+| `string` result | `string` | `String` | `std::string` | `string` | `str` | `string` |
+| `bytes` parameter | `[]byte` | `&[u8]` | `std::span<const std::uint8_t>` | `ReadOnlySpan<byte>` | `bytes` | `Uint8Array` |
+| `bytes` result | `[]byte` | `Vec<u8>` | `std::vector<std::uint8_t>` | `byte[]` | `bytes` | `Uint8Array` |
+
+- A string is valid Unicode text. Sizes and positions count code points, whatever the language stores.
+- `size(b)` counts bytes and `b.at(i)` is the `uint8` at a position. `b[i]` MUST be rejected with a message
+  that names `at`: `cel-go` type-checks an added index overload on bytes but fails when it evaluates it.
+- `bytes(s)` encodes UTF-8. `string(b)` decodes it and fails on invalid input in every language; no backend
+  may substitute a replacement character.
+- Parameters are read-only views and are never kept or changed. Results are newly allocated. Writing into a
+  buffer that the caller supplies is an optimization and comes with the tuning section.
+
 ## Expressions
 
 Supported: literals, parameters, field access, indexing, `size`, arithmetic, comparisons, `&&`, `||`, `!`,
 `?:`, the conversions above, `math.sqrt`, `math.abs`, `math.least`, `math.greatest`, `lists.range(n)`, `cel.bind`, the
 `all`, `exists`, `filter` and `map` macros, and
 `reduce(list, item, acc, initial, step)`, a left fold.
+
+Functions beyond operators, sizes and conversions are one kind of IR node, a call that names the function. The
+[catalog](catalog.md) will map each to its equivalent in every language.
 
 Any other function that CEL knows MUST be reported as unsupported at compile time, naming it. It MUST NOT
 reach an emitter.
