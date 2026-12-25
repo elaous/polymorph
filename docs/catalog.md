@@ -1,7 +1,7 @@
 # The function catalog
 
-Status: design. The core gets `bytes` and the call node now; the catalog follows once all six languages
-pass conformance.
+Status: design, not built. The core has `bytes` and the call node; there is no catalog and `native` lines
+are not accepted yet.
 
 The catalog maps one portable function to its equivalent in each language: first the standard libraries, later
 third-party packages. It is data, not compiler code, so a mapping is added without changing an emitter.

@@ -1,0 +1,22 @@
+syntax = "proto3";
+package checksum.v1;
+
+import "polymorph/v1/function.proto";
+
+service Checksum {
+  // Adler32 returns the Adler-32 checksum of data, as used by zlib.
+  rpc Adler32(Data) returns (Sum) {
+    option (polymorph.v1.function) = {
+      body:
+        "uint32(cel.bind(low,"
+        "  reduce(lists.range(size(data)), i, a, 1, (a + int64(data.at(i))) % 65521),"
+        "  cel.bind(high,"
+        "    reduce(lists.range(size(data)), j, b, int64(size(data)) % 65521,"
+        "      (b + int64(size(data) - j) * int64(data.at(j))) % 65521),"
+        "    high * 65536 + low)))"
+    };
+  }
+}
+
+message Data { bytes data = 1; }
+message Sum { uint32 value = 1; }
