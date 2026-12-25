@@ -1,0 +1,87 @@
+syntax = "proto3";
+package integers.v1;
+
+import "polymorph/v1/function.proto";
+
+service Integers {
+  rpc Total(Values) returns (Int64) {
+    option (polymorph.v1.function) = { body: "reduce(values, v, acc, 0, acc + v)" };
+  }
+  rpc SafeDivide(Division) returns (Int64) {
+    option (polymorph.v1.function) = { body: "y == 0 ? 0 : x / y" };
+  }
+  rpc Divides(Division) returns (Bool) {
+    option (polymorph.v1.function) = { body: "y != 0 && x % y == 0" };
+  }
+  rpc Small(Division) returns (Bool) {
+    option (polymorph.v1.function) = { body: "y == 0 || x / y < 3" };
+  }
+  rpc Halve(Division) returns (Int64) {
+    option (polymorph.v1.function) = { body: "cel.bind(q, x / y, q / 2 + q % 2)" };
+  }
+  rpc Proven(Values) returns (Int64) {
+    option (polymorph.v1.function) = { body: "size(values) - 1 + size(values) * 2 - x % 7 + x / 3" };
+  }
+  rpc Ratios(Values) returns (Int64s) {
+    option (polymorph.v1.function) = { body: "values.map(v, v / x)" };
+  }
+  rpc AllRatios(Values) returns (Bool) {
+    option (polymorph.v1.function) = { body: "values.map(v, v / x).all(q, q > 0)" };
+  }
+  rpc Quotients(Values) returns (Int64) {
+    option (polymorph.v1.function) = { body: "reduce(values.filter(v, v / x > 1), w, acc, 0, acc + w)" };
+  }
+  rpc Pick(Values) returns (Int64) {
+    option (polymorph.v1.function) = { body: "values[x]" };
+  }
+  rpc Ends(Values) returns (Int64) {
+    option (polymorph.v1.function) = {
+      require: { cel: "size(values) > 0 && values[0] <= values[size(values) - 1]", message: "values must rise" }
+      body: "values[size(values) - 1] - values[0]"
+    };
+  }
+  // Upto lists the integers below x.
+  rpc Upto(Limited) returns (Int64s) {
+    option (polymorph.v1.function) = {
+      require: { cel: "x <= 100", message: "x is too large" }
+      body: "lists.range(x)"
+    };
+  }
+  rpc Squares(Limited) returns (Int64s) {
+    option (polymorph.v1.function) = {
+      require: { cel: "x <= 100", message: "x is too large" }
+      body: "lists.range(x).filter(i, i % 2 == 0).map(j, j * j)"
+    };
+  }
+  rpc RangeSize(Division) returns (Int64) {
+    option (polymorph.v1.function) = {
+      require: { cel: "x <= 100", message: "x is too large" }
+      body: "size(lists.range(x)) + reduce(lists.range(x), i, acc, 0, acc + i * y)"
+    };
+  }
+  rpc Root(Division) returns (Double) {
+    option (polymorph.v1.function) = { body: "math.sqrt(x) + math.sqrt(uint64(math.abs(y)))" };
+  }
+  rpc Wide(Bytes) returns (Int32) {
+    option (polymorph.v1.function) = { body: "int32(a) + int32(b) * int32(b) - int32(a)" };
+  }
+}
+
+message Values {
+  repeated int64 values = 1;
+  int64 x = 2;
+}
+message Division {
+  int64 x = 1;
+  int64 y = 2;
+}
+message Limited { int64 x = 1; }
+message Bytes {
+  uint32 a = 1 [(polymorph.v1.type) = UINT8];
+  uint32 b = 2 [(polymorph.v1.type) = UINT8];
+}
+message Int64 { int64 value = 1; }
+message Int32 { int32 value = 1; }
+message Int64s { repeated int64 value = 1; }
+message Double { double value = 1; }
+message Bool { bool value = 1; }

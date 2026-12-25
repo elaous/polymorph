@@ -1,0 +1,286 @@
+package lower
+
+import (
+	"slices"
+
+	"github.com/elaous/polymorph/fn/ir"
+)
+
+// simplify never removes what could run and fail.
+func (l *lowerer) simplify(body []ir.Stmt) []ir.Stmt {
+	for {
+		body = l.prune(body)
+		dead := unread(body)
+		if len(dead) == 0 {
+			break
+		}
+		body = without(body, dead)
+	}
+	trim(body)
+	return body
+}
+
+func (l *lowerer) prune(stmts []ir.Stmt) []ir.Stmt {
+	var out []ir.Stmt
+	var add func(s ir.Stmt)
+	add = func(s ir.Stmt) {
+		if len(out) > 0 && terminates(out[len(out)-1]) {
+			return
+		}
+		switch s := s.(type) {
+		case *ir.Let:
+			if s.Value != nil {
+				s.Value = fold(s.Value)
+			}
+		case *ir.Assign:
+			s.Value = fold(s.Value)
+			if len(out) > 0 {
+				if let, ok := out[len(out)-1].(*ir.Let); ok && let.Var == s.Var && let.Value == nil {
+					let.Value = s.Value
+					return
+				}
+			}
+		case *ir.Append:
+			s.Value = fold(s.Value)
+		case *ir.Return:
+			s.Value = fold(s.Value)
+		case *ir.If:
+			s.Cond = fold(s.Cond)
+			s.Then, s.Else = l.prune(s.Then), l.prune(s.Else)
+			if c, ok := s.Cond.(*ir.Const); ok {
+				taken := s.Else
+				if c.Value.(bool) {
+					taken = s.Then
+				}
+				for _, t := range taken {
+					add(t)
+				}
+				return
+			}
+			if len(s.Then) == 0 {
+				if len(s.Else) == 0 && !canFail(nil, s.Cond) {
+					return
+				}
+				if len(s.Else) > 0 {
+					s.Cond, s.Then, s.Else = l.not(s.Cond), s.Else, nil
+				}
+			}
+		case *ir.ForEach:
+			s.Body = l.prune(s.Body)
+			if !effective(s.Body) {
+				return
+			}
+			if s.Item == nil || !reads(s.Body, s.Item) {
+				if once, ok := unrolled(&ir.Len{X: s.List}, s.Body); ok {
+					add(once)
+					return
+				}
+			}
+		case *ir.ForRange:
+			s.Body = l.prune(s.Body)
+			if !effective(s.Body) {
+				return
+			}
+			if s.Start == 0 && !reads(s.Body, s.Var) {
+				if once, ok := unrolled(s.Count, s.Body); ok {
+					add(once)
+					return
+				}
+			}
+		}
+		out = append(out, s)
+	}
+	for _, s := range stmts {
+		add(s)
+	}
+	return out
+}
+
+func fold(e ir.Expr) ir.Expr {
+	switch e := e.(type) {
+	case *ir.Unary:
+		e.X = fold(e.X)
+		if c, ok := e.X.(*ir.Const); ok && e.Op == ir.Not {
+			return boolConst(!c.Value.(bool))
+		}
+	case *ir.Binary:
+		e.X, e.Y = fold(e.X), fold(e.Y)
+		if e.Op != ir.And && e.Op != ir.Or {
+			return e
+		}
+		// The value that leaves the other operand in charge.
+		neutral := e.Op == ir.And
+		if c, ok := e.X.(*ir.Const); ok {
+			if c.Value == neutral {
+				return e.Y
+			}
+			return e.X
+		}
+		if c, ok := e.Y.(*ir.Const); ok {
+			if c.Value == neutral {
+				return e.X
+			}
+			if !canFail(nil, e.X) {
+				return e.Y
+			}
+		}
+	case *ir.Cond:
+		e.If, e.Then, e.Else = fold(e.If), fold(e.Then), fold(e.Else)
+		if c, ok := e.If.(*ir.Const); ok {
+			if c.Value.(bool) {
+				return e.Then
+			}
+			return e.Else
+		}
+	case *ir.Select:
+		e.X = fold(e.X)
+	case *ir.CheckedAt:
+		e.X, e.Index = fold(e.X), fold(e.Index)
+	case *ir.Count:
+		e.X = fold(e.X)
+	case *ir.Convert:
+		e.X = fold(e.X)
+	case *ir.Call:
+		for i, a := range e.Args {
+			e.Args[i] = fold(a)
+		}
+	}
+	return e
+}
+
+func terminates(s ir.Stmt) bool {
+	ends := func(b []ir.Stmt) bool { return len(b) > 0 && terminates(b[len(b)-1]) }
+	switch s := s.(type) {
+	case *ir.Return, *ir.Fail, *ir.Break:
+		return true
+	case *ir.If:
+		return ends(s.Then) && ends(s.Else)
+	}
+	return false
+}
+
+// effective reports whether a loop body does more than finish.
+func effective(body []ir.Stmt) bool {
+	found := ir.CanFail(body)
+	ir.Walk(body, func(s ir.Stmt) {
+		switch s.(type) {
+		case *ir.Assign, *ir.Append, *ir.Return:
+			found = true
+		}
+	}, func(ir.Expr) {})
+	return found
+}
+
+// unrolled rewrites a loop that always stops in its first iteration.
+func unrolled(size ir.Expr, body []ir.Stmt) (ir.Stmt, bool) {
+	last := len(body) - 1
+	for i, s := range body {
+		switch s.(type) {
+		case *ir.Let, *ir.Assign:
+		case *ir.Break, *ir.Return, *ir.Fail:
+			if i != last {
+				return nil, false
+			}
+		default:
+			return nil, false
+		}
+	}
+	if !terminates(body[last]) {
+		return nil, false
+	}
+	if _, ok := body[last].(*ir.Break); ok {
+		body = body[:last]
+	}
+	var cond ir.Expr = &ir.Binary{Op: ir.Ne, X: size, Y: &ir.Const{T: ir.Scalar(ir.Index), Value: int64(0)}}
+	if c, ok := size.(*ir.Const); ok {
+		cond = boolConst(c.Value != int64(0))
+	}
+	return &ir.If{Cond: cond, Then: body}, true
+}
+
+func reads(body []ir.Stmt, v *ir.Var) bool {
+	found := false
+	ir.Walk(body, func(ir.Stmt) {}, func(e ir.Expr) {
+		if r, ok := e.(*ir.Ref); ok && r.Var == v {
+			found = true
+		}
+	})
+	return found
+}
+
+// unread lists locals that only feed themselves and cannot fail.
+func unread(body []ir.Stmt) map[*ir.Var]bool {
+	declared, kept := map[*ir.Var]bool{}, map[*ir.Var]bool{}
+	ir.Walk(body, func(s ir.Stmt) {
+		var target *ir.Var
+		var value ir.Expr
+		switch s := s.(type) {
+		case *ir.Let:
+			target, value = s.Var, s.Value
+			declared[target] = true
+		case *ir.NewList:
+			target = s.Var
+			declared[target] = true
+		case *ir.Assign:
+			target, value = s.Var, s.Value
+		case *ir.Append:
+			target, value = s.Var, s.Value
+		}
+		if value != nil && canFail(nil, value) {
+			kept[target] = true
+		}
+		for _, e := range ir.Exprs(s) {
+			ir.Walk([]ir.Stmt{&ir.Return{Value: e}}, func(ir.Stmt) {}, func(e ir.Expr) {
+				if r, ok := e.(*ir.Ref); ok && r.Var != target {
+					kept[r.Var] = true
+				}
+			})
+		}
+	}, func(ir.Expr) {})
+	for v := range kept {
+		delete(declared, v)
+	}
+	return declared
+}
+
+func without(stmts []ir.Stmt, dead map[*ir.Var]bool) []ir.Stmt {
+	return slices.DeleteFunc(stmts, func(s ir.Stmt) bool {
+		switch s := s.(type) {
+		case *ir.Let:
+			return dead[s.Var]
+		case *ir.NewList:
+			return dead[s.Var]
+		case *ir.Assign:
+			return dead[s.Var]
+		case *ir.Append:
+			return dead[s.Var]
+		case *ir.If:
+			s.Then, s.Else = without(s.Then, dead), without(s.Else, dead)
+		case *ir.ForEach:
+			s.Body = without(s.Body, dead)
+		case *ir.ForRange:
+			s.Body = without(s.Body, dead)
+		}
+		return false
+	})
+}
+
+// trim clears loop variables that nothing uses anymore.
+func trim(body []ir.Stmt) {
+	for _, s := range body {
+		if each, ok := s.(*ir.ForEach); ok {
+			if each.Item != nil && !reads(each.Body, each.Item) {
+				each.Item = nil
+			}
+			if !slices.ContainsFunc(each.Body, func(s ir.Stmt) bool {
+				a, ok := s.(*ir.Append)
+				return ok && a.At == each.Index
+			}) {
+				each.Index = nil
+			}
+		}
+		for _, block := range ir.Blocks(s) {
+			trim(block)
+		}
+	}
+}

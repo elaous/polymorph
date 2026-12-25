@@ -1,0 +1,38 @@
+syntax = "proto3";
+package edges.v1;
+import "polymorph/v1/function.proto";
+message P { double type = 1; int64 func = 2; bytes err = 3; }
+message Req { repeated double at = 1; repeated int64 len = 2; int64 min = 3; uint64 concat = 4; float f = 5; repeated P ps = 6; P p = 7; bytes b = 8; string s = 9; bool flag = 10; repeated bool flags = 11; }
+message D { double value = 1; }
+message I { int64 value = 1; }
+message U { uint64 value = 1; }
+message F { float value = 1; }
+message B { bool value = 1; }
+message S { string value = 1; }
+message Y { bytes value = 1; }
+message L { repeated double value = 1; }
+message LI { repeated int64 value = 1; }
+message R { P value = 1; }
+message RS { repeated P value = 1; }
+message LL { repeated bytes value = 1; }
+service X {
+ rpc A(Req) returns (L) { option (polymorph.v1.function) = { body: "flag ? at : at.map(x, -x)" }; }
+ rpc Bb(Req) returns (I) { option (polymorph.v1.function) = { body: "size(flag ? len : len.filter(x, x > 0)) + (min > 0 ? min : len[0]) + (flag ? min / 2 : (min < 0 ? min % 3 : 7))" }; }
+ rpc C(Req) returns (B) { option (polymorph.v1.function) = { body: "reduce(flags, x, acc, true, acc && x) || reduce(at, x, acc, flag, acc || x > 0.0)" }; }
+ rpc Dd(Req) returns (S) { option (polymorph.v1.function) = { body: "string(reduce(ps, q, acc, b, q.func > 0 ? acc + q.err : acc))" }; }
+ rpc E(Req) returns (R) { option (polymorph.v1.function) = { body: "reduce(ps, q, best, p, q.type > best.type ? q : best)" }; }
+ rpc Ff(Req) returns (LI) { option (polymorph.v1.function) = { body: "cel.bind(r, lists.range(size(len)), r.map(i, len[i] + i))" }; }
+ rpc G(Req) returns (U) { option (polymorph.v1.function) = { body: "cel.bind(k, 5u, math.least(concat, k) * math.greatest(3u, 4u) - (flag ? 1u : 2u))" }; }
+ rpc H(Req) returns (F) { option (polymorph.v1.function) = { body: "math.greatest(float32(0.0/0.0), float32(1.0)) + f" }; }
+ rpc Hh(Req) returns (F) { option (polymorph.v1.function) = { body: "cel.bind(z, float32(-0.0), cel.bind(inf, float32(1.0/0.0), flag ? z * f : inf - f)) / float32(0.0)" }; }
+ rpc I2(Req) returns (I) { option (polymorph.v1.function) = { body: "math.abs(min) + math.least(len) + math.greatest(math.least(min, 3), 2, size(s))" }; }
+ rpc J(Req) returns (D) { option (polymorph.v1.function) = { body: "reduce(lists.range(size(at)), i, acc, 0.0, reduce(lists.range(i), j, inner, acc, inner + at[j]))" }; }
+ rpc K(Req) returns (Y) { option (polymorph.v1.function) = { body: "flag ? b : p.err + b" }; }
+ rpc Ll(Req) returns (LL) { option (polymorph.v1.function) = { body: "ps.map(q, flag ? q.err : b)" }; }
+ rpc M(Req) returns (RS) { option (polymorph.v1.function) = { body: "ps.filter(q, q.type > 0.0 && q.func != 0).map(q, q)" }; }
+ rpc N(Req) returns (B) { option (polymorph.v1.function) = { require: { cel: "size(ps) == size(at)" } require: { cel: "lists.range(size(ps)).all(i, at[i] == ps[i].type)" } body: "!(flag && !(min > 0)) && (s == 'a' || size(s) > 1 && s < 'm')" }; }
+ rpc O(Req) returns (I) { option (polymorph.v1.function) = { body: "size(at.map(x, 1.0).filter(y, true)) + size(len.map(x, x * 2)) + reduce(len, x, acc, 0, acc)" }; }
+ rpc Pp(Req) returns (I) { option (polymorph.v1.function) = { body: "reduce(len.map(x, x + min), y, acc, 0, acc + y)" }; }
+ rpc Q(Req) returns (I) { option (polymorph.v1.function) = { body: "cel.bind(t, reduce(len, x, acc, 0, acc + x), cel.bind(u, t, u * u)) + int64(b.at(int64(size(s)))) + -min" }; }
+ rpc Rr(Req) returns (B) { option (polymorph.v1.function) = { body: "cel.bind(n, size(b), lists.range(n).exists(i, b.at(i) == uint8(0))) && lists.range(size(len)).all(i, len[i] < int64(size(len)))" }; }
+}

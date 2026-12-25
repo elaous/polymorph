@@ -1,0 +1,119 @@
+use std::io::{BufRead, Write};
+
+pub type Tokens<'a> = std::str::SplitWhitespace<'a>;
+
+pub trait Token: Sized {
+    fn decode(tokens: &mut Tokens) -> Self;
+    fn encode(&self, out: &mut String);
+}
+
+fn next<'a>(tokens: &mut Tokens<'a>) -> &'a str {
+    tokens.next().expect("a token")
+}
+
+fn unhex(text: &str) -> Vec<u8> {
+    (1..text.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&text[i..i + 2], 16).unwrap())
+        .collect()
+}
+
+fn hex(out: &mut String, bytes: &[u8]) {
+    out.push_str(" s");
+    for byte in bytes {
+        out.push_str(&format!("{byte:02x}"));
+    }
+}
+
+macro_rules! integers {
+    ($($kind:ty),*) => {$(
+        impl Token for $kind {
+            fn decode(tokens: &mut Tokens) -> Self {
+                next(tokens).parse().unwrap()
+            }
+            fn encode(&self, out: &mut String) {
+                out.push_str(&format!(" {self}"));
+            }
+        }
+    )*};
+}
+
+integers!(i8, i16, i32, i64, u8, u16, u32, u64);
+
+impl Token for bool {
+    fn decode(tokens: &mut Tokens) -> Self {
+        next(tokens) == "1"
+    }
+    fn encode(&self, out: &mut String) {
+        out.push_str(if *self { " 1" } else { " 0" });
+    }
+}
+
+impl Token for f32 {
+    fn decode(tokens: &mut Tokens) -> Self {
+        f32::from_bits(u32::from_str_radix(next(tokens), 16).unwrap())
+    }
+    fn encode(&self, out: &mut String) {
+        out.push_str(&format!(" {:08x}", self.to_bits()));
+    }
+}
+
+impl Token for f64 {
+    fn decode(tokens: &mut Tokens) -> Self {
+        f64::from_bits(u64::from_str_radix(next(tokens), 16).unwrap())
+    }
+    fn encode(&self, out: &mut String) {
+        out.push_str(&format!(" {:016x}", self.to_bits()));
+    }
+}
+
+impl Token for String {
+    fn decode(tokens: &mut Tokens) -> Self {
+        String::from_utf8(unhex(next(tokens))).unwrap()
+    }
+    fn encode(&self, out: &mut String) {
+        hex(out, self.as_bytes());
+    }
+}
+
+impl<T: Token> Token for Vec<T> {
+    fn decode(tokens: &mut Tokens) -> Self {
+        let count: usize = next(tokens).parse().unwrap();
+        (0..count).map(|_| T::decode(tokens)).collect()
+    }
+    fn encode(&self, out: &mut String) {
+        out.push_str(&format!(" {}", self.len()));
+        for item in self {
+            item.encode(out);
+        }
+    }
+}
+
+fn answer<T: Token>(result: T) -> String {
+    let mut out = String::from("ok");
+    result.encode(&mut out);
+    out
+}
+
+#[allow(dead_code)]
+fn fallible<T: Token, E: std::error::Error>(result: Result<T, E>) -> String {
+    match result {
+        Ok(value) => answer(value),
+        Err(error) => {
+            let mut out = String::from("fail");
+            hex(&mut out, error.to_string().as_bytes());
+            out
+        }
+    }
+}
+
+fn main() {
+    let stdout = std::io::stdout();
+    let mut out = std::io::BufWriter::new(stdout.lock());
+    for line in std::io::stdin().lock().lines() {
+        let line = line.unwrap();
+        let mut tokens = line.split_whitespace();
+        let index: usize = next(&mut tokens).parse().unwrap();
+        writeln!(out, "{}", call(index, &mut tokens)).unwrap();
+    }
+}

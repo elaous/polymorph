@@ -1,0 +1,50 @@
+package python
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/elaous/polymorph/fn/load"
+	"github.com/elaous/polymorph/fn/lower"
+)
+
+func TestGoldenFiles(t *testing.T) {
+	sources, err := filepath.Glob("../../../testdata/functions/*.proto")
+	if err != nil || len(sources) == 0 {
+		t.Fatal("no test files", err)
+	}
+	for _, source := range sources {
+		t.Run(filepath.Base(source), func(t *testing.T) {
+			t.Parallel()
+			loaded, err := load.Load(source)
+			if err != nil {
+				t.Fatal(err)
+			}
+			file, err := lower.File(loaded)
+			if err != nil {
+				t.Fatal(err)
+			}
+			files, err := Emitter{}.Emit(file)
+			if err != nil || len(files) != 1 {
+				t.Fatal(len(files), err)
+			}
+			golden := strings.TrimSuffix(source, ".proto") + ".py"
+			for _, got := range files {
+				if os.Getenv("UPDATE_GOLDEN") != "" {
+					if err := os.WriteFile(golden, []byte(got), 0o644); err != nil {
+						t.Fatal(err)
+					}
+				}
+				want, err := os.ReadFile(golden)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got != string(want) {
+					t.Errorf("generated code differs from %s; rerun with UPDATE_GOLDEN=1 if the change is intended", golden)
+				}
+			}
+		})
+	}
+}

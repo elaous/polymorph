@@ -1,0 +1,43 @@
+syntax = "proto3";
+package quantize.v1;
+import "polymorph/v1/function.proto";
+
+service Quantize {
+  // Scale returns the quantization step of v.
+  rpc Scale(Vector) returns (Float) {
+    option (polymorph.v1.function) = {
+      body: "cel.bind(largest, reduce(v, x, m, float32(0.0), math.abs(x) > m ? math.abs(x) : m), largest == float32(0.0) ? float32(1.0) : largest / float32(127.0))"
+    };
+  }
+  // Dequantize undoes the quantization of q.
+  rpc Dequantize(Scaled) returns (Floats) {
+    option (polymorph.v1.function) = { body: "q.map(x, float32(x) * scale)" };
+  }
+  // Dot returns the dot product of a and b.
+  rpc Dot(Pair) returns (Int) {
+    option (polymorph.v1.function) = {
+      require: { cel: "size(a) == size(b)", message: "a and b must have the same length" }
+      body: "reduce(lists.range(size(a)), i, acc, int64(0), acc + int64(a[i]) * int64(b[i]))"
+    };
+  }
+  // Norm returns the Euclidean length of a.
+  rpc Norm(Row) returns (Float) {
+    option (polymorph.v1.function) = {
+      body: "float32(math.sqrt(float64(reduce(a, x, acc, int64(0), acc + int64(x) * int64(x)))))"
+    };
+  }
+  // Cosine returns the cosine similarity of a and b.
+  rpc Cosine(Pair) returns (Float) {
+    option (polymorph.v1.function) = {
+      require: { cel: "size(a) == size(b)", message: "a and b must have the same length" }
+      body: "cel.bind(norms, float32(math.sqrt(float64(reduce(a, x, acc, int64(0), acc + int64(x) * int64(x))))) * float32(math.sqrt(float64(reduce(b, x, acc, int64(0), acc + int64(x) * int64(x))))), norms == float32(0.0) ? float32(0.0) : float32(reduce(lists.range(size(a)), i, acc, int64(0), acc + int64(a[i]) * int64(b[i]))) / norms)"
+    };
+  }
+}
+message Vector { repeated float v = 1; }
+message Scaled { repeated int32 q = 1 [(polymorph.v1.type) = INT8]; float scale = 2; }
+message Row { repeated int32 a = 1 [(polymorph.v1.type) = INT8]; }
+message Pair { repeated int32 a = 1 [(polymorph.v1.type) = INT8]; repeated int32 b = 2 [(polymorph.v1.type) = INT8]; }
+message Float { float value = 1; }
+message Floats { repeated float value = 1; }
+message Int { int64 value = 1; }
