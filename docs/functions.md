@@ -298,7 +298,21 @@ Before the optimizer or GPU output, five real functions are written in this form
 within 1.2 times the time of handwritten Go and pass review without edits. Otherwise the approach is
 reconsidered.
 
-## Later
+## To do
 
-Constructing messages, functions that call each other, packages and
-modules, a tuning section kept apart from the body, and WGSL for functions that run in parallel.
+In the suggested order. The numbers are stable: a finished item is struck through, not removed.
+
+1. **Calls between functions.** A body can call another function of the same file.
+2. **Several results and message construction.** A response may have more than one field.
+3. **Function catalog.** Strings, bytes, math and rounding first; see [catalog.md](catalog.md).
+4. **Unrolled integer sums.** The optimizer takes four elements per step in a fold that only adds.
+   - It MUST apply only to integer sums whose overflow check was proven unnecessary. With a check, a reordered
+     partial sum could fail where the original does not.
+   - It MUST NOT apply to `float32` or `float64`: reordering changes the result.
+   - It MUST be measured inside a real caller, not only alone. A handwritten version made a full vector search
+     about 7% faster than the generated loop in Go.
+5. **Speed of the other languages.** Only Go has been timed.
+6. **Tuning section.** Choices such as unrolling or a caller-supplied buffer, kept apart from the body.
+7. **Packages and modules.** Several input files, and messages shared between them.
+8. **GPU output.** WGSL for functions that run in parallel, with `float16` as a storage format.
+9. **MSVC.** The C++ output has only been built with g++ and clang++.
