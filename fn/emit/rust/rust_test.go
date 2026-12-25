@@ -1,0 +1,81 @@
+package rust
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/elaous/polymorph/fn/load"
+	"github.com/elaous/polymorph/fn/lower"
+)
+
+func TestGoldenFiles(t *testing.T) {
+	sources, err := filepath.Glob("../../../testdata/functions/*.proto")
+	if err != nil || len(sources) == 0 {
+		t.Fatal("no test files", err)
+	}
+	for _, source := range sources {
+		t.Run(filepath.Base(source), func(t *testing.T) {
+			t.Parallel()
+			loaded, err := load.Load(source)
+			if err != nil {
+				t.Fatal(err)
+			}
+			file, err := lower.File(loaded)
+			if err != nil {
+				t.Fatal(err)
+			}
+			files, err := Emitter{}.Emit(file)
+			if err != nil || len(files) != 1 {
+				t.Fatal(len(files), err)
+			}
+			golden := strings.TrimSuffix(source, ".proto") + ".rs"
+			for _, got := range files {
+				if os.Getenv("UPDATE_GOLDEN") != "" {
+					if err := os.WriteFile(golden, []byte(got), 0o644); err != nil {
+						t.Fatal(err)
+					}
+				}
+				want, err := os.ReadFile(golden)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got != string(want) {
+					t.Errorf("generated code differs from %s; rerun with UPDATE_GOLDEN=1 if the change is intended", golden)
+				}
+			}
+		})
+	}
+}
+
+// Golden files are checked where the Rust tools are installed.
+func TestToolsAccept(t *testing.T) {
+	sources, err := filepath.Glob("../../../testdata/functions/*.rs")
+	if err != nil || len(sources) == 0 {
+		t.Fatal("no golden files", err)
+	}
+	checks := map[string][]string{
+		"rustfmt":       {"--edition", "2021", "--check"},
+		"clippy-driver": {"--edition", "2021", "--crate-type", "lib", "--emit", "metadata", "-D", "warnings"},
+	}
+	for tool, args := range checks {
+		t.Run(tool, func(t *testing.T) {
+			t.Parallel()
+			if _, err := exec.LookPath(tool); err != nil {
+				t.Skipf("%s is not on the path", tool)
+			}
+			for _, source := range sources {
+				command := append(slices.Clone(args), source)
+				if tool == "clippy-driver" {
+					command = append(command, "--out-dir", t.TempDir())
+				}
+				if out, err := exec.Command(tool, command...).CombinedOutput(); err != nil {
+					t.Errorf("%s: %v\n%s", source, err, out)
+				}
+			}
+		})
+	}
+}

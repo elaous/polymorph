@@ -1,0 +1,90 @@
+package conformance
+
+import (
+	_ "embed"
+	"fmt"
+	"strings"
+
+	"github.com/elaous/polymorph/fn/emit/rust"
+	"github.com/elaous/polymorph/fn/ir"
+)
+
+func init() { Register(rustRunner{}) }
+
+//go:embed driver.rs.txt
+var rustDriver string
+
+type rustRunner struct{}
+
+func (rustRunner) Language() string { return "rust" }
+
+func (rustRunner) Tools() []string { return []string{"rustc"} }
+
+func (rustRunner) Program(f *ir.File, generated map[string]string) (Program, error) {
+	names := rust.NamesOf(f)
+	files := map[string]string{}
+	for name, content := range generated {
+		files[name] = content
+	}
+	var main strings.Builder
+	fmt.Fprintf(&main, "#[path = \"%s.rs\"]\n#[allow(dead_code)]\nmod generated;\n\n", names.Module)
+	main.WriteString(rustDriver)
+	for _, m := range f.Messages {
+		kind := "generated::" + names.Types[m]
+		fmt.Fprintf(&main, "\nimpl Token for %s {\n    fn decode(_tokens: &mut Tokens) -> Self {\n        %s {\n", kind, kind)
+		for _, field := range m.Fields {
+			fmt.Fprintf(&main, "            %s: Token::decode(_tokens),\n", names.Fields[field])
+		}
+		main.WriteString("        }\n    }\n    fn encode(&self, _out: &mut String) {\n")
+		for _, field := range m.Fields {
+			fmt.Fprintf(&main, "        self.%s.encode(_out);\n", names.Fields[field])
+		}
+		main.WriteString("    }\n}\n")
+	}
+	main.WriteString("\nfn call(index: usize, tokens: &mut Tokens) -> String {\n    match index {\n")
+	for i, fn := range f.Functions {
+		fmt.Fprintf(&main, "        %d => {\n", i)
+		args := make([]string, len(fn.Params))
+		for j, p := range fn.Params {
+			fmt.Fprintf(&main, "            let p%d: %s = Token::decode(tokens);\n", j, rustType(names, p.Type))
+			args[j] = fmt.Sprintf("p%d", j)
+			switch p.Type.Kind {
+			case ir.String, ir.Bytes, ir.List, ir.Record:
+				args[j] = "&" + args[j]
+			}
+		}
+		answer := "answer"
+		if fn.Fails {
+			answer = "fallible"
+		}
+		fmt.Fprintf(&main, "            %s(generated::%s(%s))\n        }\n", answer, names.Functions[i], strings.Join(args, ", "))
+	}
+	main.WriteString("        _ => panic!(\"unknown function\"),\n    }\n}\n")
+	files["main.rs"] = main.String()
+	return Program{
+		Files: files,
+		// Overflow checks stay on, so a wrong proof panics.
+		Build: [][]string{{"rustc", "--edition", "2021", "-D", "warnings", "-C", "debuginfo=0", "-C", "debug-assertions=on", "-o", "run", "main.rs"}},
+		Run:   []string{"./run"},
+	}, nil
+}
+
+func rustType(names rust.Names, t ir.Type) string {
+	switch t.Kind {
+	case ir.String:
+		return "String"
+	case ir.Bytes:
+		return "Vec<u8>"
+	case ir.List:
+		return "Vec<" + rustType(names, *t.Elem) + ">"
+	case ir.Record:
+		return "generated::" + names.Types[t.Message]
+	case ir.Int8, ir.Int16, ir.Int32, ir.Int64:
+		return fmt.Sprintf("i%d", t.Kind.Bits())
+	case ir.Uint8, ir.Uint16, ir.Uint32, ir.Uint64:
+		return fmt.Sprintf("u%d", t.Kind.Bits())
+	case ir.Float32, ir.Float64:
+		return fmt.Sprintf("f%d", t.Kind.Bits())
+	}
+	return t.Kind.String()
+}
