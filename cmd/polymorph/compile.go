@@ -26,7 +26,11 @@ func compile(args []string, stdout io.Writer) error {
 	flags.SetOutput(io.Discard)
 	languages := flags.String("lang", "", "")
 	out := flags.String("out", "", "")
-	if flags.Parse(args) != nil || flags.NArg() != 1 || *languages == "" || *out == "" {
+	err := flags.Parse(args)
+	if errors.Is(err, flag.ErrHelp) {
+		return printUsage(stdout)
+	}
+	if err != nil || flags.NArg() != 1 || *languages == "" || *out == "" {
 		return errors.New(usage)
 	}
 	loaded, err := load.Load(flags.Arg(0))

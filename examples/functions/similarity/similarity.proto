@@ -1,0 +1,30 @@
+syntax = "proto3";
+package similarity.v1;
+
+import "polymorph/v1/function.proto";
+
+service Similarity {
+  // Dot returns the dot product of a and b.
+  rpc Dot(Pair) returns (Score) {
+    option (polymorph.v1.function) = {
+      require: { cel: "size(a) == size(b)", message: "a and b must have the same length" }
+      body: "reduce(lists.range(size(a)), i, acc, 0.0, acc + a[i] * b[i])"
+    };
+  }
+  // Cosine returns the cosine similarity of a and b, or 0 if either is all zeros.
+  rpc Cosine(Pair) returns (Score) {
+    option (polymorph.v1.function) = {
+      require: { cel: "size(a) == size(b)", message: "a and b must have the same length" }
+      body:
+        "cel.bind(norms,"
+        "  math.sqrt(reduce(a, x, s, 0.0, s + x * x)) * math.sqrt(reduce(b, y, t, 0.0, t + y * y)),"
+        "  norms == 0.0 ? 0.0 : reduce(lists.range(size(a)), i, acc, 0.0, acc + a[i] * b[i]) / norms)"
+    };
+  }
+}
+
+message Pair {
+  repeated double a = 1;
+  repeated double b = 2;
+}
+message Score { double value = 1; }
