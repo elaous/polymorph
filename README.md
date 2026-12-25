@@ -478,3 +478,17 @@ keys = uploads.list()                                # every key, relative to th
   you pass your own; `secrets.memory_opener("aws")` opens the in-memory store in tests.
 - Built so far: blob (memory, S3, GCS) and secrets (memory, SSM, Secrets Manager). Run the tests with
   `python -m pytest` in `python/`.
+
+## Code graph (optional)
+
+[graphify](https://github.com/Graphify-Labs/graphify) turns the repository into a queryable graph of files, types and
+calls. It needs Python 3.11 or newer and makes no LLM calls for code.
+
+```sh
+pip install graphifyy        # the PyPI name has two y's; the command is graphify
+graphify update .            # writes graphify-out/ (GRAPH_REPORT.md, graph.json, graph.html)
+graphify explain "fn/ir/expr.go::Binary"
+```
+
+`graphify-out/` is not committed because it goes stale with every change; rerun `graphify update .` after editing.
+`.graphifyignore` leaves out `testdata/`, which is mostly generated code.
