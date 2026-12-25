@@ -70,6 +70,16 @@ func (n *Namer) Unique(hint string) string {
 	return name
 }
 
+// Position takes the first free loop index name.
+func (n *Namer) Position() string {
+	for _, name := range []string{"i", "j", "k"} {
+		if !n.taken(name) {
+			return n.Unique(name)
+		}
+	}
+	return n.Unique("i")
+}
+
 // Reads returns the variables that the statements read.
 func Reads(body []ir.Stmt) map[*ir.Var]bool {
 	reads := map[*ir.Var]bool{}

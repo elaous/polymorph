@@ -189,11 +189,6 @@ export function doubled(a: ArrayLike<number>, b: ArrayLike<number>): number[] {
 }
 
 export function trivially(a: ArrayLike<number>, b: ArrayLike<number>): boolean {
-  for (let i = 0; i < a.length; i++) {
-    if (false) {
-      return false;
-    }
-  }
   return true;
 }
 

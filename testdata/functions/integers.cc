@@ -167,11 +167,15 @@ bool AllRatios(std::span<const std::int64_t> values, std::int64_t x) {
 }
 
 std::int64_t Quotients(std::span<const std::int64_t> values, std::int64_t x) {
-  std::int64_t acc = 0;
+  std::vector<std::int64_t> out;
   for (std::int64_t v : values) {
     if (CheckedDiv(v, x) > 1) {
-      acc = CheckedAdd(acc, v);
+      out.push_back(v);
     }
+  }
+  std::int64_t acc = 0;
+  for (std::int64_t w : out) {
+    acc = CheckedAdd(acc, w);
   }
   return acc;
 }
@@ -215,8 +219,7 @@ std::vector<std::int64_t> Squares(std::int64_t x) {
   for (std::size_t i = 0; i < count; ++i) {
     if (static_cast<std::int64_t>(i) % 2 == 0) {
       out.push_back(
-              CheckedMul(static_cast<std::int64_t>(i),
-                  static_cast<std::int64_t>(i)));
+              static_cast<std::int64_t>(i) * static_cast<std::int64_t>(i));
     }
   }
   return out;

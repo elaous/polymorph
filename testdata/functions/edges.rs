@@ -268,6 +268,7 @@ pub fn i2(
     _flag: bool,
     _flags: &[bool],
 ) -> Result<i64, Error> {
+    let left = min.checked_abs().ok_or(Error::Overflow)?;
     if len.is_empty() {
         return Err(Error::EmptyList);
     }
@@ -275,8 +276,7 @@ pub fn i2(
     for &x in len.iter().skip(1) {
         smallest = smallest.min(x);
     }
-    let magnitude = min.checked_abs().ok_or(Error::Overflow)?;
-    let sum = magnitude.checked_add(smallest).ok_or(Error::Overflow)?;
+    let sum = left.checked_add(smallest).ok_or(Error::Overflow)?;
     sum.checked_add(min.min(3).max(2).max(s.chars().count() as i64))
         .ok_or(Error::Overflow)
 }
@@ -419,19 +419,14 @@ pub fn o(
     }
     let mut out1 = Vec::new();
     for &y in &out {
-        if true {
-            out1.push(y);
-        }
+        out1.push(y);
     }
     let mut out2 = Vec::with_capacity(len.len());
     for &x in len {
         out2.push(x.checked_mul(2).ok_or(Error::Overflow)?);
     }
     let acc = 0_i64;
-    for _ in len {}
-    (out1.len() as i64 + out2.len() as i64)
-        .checked_add(acc)
-        .ok_or(Error::Overflow)
+    Ok(out1.len() as i64 + out2.len() as i64 + acc)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -448,9 +443,12 @@ pub fn pp(
     _flag: bool,
     _flags: &[bool],
 ) -> Result<i64, Error> {
-    let mut acc = 0_i64;
+    let mut out = Vec::with_capacity(len.len());
     for &x in len {
-        let y = x.checked_add(min).ok_or(Error::Overflow)?;
+        out.push(x.checked_add(min).ok_or(Error::Overflow)?);
+    }
+    let mut acc = 0_i64;
+    for &y in &out {
         acc = acc.checked_add(y).ok_or(Error::Overflow)?;
     }
     Ok(acc)

@@ -3,6 +3,7 @@ package conformance
 import (
 	"encoding/hex"
 	"fmt"
+	"regexp"
 	"strings"
 
 	"cel.dev/cel-go/cel"
@@ -41,11 +42,35 @@ func references(f *load.File) ([]reference, error) {
 
 type outcome struct {
 	failed bool
-	// requirement is the message of a false require.
-	requirement string
+	// message is the failure every backend must report.
+	message string
 	// cause is the cel-go error.
 	cause string
 	value []string
+}
+
+var celFailures = []struct {
+	text *regexp.Regexp
+	kind ir.FailKind
+}{
+	{regexp.MustCompile(`^(unsigned )?integer overflow$`), ir.Overflow},
+	{regexp.MustCompile(`^division by zero$`), ir.DivisionByZero},
+	{regexp.MustCompile(`^modulus by zero$`), ir.ModulusByZero},
+	{regexp.MustCompile(`^index out of (range|bounds: -?\d+)$|^index '-?\d+' out of range in list size '\d+'$`), ir.IndexOutOfRange},
+	{regexp.MustCompile(`^lists\.range: size (must be non-negative|\d+ exceeds maximum)`), ir.RangeOutOfBounds},
+	{regexp.MustCompile(`^value out of range for conversion$`), ir.ConversionOutOfRange},
+	{regexp.MustCompile(`^NaN values cannot be ordered(: math\.@(min|max))?$|^no such overload: math\.@(min|max)$`), ir.NaNComparison},
+	{regexp.MustCompile(`^empty list$|^math\.@(min|max)\(list\) argument must not be empty$`), ir.EmptyList},
+	{regexp.MustCompile(`^invalid UTF-8( in bytes, cannot convert to string)?$`), ir.InvalidUTF8},
+}
+
+func failure(err error) outcome {
+	for _, f := range celFailures {
+		if f.text.MatchString(err.Error()) {
+			return outcome{failed: true, message: f.kind.Message(), cause: err.Error()}
+		}
+	}
+	return outcome{failed: true, cause: err.Error()}
 }
 
 func (r reference) eval(fn *ir.Function, args []any) outcome {
@@ -56,15 +81,15 @@ func (r reference) eval(fn *ir.Function, args []any) outcome {
 	for i, require := range r.requires {
 		v, _, err := require.Eval(activation)
 		if err != nil {
-			return outcome{failed: true, cause: err.Error()}
+			return failure(err)
 		}
 		if v != types.True {
-			return outcome{failed: true, requirement: r.messages[i], cause: "require is false"}
+			return outcome{failed: true, message: r.messages[i], cause: "require is false"}
 		}
 	}
 	v, _, err := r.body.Eval(activation)
 	if err != nil {
-		return outcome{failed: true, cause: err.Error()}
+		return failure(err)
 	}
 	return outcome{value: fromCEL(nil, fn.Result, v)}
 }
@@ -128,8 +153,11 @@ func (o outcome) compare(fn *ir.Function, line string) string {
 		if !o.failed {
 			return fmt.Sprintf("failed with %q, cel-go gives %.200s", message, strings.Join(o.value, " "))
 		}
-		if o.requirement != "" && o.requirement != string(message) {
-			return fmt.Sprintf("failed with %q, the require says %q", message, o.requirement)
+		if o.message == "" {
+			return fmt.Sprintf("cel-go failure has no kind: %s", o.cause)
+		}
+		if o.message != string(message) {
+			return fmt.Sprintf("failed with %q, cel-go fails: %s", message, o.cause)
 		}
 	case status != "ok":
 		return "malformed answer " + line

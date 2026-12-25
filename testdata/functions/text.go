@@ -50,13 +50,13 @@ func Decode(a, b []byte, parts [][]byte, i int64) (string, error) {
 }
 
 func DecodeBoth(a, b []byte, parts [][]byte, i int64) ([]string, error) {
-	out := make([]string, 0, len(parts))
-	for _, p := range parts {
+	out := make([]string, len(parts))
+	for j, p := range parts {
 		text, err := decode(p)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, text)
+		out[j] = text
 	}
 	return out, nil
 }

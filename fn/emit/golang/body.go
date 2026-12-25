@@ -17,6 +17,8 @@ type body struct {
 	names *emit.Namer
 	vars  map[*ir.Var]string
 	reads map[*ir.Var]bool
+	// positions are the loop variables that index a list.
+	positions map[*ir.Var]bool
 	// errScopes says which open blocks declare err.
 	errScopes []bool
 	// errTop declares err at the function's top.
@@ -24,7 +26,12 @@ type body struct {
 }
 
 func (g *generator) function(out *strings.Builder, f *ir.Function) {
-	b := &body{generator: g, fn: f, names: g.namer(), vars: map[*ir.Var]string{}, reads: emit.Reads(f.Body), errScopes: []bool{false}}
+	b := &body{generator: g, fn: f, names: g.namer(), vars: map[*ir.Var]string{}, reads: emit.Reads(f.Body), errScopes: []bool{false}, positions: map[*ir.Var]bool{}}
+	ir.Walk(f.Body, func(s ir.Stmt) {
+		if a, ok := s.(*ir.Append); ok && a.At != nil {
+			b.positions[a.At] = true
+		}
+	}, func(ir.Expr) {})
 	var params []string
 	for i, p := range f.Params {
 		name := b.name(p, p.Name)
@@ -110,10 +117,18 @@ func (b *body) stmt(s ir.Stmt) {
 	case *ir.ForEach:
 		list := b.expr(s.List)
 		b.open()
-		if !b.reads[s.Item] {
+		index := "_"
+		if s.Index != nil {
+			index = b.names.Position()
+			b.vars[s.Index] = index
+		}
+		switch {
+		case b.reads[s.Item]:
+			b.line("for %s, %s := range %s {", index, b.name(s.Item, s.Item.Name), list)
+		case s.Index != nil:
+			b.line("for %s := range %s {", index, list)
+		default:
 			b.line("for range %s {", list)
-		} else {
-			b.line("for _, %s := range %s {", b.name(s.Item, s.Item.Name), list)
 		}
 		b.stmts(s.Body)
 		b.close()
@@ -126,10 +141,14 @@ func (b *body) stmt(s ir.Stmt) {
 			return
 		}
 		size := b.expr(s.Cap)
-		b.line("%s := make(%s, 0, %s)", b.name(s.Var, s.Var.Name), b.typeName(s.Var.Type), size)
+		b.line("%s := make(%s, %s)", b.name(s.Var, s.Var.Name), b.typeName(s.Var.Type), size)
 	case *ir.Append:
 		value := b.expr(s.Value)
 		out := b.vars[s.Var]
+		if s.At != nil {
+			b.line("%s[%s] = %s", out, b.vars[s.At], value)
+			return
+		}
 		b.line("%s = append(%s, %s)", out, out, value)
 	case *ir.Break:
 		b.line("break")
@@ -251,7 +270,7 @@ func (b *body) forRange(s *ir.ForRange) {
 	if n, ok := s.Count.(*ir.Len); ok && s.Start == 0 {
 		list := b.expr(n.X)
 		b.open()
-		if b.reads[s.Var] {
+		if b.reads[s.Var] || b.positions[s.Var] {
 			b.line("for %s := range %s {", b.name(s.Var, s.Var.Name), list)
 		} else {
 			b.line("for range %s {", list)

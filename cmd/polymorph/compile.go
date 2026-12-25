@@ -49,13 +49,17 @@ func compile(args []string, stdout io.Writer) error {
 			return fmt.Errorf("%s: %w", language, err)
 		}
 		for name, source := range files {
-			sources[filepath.Join(*out, language, filepath.FromSlash(name))] = source
+			path := filepath.Join(*out, language, filepath.FromSlash(name))
+			if _, taken := sources[path]; taken {
+				return fmt.Errorf("two outputs would write %s", path)
+			}
+			if sameFile(path, flags.Arg(0)) {
+				return fmt.Errorf("--out would overwrite the source file %s", path)
+			}
+			sources[path] = source
 		}
 	}
 	for _, path := range slices.Sorted(maps.Keys(sources)) {
-		if sameFile(path, flags.Arg(0)) {
-			return fmt.Errorf("--out would overwrite the source file %s", path)
-		}
 		if err := writeFile(path, sources[path]); err != nil {
 			return err
 		}

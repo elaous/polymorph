@@ -1,0 +1,83 @@
+syntax = "proto3";
+package folds.v1;
+
+import "polymorph/v1/function.proto";
+
+service Folds {
+  rpc Energy(Samples) returns (Int) {
+    option (polymorph.v1.function) = {
+      body: "reduce(narrow.map(v, int64(v) * int64(v)), y, acc, 0, acc + y)"
+    };
+  }
+  rpc Balance(Samples) returns (Int) {
+    option (polymorph.v1.function) = {
+      body: "reduce(narrow, v, acc, 0, v > int8(0) ? acc + int64(v) : (v < int8(0) ? acc - 1 : acc))"
+    };
+  }
+  rpc Nested(Samples) returns (Int) {
+    option (polymorph.v1.function) = {
+      body: "reduce(narrow, v, acc, 0, acc + reduce(lists.range(100), j, part, 0, part + 1))"
+    };
+  }
+  rpc NearLimit(Samples) returns (Int) {
+    option (polymorph.v1.function) = {
+      body: "reduce(narrow, v, acc, 9187624714812522495, acc + int64(v))"
+    };
+  }
+  rpc Total(Samples) returns (Unsigned) {
+    option (polymorph.v1.function) = {
+      body: "reduce(levels, v, acc, 0u, acc + uint64(v))"
+    };
+  }
+  rpc Steps(Samples) returns (Short) {
+    option (polymorph.v1.function) = {
+      body: "reduce(lists.range(n), i, acc, int32(0), acc + int32(1))"
+    };
+  }
+  rpc IndexThenSum(Samples) returns (Int) {
+    option (polymorph.v1.function) = {
+      body: "wide[n] + reduce(wide, x, acc, 0, acc + x)"
+    };
+  }
+  rpc SumOfQuotients(Samples) returns (Int) {
+    option (polymorph.v1.function) = {
+      body: "reduce(wide.map(x, 100 / x), y, acc, n, acc + y)"
+    };
+  }
+  rpc Halves(Samples) returns (Int) {
+    option (polymorph.v1.function) = {
+      body: "size(wide.filter(x, 10 / x > 0).map(y, y + n))"
+    };
+  }
+  rpc Peak(Samples) returns (Double) {
+    option (polymorph.v1.function) = {
+      body: "math.greatest(x, y, values[n])"
+    };
+  }
+  rpc Any(Samples) returns (Flag) {
+    option (polymorph.v1.function) = {
+      body: "values.exists(v, true)"
+    };
+  }
+  rpc None(Samples) returns (Flag) {
+    option (polymorph.v1.function) = {
+      require: { cel: "values.all(v, false)", message: "values must be empty" }
+      body: "lists.range(n).exists(i, true)"
+    };
+  }
+}
+
+message Samples {
+  repeated int32 narrow = 1 [(polymorph.v1.type) = INT8];
+  repeated uint32 levels = 2 [(polymorph.v1.type) = UINT8];
+  repeated int64 wide = 3;
+  repeated double values = 4;
+  int64 n = 5;
+  double x = 6;
+  double y = 7;
+}
+message Int { int64 value = 1; }
+message Unsigned { uint64 value = 1; }
+message Short { int32 value = 1; }
+message Double { double value = 1; }
+message Flag { bool value = 1; }

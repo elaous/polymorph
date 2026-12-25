@@ -99,12 +99,16 @@ export function allRatios(values: ArrayLike<bigint>, x: bigint): boolean {
  * @param x int64, -(2^63) to 2^63 - 1
  */
 export function quotients(values: ArrayLike<bigint>, x: bigint): bigint {
-  let acc = 0n;
+  const out: bigint[] = [];
   for (let i = 0; i < values.length; i++) {
     const v = values[i];
     if (divideInt64(v, x) > 1n) {
-      acc = checkInt64(acc + v);
+      out.push(v);
     }
+  }
+  let acc = 0n;
+  for (const w of out) {
+    acc = checkInt64(acc + w);
   }
   return acc;
 }
@@ -157,7 +161,7 @@ export function squares(x: bigint): bigint[] {
   const out: bigint[] = [];
   for (let i = 0; i < count; i++) {
     if (BigInt(i) % 2n === 0n) {
-      out.push(checkInt64(BigInt(i) * BigInt(i)));
+      out.push(BigInt(i) * BigInt(i));
     }
   }
   return out;

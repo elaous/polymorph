@@ -2,7 +2,6 @@ package csharp
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/elaous/polymorph/fn/emit"
@@ -18,10 +17,6 @@ type body struct {
 	vars   map[*ir.Var]string
 	reps   map[*ir.Var]rep
 	reads  map[*ir.Var]bool
-	// filled maps a loop to the array it fills by position.
-	filled map[ir.Stmt]*ir.Var
-	// index is the position variable of the filling loop.
-	index map[*ir.Var]string
 }
 
 // C# rejects a name declared after a nested block used it.
@@ -77,7 +72,7 @@ func (b *body) declare(v *ir.Var) string {
 func (c *class) function(out *strings.Builder, f *ir.Function) {
 	b := &body{
 		class: c, fn: f, depth: 2, scopes: []*scope{newScope()}, vars: map[*ir.Var]string{},
-		reads: emit.Reads(f.Body), filled: map[ir.Stmt]*ir.Var{}, index: map[*ir.Var]string{},
+		reads: emit.Reads(f.Body),
 	}
 	b.plan(f)
 	var params []string
@@ -94,13 +89,6 @@ func (c *class) function(out *strings.Builder, f *ir.Function) {
 
 // plan chooses the representation of every list local.
 func (b *body) plan(f *ir.Function) {
-	appends := map[*ir.Var]int{}
-	ir.Walk(f.Body, func(s ir.Stmt) {
-		if a, ok := s.(*ir.Append); ok {
-			appends[a.Var]++
-		}
-	}, func(ir.Expr) {})
-
 	b.reps = map[*ir.Var]rep{}
 	for _, p := range f.Params {
 		if isSequence(p.Type) {
@@ -109,13 +97,12 @@ func (b *body) plan(f *ir.Function) {
 	}
 	var lists func(stmts []ir.Stmt)
 	lists = func(stmts []ir.Stmt) {
-		for i, s := range stmts {
+		for _, s := range stmts {
 			switch s := s.(type) {
 			case *ir.NewList:
 				b.reps[s.Var] = repList
-				if loop := filling(stmts[i+1:], s.Var); s.Cap != nil && appends[s.Var] == 1 && loop != nil {
+				if s.Cap != nil {
 					b.reps[s.Var] = repArray
-					b.filled[loop] = s.Var
 				}
 			case *ir.ForEach:
 				if s.Item != nil && isSequence(s.Item.Type) {
@@ -148,27 +135,6 @@ func (b *body) plan(f *ir.Function) {
 			}
 		}, func(ir.Expr) {})
 	}
-}
-
-// filling finds the loop that appends to v once per iteration.
-func filling(stmts []ir.Stmt, v *ir.Var) ir.Stmt {
-	for _, s := range stmts {
-		var inner []ir.Stmt
-		switch s := s.(type) {
-		case *ir.ForEach:
-			inner = s.Body
-		case *ir.ForRange:
-			if s.Start == 0 {
-				inner = s.Body
-			}
-		}
-		for _, x := range inner {
-			if a, ok := x.(*ir.Append); ok && a.Var == v {
-				return s
-			}
-		}
-	}
-	return nil
 }
 
 func join(a, b rep) rep {
@@ -208,47 +174,7 @@ func (b *body) block(stmts []ir.Stmt) {
 func (b *body) stmts(stmts []ir.Stmt) {
 	for _, s := range stmts {
 		b.stmt(s)
-		// Statements after an always-taken exit would be unreachable.
-		if i, ok := s.(*ir.If); ok && isConst(i.Cond, true) && leaves(i.Then) {
-			return
-		}
 	}
-}
-
-func leaves(stmts []ir.Stmt) bool {
-	switch stmts[len(stmts)-1].(type) {
-	case *ir.Return, *ir.Fail, *ir.Break:
-		return true
-	}
-	return false
-}
-
-// inlines reports whether an always-taken block needs no braces.
-func inlines(stmts []ir.Stmt) bool {
-	if leaves(stmts) {
-		_, breaks := stmts[len(stmts)-1].(*ir.Break)
-		return !breaks
-	}
-	return !slices.ContainsFunc(stmts, func(s ir.Stmt) bool {
-		switch s.(type) {
-		case *ir.Let, *ir.NewList:
-			return true
-		}
-		return false
-	})
-}
-
-// idle reports whether a loop body renders as nothing.
-func idle(stmts []ir.Stmt) bool {
-	return !slices.ContainsFunc(stmts, func(s ir.Stmt) bool {
-		i, ok := s.(*ir.If)
-		return !ok || !isConst(i.Cond, false) || !idle(i.Else)
-	})
-}
-
-func isConst(e ir.Expr, value bool) bool {
-	c, ok := e.(*ir.Const)
-	return ok && c.Value == value
 }
 
 func (b *body) stmt(s ir.Stmt) {
@@ -260,20 +186,16 @@ func (b *body) stmt(s ir.Stmt) {
 	case *ir.If:
 		b.ifStmt("if", s)
 	case *ir.ForEach:
-		if !idle(s.Body) {
-			b.forEach(s)
-		}
+		b.forEach(s)
 	case *ir.ForRange:
-		if !idle(s.Body) {
-			b.forRange(s)
-		}
+		b.forRange(s)
 	case *ir.NewList:
 		b.newList(s)
 	case *ir.Append:
 		item := elem(s.Var.Type)
 		value := b.value(s.Value, sequenceRep(item))
-		if i, ok := b.index[s.Var]; ok {
-			b.line("%s[%s] = %s;", b.vars[s.Var], i, value)
+		if s.At != nil {
+			b.line("%s[%s] = %s;", b.vars[s.Var], b.vars[s.At], value)
 			return
 		}
 		b.line("%s.Add(%s);", b.vars[s.Var], value)
@@ -347,30 +269,14 @@ func (b *body) assign(s *ir.Assign) {
 }
 
 func (b *body) ifStmt(keyword string, s *ir.If) {
-	switch {
-	case isConst(s.Cond, true) && keyword == "if" && inlines(s.Then):
-		b.stmts(s.Then)
-		return
-	case isConst(s.Cond, false):
-		if len(s.Else) > 0 {
-			b.block(s.Else)
-		}
-		return
-	case isConst(s.Cond, true):
-		b.line("%s (true)", keyword)
-		b.block(s.Then)
-		return
-	}
 	b.line("%s (%s)", keyword, b.expr(s.Cond))
 	b.block(s.Then)
 	if len(s.Else) == 0 {
 		return
 	}
 	if next, ok := s.Else[0].(*ir.If); ok && len(s.Else) == 1 {
-		if _, constant := next.Cond.(*ir.Const); !constant {
-			b.ifStmt("else if", next)
-			return
-		}
+		b.ifStmt("else if", next)
+		return
 	}
 	b.line("else")
 	b.block(s.Else)
@@ -393,21 +299,8 @@ func (b *body) newList(s *ir.NewList) {
 	b.line("var %s = new %s(%s);", b.declare(s.Var), b.typeName(s.Var.Type, repList), size)
 }
 
-// exits reports whether a loop body never completes an iteration.
-func exits(stmts []ir.Stmt) bool {
-	return slices.ContainsFunc(stmts, func(s ir.Stmt) bool {
-		i, ok := s.(*ir.If)
-		return ok && isConst(i.Cond, true) && leaves(i.Then)
-	})
-}
-
 func (b *body) counted(i, start, count string, stmts []ir.Stmt, first func()) {
-	step := " " + i + "++"
-	// The compiler rejects an unreachable increment.
-	if exits(stmts) {
-		step = ""
-	}
-	b.line("for (var %s = %s; %s < %s;%s)", i, start, i, count, step)
+	b.line("for (var %s = %s; %s < %s; %s++)", i, start, i, count, i)
 	b.open()
 	if first != nil {
 		first()
@@ -418,13 +311,14 @@ func (b *body) counted(i, start, count string, stmts []ir.Stmt, first func()) {
 
 func (b *body) forEach(s *ir.ForEach) {
 	list := b.operand(s.List, precAtom)
-	target := b.filled[s]
 	b.push()
 	switch {
-	case target != nil || s.Item == nil || !b.reads[s.Item]:
-		i := b.unique("i")
-		if target != nil {
-			b.index[target] = i
+	case s.Index != nil || s.Item == nil || !b.reads[s.Item]:
+		var i string
+		if s.Index != nil {
+			i = b.declare(s.Index)
+		} else {
+			i = b.unique("i")
 		}
 		b.counted(i, "0", list+"."+b.length(s.List), s.Body, func() {
 			if s.Item != nil && b.reads[s.Item] {
@@ -444,9 +338,6 @@ func (b *body) forRange(s *ir.ForRange) {
 	count := b.expr(s.Count)
 	b.push()
 	i := b.declare(s.Var)
-	if target := b.filled[s]; target != nil {
-		b.index[target] = i
-	}
 	b.counted(i, fmt.Sprint(s.Start), count, s.Body, nil)
 	b.pop()
 }

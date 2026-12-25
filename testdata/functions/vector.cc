@@ -257,13 +257,8 @@ std::vector<double> Doubled(std::span<const double> a,
   return out;
 }
 
-bool Trivially(std::span<const double> a,
+bool Trivially(std::span<const double> /*a*/,
                std::span<const double> /*b*/) noexcept {
-  for ([[maybe_unused]] const auto& item : a) {
-    if (false) {
-      return false;
-    }
-  }
   return true;
 }
 

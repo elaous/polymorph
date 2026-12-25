@@ -72,10 +72,10 @@ def quotients(values: Sequence[int], x: int) -> int:
     """values: int64 items, -2**63 to 2**63 - 1.
     x: int64, -2**63 to 2**63 - 1.
     """
+    out = [v for v in values if _int64(_quotient(v, x)) > 1]
     acc = 0
-    for v in values:
-        if _int64(_quotient(v, x)) > 1:
-            acc = _int64(acc + v)
+    for w in out:
+        acc = _int64(acc + w)
     return acc
 
 
@@ -113,7 +113,7 @@ def squares(x: int) -> list[int]:
     if x > 100:
         raise ValueError("x is too large")
     count = _range_size(x)
-    return [_int64(i * i) for i in range(count) if _remainder(i, 2) == 0]
+    return [i * i for i in range(count) if _remainder(i, 2) == 0]
 
 
 def range_size(x: int, y: int) -> int:

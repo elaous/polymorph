@@ -1,7 +1,6 @@
 package emit
 
 import (
-	"fmt"
 	"slices"
 
 	"github.com/elaous/polymorph/fn/ir"
@@ -29,11 +28,4 @@ func Languages() []string {
 	}
 	slices.Sort(names)
 	return names
-}
-
-// Unimplemented is the emitter of a backend not written yet.
-type Unimplemented string
-
-func (u Unimplemented) Emit(*ir.File) (map[string]string, error) {
-	return nil, fmt.Errorf("the %s backend is not implemented", string(u))
 }
