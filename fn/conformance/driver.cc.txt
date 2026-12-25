@@ -1,0 +1,202 @@
+// Reads cases from standard input and writes answers, one per line.
+#include <bit>
+#include <cmath>
+#include <concepts>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <exception>
+#include <iostream>
+#include <limits>
+#include <memory>
+#include <span>
+#include <sstream>
+#include <string>
+#include <string_view>
+#include <tuple>
+#include <type_traits>
+#include <vector>
+
+namespace driver {
+
+// std::vector<bool> cannot back a span.
+struct Bools {
+  std::unique_ptr<bool[]> data;
+  std::size_t size = 0;
+  operator std::span<const bool>() const { return {data.get(), size}; }
+};
+
+template <typename T>
+struct Storage {
+  using type = T;
+};
+template <typename T>
+struct Storage<std::span<const T>> {
+  using type = std::vector<T>;
+};
+template <>
+struct Storage<std::span<const bool>> {
+  using type = Bools;
+};
+template <>
+struct Storage<std::string_view> {
+  using type = std::string;
+};
+
+template <typename T>
+concept Record = requires(T& record) { Fields(record, [](auto&) {}); };
+
+inline std::string Next(std::istream& in) {
+  std::string token;
+  in >> token;
+  return token;
+}
+
+inline void Decode(std::istream& in, bool& out) { out = Next(in) == "1"; }
+
+template <std::signed_integral T>
+void Decode(std::istream& in, T& out) {
+  out = static_cast<T>(std::stoll(Next(in)));
+}
+
+template <std::unsigned_integral T>
+void Decode(std::istream& in, T& out) {
+  out = static_cast<T>(std::stoull(Next(in)));
+}
+
+inline void Decode(std::istream& in, float& out) {
+  out = std::bit_cast<float>(
+      static_cast<std::uint32_t>(std::stoul(Next(in), nullptr, 16)));
+}
+
+inline void Decode(std::istream& in, double& out) {
+  out = std::bit_cast<double>(
+      static_cast<std::uint64_t>(std::stoull(Next(in), nullptr, 16)));
+}
+
+inline void Decode(std::istream& in, std::string& out) {
+  const std::string token = Next(in);
+  out.clear();
+  for (std::size_t i = 1; i + 1 < token.size(); i += 2) {
+    out.push_back(
+        static_cast<char>(std::stoi(token.substr(i, 2), nullptr, 16)));
+  }
+}
+
+template <typename T>
+void Decode(std::istream& in, std::vector<T>& out);
+
+template <Record T>
+void Decode(std::istream& in, T& out) {
+  Fields(out, [&in](auto& field) { Decode(in, field); });
+}
+
+template <typename T>
+void Decode(std::istream& in, std::vector<T>& out) {
+  const std::size_t size = std::stoull(Next(in));
+  out.clear();
+  for (std::size_t i = 0; i < size; ++i) {
+    T item{};
+    Decode(in, item);
+    out.push_back(std::move(item));
+  }
+}
+
+inline void Decode(std::istream& in, Bools& out) {
+  out.size = std::stoull(Next(in));
+  out.data = std::make_unique<bool[]>(out.size);
+  for (std::size_t i = 0; i < out.size; ++i) {
+    Decode(in, out.data[i]);
+  }
+}
+
+inline void Hex(std::string& out, std::uint64_t value, int digits) {
+  for (int shift = 4 * (digits - 1); shift >= 0; shift -= 4) {
+    out.push_back("0123456789abcdef"[(value >> shift) & 0xF]);
+  }
+}
+
+inline void HexString(std::string& out, std::string_view text) {
+  out += " s";
+  for (char c : text) {
+    Hex(out, static_cast<unsigned char>(c), 2);
+  }
+}
+
+inline void Encode(std::string& out, bool value) { out += value ? " 1" : " 0"; }
+
+template <std::integral T>
+void Encode(std::string& out, T value) {
+  out += ' ';
+  out += std::to_string(value);
+}
+
+// NaN payloads may differ between compilers.
+inline void Encode(std::string& out, float value) {
+  if (std::isnan(value)) {
+    value = std::numeric_limits<float>::quiet_NaN();
+  }
+  out += ' ';
+  Hex(out, std::bit_cast<std::uint32_t>(value), 8);
+}
+
+inline void Encode(std::string& out, double value) {
+  if (std::isnan(value)) {
+    value = std::numeric_limits<double>::quiet_NaN();
+  }
+  out += ' ';
+  Hex(out, std::bit_cast<std::uint64_t>(value), 16);
+}
+
+inline void Encode(std::string& out, const std::string& value) {
+  HexString(out, value);
+}
+
+template <typename T>
+void Encode(std::string& out, const std::vector<T>& value);
+
+template <Record T>
+void Encode(std::string& out, T value) {
+  Fields(value, [&out](auto& field) { Encode(out, field); });
+}
+
+template <typename T>
+void Encode(std::string& out, const std::vector<T>& value) {
+  out += ' ';
+  out += std::to_string(value.size());
+  for (const auto& item : value) {
+    Encode(out, static_cast<const T&>(item));
+  }
+}
+
+template <typename Result, typename... Parameters>
+std::string Call(Result (*function)(Parameters...), std::istream& in) {
+  std::tuple<typename Storage<std::remove_cvref_t<Parameters>>::type...> args;
+  std::apply([&in](auto&... arg) { (Decode(in, arg), ...); }, args);
+  std::string answer = "ok";
+  Encode(answer, std::apply(
+                     [function](const auto&... arg) { return function(arg...); },
+                     args));
+  return answer;
+}
+
+using Handler = std::string (*)(std::istream&);
+
+template <std::size_t Count>
+int Run(const Handler (&functions)[Count]) {
+  std::string line;
+  while (std::getline(std::cin, line)) {
+    std::istringstream in(line);
+    const std::size_t index = std::stoull(Next(in));
+    try {
+      std::cout << functions[index](in) << '\n';
+    } catch (const std::exception& error) {
+      std::string answer = "fail";
+      HexString(answer, error.what());
+      std::cout << answer << '\n';
+    }
+  }
+  return 0;
+}
+
+}  // namespace driver
