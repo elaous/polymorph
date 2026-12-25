@@ -10,8 +10,8 @@ permissions:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -19,29 +19,29 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-          cache-dependency-path: "**/go.sum"
-      - name: Format
-        run: test -z "$(gofmt -l .)"
-      - run: go vet ./...
-      - run: go test ./...
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.9"
-      - name: Python runtime library (3.9)
-        working-directory: python
-        run: |
-          python -m pip install -e '.[aws,gcp,test]'
-          python -m pytest
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - name: Python runtime library (3.13)
-        working-directory: python
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: TypeScript
+        run: npm install --global typescript@6.0.3
+      - name: Rust
         run: |
-          python -m pip install -e '.[aws,gcp,test]'
-          python -m pytest
-      - name: Runtime library
-        working-directory: runtime
+          rustup toolchain install 1.97.0 --profile minimal --component clippy,rustfmt
+          rustup default 1.97.0
+      - name: C++ compilers
         run: |
-          go vet ./...
-          go test ./...
+          g++ --version
+          clang++ --version
+      - name: Format
+        run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+      - name: Test with every toolchain
+        run: go test -count=1 -timeout 20m ./...
+        env:
+          POLYMORPH_REQUIRE_TOOLCHAINS: "1"

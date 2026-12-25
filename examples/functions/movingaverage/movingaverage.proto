@@ -1,0 +1,21 @@
+syntax = "proto3";
+package movingaverage.v1;
+
+import "polymorph/v1/function.proto";
+
+service Statistics {
+  // MovingAverage returns the mean of each run of width consecutive values.
+  rpc MovingAverage(Window) returns (Averages) {
+    option (polymorph.v1.function) = {
+      require: { cel: "width > 0", message: "width must be positive" }
+      require: { cel: "width <= size(values)", message: "width must not exceed the number of values" }
+      body: "lists.range(size(values) - width + 1).map(i, reduce(lists.range(width), j, acc, 0.0, acc + values[i + j]) / float64(width))"
+    };
+  }
+}
+
+message Window {
+  repeated double values = 1;
+  int64 width = 2;
+}
+message Averages { repeated double value = 1; }
