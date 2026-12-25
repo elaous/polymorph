@@ -15,6 +15,47 @@ type Case struct {
 
 const randomCases = 300
 
+// Larger ranges would exhaust the reference evaluator's memory.
+const mostRanged = 4096
+
+// bounded shrinks integers that could size a large range.
+func bounded(t ir.Type, v any) any {
+	switch x := v.(type) {
+	case int64:
+		if x > mostRanged && x <= ir.MaxRange {
+			return x % mostRanged
+		}
+	case uint64:
+		if t.Kind != ir.Uint8 && x > mostRanged && x <= ir.MaxRange {
+			return x % mostRanged
+		}
+	case []any:
+		out := make([]any, len(x))
+		for i, item := range x {
+			switch t.Kind {
+			case ir.List:
+				out[i] = bounded(*t.Elem, item)
+			case ir.Record:
+				out[i] = bounded(t.Message.Fields[i].Type, item)
+			default:
+				out[i] = item
+			}
+		}
+		return out
+	}
+	return v
+}
+
+func ranges(fn *ir.Function) bool {
+	found := false
+	ir.Walk(fn.Body, func(ir.Stmt) {}, func(e ir.Expr) {
+		if _, ok := e.(*ir.Count); ok {
+			found = true
+		}
+	})
+	return found
+}
+
 // Cases returns the edge cases and seeded random inputs of every function.
 func Cases(file *ir.File, seed uint64) []Case {
 	var cases []Case
@@ -23,7 +64,11 @@ func Cases(file *ir.File, seed uint64) []Case {
 		add := func(value func(i int, t ir.Type) any) {
 			c := Case{Function: index}
 			for i, p := range fn.Params {
-				c.Args = append(c.Args, value(i, p.Type))
+				v := value(i, p.Type)
+				if ranges(fn) {
+					v = bounded(p.Type, v)
+				}
+				c.Args = append(c.Args, v)
 			}
 			cases = append(cases, c)
 		}

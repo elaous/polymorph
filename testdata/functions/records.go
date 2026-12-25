@@ -45,9 +45,9 @@ func Total(lines []Line, limit int64, featured Item) (int64, error) {
 }
 
 func Names(lines []Line, limit int64, featured Item) []string {
-	out := make([]string, 0, len(lines))
-	for _, l := range lines {
-		out = append(out, l.Item.Name)
+	out := make([]string, len(lines))
+	for i, l := range lines {
+		out[i] = l.Item.Name
 	}
 	return out
 }
@@ -114,13 +114,13 @@ func Weight(lines []Line, limit int64, featured Item) float32 {
 }
 
 func Levels(lines []Line, limit int64, featured Item) ([]uint8, error) {
-	out := make([]uint8, 0, len(lines))
-	for _, l := range lines {
+	out := make([]uint8, len(lines))
+	for i, l := range lines {
 		sum, err := addUint(l.Item.Level, 1)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, sum)
+		out[i] = sum
 	}
 	return out, nil
 }

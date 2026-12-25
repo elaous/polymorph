@@ -246,6 +246,7 @@ public static class X
         bool flag,
         ReadOnlySpan<bool> flags)
     {
+        var left = Abs(min);
         if (len.Length == 0)
         {
             throw new InvalidOperationException("empty list");
@@ -255,7 +256,7 @@ public static class X
         {
             smallest = Math.Min(smallest, len[i]);
         }
-        return Add(Add(Abs(min), smallest), Math.Max(Math.Max(Math.Min(min, 3), 2), CodePointCount(s)));
+        return Add(Add(left, smallest), Math.Max(Math.Max(Math.Min(min, 3), 2), CodePointCount(s)));
     }
 
     public static double J(
@@ -407,7 +408,7 @@ public static class X
             results2[i] = Multiply(x, 2);
         }
         var acc = 0L;
-        return Add((long)results1.Count + results2.Length, acc);
+        return (long)results1.Count + results2.Length + acc;
     }
 
     public static long Pp(
@@ -423,10 +424,15 @@ public static class X
         bool flag,
         ReadOnlySpan<bool> flags)
     {
-        var acc = 0L;
-        foreach (var x in len)
+        var results = new long[len.Length];
+        for (var i = 0; i < len.Length; i++)
         {
-            var y = Add(x, min);
+            var x = len[i];
+            results[i] = Add(x, min);
+        }
+        var acc = 0L;
+        foreach (var y in results)
+        {
             acc = Add(acc, y);
         }
         return acc;

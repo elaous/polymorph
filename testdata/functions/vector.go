@@ -120,7 +120,7 @@ func MovingSum(a []float64, width int64) ([]float64, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := make([]float64, 0, count)
+	out := make([]float64, count)
 	for i := 0; i < count; i++ {
 		count1, err := rangeLen(width)
 		if err != nil {
@@ -134,15 +134,15 @@ func MovingSum(a []float64, width int64) ([]float64, error) {
 			}
 			acc += item
 		}
-		out = append(out, acc)
+		out[i] = acc
 	}
 	return out, nil
 }
 
 func Scale(x, low, high float64, values []float64) []float64 {
-	out := make([]float64, 0, len(values))
-	for _, v := range values {
-		out = append(out, float64(v*x))
+	out := make([]float64, len(values))
+	for i, v := range values {
+		out[i] = float64(v * x)
 	}
 	return out
 }
@@ -190,40 +190,35 @@ func Differences(a, b []float64) ([]float64, error) {
 			return nil, errors.New("a must dominate b")
 		}
 	}
-	out := make([]float64, 0, len(b))
+	out := make([]float64, len(b))
 	for i := range b {
-		out = append(out, a[i]-b[i])
+		out[i] = a[i] - b[i]
 	}
 	return out, nil
 }
 
 func Elementwise(a, b []float64) []float64 {
-	doubled := make([]float64, 0, len(a))
-	for _, v := range a {
-		doubled = append(doubled, v+v)
+	doubled := make([]float64, len(a))
+	for i, v := range a {
+		doubled[i] = v + v
 	}
-	out := make([]float64, 0, len(a))
+	out := make([]float64, len(a))
 	for i := range a {
-		out = append(out, doubled[i]-a[i])
+		out[i] = doubled[i] - a[i]
 	}
 	return out
 }
 
 func Doubled(a, b []float64) []float64 {
 	n := len(a)
-	out := make([]float64, 0, n)
+	out := make([]float64, n)
 	for i := 0; i < n; i++ {
-		out = append(out, float64(a[i]*2.0)+float64(n))
+		out[i] = float64(a[i]*2.0) + float64(n)
 	}
 	return out
 }
 
 func Trivially(a, b []float64) bool {
-	for range a {
-		if false {
-			return false
-		}
-	}
 	return true
 }
 
@@ -338,9 +333,9 @@ func LastNegative(a, b []float64) float64 {
 
 func Smallest(a, b []float64) (float64, error) {
 	var err error
-	out := make([]float64, 0, len(a))
-	for _, v := range a {
-		out = append(out, float64(v*v))
+	out := make([]float64, len(a))
+	for i, v := range a {
+		out[i] = float64(v * v)
 	}
 	if len(out) == 0 {
 		return 0, errors.New("empty list")
@@ -376,13 +371,13 @@ func Extremes(x, low, high float64, values []float64) (float64, error) {
 }
 
 func Infinite(x, low, high float64, values []float64) []float64 {
-	out := make([]float64, 0, len(values))
-	for _, v := range values {
+	out := make([]float64, len(values))
+	for i, v := range values {
 		result := math.Copysign(0, -1)
 		if v > math.Inf(1) {
 			result = 0.0
 		}
-		out = append(out, v/math.Copysign(0, 1)+result+x/math.Copysign(0, -1))
+		out[i] = v/math.Copysign(0, 1) + result + x/math.Copysign(0, -1)
 	}
 	return out
 }

@@ -282,6 +282,7 @@ std::int64_t I2(std::span<const double> /*at*/,
                 std::span<const P> /*ps*/, const P& /*p*/,
                 std::span<const std::uint8_t> /*b*/, std::string_view s,
                 bool /*flag*/, std::span<const bool> /*flags*/) {
+  const std::int64_t left = CheckedAbs(min);
   if (len.empty()) {
     throw std::invalid_argument("empty list");
   }
@@ -289,7 +290,7 @@ std::int64_t I2(std::span<const double> /*at*/,
   for (std::size_t i = 1; i < len.size(); ++i) {
     smallest = std::min(smallest, len[i]);
   }
-  return CheckedAdd(CheckedAdd(CheckedAbs(min), smallest),
+  return CheckedAdd(CheckedAdd(left, smallest),
           std::max(std::max(std::min(min, std::int64_t{3}), std::int64_t{2}),
               static_cast<std::int64_t>(CodePointCount(s))));
 }
@@ -384,9 +385,7 @@ std::int64_t O(std::span<const double> at, std::span<const std::int64_t> len,
   }
   std::vector<double> out1;
   for (double y : out) {
-    if (true) {
-      out1.push_back(y);
-    }
+    out1.push_back(y);
   }
   std::vector<std::int64_t> out2;
   out2.reserve(len.size());
@@ -394,10 +393,8 @@ std::int64_t O(std::span<const double> at, std::span<const std::int64_t> len,
     out2.push_back(CheckedMul(x, std::int64_t{2}));
   }
   const std::int64_t acc = 0;
-  for ([[maybe_unused]] const auto& item : len) {
-  }
-  return CheckedAdd(static_cast<std::int64_t>(out1.size()) +
-          static_cast<std::int64_t>(out2.size()), acc);
+  return static_cast<std::int64_t>(out1.size()) +
+      static_cast<std::int64_t>(out2.size()) + acc;
 }
 
 std::int64_t Pp(std::span<const double> /*at*/,
@@ -406,9 +403,13 @@ std::int64_t Pp(std::span<const double> /*at*/,
                 std::span<const P> /*ps*/, const P& /*p*/,
                 std::span<const std::uint8_t> /*b*/, std::string_view /*s*/,
                 bool /*flag*/, std::span<const bool> /*flags*/) {
-  std::int64_t acc = 0;
+  std::vector<std::int64_t> out;
+  out.reserve(len.size());
   for (std::int64_t x : len) {
-    const std::int64_t y = CheckedAdd(x, min);
+    out.push_back(CheckedAdd(x, min));
+  }
+  std::int64_t acc = 0;
+  for (std::int64_t y : out) {
     acc = CheckedAdd(acc, y);
   }
   return acc;

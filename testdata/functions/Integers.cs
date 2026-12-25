@@ -87,13 +87,18 @@ public static class Integers
 
     public static long Quotients(ReadOnlySpan<long> values, long x)
     {
-        var acc = 0L;
+        var results = new List<long>();
         foreach (var v in values)
         {
             if (Divide(v, x) > 1)
             {
-                acc = Add(acc, v);
+                results.Add(v);
             }
+        }
+        var acc = 0L;
+        foreach (var w in results)
+        {
+            acc = Add(acc, w);
         }
         return acc;
     }
@@ -146,7 +151,7 @@ public static class Integers
         {
             if ((long)i % 2 == 0)
             {
-                results.Add(Multiply((long)i, (long)i));
+                results.Add((long)i * i);
             }
         }
         return results.ToArray();

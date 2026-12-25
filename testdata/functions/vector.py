@@ -137,7 +137,7 @@ def doubled(a: Sequence[float], b: Sequence[float]) -> list[float]:
 
 
 def trivially(a: Sequence[float], b: Sequence[float]) -> bool:
-    return all(True for _ in a)
+    return True
 
 
 def all_positive(a: Sequence[float], b: Sequence[float]) -> bool:

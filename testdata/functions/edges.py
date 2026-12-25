@@ -257,12 +257,13 @@ def i2(
     concat: uint64, 0 to 2**64 - 1.
     f: float32.
     """
+    left = _int64(abs(min_))
     if len(len_) == 0:
         raise ValueError("empty list")
     smallest = len_[0]
     for i in range(1, len(len_)):
         smallest = min(smallest, len_[i])
-    return _int64(_int64(_int64(abs(min_)) + smallest) + max(min(min_, 3), 2, len(s)))
+    return _int64(_int64(left + smallest) + max(min(min_, 3), 2, len(s)))
 
 
 def j(
@@ -402,12 +403,10 @@ def o(
     f: float32.
     """
     out = [1.0 for _ in at]
-    out1 = [y for y in out if True]
+    out1 = list(out)
     out2 = [_int64(x * 2) for x in len_]
     acc = 0
-    for _ in len_:
-        pass
-    return _int64(len(out1) + len(out2) + acc)
+    return len(out1) + len(out2) + acc
 
 
 def pp(
@@ -428,9 +427,9 @@ def pp(
     concat: uint64, 0 to 2**64 - 1.
     f: float32.
     """
+    out = [_int64(x + min_) for x in len_]
     acc = 0
-    for x in len_:
-        y = _int64(x + min_)
+    for y in out:
         acc = _int64(acc + y)
     return acc
 

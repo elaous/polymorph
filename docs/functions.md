@@ -158,6 +158,26 @@ The reference is `cel-go`. Every backend MUST give the same value, or fail where
 
 "Always uses" means that no `&&`, `||`, untaken branch or empty loop can skip it.
 
+### Which failure is reported
+
+A backend MUST report the first failure in left-to-right order, with the same message as every other backend.
+A `map` or `filter` is complete before the next operation reads it, and every argument of `math.least` and
+`math.greatest` is evaluated before any is compared.
+
+`cel-go` reports a different failure in two cases, both only when two operations of different kinds would fail:
+
+- `cel.bind` evaluates its value at the first use, not at the binding. In
+  `cel.bind(q, 100 / n, a[n] + q)` with `n = 0`, `cel-go` reports the index and generated code the division.
+- A comprehension keeps running after a failure, and a later element can replace it. This happens when the
+  part that fails later is evaluated before the accumulator: the predicate of a filtering `map`, the condition
+  of a `?:` step, or `t` in a step `t + acc`. In `a.map(x, 100 / x > 0, x + n)`, an overflow at one element
+  followed by a zero gives a division failure in `cel-go` and an overflow in generated code.
+
+Conformance does not accept these. A test file MUST NOT depend on them.
+
+`cel-go` words a NaN inside a list given to `math.least` or `math.greatest` as `no such overload`; it means
+`NaN values cannot be ordered`.
+
 - Failures use the language's own convention: an `error` result in Go, an exception in Python, TypeScript,
   C++ and C#, a `Result` in Rust. A function that cannot fail MUST NOT have a failure in its signature.
 
@@ -171,11 +191,20 @@ The reference is `cel-go`. Every backend MUST give the same value, or fail where
 - `fn/ir` is the typed tree all backends share. `fn/lower` builds it: it turns comprehensions into explicit loops with an
   accumulator (`reduce`, `filter`, `map`, `all`, `exists`), so no backend has to recognise CEL shapes.
   A loop over `lists.range(n)` is a counting loop and allocates nothing. A `map` or `filter` that feeds
-  another loop is fused into it, unless `all` or `exists` would then skip a failure.
+  another loop is fused into it, unless the fused stage can fail: fusion would then change which failure is
+  reported, or skip it.
 - Lowering decides, once for all backends, which operations can fail. An index is proven when it is the
   counter of a range over `size(x)` and the list is `x`, or a `require` equates the two sizes. A proven
   index has no check of its own. An integer operation whose operand ranges cannot leave the result type
   has no check either.
+- A `reduce` whose step is `acc + t`, `t + acc` or `acc - t`, or a `?:` of those and `acc`, is unchecked when
+  no partial sum can leave the type: the initial value plus up to the number of steps times `t`. A list is
+  taken to have at most 2^48 elements and `lists.range(n)` 2147483647 steps. `t` MUST NOT read `acc`.
+- An accumulator of the widest type is the fast choice. A sum of `int8` products in `int64` needs no check; in
+  `int32` every addition is checked, which also stops the target compiler from optimizing the loop.
+  `reduce(a, x, acc, 0, acc + int64(x) * int64(x))`, not `int32(0)` and `int32(x)`.
+- Lowering removes branches on constants, loops without effect and unread locals. It never removes an
+  operation that could run and fail.
 - Lazy operands in the IR (the branches of `?:` and the right side of `&&` and `||`) never fail. Lowering
   turns the others into statements.
 - The IR separates `Index` (a list position or size, the language's natural index type) from `Int64`, with
@@ -198,7 +227,10 @@ The reference is `cel-go`. Every backend MUST give the same value, or fail where
 - `Index` is the type of `Len`, `RuneCount`, `Count` and a `ForRange` variable. `IndexToInt64` leaves it.
   `At` takes a proven `Index`; `CheckedAt` takes an `int64`. Both also read bytes, giving `uint8`.
 - `ForEach.List` is a parameter, local or field. `ForRange.Count` cannot fail and does not change during the
-  loop. `ForEach.Item` is nil when unused. `NewList.Cap` is set when the final size is known.
+  loop. `ForEach.Item` is nil when unused.
+- `NewList.Cap` is set when the final size is known. Its loop follows it and runs one `Append` in every
+  iteration, whose `At` holds the position (`ForRange.Var`, or `ForEach.Index`). A backend MAY write by
+  position or MAY ignore `At` and append.
 - `Let` with a nil value declares a variable that every path assigns before reading it.
 - Every list or bytes value that `At` reads at a `ForRange` variable starting at 0 has exactly as many elements as
   the loop has steps, so a backend MAY iterate over it directly. Lowering MUST keep this true.
@@ -229,12 +261,14 @@ polymorph compile --lang go,python,typescript,rust,cpp,csharp --out gen vector.p
 ```
 
 It writes `gen/<language>/...`. Nothing is written when any function has a problem, and every
-problem is reported with its position.
+problem is reported with its position. Nothing is written either when two outputs would have the same path.
 
 ## Conformance
 
 `fn/conformance` compiles each file of `testdata/functions/` for each language, runs every function on
-fixed edge cases and seeded random inputs, and compares value or failure with `cel-go`. Values cross the
+fixed edge cases and seeded random inputs, and compares the value, or the failure message, with `cel-go`.
+In a function that uses `lists.range`, generated integers between 4097 and 2147483647 are made smaller: the
+reference would run out of memory. Values cross the
 process boundary as text that keeps every bit (the hexadecimal bits of a double, decimal integers). A language
 whose toolchain is missing is skipped locally; with `POLYMORPH_REQUIRE_TOOLCHAINS=1`, as in CI, it MUST
 fail instead.

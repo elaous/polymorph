@@ -93,12 +93,16 @@ pub fn all_ratios(values: &[i64], x: i64) -> Result<bool, Error> {
 }
 
 pub fn quotients(values: &[i64], x: i64) -> Result<i64, Error> {
-    let mut acc = 0_i64;
+    let mut out = Vec::new();
     for &v in values {
         let quotient = div_i64(v, x)?;
         if quotient > 1 {
-            acc = acc.checked_add(v).ok_or(Error::Overflow)?;
+            out.push(v);
         }
+    }
+    let mut acc = 0_i64;
+    for &w in &out {
+        acc = acc.checked_add(w).ok_or(Error::Overflow)?;
     }
     Ok(acc)
 }
@@ -142,7 +146,7 @@ pub fn squares(x: i64) -> Result<Vec<i64>, Error> {
     let mut out = Vec::new();
     for i in 0..count {
         if i as i64 % 2 == 0 {
-            out.push((i as i64).checked_mul(i as i64).ok_or(Error::Overflow)?);
+            out.push(i as i64 * i as i64);
         }
     }
     Ok(out)

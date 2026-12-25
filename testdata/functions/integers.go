@@ -74,25 +74,25 @@ func Proven(values []int64, x int64) (int64, error) {
 }
 
 func Ratios(values []int64, x int64) ([]int64, error) {
-	out := make([]int64, 0, len(values))
-	for _, v := range values {
+	out := make([]int64, len(values))
+	for i, v := range values {
 		quotient, err := divInt(v, x)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, quotient)
+		out[i] = quotient
 	}
 	return out, nil
 }
 
 func AllRatios(values []int64, x int64) (bool, error) {
-	out := make([]int64, 0, len(values))
-	for _, v := range values {
+	out := make([]int64, len(values))
+	for i, v := range values {
 		quotient, err := divInt(v, x)
 		if err != nil {
 			return false, err
 		}
-		out = append(out, quotient)
+		out[i] = quotient
 	}
 	for _, q := range out {
 		if q <= 0 {
@@ -103,17 +103,22 @@ func AllRatios(values []int64, x int64) (bool, error) {
 }
 
 func Quotients(values []int64, x int64) (int64, error) {
-	acc := int64(0)
+	var err error
+	var out []int64
 	for _, v := range values {
 		quotient, err := divInt(v, x)
 		if err != nil {
 			return 0, err
 		}
 		if quotient > 1 {
-			acc, err = addInt(acc, v)
-			if err != nil {
-				return 0, err
-			}
+			out = append(out, v)
+		}
+	}
+	acc := int64(0)
+	for _, w := range out {
+		acc, err = addInt(acc, w)
+		if err != nil {
+			return 0, err
 		}
 	}
 	return acc, nil
@@ -158,9 +163,9 @@ func Upto(x int64) ([]int64, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := make([]int64, 0, count)
+	out := make([]int64, count)
 	for i := 0; i < count; i++ {
-		out = append(out, int64(i))
+		out[i] = int64(i)
 	}
 	return out, nil
 }
@@ -176,11 +181,7 @@ func Squares(x int64) ([]int64, error) {
 	var out []int64
 	for i := 0; i < count; i++ {
 		if int64(i)%2 == 0 {
-			product, err := mulInt(int64(i), int64(i))
-			if err != nil {
-				return nil, err
-			}
-			out = append(out, product)
+			out = append(out, int64(i)*int64(i))
 		}
 	}
 	return out, nil
@@ -194,9 +195,9 @@ func RangeSize(x, y int64) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	out := make([]int64, 0, count)
+	out := make([]int64, count)
 	for i := 0; i < count; i++ {
-		out = append(out, int64(i))
+		out[i] = int64(i)
 	}
 	count1, err := rangeLen(x)
 	if err != nil {

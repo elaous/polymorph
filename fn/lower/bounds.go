@@ -112,6 +112,44 @@ func (l *lowerer) bounds(e ir.Expr) interval {
 	return all
 }
 
+// steps bounds how often a loop body runs.
+func (l *lowerer) steps(p loop) *big.Int {
+	if p.list != nil {
+		return maxSize
+	}
+	if most := l.bounds(p.count).hi; most.Sign() > 0 {
+		return most
+	}
+	return new(big.Int)
+}
+
+// proveSums unchecks acc±t when no partial sum leaves the type.
+func (l *lowerer) proveSums(acc *ir.Var, start interval, steps *big.Int, sums []*ir.Binary) *interval {
+	each := interval{new(big.Int), new(big.Int)}
+	for _, sum := range sums {
+		term := sum.Y
+		if r, ok := sum.X.(*ir.Ref); !ok || r.Var != acc {
+			term = sum.X
+		}
+		added := l.bounds(term)
+		if sum.Op == ir.Sub {
+			added = interval{new(big.Int).Neg(added.hi), new(big.Int).Neg(added.lo)}
+		}
+		each = each.union(added)
+	}
+	reach := interval{
+		new(big.Int).Add(start.lo, new(big.Int).Mul(steps, each.lo)),
+		new(big.Int).Add(start.hi, new(big.Int).Mul(steps, each.hi)),
+	}
+	if !reach.within(rangeOf(acc.Type.Kind)) {
+		return nil
+	}
+	for _, sum := range sums {
+		sum.Checked = false
+	}
+	return &reach
+}
+
 // canDivideFail covers a zero divisor and the minimum divided by -1.
 func (l *lowerer) canDivideFail(x, y ir.Expr) bool {
 	k := x.Type().Kind

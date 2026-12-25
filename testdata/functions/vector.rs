@@ -210,12 +210,7 @@ pub fn doubled(a: &[f64], _b: &[f64]) -> Vec<f64> {
     out
 }
 
-pub fn trivially(a: &[f64], _b: &[f64]) -> bool {
-    for _ in a {
-        if false {
-            return false;
-        }
-    }
+pub fn trivially(_a: &[f64], _b: &[f64]) -> bool {
     true
 }
 

@@ -23,8 +23,10 @@ type If struct {
 // List is a path; Item is nil when unread.
 type ForEach struct {
 	Item *Var
-	List Expr
-	Body []Stmt
+	// Index is the position, set only for Append.At.
+	Index *Var
+	List  Expr
+	Body  []Stmt
 }
 
 // Count is infallible and constant during the loop.
@@ -35,7 +37,7 @@ type ForRange struct {
 	Body  []Stmt
 }
 
-// Cap, if set, is the final Index size.
+// Cap means one Append with At per loop iteration.
 type NewList struct {
 	Var *Var
 	Cap Expr
@@ -44,6 +46,8 @@ type NewList struct {
 type Append struct {
 	Var   *Var
 	Value Expr
+	// At is the enclosing loop's position in a sized list.
+	At *Var
 }
 
 // Break leaves the innermost loop.

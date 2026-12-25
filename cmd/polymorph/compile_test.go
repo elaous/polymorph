@@ -33,7 +33,7 @@ message M { int64 value = 1; }
 	}
 	for _, c := range []struct{ lang, file, want string }{
 		{"go", bad, "bad.proto:5:3: G: body:1:"},
-		{"go,rust", "../../testdata/functions/vector.proto", "the rust backend is not implemented"},
+		{"go,go", "../../testdata/functions/vector.proto", "two outputs would write"},
 		{"go,cobol", "../../testdata/functions/vector.proto", `unknown language "cobol"`},
 	} {
 		out := filepath.Join(t.TempDir(), "gen")

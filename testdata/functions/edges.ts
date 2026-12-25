@@ -283,6 +283,7 @@ export function i2(
   flag: boolean,
   flags: readonly boolean[],
 ): bigint {
+  const left = checkInt64(absBigInt(min));
   if (len.length === 0) {
     throw new Error("empty list");
   }
@@ -290,7 +291,7 @@ export function i2(
   for (let i = 1; i < len.length; i++) {
     smallest = leastBigInt(smallest, len[i]);
   }
-  return checkInt64(checkInt64(checkInt64(absBigInt(min)) + smallest) + greatestBigInt(greatestBigInt(leastBigInt(min, 3n), 2n), BigInt(countCodePoints(s))));
+  return checkInt64(checkInt64(left + smallest) + greatestBigInt(greatestBigInt(leastBigInt(min, 3n), 2n), BigInt(countCodePoints(s))));
 }
 
 /**
@@ -457,9 +458,7 @@ export function o(
   }
   const out1: number[] = [];
   for (const y of out) {
-    if (true) {
-      out1.push(y);
-    }
+    out1.push(y);
   }
   const out2: bigint[] = [];
   for (let i = 0; i < len.length; i++) {
@@ -467,9 +466,7 @@ export function o(
     out2.push(checkInt64(x * 2n));
   }
   const acc = 0n;
-  for (let i = 0; i < len.length; i++) {
-  }
-  return checkInt64(BigInt(out1.length) + BigInt(out2.length) + acc);
+  return BigInt(out1.length) + BigInt(out2.length) + acc;
 }
 
 /**
@@ -491,10 +488,13 @@ export function pp(
   flag: boolean,
   flags: readonly boolean[],
 ): bigint {
-  let acc = 0n;
+  const out: bigint[] = [];
   for (let i = 0; i < len.length; i++) {
     const x = len[i];
-    const y = checkInt64(x + min);
+    out.push(checkInt64(x + min));
+  }
+  let acc = 0n;
+  for (const y of out) {
     acc = checkInt64(acc + y);
   }
   return acc;

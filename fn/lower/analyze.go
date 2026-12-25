@@ -53,6 +53,24 @@ func refs(e ast.Expr, name string) bool {
 	return false
 }
 
+// additive reports whether every outcome of a step is acc or acc±t.
+func additive(e ast.Expr, acc string) bool {
+	isAcc := func(x ast.Expr) bool { return x.Kind() == ast.IdentKind && x.AsIdent() == acc }
+	if e.Kind() != ast.CallKind {
+		return isAcc(e)
+	}
+	args := e.AsCall().Args()
+	switch e.AsCall().FunctionName() {
+	case operators.Conditional:
+		return additive(args[1], acc) && additive(args[2], acc)
+	case operators.Add:
+		return isAcc(args[0]) && !refs(args[1], acc) || isAcc(args[1]) && !refs(args[0], acc)
+	case operators.Subtract:
+		return isAcc(args[0]) && !refs(args[1], acc)
+	}
+	return false
+}
+
 // strict reports whether a failed value of the variable always makes e fail in CEL.
 func strict(e ast.Expr, name string) bool {
 	switch e.Kind() {

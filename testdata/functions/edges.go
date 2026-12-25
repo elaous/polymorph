@@ -27,9 +27,9 @@ func A(at1 []float64, len1 []int64, min1 int64, concat1 uint64, f float32, ps []
 	if flag {
 		return slices.Clone(at1)
 	}
-	out := make([]float64, 0, len(at1))
-	for _, x := range at1 {
-		out = append(out, -x)
+	out := make([]float64, len(at1))
+	for i, x := range at1 {
+		out[i] = -x
 	}
 	return out
 }
@@ -108,21 +108,21 @@ func E(at1 []float64, len1 []int64, min1 int64, concat1 uint64, f float32, ps []
 }
 
 func Ff(at1 []float64, len1 []int64, min1 int64, concat1 uint64, f float32, ps []P, p P, b []byte, s string, flag bool, flags []bool) ([]int64, error) {
-	r := make([]int64, 0, len(len1))
+	r := make([]int64, len(len1))
 	for i := range len1 {
-		r = append(r, int64(i))
+		r[i] = int64(i)
 	}
-	out := make([]int64, 0, len(r))
-	for _, i := range r {
-		item, err := at(len1, i)
+	out := make([]int64, len(r))
+	for i, i1 := range r {
+		item, err := at(len1, i1)
 		if err != nil {
 			return nil, err
 		}
-		sum, err := addInt(item, i)
+		sum, err := addInt(item, i1)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, sum)
+		out[i] = sum
 	}
 	return out, nil
 }
@@ -156,6 +156,10 @@ func Hh(at1 []float64, len1 []int64, min1 int64, concat1 uint64, f float32, ps [
 }
 
 func I2(at1 []float64, len1 []int64, min1 int64, concat1 uint64, f float32, ps []P, p P, b []byte, s string, flag bool, flags []bool) (int64, error) {
+	left, err := absInt(min1)
+	if err != nil {
+		return 0, err
+	}
 	if len(len1) == 0 {
 		return 0, errors.New("empty list")
 	}
@@ -163,11 +167,7 @@ func I2(at1 []float64, len1 []int64, min1 int64, concat1 uint64, f float32, ps [
 	for i := 1; i < len(len1); i++ {
 		smallest = min(smallest, len1[i])
 	}
-	magnitude, err := absInt(min1)
-	if err != nil {
-		return 0, err
-	}
-	sum, err := addInt(magnitude, smallest)
+	sum, err := addInt(left, smallest)
 	if err != nil {
 		return 0, err
 	}
@@ -198,13 +198,13 @@ func K(at1 []float64, len1 []int64, min1 int64, concat1 uint64, f float32, ps []
 }
 
 func Ll(at1 []float64, len1 []int64, min1 int64, concat1 uint64, f float32, ps []P, p P, b []byte, s string, flag bool, flags []bool) [][]byte {
-	out := make([][]byte, 0, len(ps))
-	for _, q := range ps {
+	out := make([][]byte, len(ps))
+	for i, q := range ps {
 		result := b
 		if flag {
 			result = q.Err
 		}
-		out = append(out, bytes.Clone(result))
+		out[i] = bytes.Clone(result)
 	}
 	return out
 }
@@ -232,37 +232,38 @@ func N(at1 []float64, len1 []int64, min1 int64, concat1 uint64, f float32, ps []
 }
 
 func O(at1 []float64, len1 []int64, min1 int64, concat1 uint64, f float32, ps []P, p P, b []byte, s string, flag bool, flags []bool) (int64, error) {
-	out := make([]float64, 0, len(at1))
-	for range at1 {
-		out = append(out, 1.0)
+	out := make([]float64, len(at1))
+	for i := range at1 {
+		out[i] = 1.0
 	}
 	var out1 []float64
 	for _, y := range out {
-		if true {
-			out1 = append(out1, y)
-		}
+		out1 = append(out1, y)
 	}
-	out2 := make([]int64, 0, len(len1))
-	for _, x := range len1 {
+	out2 := make([]int64, len(len1))
+	for i, x := range len1 {
 		product, err := mulInt(x, 2)
 		if err != nil {
 			return 0, err
 		}
-		out2 = append(out2, product)
+		out2[i] = product
 	}
 	acc := int64(0)
-	for range len1 {
-	}
-	return addInt(int64(len(out1))+int64(len(out2)), acc)
+	return int64(len(out1)) + int64(len(out2)) + acc, nil
 }
 
 func Pp(at1 []float64, len1 []int64, min1 int64, concat1 uint64, f float32, ps []P, p P, b []byte, s string, flag bool, flags []bool) (int64, error) {
-	acc := int64(0)
-	for _, x := range len1 {
-		y, err := addInt(x, min1)
+	var err error
+	out := make([]int64, len(len1))
+	for i, x := range len1 {
+		sum, err := addInt(x, min1)
 		if err != nil {
 			return 0, err
 		}
+		out[i] = sum
+	}
+	acc := int64(0)
+	for _, y := range out {
 		acc, err = addInt(acc, y)
 		if err != nil {
 			return 0, err

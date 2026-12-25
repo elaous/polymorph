@@ -29,6 +29,9 @@ message Req {
   bytes raw = 7;
   Point p = 8;
   repeated Point ps = 9;
+  repeated int32 q = 10 [(polymorph.v1.type) = INT8];
+  repeated uint32 r = 11 [(polymorph.v1.type) = UINT8];
+  repeated int64 wide = 12;
 }
 `
 
@@ -278,5 +281,110 @@ func TestCELStillFailsWhereCompilingIsAllowed(t *testing.T) {
 		if _, _, err := program.Eval(map[string]any{}); (err != nil) != fails {
 			t.Errorf("%s: %v", body, err)
 		}
+	}
+}
+
+func checkedArithmetic(f *ir.Function) int {
+	n := 0
+	ir.Walk(f.Body, func(ir.Stmt) {}, func(e ir.Expr) {
+		if b, ok := e.(*ir.Binary); ok && b.Checked {
+			n++
+		}
+	})
+	return n
+}
+
+func TestFoldProofs(t *testing.T) {
+	sum := func(list, init, step string) string {
+		return "reduce(" + list + ", x, acc, " + init + ", " + step + ")"
+	}
+	const zero, wide = "0", "int64(x)"
+	for _, c := range []struct {
+		result, body string
+		checked      int
+	}{
+		{"int64", sum("q", zero, "acc + int64(x)"), 0},
+		{"int64", sum("q", zero, "int64(x) + acc"), 0},
+		{"int64", sum("q", zero, "acc - int64(x)"), 0},
+		{"int64", sum("q", zero, "acc + int64(x) * int64(x)"), 0},
+		{"int64", sum("q", zero, "x > int8(0) ? acc + int64(x) : acc"), 0},
+		{"int64", sum("q", zero, "x > int8(0) ? acc : acc - int64(x)"), 0},
+		{"int64", sum("q", zero, "x > int8(0) ? acc + int64(x) : (x < int8(0) ? acc - 1 : acc)"), 0},
+		{"uint64", sum("r", "0u", "acc + uint64(x)"), 0},
+		{"int64", sum("q.map(v, int64(v) * int64(v))", zero, "acc + x"), 0},
+		{"int64", sum("q.filter(v, v > int8(0))", zero, "acc + int64(x)"), 0},
+		{"int64", sum("q", zero, "acc + "+"reduce(lists.range(100), j, s, 0, s + 1)"), 0},
+		{"int64", sum("q", zero, "acc + reduce(lists.range(100), j, acc, 0, acc + 1)"), 0},
+		{"int64", sum("q", zero, "acc + cel.bind(acc, int64(x), acc)"), 0},
+		{"int64", sum("q", zero, "acc + int64(x)") + " * 2", 0},
+		{"int64", "cel.bind(s, " + sum("q", zero, "acc + int64(x)") + ", s + s)", 0},
+
+		// Each pair sits on both sides of a limit.
+		{"int64", sum("q", "9187624714812522495", "acc + int64(x)"), 0},
+		{"int64", sum("q", "9187624714812522496", "acc + int64(x)"), 1},
+		{"int64", sum("q", "-9187343239835811840", "acc + int64(x)"), 0},
+		{"int64", sum("q", "-9187343239835811841", "acc + int64(x)"), 1},
+		{"int64", sum("q", "9187343239835811839", "acc - int64(x)"), 0},
+		{"int64", sum("q", "9187343239835811840", "acc - int64(x)"), 1},
+		{"int32", sum("lists.range(n)", "int32(0)", "acc + int32(1)"), 0},
+		{"int32", sum("lists.range(n)", "int32(1)", "acc + int32(1)"), 1},
+		{"int32", sum("lists.range(n)", "int32(0)", "acc + int32(2)"), 1},
+		{"int32", sum("lists.range(n)", "int32(-1)", "acc - int32(1)"), 0},
+		{"int32", sum("lists.range(n)", "int32(-2)", "acc - int32(1)"), 1},
+		{"int32", sum("lists.range(size(a))", "int32(0)", "acc + int32(1)"), 1},
+
+		{"int32", sum("q", "int32(0)", "acc + int32(x)"), 1},
+		{"int64", sum("wide", zero, "acc + x"), 1},
+		{"int64", sum("q", "n", "acc + int64(x)"), 1},
+		{"int64", sum("q", zero, "acc + acc"), 1},
+		{"int64", sum("q", zero, "acc - acc"), 1},
+		{"int64", sum("q", "1", "acc * 2"), 1},
+		{"int64", sum("q", zero, "int64(x) - acc"), 1},
+		{"int64", sum("q", zero, "acc + int64(x) + 1"), 2},
+		{"int64", sum("q", zero, "x > int8(0) ? acc + int64(x) : acc * 2"), 2},
+		{"int64", sum("q", zero, "cel.bind(y, acc, y + "+wide+")"), 1},
+		{"int64", sum("q", zero, "acc + cel.bind(y, acc, y)"), 1},
+		{"uint64", sum("r", "0u", "acc - uint64(x)"), 1},
+		{"int64", sum("q", zero, "acc + reduce(q, y, acc, 0, acc + int64(y))"), 1},
+		{"int64", sum("q", zero, "reduce(q, y, s, acc, s + int64(y))"), 1},
+		{"int64", sum("q", zero, "acc + int64(x)") + " * 1000", 1},
+	} {
+		if got := checkedArithmetic(lowered(t, c.result, c.body)); got != c.checked {
+			t.Errorf("%s: %d checked operations, want %d", c.body, got, c.checked)
+		}
+	}
+}
+
+func TestDeadCode(t *testing.T) {
+	for _, c := range []struct {
+		result, body string
+		loops, ifs   int
+	}{
+		{"bool", "a.all(x, true)", 0, 0},
+		{"bool", "a.exists(x, false)", 0, 0},
+		{"bool", "a.exists(x, true)", 0, 1},
+		{"bool", "a.all(x, cel.bind(y, x, false))", 0, 1},
+		{"bool", "a.all(x, x > 0.0 || true)", 0, 0},
+		{"bool", "a.exists(x, x > 0.0 && false) || n > 0", 0, 0},
+		{"int64", "size(a.filter(x, true))", 1, 0},
+		{"int64", "true ? n : n / 0", 0, 0},
+		{"int64", "reduce(a, x, acc, n, acc)", 0, 0},
+	} {
+		loops, ifs := 0, 0
+		f := lowered(t, c.result, c.body)
+		ir.Walk(f.Body, func(s ir.Stmt) {
+			switch s.(type) {
+			case *ir.ForEach, *ir.ForRange:
+				loops++
+			case *ir.If:
+				ifs++
+			}
+		}, func(ir.Expr) {})
+		if loops != c.loops || ifs != c.ifs {
+			t.Errorf("%s: %d loops and %d ifs", c.body, loops, ifs)
+		}
+	}
+	if !lowered(t, "int64", "cel.bind(y, 1 / n, true ? y : y)").Fails {
+		t.Error("a failing value was removed")
 	}
 }

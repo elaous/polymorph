@@ -93,7 +93,7 @@ func function(fn *load.Function) (result *ir.Function, err error) {
 	}
 	l.ast, l.label = fn.Body.NativeRep(), "body"
 	l.tail(l.ast.Expr(), env)
-	out.Body = l.out
+	out.Body = l.simplify(l.out)
 	out.Fails = ir.CanFail(out.Body)
 	return out, nil
 }
@@ -129,7 +129,7 @@ func (l *lowerer) declare(name string, value ir.Expr) *ir.Var {
 	v := &ir.Var{Name: name, Type: value.Type()}
 	l.emit(&ir.Let{Var: v, Value: value})
 	l.borrowed[v] = l.aliases(value)
-	if v.Type.Kind.Integer() {
+	if k := v.Type.Kind; k.Integer() || k == ir.Index {
 		l.ranges[v] = l.bounds(value)
 	}
 	return v
@@ -319,13 +319,18 @@ func (l *lowerer) call(e ast.Expr, env *scope) ir.Expr {
 		return x
 	}
 
+	both := func() (ir.Expr, ir.Expr) {
+		x, y := l.next(operand(0), args[1], env)
+		l.at = e.ID()
+		return x, y
+	}
 	if op, ok := arithmeticOps[name]; ok {
-		x := operand(0)
-		return l.arithmetic(op, x, operand(1))
+		x, y := both()
+		return l.arithmetic(op, x, y)
 	}
 	if op, ok := comparisonOps[name]; ok {
-		x := operand(0)
-		return l.compare(op, x, operand(1))
+		x, y := both()
+		return l.compare(op, x, y)
 	}
 	switch name {
 	case operators.LogicalAnd, operators.LogicalOr:
@@ -340,11 +345,9 @@ func (l *lowerer) call(e ast.Expr, env *scope) ir.Expr {
 		return &ir.Unary{Op: ir.Not, X: x}
 	case operators.Negate:
 		return l.negate(operand(0))
-	case operators.Index:
-		return l.index(operand(0), operand(1))
-	case "at":
-		x := operand(0)
-		return l.index(x, operand(1))
+	case operators.Index, "at":
+		x, y := both()
+		return l.index(x, y)
 	case "size":
 		x := operand(0)
 		switch x.Type().Kind {
@@ -383,6 +386,16 @@ func (l *lowerer) call(e ast.Expr, env *scope) ir.Expr {
 	}
 	l.fail("function %s is not supported", name)
 	return nil
+}
+
+// next lowers e after x, keeping x's failure ahead of e's.
+func (l *lowerer) next(x ir.Expr, e ast.Expr, env *scope) (ir.Expr, ir.Expr) {
+	stmts, y := l.captured(e, env)
+	if ir.CanFail(stmts) && canFail(nil, x) {
+		x = &ir.Ref{Var: l.declare("left", x)}
+	}
+	l.emit(stmts...)
+	return x, y
 }
 
 func (l *lowerer) leftOperand(e ast.Expr, env *scope, op string, use func([]ir.Stmt, ir.Expr)) {
@@ -491,11 +504,35 @@ func (l *lowerer) extreme(name string, args []ast.Expr, env *scope) ir.Expr {
 	if !best.Type().Kind.Numeric() {
 		l.fail("%s of %s is not supported", name, best.Type())
 	}
+	// cel-go evaluates every argument before comparing any.
+	early := best.Type().Kind.Float() && slices.ContainsFunc(args[min(2, len(args)):], l.fallible(env))
+	values := []ir.Expr{best}
 	for _, a := range args[1:] {
-		y := l.lower(a, env)
-		best = l.pick(name, best, y)
+		last := len(values) - 1
+		var y ir.Expr
+		values[last], y = l.next(values[last], a, env)
+		values = append(values, y)
+	}
+	for i, v := range values {
+		if early && canFail(nil, v) {
+			v = &ir.Ref{Var: l.declare("value", v)}
+		}
+		if i == 0 {
+			best = v
+			continue
+		}
+		best = l.pick(name, best, v)
 	}
 	return best
+}
+
+// fallible tries an argument without keeping what it emits.
+func (l *lowerer) fallible(env *scope) func(ast.Expr) bool {
+	return func(e ast.Expr) bool {
+		var x ir.Expr
+		stmts := l.capture(func() { x = l.lower(e, env) })
+		return canFail(stmts, x)
+	}
 }
 
 func (l *lowerer) stable(name string, x ir.Expr) ir.Expr {
@@ -602,7 +639,7 @@ func (l *lowerer) source(e ast.Expr, env *scope, fuse bool) loop {
 	return loop{list: l.stable("items", x)}
 }
 
-// consume is source for a consumer that may stop early or ignore items.
+// consume fuses only infallible stages, keeping cel-go's failure order.
 func (l *lowerer) consume(e ast.Expr, env *scope, name string, used bool) loop {
 	if !used {
 		return l.source(e, env, false)
@@ -631,7 +668,7 @@ func (l *lowerer) fixed(count ir.Expr) ir.Expr {
 }
 
 // iterate emits a loop whose body sees the current item; used says whether it reads it.
-func (l *lowerer) iterate(p loop, name string, used bool, body func(item ir.Expr)) {
+func (l *lowerer) iterate(p loop, name string, used bool, body func(item ir.Expr)) ir.Stmt {
 	var apply func(i int, item ir.Expr)
 	apply = func(i int, item ir.Expr) {
 		if i == len(p.stages) {
@@ -672,15 +709,27 @@ func (l *lowerer) iterate(p loop, name string, used bool, body func(item ir.Expr
 		if !used {
 			v = nil
 		}
-		l.emit(&ir.ForEach{Item: v, List: p.list, Body: stmts})
-		return
+		each := &ir.ForEach{Item: v, List: p.list, Body: stmts}
+		l.emit(each)
+		return each
 	}
 	i := &ir.Var{Name: first, Type: ir.Scalar(ir.Index)}
 	bound := l.bounds(p.count)
 	l.ranges[i] = interval{new(big.Int), new(big.Int).Sub(bound.hi, big.NewInt(1))}
 	l.counters[i] = l.sized(p)
 	stmts := l.capture(func() { apply(0, &ir.IndexToInt64{X: &ir.Ref{Var: i}}) })
-	l.emit(&ir.ForRange{Var: i, Count: p.count, Body: stmts})
+	counting := &ir.ForRange{Var: i, Count: p.count, Body: stmts}
+	l.emit(counting)
+	return counting
+}
+
+// position is the filling loop's index variable.
+func position(s ir.Stmt) *ir.Var {
+	if each, ok := s.(*ir.ForEach); ok {
+		each.Index = &ir.Var{Name: "i", Type: ir.Scalar(ir.Index)}
+		return each.Index
+	}
+	return s.(*ir.ForRange).Var
 }
 
 func trivial(x ir.Expr) bool {
@@ -699,9 +748,11 @@ func (l *lowerer) materialize(count ir.Expr) ir.Expr {
 	out := &ir.Var{Name: "out", Type: ir.ListOf(ir.Scalar(ir.Int64))}
 	l.fresh[out] = true
 	l.emit(&ir.NewList{Var: out, Cap: count})
-	l.iterate(loop{count: count}, "i", true, func(item ir.Expr) {
-		l.emit(&ir.Append{Var: out, Value: item})
-	})
+	add := &ir.Append{Var: out}
+	add.At = position(l.iterate(loop{count: count}, "i", true, func(item ir.Expr) {
+		add.Value = item
+		l.emit(add)
+	}))
 	return &ir.Ref{Var: out}
 }
 
@@ -789,17 +840,23 @@ func (l *lowerer) bind(c ast.ComprehensionExpr, env *scope) *scope {
 func (l *lowerer) reduce(c ast.ComprehensionExpr, env *scope) ir.Expr {
 	item, name, step := c.IterVar(), c.AccuVar(), c.LoopStep()
 	used := refs(step, item)
-	p := l.source(c.IterRange(), env, used)
+	p := l.consume(c.IterRange(), env, item, used)
 	initStmts, init := l.captured(c.AccuInit(), env)
 	l.emit(initStmts...)
 	acc := l.declare(name, init)
 	l.fresh[acc] = true
+	start, integer := l.ranges[acc]
 	delete(l.ranges, acc)
 	fails := canFail(initStmts, init)
+	var proven *interval
 	l.iterate(p, item, used, func(x ir.Expr) {
+		var sums []*ir.Binary
 		body := l.capture(func() {
-			l.assignInto(acc, step, env.with(item, x).with(name, &ir.Ref{Var: acc}))
+			l.assignInto(acc, step, env.with(item, x).with(name, &ir.Ref{Var: acc}), &sums)
 		})
+		if integer && additive(step, name) {
+			proven = l.proveSums(acc, start, l.steps(p), sums)
+		}
 		fails = fails || ir.CanFail(body)
 		l.emit(body...)
 	})
@@ -807,17 +864,20 @@ func (l *lowerer) reduce(c ast.ComprehensionExpr, env *scope) ir.Expr {
 		l.at = step.ID()
 		l.fail("reduce can fail but its step does not always use %s, and CEL would drop that failure", name)
 	}
+	if proven != nil {
+		l.ranges[acc] = *proven
+	}
 	return &ir.Ref{Var: acc}
 }
 
-// assignInto lowers e into acc, leaving out assignments of acc to itself.
-func (l *lowerer) assignInto(acc *ir.Var, e ast.Expr, env *scope) {
+// assignInto lowers e into acc and collects the additions assigned.
+func (l *lowerer) assignInto(acc *ir.Var, e ast.Expr, env *scope, sums *[]*ir.Binary) {
 	l.at = e.ID()
 	if e.Kind() == ast.CallKind && e.AsCall().FunctionName() == operators.Conditional {
 		args := e.AsCall().Args()
 		setup, cond := l.captured(args[0], env)
-		then := l.capture(func() { l.assignInto(acc, args[1], env) })
-		other := l.capture(func() { l.assignInto(acc, args[2], env) })
+		then := l.capture(func() { l.assignInto(acc, args[1], env, sums) })
+		other := l.capture(func() { l.assignInto(acc, args[2], env, sums) })
 		if len(then)+len(other) == 0 && !canFail(setup, cond) {
 			return
 		}
@@ -837,6 +897,9 @@ func (l *lowerer) assignInto(acc *ir.Var, e ast.Expr, env *scope) {
 	if r, ok := x.(*ir.Ref); ok && r.Var == acc {
 		return
 	}
+	if sum, ok := x.(*ir.Binary); ok && (sum.Op == ir.Add || sum.Op == ir.Sub) {
+		*sums = append(*sums, sum)
+	}
 	l.borrowed[acc] = l.borrowed[acc] || l.aliases(x)
 	l.emit(&ir.Assign{Var: acc, Value: x})
 }
@@ -846,7 +909,7 @@ func (l *lowerer) transform(c ast.ComprehensionExpr, env *scope) ir.Expr {
 	item := c.IterVar()
 	own, _ := mapping(c, env)
 	used := refs(own.value, item) || own.filter != nil && refs(own.filter, item)
-	p := l.source(c.IterRange(), env, used)
+	p := l.consume(c.IterRange(), env, item, used)
 
 	out := &ir.Var{Name: "out"}
 	l.fresh[out] = true
@@ -856,7 +919,8 @@ func (l *lowerer) transform(c ast.ComprehensionExpr, env *scope) ir.Expr {
 		declared.Cap = p.size()
 	}
 	l.emit(declared)
-	l.iterate(p, item, used, func(x ir.Expr) {
+	var appended *ir.Append
+	filling := l.iterate(p, item, used, func(x ir.Expr) {
 		inner := env.with(item, x)
 		add := func() {
 			v := l.lower(own.value, inner)
@@ -864,7 +928,8 @@ func (l *lowerer) transform(c ast.ComprehensionExpr, env *scope) ir.Expr {
 			if v.Type().Kind == ir.Bytes {
 				v = l.owned(v)
 			}
-			l.emit(&ir.Append{Var: out, Value: v})
+			appended = &ir.Append{Var: out, Value: v}
+			l.emit(appended)
 		}
 		if own.filter == nil {
 			add()
@@ -874,6 +939,7 @@ func (l *lowerer) transform(c ast.ComprehensionExpr, env *scope) ir.Expr {
 		l.emit(&ir.If{Cond: cond, Then: l.capture(add)})
 	})
 	if sized {
+		appended.At = position(filling)
 		l.unite(path(&ir.Ref{Var: out}), l.sized(p))
 	}
 	return &ir.Ref{Var: out}
