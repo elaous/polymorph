@@ -1,0 +1,81 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+
+internal static partial class Driver
+{
+    private static string[] tokens = [];
+    private static int position;
+    private static readonly StringBuilder Answer = new();
+
+    private static string Next() => tokens[position++];
+
+    private static bool ReadBool() => Next() == "1";
+    private static sbyte ReadSByte() => sbyte.Parse(Next(), CultureInfo.InvariantCulture);
+    private static short ReadInt16() => short.Parse(Next(), CultureInfo.InvariantCulture);
+    private static int ReadInt32() => int.Parse(Next(), CultureInfo.InvariantCulture);
+    private static long ReadInt64() => long.Parse(Next(), CultureInfo.InvariantCulture);
+    private static byte ReadByte() => byte.Parse(Next(), CultureInfo.InvariantCulture);
+    private static ushort ReadUInt16() => ushort.Parse(Next(), CultureInfo.InvariantCulture);
+    private static uint ReadUInt32() => uint.Parse(Next(), CultureInfo.InvariantCulture);
+    private static ulong ReadUInt64() => ulong.Parse(Next(), CultureInfo.InvariantCulture);
+    private static float ReadSingle() =>
+        BitConverter.UInt32BitsToSingle(uint.Parse(Next(), NumberStyles.HexNumber));
+    private static double ReadDouble() =>
+        BitConverter.UInt64BitsToDouble(ulong.Parse(Next(), NumberStyles.HexNumber));
+    private static string ReadString() =>
+        Encoding.UTF8.GetString(Convert.FromHexString(Next().AsSpan(1)));
+
+    private static T[] ReadList<T>(Func<T> read)
+    {
+        var items = new T[ReadInt32()];
+        for (var i = 0; i < items.Length; i++)
+        {
+            items[i] = read();
+        }
+        return items;
+    }
+
+    private static void Token(string token) => Answer.Append(' ').Append(token);
+
+    private static void Write(bool value) => Token(value ? "1" : "0");
+    private static void Write(long value) => Token(value.ToString(CultureInfo.InvariantCulture));
+    private static void Write(ulong value) => Token(value.ToString(CultureInfo.InvariantCulture));
+    private static void Write(float value) => Token(BitConverter.SingleToUInt32Bits(value).ToString("x8"));
+    private static void Write(double value) => Token(BitConverter.DoubleToUInt64Bits(value).ToString("x16"));
+    private static void Write(string value) => Token("s" + Hex(value));
+
+    private static void WriteList<T>(T[] items, Action<T> write)
+    {
+        Write((long)items.Length);
+        foreach (var item in items)
+        {
+            write(item);
+        }
+    }
+
+    private static string Hex(string value) => Convert.ToHexString(Encoding.UTF8.GetBytes(value)).ToLowerInvariant();
+
+    private static void Main()
+    {
+        using var output = new System.IO.StreamWriter(Console.OpenStandardOutput());
+        while (Console.ReadLine() is { } line)
+        {
+            tokens = line.Split(' ');
+            position = 0;
+            Answer.Clear();
+            try
+            {
+                Call(ReadInt32());
+                output.Write("ok" + Answer + "\n");
+            }
+            // A message outside the contract crashes the driver.
+            catch (Exception e) when (Messages.Contains(e.Message))
+            {
+                output.Write("fail s" + Hex(e.Message) + "\n");
+            }
+        }
+    }
+}

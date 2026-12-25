@@ -1,0 +1,482 @@
+package csharp
+
+import (
+	"fmt"
+	"math"
+	"strconv"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/elaous/polymorph/fn/ir"
+)
+
+const (
+	precCond = iota + 1
+	precOr
+	precAnd
+	precEquality
+	precRelational
+	precAdd
+	precMul
+	precUnary
+	precAtom
+)
+
+var operators = map[ir.BinaryOp]struct {
+	text string
+	prec int
+}{
+	ir.Add: {"+", precAdd}, ir.Sub: {"-", precAdd}, ir.Mul: {"*", precMul}, ir.Div: {"/", precMul},
+	ir.Rem: {"%", precMul}, ir.Eq: {"==", precEquality}, ir.Ne: {"!=", precEquality},
+	ir.Lt: {"<", precRelational}, ir.Le: {"<=", precRelational}, ir.Gt: {">", precRelational},
+	ir.Ge: {">=", precRelational}, ir.And: {"&&", precAnd}, ir.Or: {"||", precOr},
+}
+
+// expr prints e where the context converts int literals and sizes.
+func (b *body) expr(e ir.Expr) string {
+	s, _ := b.print(e)
+	return s
+}
+
+// operand parenthesizes e when it binds looser than prec.
+func (b *body) operand(e ir.Expr, prec int) string {
+	s, p := b.print(e)
+	return wrap(s, p, prec)
+}
+
+func wrap(s string, have, want int) string {
+	if have < want {
+		return "(" + s + ")"
+	}
+	return s
+}
+
+// narrow integers promote to int in C# arithmetic.
+func narrow(k ir.Kind) bool { return k.Integer() && k.Bits() < 32 }
+
+// natural reports whether e already has its own C# type.
+func natural(e ir.Expr) bool {
+	switch e.(type) {
+	case *ir.Const, *ir.IndexToInt64:
+		return false
+	}
+	return true
+}
+
+// typed prints e so that C# infers exactly its type.
+func (b *body) typed(e ir.Expr) string {
+	s, _ := b.printTyped(e)
+	return s
+}
+
+func (b *body) printTyped(e ir.Expr) (string, int) {
+	switch e := e.(type) {
+	case *ir.Const:
+		return b.constant(e, true)
+	case *ir.IndexToInt64:
+		return "(long)" + b.operand(e.X, precUnary), precUnary
+	case *ir.Cond:
+		return b.cond(e, b.printTyped, b.printTyped)
+	}
+	return b.print(e)
+}
+
+func (b *body) cond(e *ir.Cond, then, other func(ir.Expr) (string, int)) (string, int) {
+	test := b.operand(e.If, precOr)
+	x, xp := then(e.Then)
+	y, yp := other(e.Else)
+	return test + " ? " + wrap(x, xp, precOr) + " : " + wrap(y, yp, precCond), precCond
+}
+
+// rep is how the value of e is held.
+func (b *body) rep(e ir.Expr) rep {
+	if !isSequence(e.Type()) {
+		return repNone
+	}
+	switch e := e.(type) {
+	case *ir.Ref:
+		return b.reps[e.Var]
+	case *ir.Const:
+		if utf8.Valid(e.Value.([]byte)) {
+			return repSpan
+		}
+	case *ir.Cond:
+		return join(b.rep(e.Then), b.rep(e.Else))
+	}
+	return repArray
+}
+
+// value prints e converted to the representation.
+func (b *body) value(e ir.Expr, want rep) string {
+	s, _ := b.converted(e, want)
+	return s
+}
+
+func (b *body) converted(e ir.Expr, want rep) (string, int) {
+	have := b.rep(e)
+	copies := want == repArray && (have == repSpan || have == repList) || want == repSpan && have == repList
+	if !copies {
+		return b.print(e)
+	}
+	if c, ok := e.(*ir.Cond); ok {
+		branch := func(x ir.Expr) (string, int) { return b.converted(x, want) }
+		return b.cond(c, branch, branch)
+	}
+	return b.operand(e, precAtom) + ".ToArray()", precAtom
+}
+
+func (b *body) length(list ir.Expr) string {
+	if b.rep(list) == repList {
+		return "Count"
+	}
+	return "Length"
+}
+
+func suffixed(k ir.Kind, digits string) (string, int) {
+	switch k {
+	case ir.Int64:
+		return digits + "L", precAtom
+	case ir.Uint32:
+		return digits + "u", precAtom
+	case ir.Uint64:
+		return digits + "ul", precAtom
+	case ir.Int8, ir.Int16, ir.Uint8, ir.Uint16:
+		return "(" + typeNames[k] + ")" + digits, precUnary
+	}
+	return digits, precAtom
+}
+
+func (b *body) integer(k ir.Kind, digits string, small, typed bool) (string, int) {
+	s, p := digits, precAtom
+	if typed || !small {
+		s, p = suffixed(k, digits)
+	}
+	if strings.HasPrefix(s, "-") {
+		p = precUnary
+	}
+	return s, p
+}
+
+func (b *body) constant(c *ir.Const, typed bool) (string, int) {
+	switch v := c.Value.(type) {
+	case int64:
+		if c.T.Kind == ir.Int64 && v == math.MinInt64 {
+			return "long.MinValue", precAtom
+		}
+		return b.integer(c.T.Kind, strconv.FormatInt(v, 10), v >= math.MinInt32 && v <= math.MaxInt32, typed)
+	case uint64:
+		return b.integer(c.T.Kind, strconv.FormatUint(v, 10), v <= math.MaxInt32, typed)
+	case float64:
+		return float(c.T.Kind, v)
+	case bool:
+		return strconv.FormatBool(v), precAtom
+	case string:
+		return quote(v), precAtom
+	case []byte:
+		if utf8.Valid(v) {
+			return quote(string(v)) + "u8", precAtom
+		}
+		parts := make([]string, len(v))
+		for i, x := range v {
+			parts[i] = fmt.Sprintf("0x%02x", x)
+		}
+		return "new byte[] { " + strings.Join(parts, ", ") + " }", precAtom
+	}
+	panic(fmt.Sprintf("csharp: constant %T", c.Value))
+}
+
+func float(k ir.Kind, v float64) (string, int) {
+	name, suffix := typeNames[k], ""
+	if k == ir.Float32 {
+		suffix = "f"
+	}
+	switch {
+	case math.IsNaN(v):
+		return name + ".NaN", precAtom
+	case math.IsInf(v, 1):
+		return name + ".PositiveInfinity", precAtom
+	case math.IsInf(v, -1):
+		return name + ".NegativeInfinity", precAtom
+	}
+	s := strconv.FormatFloat(v, 'g', -1, k.Bits())
+	if !strings.ContainsAny(s, ".e") {
+		s += ".0"
+	}
+	if strings.HasPrefix(s, "-") {
+		return s + suffix, precUnary
+	}
+	return s + suffix, precAtom
+}
+
+func quote(s string) string {
+	var out strings.Builder
+	out.WriteByte('"')
+	for _, r := range s {
+		switch {
+		case r == '"' || r == '\\':
+			out.WriteByte('\\')
+			out.WriteRune(r)
+		case r == '\n':
+			out.WriteString(`\n`)
+		case r == '\r':
+			out.WriteString(`\r`)
+		case r == '\t':
+			out.WriteString(`\t`)
+		case unicode.IsPrint(r):
+			out.WriteRune(r)
+		case r <= 0xffff:
+			fmt.Fprintf(&out, `\u%04x`, r)
+		default:
+			fmt.Fprintf(&out, `\U%08x`, r)
+		}
+	}
+	out.WriteByte('"')
+	return out.String()
+}
+
+func (b *body) print(e ir.Expr) (string, int) {
+	switch e := e.(type) {
+	case *ir.Const:
+		return b.constant(e, false)
+	case *ir.Ref:
+		return b.vars[e.Var], precAtom
+	case *ir.Select:
+		return b.operand(e.X, precAtom) + "." + b.fields[e.Field], precAtom
+	case *ir.Len:
+		return b.operand(e.X, precAtom) + "." + b.length(e.X), precAtom
+	case *ir.RuneCount:
+		return b.use(codePointCount) + "(" + b.expr(e.X) + ")", precAtom
+	case *ir.At:
+		x := b.operand(e.X, precAtom)
+		return x + "[" + b.expr(e.Index) + "]", precAtom
+	case *ir.CheckedAt:
+		h := listElement
+		if b.rep(e.X) == repSpan {
+			h = spanElement
+		}
+		x := b.expr(e.X)
+		return b.use(h) + "(" + x + ", " + b.expr(e.Index) + ")", precAtom
+	case *ir.IndexToInt64:
+		return b.print(e.X)
+	case *ir.Count:
+		if e.Checked {
+			return b.use(rangeSize) + "(" + b.expr(e.X) + ")", precAtom
+		}
+		return "(int)" + b.operand(e.X, precUnary), precUnary
+	case *ir.Convert:
+		return b.convert(e)
+	case *ir.Unary:
+		return b.unary(e)
+	case *ir.Binary:
+		return b.binary(e)
+	case *ir.Cond:
+		// Two literals need their type spelled out.
+		_, x := e.Then.(*ir.Const)
+		_, y := e.Else.(*ir.Const)
+		if x && y || !natural(e.Then) && !natural(e.Else) || narrow(e.Type().Kind) {
+			return b.cond(e, b.printTyped, b.printTyped)
+		}
+		return b.cond(e, b.print, b.print)
+	case *ir.Call:
+		return b.call(e)
+	case *ir.Clone:
+		x := b.operand(e.X, precAtom)
+		if b.rep(e.X) == repArray {
+			x += ".AsSpan()"
+			b.usings["System"] = true
+		}
+		return x + ".ToArray()", precAtom
+	}
+	panic(fmt.Sprintf("csharp: expression %T", e))
+}
+
+func (b *body) convert(e *ir.Convert) (string, int) {
+	from, to := e.X.Type().Kind, e.To
+	x := e.X
+	if size, ok := x.(*ir.IndexToInt64); ok {
+		x = size.X
+	}
+	switch {
+	case to == ir.String:
+		if e.Checked {
+			return b.use(decodeUTF8) + "(" + b.expr(x) + ")", precAtom
+		}
+		b.usings["System.Text"] = true
+		return b.framework("Encoding") + ".UTF8.GetString(" + b.expr(x) + ")", precAtom
+	case to == ir.Bytes:
+		b.usings["System.Text"] = true
+		return b.framework("Encoding") + ".UTF8.GetBytes(" + b.expr(x) + ")", precAtom
+	case e.Checked:
+		return b.use(narrowing(from, to)) + "(" + b.expr(x) + ")", precAtom
+	case from == ir.Uint64 && to.Float():
+		return b.use(unsignedToFloat(to)) + "(" + b.expr(x) + ")", precAtom
+	}
+	return "(" + typeNames[to] + ")" + b.operand(x, precUnary), precUnary
+}
+
+func (b *body) unary(e *ir.Unary) (string, int) {
+	if e.Checked {
+		return b.use(negate) + "(" + b.typed(e.X) + ")", precAtom
+	}
+	x := b.operand(e.X, precUnary)
+	if e.Op == ir.Not {
+		if rest, negated := strings.CutPrefix(x, "!"); negated {
+			return rest, precUnary
+		}
+		return "!" + x, precUnary
+	}
+	if strings.HasPrefix(x, "-") {
+		x = "(" + x + ")"
+	}
+	if k := e.X.Type().Kind; narrow(k) {
+		return "(" + typeNames[k] + ")(-" + x + ")", precUnary
+	}
+	return "-" + x, precUnary
+}
+
+var checkedOps = map[ir.BinaryOp]helper{ir.Add: add, ir.Sub: subtract, ir.Mul: multiply, ir.Div: divide, ir.Rem: remainder}
+
+// pair prints two operands of one generic type parameter.
+func (b *body) pair(x, y ir.Expr) string {
+	k := x.Type().Kind
+	// An int literal converts to long, but not the reverse.
+	infers := func(other ir.Expr) bool { return (k == ir.Int64 || k == ir.Int32) && natural(other) }
+	print := func(e, other ir.Expr) string {
+		if infers(other) {
+			return b.expr(e)
+		}
+		return b.typed(e)
+	}
+	s := print(x, y)
+	return s + ", " + print(y, x)
+}
+
+func (b *body) binary(e *ir.Binary) (string, int) {
+	k := e.X.Type().Kind
+	op := operators[e.Op]
+	switch {
+	case e.Checked:
+		return b.use(checkedOps[e.Op]) + "(" + b.pair(e.X, e.Y) + ")", precAtom
+	case k == ir.Bytes:
+		return b.bytes(e)
+	case k == ir.String && e.Op.Comparison() && e.Op > ir.Ne:
+		x := b.expr(e.X)
+		return b.use(compareCodePoints) + "(" + x + ", " + b.expr(e.Y) + ") " + op.text + " 0", op.prec
+	}
+	left, right := op.prec, op.prec+1
+	switch {
+	case e.Op.Comparison():
+		// Chained comparisons read badly without parentheses.
+		left, right = precAdd, precAdd
+	case e.Op == ir.And || e.Op == ir.Or:
+		// Lazy operands cannot fail; regrouping is safe.
+		right = op.prec
+	}
+	var x, y string
+	if !e.Op.Comparison() && k == ir.Int64 && !natural(e.X) && !natural(e.Y) {
+		s, p := b.printTyped(e.X)
+		x, y = wrap(s, p, left), b.operand(e.Y, right)
+	} else {
+		x = b.operand(e.X, left)
+		y = b.operand(e.Y, right)
+	}
+	if e.Op.Comparison() && x == y && (k.Numeric() || k == ir.Bool || k == ir.String && e.Op <= ir.Ne) {
+		return selfComparison(e.Op, k, x)
+	}
+	s := x + " " + op.text + " " + y
+	switch {
+	case e.Op.Comparison() || e.Op == ir.And || e.Op == ir.Or:
+		return s, op.prec
+	case k == ir.Float32 || narrow(k):
+		return "(" + typeNames[k] + ")(" + s + ")", precUnary
+	}
+	return s, op.prec
+}
+
+// selfComparison avoids the compiler warning for x == x.
+func selfComparison(op ir.BinaryOp, k ir.Kind, x string) (string, int) {
+	switch {
+	case op == ir.Lt || op == ir.Gt:
+		return x + ".CompareTo(" + x + ") " + operators[op].text + " 0", precRelational
+	case k.Float() && op == ir.Ne:
+		return typeNames[k] + ".IsNaN(" + x + ")", precAtom
+	case k.Float():
+		return "!" + typeNames[k] + ".IsNaN(" + x + ")", precUnary
+	case op == ir.Ne:
+		return "!" + x + ".Equals(" + x + ")", precUnary
+	}
+	return x + ".Equals(" + x + ")", precAtom
+}
+
+func (b *body) bytes(e *ir.Binary) (string, int) {
+	if e.Op == ir.Add {
+		x := b.expr(e.X)
+		return b.use(concat) + "(" + x + ", " + b.expr(e.Y) + ")", precAtom
+	}
+	b.usings["System"] = true
+	x := b.operand(e.X, precAtom)
+	if b.rep(e.X) == repArray {
+		x += ".AsSpan()"
+	}
+	y := b.expr(e.Y)
+	switch e.Op {
+	case ir.Eq:
+		return x + ".SequenceEqual(" + y + ")", precAtom
+	case ir.Ne:
+		return "!" + x + ".SequenceEqual(" + y + ")", precUnary
+	}
+	op := operators[e.Op]
+	return x + ".SequenceCompareTo(" + y + ") " + op.text + " 0", op.prec
+}
+
+func (b *body) call(c *ir.Call) (string, int) {
+	k := c.T.Kind
+	math := func(method string) string {
+		class := "Math"
+		if k == ir.Float32 && method == "Sqrt" {
+			class = "MathF"
+		}
+		return b.framework(class) + "." + method
+	}
+	switch c.Func {
+	case ir.Sqrt:
+		return math("Sqrt") + "(" + b.expr(c.Args[0]) + ")", precAtom
+	case ir.Abs:
+		if c.Checked {
+			return b.use(abs) + "(" + b.typed(c.Args[0]) + ")", precAtom
+		}
+		return math("Abs") + "(" + b.typed(c.Args[0]) + ")", precAtom
+	case ir.Least:
+		if c.Checked {
+			return b.use(least) + "(" + b.pair(c.Args[0], c.Args[1]) + ")", precAtom
+		}
+		return math("Min") + "(" + b.pair(c.Args[0], c.Args[1]) + ")", precAtom
+	case ir.Greatest:
+		if c.Checked {
+			return b.use(greatest) + "(" + b.pair(c.Args[0], c.Args[1]) + ")", precAtom
+		}
+		return math("Max") + "(" + b.pair(c.Args[0], c.Args[1]) + ")", precAtom
+	}
+	panic("csharp: function " + c.Func)
+}
+
+var exceptions = map[ir.FailKind]string{
+	ir.RequireFailed: "ArgumentException", ir.Overflow: "OverflowException",
+	ir.DivisionByZero: "DivideByZeroException", ir.ModulusByZero: "DivideByZeroException",
+	ir.IndexOutOfRange: "IndexOutOfRangeException", ir.RangeOutOfBounds: "ArgumentOutOfRangeException",
+	ir.ConversionOutOfRange: "OverflowException", ir.NaNComparison: "ArithmeticException",
+	ir.EmptyList: "InvalidOperationException", ir.InvalidUTF8: "DecoderFallbackException",
+}
+
+func (b *body) exception(k ir.FailKind, message string) string {
+	if k == ir.InvalidUTF8 {
+		b.usings["System.Text"] = true
+	}
+	// A null parameter name keeps the message exact.
+	args := quote(message)
+	if k == ir.RangeOutOfBounds {
+		args = "null, " + args
+	}
+	return "new " + b.framework(exceptions[k]) + "(" + args + ")"
+}
