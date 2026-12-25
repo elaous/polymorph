@@ -1,0 +1,200 @@
+syntax = "proto3";
+package vector.v1;
+
+import "polymorph/v1/function.proto";
+
+service Vector {
+  // Dot returns the dot product of a and b.
+  rpc Dot(Pair) returns (Double) {
+    option (polymorph.v1.function) = {
+      require: { cel: "size(a) == size(b)", message: "a and b must have the same length" }
+      body: "reduce(lists.range(size(a)), i, acc, 0.0, acc + a[i] * b[i])"
+    };
+  }
+  // Unchecked dot product: b may be shorter than a.
+  rpc LooseDot(Pair) returns (Double) {
+    option (polymorph.v1.function) = {
+      body: "reduce(lists.range(size(a)), i, acc, 0.0, a[i] * b[i] + acc)"
+    };
+  }
+  // Mean returns the arithmetic mean of a.
+  rpc Mean(Pair) returns (Double) {
+    option (polymorph.v1.function) = {
+      require: { cel: "size(a) > 0", message: "a must not be empty" }
+      body: "reduce(a, x, sum, 0.0, sum + x) / float64(size(a))"
+    };
+  }
+  // Variance returns the sample variance of a.
+  rpc Variance(Pair) returns (Double) {
+    option (polymorph.v1.function) = {
+      require: { cel: "size(a) > 1", message: "a needs two values" }
+      body: "cel.bind(mean, reduce(a, x, sum, 0.0, sum + x) / float64(size(a)), reduce(a, x, sum, 0.0, sum + (x - mean) * (x - mean)) / float64(size(a) - 1))"
+    };
+  }
+  rpc Norm(Pair) returns (Double) {
+    option (polymorph.v1.function) = {
+      body: "math.sqrt(reduce(a, x, acc, 0.0, acc + x * x))"
+    };
+  }
+  rpc Clamp(Bounds) returns (Double) {
+    option (polymorph.v1.function) = {
+      require: { cel: "low <= high", message: "low must not exceed high" }
+      body: "x < low ? low : x > high ? high : x"
+    };
+  }
+  // ArgMax returns the first position of the largest value, or 0.
+  rpc ArgMax(Pair) returns (Int64) {
+    option (polymorph.v1.function) = {
+      body: "reduce(lists.range(size(a)), i, best, 0, a[i] > a[best] ? i : best)"
+    };
+  }
+  rpc MovingSum(Window) returns (Doubles) {
+    option (polymorph.v1.function) = {
+      require: { cel: "width > 0", message: "width must be positive" }
+      body: "lists.range(size(a) - width + 1).map(i, reduce(lists.range(width), j, acc, 0.0, acc + a[i + j]))"
+    };
+  }
+  rpc Scale(Bounds) returns (Doubles) {
+    option (polymorph.v1.function) = {
+      body: "values.map(v, v * x)"
+    };
+  }
+  rpc Positives(Pair) returns (Doubles) {
+    option (polymorph.v1.function) = {
+      body: "a.filter(v, v > 0.0)"
+    };
+  }
+  rpc ScaledPositives(Pair) returns (Doubles) {
+    option (polymorph.v1.function) = {
+      body: "a.filter(v, v > 0.0).map(w, w * 2.0).map(u, u > 1.0, u * u)"
+    };
+  }
+  rpc SumOfSquares(Pair) returns (Double) {
+    option (polymorph.v1.function) = {
+      body: "reduce(a.map(v, v * v).filter(s, s < 100.0), s, acc, 0.0, acc + s)"
+    };
+  }
+  rpc Differences(Pair) returns (Doubles) {
+    option (polymorph.v1.function) = {
+      require: { cel: "size(a) == size(b) && lists.range(size(a)).all(i, a[i] >= b[i])", message: "a must dominate b" }
+      body: "lists.range(size(b)).map(i, a[i] - b[i])"
+    };
+  }
+  rpc Elementwise(Pair) returns (Doubles) {
+    option (polymorph.v1.function) = {
+      body: "cel.bind(doubled, a.map(v, v + v), lists.range(size(a)).map(i, doubled[i] - a[i]))"
+    };
+  }
+  rpc Doubled(Pair) returns (Doubles) {
+    option (polymorph.v1.function) = {
+      body: "cel.bind(n, size(a), lists.range(n).map(i, a[i] * 2.0 + float64(n)))"
+    };
+  }
+  rpc Trivially(Pair) returns (Bool) {
+    option (polymorph.v1.function) = {
+      body: "a.all(x, cel.bind(y, x, true))"
+    };
+  }
+  rpc AllPositive(Pair) returns (Bool) {
+    option (polymorph.v1.function) = {
+      body: "a.all(v, v > 0.0)"
+    };
+  }
+  rpc AnyNegative(Pair) returns (Bool) {
+    option (polymorph.v1.function) = {
+      body: "size(a) > 0 && a.exists(v, v < 0.0)"
+    };
+  }
+  rpc NoneNegative(Pair) returns (Bool) {
+    option (polymorph.v1.function) = {
+      body: "size(a) == 0 || !a.exists(v, v < 0.0)"
+    };
+  }
+  rpc Verdict(Pair) returns (Int64) {
+    option (polymorph.v1.function) = {
+      body: "a.exists(v, v > 1.0) ? size(a) : a.all(v, v == v) ? -1 : -2"
+    };
+  }
+  rpc Contains(Pair) returns (Bool) {
+    option (polymorph.v1.function) = {
+      body: "cel.bind(found, a.exists(v, b.exists(w, v == w)), found)"
+    };
+  }
+  rpc PairSum(Pair) returns (Double) {
+    option (polymorph.v1.function) = {
+      body: "reduce(a, x, acc, 0.0, acc + reduce(b, y, inner, x, inner + y * x))"
+    };
+  }
+  rpc PositiveSum(Pair) returns (Double) {
+    option (polymorph.v1.function) = {
+      body: "reduce(a, x, acc, 0.0, x > 0.0 ? acc + x : acc)"
+    };
+  }
+  rpc LastNegative(Pair) returns (Double) {
+    option (polymorph.v1.function) = {
+      body: "reduce(a, x, last, 1.0, x >= 0.0 ? last : x)"
+    };
+  }
+  rpc Smallest(Pair) returns (Double) {
+    option (polymorph.v1.function) = {
+      body: "math.least(a.map(v, v * v))"
+    };
+  }
+  rpc Extremes(Bounds) returns (Double) {
+    option (polymorph.v1.function) = {
+      body: "math.greatest(x, low, high) - math.least(x, low, math.abs(high))"
+    };
+  }
+  rpc Infinite(Bounds) returns (Doubles) {
+    option (polymorph.v1.function) = {
+      body: "values.map(v, v / 0.0 + (v > 1.0 / 0.0 ? 0.0 : -0.0) + x / -0.0)"
+    };
+  }
+  rpc Choose(Bounds) returns (Double) {
+    option (polymorph.v1.function) = {
+      body: "1.0 + (x < low ? -(low) : x > high ? high : x * 2.0) * (x == high ? 0.5 : 3.0)"
+    };
+  }
+  // Keywords and predeclared names as parameters and locals.
+  rpc Names(Keywords) returns (Double) {
+    option (polymorph.v1.function) = {
+      body: "cel.bind(err, type + len, reduce(range, float64, int, err, int + float64 * math + errors))"
+    };
+  }
+  rpc Shadow(Bounds) returns (Double) {
+    option (polymorph.v1.function) = {
+      body: "cel.bind(x, x + 1.0, cel.bind(x, x * x, reduce(values, x, low, x, low + x)) + x)"
+    };
+  }
+  rpc Constant(Bounds) returns (Double) {
+    option (polymorph.v1.function) = {
+      body: "0.1 + 0.2 + 3.0 * 0.1"
+    };
+  }
+}
+
+message Pair {
+  repeated double a = 1;
+  repeated double b = 2;
+}
+message Window {
+  repeated double a = 1;
+  int64 width = 2;
+}
+message Bounds {
+  double x = 1;
+  double low = 2;
+  double high = 3;
+  repeated double values = 4;
+}
+message Keywords {
+  double type = 1;
+  double len = 2;
+  repeated double range = 3;
+  double math = 4;
+  double errors = 5;
+}
+message Double { double value = 1; }
+message Doubles { repeated double value = 1; }
+message Int64 { int64 value = 1; }
+message Bool { bool value = 1; }

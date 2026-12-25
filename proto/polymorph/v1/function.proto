@@ -1,0 +1,38 @@
+syntax = "proto3";
+
+package polymorph.v1;
+
+import "google/protobuf/descriptor.proto";
+
+option go_package = "github.com/elaous/polymorph/proto/polymorph/v1;polymorphv1";
+
+message Require {
+  // A boolean CEL expression over the parameters.
+  string cel = 1;
+  // The failure message when the expression is false.
+  string message = 2;
+}
+
+message Function {
+  repeated Require require = 1;
+  // The CEL expression whose value the function returns.
+  string body = 2;
+}
+
+// The width of a narrowed integer field.
+enum Type {
+  TYPE_UNSPECIFIED = 0;
+  INT8 = 1;
+  INT16 = 2;
+  UINT8 = 3;
+  UINT16 = 4;
+}
+
+extend google.protobuf.MethodOptions {
+  Function function = 50100;
+}
+
+extend google.protobuf.FieldOptions {
+  // Narrows an int32 field to INT8 or INT16, or a uint32 field to UINT8 or UINT16.
+  Type type = 50101;
+}

@@ -1,0 +1,437 @@
+// Package load reads a .proto file and type-checks the CEL of its functions.
+package load
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+
+	"cel.dev/cel-go/cel"
+	"cel.dev/cel-go/common/types"
+	"github.com/bufbuild/protocompile"
+	"github.com/bufbuild/protocompile/reporter"
+	"github.com/elaous/polymorph/fn/ir"
+	protofiles "github.com/elaous/polymorph/proto"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/reflect/protoregistry"
+	"google.golang.org/protobuf/types/dynamicpb"
+)
+
+const optionsFile = "polymorph/v1/function.proto"
+
+// Problem is an error at a position of a .proto file.
+type Problem struct {
+	File         string
+	Line, Column int
+	Message      string
+}
+
+func (p Problem) Error() string {
+	if p.Line == 0 {
+		return p.File + ": " + p.Message
+	}
+	return fmt.Sprintf("%s:%d:%d: %s", p.File, p.Line, p.Column, p.Message)
+}
+
+// Problems is every error of one file.
+type Problems []Problem
+
+func (ps Problems) Error() string {
+	lines := make([]string, len(ps))
+	for i, p := range ps {
+		lines[i] = p.Error()
+	}
+	return strings.Join(lines, "\n")
+}
+
+type File struct {
+	// Source is the base name of the file.
+	Source   string
+	Package  string
+	Messages []*ir.Message
+	// Functions holds those without problems.
+	Functions []*Function
+	Problems  Problems
+}
+
+type Function struct {
+	Service, Name, Doc string
+	Params             []Param
+	Result             ir.Type
+	Requires           []Require
+	Body               *cel.Ast
+	Env                *cel.Env
+	// Problem returns an error at this function.
+	Problem func(message string) Problem
+}
+
+type Param struct {
+	Name string
+	Type ir.Type
+}
+
+type Require struct {
+	Source, Message string
+	AST             *cel.Ast
+}
+
+// Imports resolve beside the file, then in the working directory.
+func Load(path string) (*File, error) {
+	name := filepath.Base(path)
+	if _, err := os.Stat(path); err != nil {
+		return nil, err
+	}
+	roots := []string{filepath.Dir(path), "."}
+	resolver := protocompile.ResolverFunc(func(p string) (protocompile.SearchResult, error) {
+		if data, err := protofiles.Files.Open(p); err == nil {
+			return protocompile.SearchResult{Source: data}, nil
+		}
+		for _, root := range roots {
+			f, err := os.Open(filepath.Join(root, p))
+			if err == nil {
+				return protocompile.SearchResult{Source: f}, nil
+			}
+			if !errors.Is(err, fs.ErrNotExist) {
+				return protocompile.SearchResult{}, err
+			}
+		}
+		return protocompile.SearchResult{}, protoregistry.NotFound
+	})
+	var problems Problems
+	compiler := protocompile.Compiler{
+		Resolver:       protocompile.WithStandardImports(resolver),
+		SourceInfoMode: protocompile.SourceInfoStandard,
+		Reporter: reporter.NewReporter(func(err reporter.ErrorWithPos) error {
+			pos := err.GetPosition()
+			problems = append(problems, Problem{pos.Filename, pos.Line, pos.Col, err.Unwrap().Error()})
+			return nil
+		}, nil),
+	}
+	compiled, err := compiler.Compile(context.Background(), name, optionsFile)
+	if len(problems) > 0 {
+		return nil, problems
+	}
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+
+	l := &loader{
+		file:     &File{Source: name, Package: string(compiled[0].Package())},
+		messages: map[protoreflect.FullName]*ir.Message{},
+		options:  new(protoregistry.Types),
+	}
+	for i := range compiled[1].Extensions().Len() {
+		if err := l.options.RegisterExtension(dynamicpb.NewExtensionType(compiled[1].Extensions().Get(i))); err != nil {
+			return nil, err
+		}
+	}
+	l.load(compiled[0])
+	return l.file, nil
+}
+
+type loader struct {
+	file     *File
+	messages map[protoreflect.FullName]*ir.Message
+	// active holds the messages being read, to find recursion.
+	active  []protoreflect.FullName
+	options *protoregistry.Types
+}
+
+// option returns the value of a polymorph extension of an options message.
+func (l *loader) option(options proto.Message, name protoreflect.FullName) (protoreflect.Value, bool, error) {
+	var out protoreflect.Value
+	data, err := proto.Marshal(options)
+	if err != nil {
+		return out, false, err
+	}
+	decoded := options.ProtoReflect().New().Interface()
+	if err := (proto.UnmarshalOptions{Resolver: l.options}).Unmarshal(data, decoded); err != nil {
+		return out, false, err
+	}
+	found := false
+	decoded.ProtoReflect().Range(func(fd protoreflect.FieldDescriptor, v protoreflect.Value) bool {
+		if fd.FullName() == name {
+			out, found = v, true
+		}
+		return !found
+	})
+	return out, found, nil
+}
+
+func problemAt(d protoreflect.Descriptor, format string, args ...any) Problem {
+	loc := d.ParentFile().SourceLocations().ByDescriptor(d)
+	return Problem{d.ParentFile().Path(), loc.StartLine + 1, loc.StartColumn + 1, fmt.Sprintf(format, args...)}
+}
+
+func (l *loader) report(d protoreflect.Descriptor, format string, args ...any) {
+	p := problemAt(d, format, args...)
+	for _, seen := range l.file.Problems {
+		if seen == p {
+			return
+		}
+	}
+	l.file.Problems = append(l.file.Problems, p)
+}
+
+func (l *loader) load(file protoreflect.FileDescriptor) {
+	declared := 0
+	for i := range file.Services().Len() {
+		methods := file.Services().Get(i).Methods()
+		for j := range methods.Len() {
+			m := methods.Get(j)
+			value, ok, err := l.option(m.Options(), "polymorph.v1.function")
+			if err != nil {
+				l.report(m, "%s: %v", m.Name(), err)
+				continue
+			}
+			if !ok {
+				continue
+			}
+			declared++
+			before := len(l.file.Problems)
+			fn := l.function(m, value.Message())
+			if fn != nil && len(l.file.Problems) == before {
+				l.file.Functions = append(l.file.Functions, fn)
+			}
+		}
+	}
+	if declared == 0 {
+		l.file.Problems = append(l.file.Problems, Problem{File: file.Path(), Message: "no method has the (polymorph.v1.function) option"})
+	}
+}
+
+func (l *loader) function(m protoreflect.MethodDescriptor, option protoreflect.Message) *Function {
+	fn := &Function{
+		Service: string(m.Parent().Name()),
+		Name:    string(m.Name()),
+		Doc:     comments(m),
+		Problem: func(message string) Problem { return problemAt(m, "%s: %s", m.Name(), message) },
+	}
+	if m.IsStreamingClient() || m.IsStreamingServer() {
+		l.report(m, "%s: a function cannot stream", m.Name())
+		return nil
+	}
+	before := len(l.file.Problems)
+	if m.Input().ParentFile().Syntax() != protoreflect.Proto3 {
+		l.report(m, "%s: messages must use proto3", m.Name())
+		return nil
+	}
+	fields := m.Input().Fields()
+	for i := range fields.Len() {
+		f := fields.Get(i)
+		if t, ok := l.fieldType(f); ok {
+			fn.Params = append(fn.Params, Param{string(f.Name()), t})
+		}
+	}
+	if results := m.Output().Fields(); results.Len() != 1 {
+		l.report(m, "%s: the response message %s must have exactly one field, it has %d", m.Name(), m.Output().Name(), results.Len())
+	} else if t, ok := l.fieldType(results.Get(0)); ok {
+		fn.Result = t
+	}
+	if len(l.file.Problems) > before {
+		return nil
+	}
+
+	env, err := l.env(fn.Params)
+	if err != nil {
+		l.report(m, "%s: %v", m.Name(), err)
+		return nil
+	}
+	fn.Env = env
+	field := func(msg protoreflect.Message, name protoreflect.Name) protoreflect.Value {
+		return msg.Get(msg.Descriptor().Fields().ByName(name))
+	}
+	requires := field(option, "require").List()
+	for i := range requires.Len() {
+		r := requires.Get(i).Message()
+		source, message := field(r, "cel").String(), field(r, "message").String()
+		label := fmt.Sprintf("require %d", i+1)
+		ast := l.compile(m, env, label, source)
+		if ast == nil {
+			continue
+		}
+		if t := ast.OutputType().String(); t != "bool" {
+			l.report(m, "%s: %s has type %s, not bool", m.Name(), label, typeName(t))
+			continue
+		}
+		if message == "" {
+			message = "requirement failed: " + source
+		}
+		fn.Requires = append(fn.Requires, Require{source, message, ast})
+	}
+	if ast := l.compile(m, env, "body", field(option, "body").String()); ast != nil {
+		if got, want := ast.OutputType().String(), CELType(fn.Result).String(); got != want {
+			l.report(m, "%s: body has type %s, the response field is %s", m.Name(), typeName(got), fn.Result)
+		}
+		fn.Body = ast
+	}
+	return fn
+}
+
+var (
+	celNames     = regexp.MustCompile(`\b(double|uint|int)\b([^(.'@]|$)`)
+	indexedBytes = regexp.MustCompile(`'_\[_\]' applied to '\(bytes,`)
+	celConvert   = regexp.MustCompile(`overload for '(int|uint|double)' applied`)
+)
+
+// typeName rewrites CEL type names into declared ones.
+func typeName(s string) string {
+	s = strings.ReplaceAll(s, "polymorph.", "")
+	return celNames.ReplaceAllStringFunc(s, func(m string) string {
+		parts := celNames.FindStringSubmatch(m)
+		return map[string]string{"int": "int64", "uint": "uint64", "double": "float64"}[parts[1]] + parts[2]
+	})
+}
+
+func (l *loader) compile(m protoreflect.MethodDescriptor, env *cel.Env, label, source string) *cel.Ast {
+	if strings.TrimSpace(source) == "" {
+		l.report(m, "%s: %s is empty", m.Name(), label)
+		return nil
+	}
+	ast, issues := env.Compile(source)
+	if issues.Err() == nil {
+		return ast
+	}
+	for _, e := range issues.Errors() {
+		msg := e.Message
+		switch {
+		case indexedBytes.MatchString(msg):
+			msg = "bytes cannot be indexed with [], use b.at(i)"
+		case celConvert.MatchString(msg):
+			name := celConvert.FindStringSubmatch(msg)[1]
+			msg = fmt.Sprintf("%s() is not supported, use %s()", name, typeName(name))
+		default:
+			msg = typeName(msg)
+		}
+		l.report(m, "%s: %s:%d:%d: %s", m.Name(), label, e.Location.Line(), e.Location.Column()+1, msg)
+	}
+	return nil
+}
+
+func (l *loader) env(params []Param) (*cel.Env, error) {
+	registry, err := types.NewRegistry()
+	if err != nil {
+		return nil, err
+	}
+	p := &provider{Registry: registry, messages: map[string]*ir.Message{}}
+	for _, m := range l.messages {
+		p.messages[m.FullName] = m
+	}
+	opts := append([]cel.EnvOption{cel.CustomTypeProvider(p)}, baseOptions()...)
+	for _, param := range params {
+		opts = append(opts, cel.Variable(param.Name, CELType(param.Type)))
+	}
+	return cel.NewEnv(opts...)
+}
+
+var narrowed = map[protoreflect.Kind]map[protoreflect.EnumNumber]ir.Kind{
+	protoreflect.Int32Kind:  {1: ir.Int8, 2: ir.Int16},
+	protoreflect.Uint32Kind: {3: ir.Uint8, 4: ir.Uint16},
+}
+
+var scalars = map[protoreflect.Kind]ir.Kind{
+	protoreflect.Int32Kind: ir.Int32, protoreflect.Int64Kind: ir.Int64,
+	protoreflect.Uint32Kind: ir.Uint32, protoreflect.Uint64Kind: ir.Uint64,
+	protoreflect.FloatKind: ir.Float32, protoreflect.DoubleKind: ir.Float64,
+	protoreflect.BoolKind: ir.Bool, protoreflect.StringKind: ir.String, protoreflect.BytesKind: ir.Bytes,
+}
+
+func (l *loader) fieldType(f protoreflect.FieldDescriptor) (ir.Type, bool) {
+	var t ir.Type
+	fail := func(what string) (ir.Type, bool) {
+		l.report(f, "field %s: %s is not supported", f.FullName(), what)
+		return t, false
+	}
+	switch {
+	case f.IsMap():
+		return fail("a map")
+	case f.HasOptionalKeyword():
+		return fail("an optional field")
+	case f.ContainingOneof() != nil:
+		return fail("a oneof")
+	}
+	kind, scalar := scalars[f.Kind()]
+	option, ok, err := l.option(f.Options(), "polymorph.v1.type")
+	if err != nil {
+		l.report(f, "field %s: %v", f.FullName(), err)
+		return t, false
+	}
+	if ok {
+		if kind, scalar = narrowed[f.Kind()][option.Enum()]; !scalar {
+			l.report(f, "field %s: (polymorph.v1.type) takes INT8 or INT16 on int32, and UINT8 or UINT16 on uint32", f.FullName())
+			return t, false
+		}
+	}
+	switch {
+	case scalar:
+		t = ir.Scalar(kind)
+	case f.Kind() == protoreflect.MessageKind:
+		m, ok := l.message(f, f.Message())
+		if !ok {
+			return t, false
+		}
+		t = ir.RecordOf(m)
+	default:
+		return fail("type " + f.Kind().String())
+	}
+	if f.IsList() {
+		t = ir.ListOf(t)
+	}
+	return t, true
+}
+
+func (l *loader) message(from protoreflect.FieldDescriptor, d protoreflect.MessageDescriptor) (*ir.Message, bool) {
+	name := d.FullName()
+	if strings.HasPrefix(string(name), "google.protobuf.") {
+		l.report(from, "field %s: well-known type %s is not supported", from.FullName(), name)
+		return nil, false
+	}
+	for _, active := range l.active {
+		if active == name {
+			l.report(from, "field %s: recursive message %s is not supported", from.FullName(), name)
+			return nil, false
+		}
+	}
+	if m, ok := l.messages[name]; ok {
+		return m, true
+	}
+	if d.ParentFile().Syntax() != protoreflect.Proto3 {
+		l.report(from, "field %s: messages must use proto3", from.FullName())
+		return nil, false
+	}
+	l.active = append(l.active, name)
+	defer func() { l.active = l.active[:len(l.active)-1] }()
+	short := string(name)
+	if pkg := string(d.ParentFile().Package()); pkg != "" {
+		short = strings.TrimPrefix(short, pkg+".")
+	}
+	m := &ir.Message{FullName: string(name), Name: short, Doc: comments(d)}
+	ok := true
+	for i := range d.Fields().Len() {
+		f := d.Fields().Get(i)
+		t, fieldOK := l.fieldType(f)
+		ok = ok && fieldOK
+		m.Fields = append(m.Fields, &ir.Field{Name: string(f.Name()), Doc: comments(f), Type: t})
+	}
+	if !ok {
+		return nil, false
+	}
+	l.messages[name] = m
+	l.file.Messages = append(l.file.Messages, m)
+	return m, true
+}
+
+func comments(d protoreflect.Descriptor) string {
+	text := d.ParentFile().SourceLocations().ByDescriptor(d).LeadingComments
+	lines := strings.Split(strings.TrimRight(text, "\n"), "\n")
+	for i, line := range lines {
+		lines[i] = strings.TrimRight(strings.TrimPrefix(line, " "), " \t")
+	}
+	return strings.TrimSpace(strings.Join(lines, "\n"))
+}

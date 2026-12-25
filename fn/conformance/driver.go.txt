@@ -1,0 +1,117 @@
+package main
+
+import (
+	"bufio"
+	"encoding/hex"
+	"math"
+	"os"
+	"reflect"
+	"strconv"
+	"strings"
+)
+
+var tokens []string
+
+func next() string {
+	t := tokens[0]
+	tokens = tokens[1:]
+	return t
+}
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(err)
+	}
+	return v
+}
+
+func decode(v reflect.Value) {
+	switch v.Kind() {
+	case reflect.Bool:
+		v.SetBool(next() == "1")
+	case reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		v.SetInt(must(strconv.ParseInt(next(), 10, 64)))
+	case reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+		v.SetUint(must(strconv.ParseUint(next(), 10, 64)))
+	case reflect.Float32:
+		bits := uint32(must(strconv.ParseUint(next(), 16, 32)))
+		v.Set(reflect.ValueOf(math.Float32frombits(bits)))
+	case reflect.Float64:
+		v.SetFloat(math.Float64frombits(must(strconv.ParseUint(next(), 16, 64))))
+	case reflect.String:
+		v.SetString(string(must(hex.DecodeString(next()[1:]))))
+	case reflect.Slice:
+		n := must(strconv.Atoi(next()))
+		v.Set(reflect.MakeSlice(v.Type(), n, n))
+		for i := 0; i < n; i++ {
+			decode(v.Index(i))
+		}
+	case reflect.Struct:
+		for i := 0; i < v.NumField(); i++ {
+			decode(v.Field(i))
+		}
+	}
+}
+
+func encode(out *strings.Builder, v reflect.Value) {
+	switch v.Kind() {
+	case reflect.Bool:
+		if v.Bool() {
+			out.WriteString(" 1")
+		} else {
+			out.WriteString(" 0")
+		}
+	case reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		out.WriteString(" " + strconv.FormatInt(v.Int(), 10))
+	case reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+		out.WriteString(" " + strconv.FormatUint(v.Uint(), 10))
+	case reflect.Float32:
+		pad(out, uint64(math.Float32bits(v.Interface().(float32))), 8)
+	case reflect.Float64:
+		pad(out, math.Float64bits(v.Float()), 16)
+	case reflect.String:
+		out.WriteString(" s" + hex.EncodeToString([]byte(v.String())))
+	case reflect.Slice:
+		out.WriteString(" " + strconv.Itoa(v.Len()))
+		for i := 0; i < v.Len(); i++ {
+			encode(out, v.Index(i))
+		}
+	case reflect.Struct:
+		for i := 0; i < v.NumField(); i++ {
+			encode(out, v.Field(i))
+		}
+	}
+}
+
+func pad(out *strings.Builder, bits uint64, width int) {
+	s := strconv.FormatUint(bits, 16)
+	out.WriteString(" " + strings.Repeat("0", width-len(s)) + s)
+}
+
+func main() {
+	in := bufio.NewReader(os.Stdin)
+	out := bufio.NewWriter(os.Stdout)
+	defer out.Flush()
+	for {
+		line, err := in.ReadString('\n')
+		if err != nil {
+			return
+		}
+		tokens = strings.Fields(line)
+		f := reflect.ValueOf(functions[must(strconv.Atoi(next()))])
+		args := make([]reflect.Value, f.Type().NumIn())
+		for i := range args {
+			args[i] = reflect.New(f.Type().In(i)).Elem()
+			decode(args[i])
+		}
+		results := f.Call(args)
+		if len(results) == 2 && !results[1].IsNil() {
+			message := results[1].Interface().(error).Error()
+			out.WriteString("fail s" + hex.EncodeToString([]byte(message)) + "\n")
+			continue
+		}
+		var answer strings.Builder
+		encode(&answer, results[0])
+		out.WriteString("ok" + answer.String() + "\n")
+	}
+}

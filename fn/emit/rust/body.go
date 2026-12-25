@@ -1,0 +1,719 @@
+package rust
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/elaous/polymorph/fn/emit"
+	"github.com/elaous/polymorph/fn/ir"
+)
+
+type binding struct {
+	name string
+	form form
+}
+
+type body struct {
+	*generator
+	fn     *ir.Function
+	out    strings.Builder
+	indent int
+	names  *emit.Namer
+	vars   map[*ir.Var]*binding
+	// temps names the operations already stored in a local.
+	temps map[ir.Expr]*binding
+	// How each variable is used.
+	reads, assigned, receivers map[*ir.Var]bool
+	// Pinned items borrow from a local.
+	ownedVars, pinned map[*ir.Var]bool
+	loops             map[*ir.ForRange]*plan
+	// counters maps a loop variable to the items it walks.
+	counters map[*ir.Var]map[string]*binding
+	allows   map[string]bool
+}
+
+func (b *body) allow(lint string) { b.allows[lint] = true }
+
+func (g *generator) function(out *strings.Builder, f *ir.Function) {
+	b := &body{
+		generator: g, fn: f, names: namer(f), indent: 1,
+		vars: map[*ir.Var]*binding{}, temps: map[ir.Expr]*binding{},
+		reads: map[*ir.Var]bool{}, assigned: map[*ir.Var]bool{}, receivers: map[*ir.Var]bool{},
+		ownedVars: map[*ir.Var]bool{}, pinned: map[*ir.Var]bool{},
+		loops: map[*ir.ForRange]*plan{}, counters: map[*ir.Var]map[string]*binding{}, allows: map[string]bool{},
+	}
+	b.analyze()
+	var params []string
+	for _, p := range f.Params {
+		hint := snake(p.Name)
+		if !b.reads[p] {
+			hint = "_" + hint
+		}
+		v := &binding{name: b.names.Unique(ident(hint)), form: ref}
+		if isCopy(p.Type) {
+			v.form = scalar
+		}
+		b.vars[p] = v
+		params = append(params, v.name+": "+g.borrowedType(p.Type))
+	}
+	result := g.typeName(f.Result)
+	if f.Fails {
+		result = "Result<" + result + ", Error>"
+	}
+	b.stmts(f.Body, true)
+	if len(params) > 7 {
+		b.allow("clippy::too_many_arguments")
+	}
+
+	out.WriteString("\n")
+	docComment(out, f.Doc, "")
+	if len(b.allows) > 0 {
+		var lints []string
+		for l := range b.allows {
+			lints = append(lints, l)
+		}
+		slices.Sort(lints)
+		out.WriteString(attribute("allow", lints))
+	}
+	head := "pub fn " + g.funcs[f] + "("
+	line := head + strings.Join(params, ", ") + ") -> " + result + " {"
+	if width(line) > maxWidth && len(params) > 0 {
+		line = head + "\n"
+		for _, p := range params {
+			line += pad(tab) + p + ",\n"
+		}
+		line += ") -> " + result + " {"
+	}
+	out.WriteString(line + "\n")
+	out.WriteString(b.out.String())
+	out.WriteString("}\n")
+}
+
+func attribute(name string, items []string) string {
+	list := strings.Join(items, ", ")
+	line := "#[" + name + "(" + list + ")]"
+	// rustfmt limits attribute arguments, derives excepted.
+	if len(line) <= maxWidth && (name == "derive" || len(list) <= attributeWidth) {
+		return line + "\n"
+	}
+	return "#[" + name + "(\n    " + strings.Join(items, ",\n    ") + "\n)]\n"
+}
+
+func (b *body) line(format string, args ...any) {
+	b.out.WriteString(pad(b.indent*tab) + fmt.Sprintf(format, args...) + "\n")
+}
+
+func (b *body) statement(lhs string, rhs *node, end string) {
+	b.out.WriteString(statement(lhs, rhs, end, b.indent*tab) + "\n")
+}
+
+func (b *body) header(keyword string, x *node) {
+	ind := b.indent * tab
+	b.out.WriteString(pad(ind) + x.header(keyword, ind, ind) + "\n")
+}
+
+func (b *body) open() {
+	b.names.Push()
+	b.indent++
+}
+
+func (b *body) close() {
+	b.names.Pop()
+	b.indent--
+}
+
+// end closes a block, joining an empty one.
+func (b *body) end() {
+	if text := b.out.String(); strings.HasSuffix(text, " {\n") {
+		b.out.Reset()
+		b.out.WriteString(strings.TrimSuffix(text, "\n") + "}\n")
+		return
+	}
+	b.line("}")
+}
+
+func (b *body) block(stmts []ir.Stmt, tail bool) {
+	b.open()
+	b.stmts(stmts, tail)
+	b.close()
+}
+
+// tail says the block ends the function.
+func (b *body) stmts(stmts []ir.Stmt, tail bool) {
+	for i := 0; i < len(stmts); i++ {
+		rest := stmts[i+1:]
+		if let, ok := stmts[i].(*ir.Let); ok && len(rest) > 0 {
+			if let.Value == nil {
+				if s, ok := rest[0].(*ir.If); ok && lateInit(let.Var, s) {
+					// A value returned at once needs no name.
+					if len(rest) == 2 {
+						if value, ok := returned(rest[1], let.Var); ok {
+							x := returning(s, value).(*ir.If)
+							b.hoist(x.Cond)
+							b.ifStmt("if ", x, tail)
+							return
+						}
+					}
+					b.letIf(let.Var, s)
+					i++
+					continue
+				}
+			} else if value, ok := returned(rest[0], let.Var); ok && len(rest) == 1 {
+				b.ret(value(let.Value), tail)
+				return
+			}
+		}
+		b.stmt(stmts[i], tail && len(rest) == 0)
+	}
+}
+
+func returned(s ir.Stmt, v *ir.Var) (func(ir.Expr) ir.Expr, bool) {
+	r, ok := s.(*ir.Return)
+	if !ok {
+		return nil, false
+	}
+	x := r.Value
+	if c, ok := x.(*ir.Clone); ok {
+		x = c.X
+	}
+	if ref, ok := x.(*ir.Ref); !ok || ref.Var != v {
+		return nil, false
+	}
+	return func(value ir.Expr) ir.Expr {
+		if x != r.Value {
+			return &ir.Clone{X: value}
+		}
+		return value
+	}, true
+}
+
+func returning(s ir.Stmt, value func(ir.Expr) ir.Expr) ir.Stmt {
+	switch s := s.(type) {
+	case *ir.Assign:
+		return &ir.Return{Value: value(s.Value)}
+	case *ir.If:
+		last := func(stmts []ir.Stmt) []ir.Stmt {
+			out := slices.Clone(stmts)
+			out[len(out)-1] = returning(out[len(out)-1], value)
+			return out
+		}
+		return &ir.If{Cond: s.Cond, Then: last(s.Then), Else: last(s.Else)}
+	}
+	return s
+}
+
+// Every path of s ends by first assigning v.
+func lateInit(v *ir.Var, s *ir.If) bool {
+	var ends func(stmts []ir.Stmt) bool
+	ends = func(stmts []ir.Stmt) bool {
+		if len(stmts) == 0 {
+			return false
+		}
+		early := false
+		ir.Walk(stmts[:len(stmts)-1], func(s ir.Stmt) {
+			if a, ok := s.(*ir.Assign); ok && a.Var == v {
+				early = true
+			}
+		}, func(ir.Expr) {})
+		if early {
+			return false
+		}
+		switch last := stmts[len(stmts)-1].(type) {
+		case *ir.Assign:
+			return last.Var == v
+		case *ir.If:
+			return ends(last.Then) && ends(last.Else)
+		case *ir.Fail:
+			return true
+		}
+		return false
+	}
+	return ends(s.Then) && ends(s.Else)
+}
+
+func (b *body) declare(v *ir.Var) string {
+	hint := snake(v.Name)
+	if !b.reads[v] {
+		hint = "_" + hint
+	}
+	out := &binding{name: b.names.Unique(ident(hint)), form: b.formOf(v)}
+	b.vars[v] = out
+	if b.assigned[v] {
+		return "let mut " + out.name + " ="
+	}
+	return "let " + out.name + " ="
+}
+
+func (b *body) formOf(v *ir.Var) form {
+	switch {
+	case isCopy(v.Type):
+		return scalar
+	case b.ownedVars[v]:
+		return place
+	}
+	return ref
+}
+
+func (b *body) initial(v *ir.Var, value ir.Expr) *node {
+	switch {
+	case v.Type.Kind == ir.Float64 && !b.receivers[v]:
+		return b.value(value)
+	case isCopy(v.Type):
+		return b.typed(value)
+	case b.ownedVars[v]:
+		return b.owned(value)
+	}
+	return b.borrowed(value)
+}
+
+func (b *body) letIf(v *ir.Var, s *ir.If) {
+	b.hoist(s.Cond)
+	cond := b.value(s.Cond)
+	form := b.formOf(v)
+	hint := snake(v.Name)
+	if !b.reads[v] {
+		hint = "_" + hint
+	}
+	// Taken before the branches declare names.
+	name := b.names.Unique(ident(hint))
+	lhs := "let " + name + " ="
+	if b.assigned[v] && assignedAfter(b.fn.Body, v, s) {
+		lhs = "let mut " + name + " ="
+	}
+	b.vars[v] = &binding{name: name, form: form}
+	b.valueIf(lhs, cond, v, s, ";")
+}
+
+func assignedAfter(body []ir.Stmt, v *ir.Var, s *ir.If) bool {
+	inside := map[ir.Stmt]bool{}
+	ir.Walk([]ir.Stmt{s}, func(x ir.Stmt) { inside[x] = true }, func(ir.Expr) {})
+	found := false
+	ir.Walk(body, func(x ir.Stmt) {
+		switch x := x.(type) {
+		case *ir.Assign:
+			found = found || x.Var == v && !inside[x]
+		case *ir.Append:
+			found = found || x.Var == v
+		}
+	}, func(ir.Expr) {})
+	return found
+}
+
+func (b *body) branch(v *ir.Var, stmts []ir.Stmt) (string, *node) {
+	outer := b.out
+	b.out = strings.Builder{}
+	b.open()
+	b.stmts(stmts[:len(stmts)-1], false)
+	declared := map[*ir.Var]bool{}
+	for _, s := range stmts {
+		switch s := s.(type) {
+		case *ir.Let:
+			declared[s.Var] = true
+		case *ir.NewList:
+			declared[s.Var] = true
+		}
+	}
+	var tail *node
+	switch last := stmts[len(stmts)-1].(type) {
+	case *ir.Assign:
+		b.hoist(last.Value)
+		tail = b.initial(v, last.Value)
+		if r, ok := last.Value.(*ir.Ref); ok && declared[r.Var] {
+			if name, ok := b.movable(r); ok {
+				tail = name
+			}
+		}
+	case *ir.If:
+		b.hoist(last.Cond)
+		b.valueIf("", b.value(last.Cond), v, last, "")
+	default:
+		b.stmt(last, false)
+	}
+	b.close()
+	lines := b.out.String()
+	b.out = outer
+	return lines, tail
+}
+
+func (b *body) valueIf(lhs string, cond *node, v *ir.Var, s *ir.If, end string) {
+	thenLines, then := b.branch(v, s.Then)
+	next, chained := elseIf(s.Else)
+	var otherLines string
+	var other *node
+	if !chained {
+		otherLines, other = b.branch(v, s.Else)
+		if thenLines+otherLines == "" && then != nil && other != nil {
+			b.statement(lhs, choose(cond, then, other), end)
+			return
+		}
+	}
+	keyword := "if "
+	if lhs != "" {
+		keyword = lhs + " if "
+	}
+	finish := func(lines string, tail *node) {
+		b.out.WriteString(lines)
+		if tail != nil {
+			b.indent++
+			b.statement("", tail, "")
+			b.indent--
+		}
+	}
+	b.header(keyword, cond)
+	finish(thenLines, then)
+	for chained {
+		b.header("} else if ", b.value(next.Cond))
+		finish(b.branch(v, next.Then))
+		last := next
+		if next, chained = elseIf(last.Else); !chained {
+			otherLines, other = b.branch(v, last.Else)
+		}
+	}
+	b.line("} else {")
+	finish(otherLines, other)
+	b.line("}%s", end)
+}
+
+func elseIf(stmts []ir.Stmt) (*ir.If, bool) {
+	if len(stmts) != 1 {
+		return nil, false
+	}
+	s, ok := stmts[0].(*ir.If)
+	if !ok || ir.CanFail([]ir.Stmt{&ir.Return{Value: s.Cond}}) || len(s.Else) == 0 && len(s.Then) == 0 {
+		return nil, false
+	}
+	return s, true
+}
+
+func (b *body) stmt(s ir.Stmt, tail bool) {
+	switch s := s.(type) {
+	case *ir.Let:
+		b.let(s)
+	case *ir.Assign:
+		b.assign(s.Var, s.Value)
+	case *ir.If:
+		b.hoist(s.Cond)
+		b.ifStmt("if ", s, tail)
+	case *ir.ForEach:
+		b.forEach(s)
+	case *ir.ForRange:
+		b.forRange(s)
+	case *ir.NewList:
+		b.newList(s)
+	case *ir.Append:
+		b.hoist(s.Value)
+		if _, ok := s.Value.(*ir.Const); ok {
+			b.allow("clippy::same_item_push")
+		}
+		var value *node
+		if isCopy(*s.Var.Type.Elem) {
+			value = b.typed(s.Value)
+		} else {
+			value = b.owned(s.Value)
+		}
+		b.statement("", method(leaf(b.vars[s.Var].name), "push", value), ";")
+	case *ir.Break:
+		b.line("break;")
+	case *ir.Return:
+		b.ret(s.Value, tail)
+	case *ir.Fail:
+		variant := leaf("Error::" + variants[s.Kind])
+		if s.Kind == ir.RequireFailed {
+			variant = callOf("Error::"+variants[s.Kind], leaf(quote(s.Message)))
+		}
+		b.errors[s.Kind] = true
+		failure := callOf("Err", variant)
+		// The nested call breaks before the outer one gives up.
+		if tail {
+			b.statement("", failure, "")
+		} else {
+			b.statement("return", failure, ";")
+		}
+	}
+}
+
+func (b *body) let(s *ir.Let) {
+	if s.Value == nil {
+		lhs := strings.TrimSuffix(b.declare(s.Var), " =")
+		b.line("%s;", lhs)
+		return
+	}
+	if !b.reads[s.Var] && !b.assigned[s.Var] && !ir.CanFail([]ir.Stmt{&ir.Return{Value: s.Value}}) {
+		return
+	}
+	b.hoist(s.Value)
+	value := b.initial(s.Var, s.Value)
+	b.statement(b.declare(s.Var), value, ";")
+}
+
+var compound = map[ir.BinaryOp]string{ir.Add: "+=", ir.Sub: "-=", ir.Mul: "*=", ir.Div: "/=", ir.Rem: "%="}
+
+func selfChoice(v *ir.Var, value ir.Expr) (*ir.Cond, bool) {
+	c, ok := value.(*ir.Cond)
+	if !ok || c.Then != c.Else {
+		return nil, false
+	}
+	r, ok := c.Then.(*ir.Ref)
+	return c, ok && r.Var == v
+}
+
+func (b *body) assign(v *ir.Var, value ir.Expr) {
+	if c, ok := selfChoice(v, value); ok {
+		b.hoist(c.If)
+		b.statement("let _ =", b.value(c.If), ";")
+		return
+	}
+	name := b.vars[v].name
+	is := func(e ir.Expr) bool {
+		r, ok := e.(*ir.Ref)
+		return ok && r.Var == v
+	}
+	if e, ok := value.(*ir.Binary); ok && !e.Checked && compound[e.Op] != "" {
+		k := e.X.Type().Kind
+		switch {
+		case k == ir.Bytes && is(e.X) && !reads(e.Y, v):
+			b.hoist(e.Y)
+			b.statement("", method(leaf(name), "extend_from_slice", b.coerced(e.Y)), ";")
+			return
+		case k.Numeric() && is(e.X):
+			b.hoist(e.Y)
+			b.statement(name+" "+compound[e.Op], b.value(e.Y), ";")
+			return
+		case k.Numeric() && is(e.Y) && (e.Op == ir.Add || e.Op == ir.Mul):
+			b.hoist(e.X)
+			b.statement(name+" "+compound[e.Op], b.value(e.X), ";")
+			return
+		}
+	}
+	b.hoist(value)
+	var x *node
+	switch {
+	case isCopy(v.Type):
+		x = b.value(value)
+	case b.ownedVars[v]:
+		x = b.owned(value)
+	default:
+		x = b.coerced(value)
+	}
+	b.statement(name+" =", x, ";")
+}
+
+func reads(e ir.Expr, v *ir.Var) bool {
+	if r, ok := e.(*ir.Ref); ok {
+		return r.Var == v
+	}
+	return slices.ContainsFunc(ir.Operands(e), func(o ir.Expr) bool { return reads(o, v) })
+}
+
+func (b *body) ifStmt(keyword string, s *ir.If, tail bool) {
+	cond := b.value(s.Cond)
+	then := s.Then
+	// Nested ifs without else read as one condition.
+	for len(s.Else) == 0 && len(then) == 1 {
+		inner, ok := then[0].(*ir.If)
+		if !ok || len(inner.Else) != 0 || ir.CanFail([]ir.Stmt{&ir.Return{Value: inner.Cond}}) {
+			break
+		}
+		cond = &node{shape: binary, text: "&&", prec: precAnd,
+			kids: []*node{atLeast(cond, precAnd), atLeast(b.value(inner.Cond), precAnd)}}
+		then = inner.Then
+	}
+	b.header(keyword, cond)
+	b.block(then, tail)
+	if len(s.Else) == 0 {
+		b.line("}")
+		return
+	}
+	if next, ok := elseIf(s.Else); ok {
+		b.ifStmt("} else if ", next, tail)
+		return
+	}
+	b.line("} else {")
+	b.block(s.Else, tail)
+	b.line("}")
+}
+
+func direct(e ir.Expr) bool {
+	if _, ok := e.(*ir.CheckedAt); ok {
+		return false
+	}
+	return ir.Failure(e) != ir.NoFailure
+}
+
+func boolValue(e ir.Expr) (bool, bool) {
+	c, ok := e.(*ir.Const)
+	if !ok {
+		return false, false
+	}
+	v, ok := c.Value.(bool)
+	return v, ok
+}
+
+func (b *body) ret(value ir.Expr, tail bool) {
+	if c, ok := value.(*ir.Cond); ok {
+		x, xok := boolValue(c.Then)
+		y, yok := boolValue(c.Else)
+		if !xok || !yok || x == y {
+			b.hoist(c.If)
+			b.header("if ", b.value(c.If))
+			b.open()
+			b.ret(c.Then, tail)
+			b.close()
+			if tail {
+				b.line("} else {")
+				b.open()
+				b.ret(c.Else, tail)
+				b.close()
+				b.line("}")
+				return
+			}
+			b.line("}")
+			b.ret(c.Else, tail)
+			return
+		}
+	}
+	b.hoist(value)
+	x := b.result(value)
+	if b.fn.Fails {
+		if direct(value) && b.temps[value] == nil {
+			x = untried(x)
+		} else {
+			x = callOf("Ok", x)
+		}
+	}
+	if tail {
+		b.statement("", x, "")
+	} else {
+		b.statement("return", x, ";")
+	}
+}
+
+func untried(x *node) *node {
+	out := *x
+	if x.shape == chain {
+		out.links = append([]link{}, x.links...)
+		out.links[len(out.links)-1].try = false
+		return &out
+	}
+	out.try = false
+	return &out
+}
+
+// Returning moves an owned local out.
+func (b *body) result(value ir.Expr) *node {
+	x := value
+	if c, ok := x.(*ir.Clone); ok {
+		x = c.X
+	}
+	if name, ok := b.movable(x); ok {
+		return name
+	}
+	// Decoding takes the buffer itself.
+	if c, ok := x.(*ir.Convert); ok && c.To == ir.String && b.temps[x] == nil {
+		if name, ok := b.movable(c.X); ok {
+			b.errors[ir.InvalidUTF8] = true
+			return try(method(callOf("String::from_utf8", name), "map_err", leaf("|_| Error::InvalidUtf8")))
+		}
+	}
+	if isCopy(value.Type()) {
+		return b.value(value)
+	}
+	return b.owned(value)
+}
+
+func (b *body) movable(e ir.Expr) (*node, bool) {
+	if r, ok := e.(*ir.Ref); ok {
+		if v := b.vars[r.Var]; v.form == place {
+			return leaf(v.name), true
+		}
+	}
+	return nil, false
+}
+
+var hints = map[ir.BinaryOp]string{ir.Add: "sum", ir.Sub: "diff", ir.Mul: "product", ir.Div: "quotient", ir.Rem: "remainder"}
+
+func hint(e ir.Expr) string {
+	switch e := e.(type) {
+	case *ir.CheckedAt:
+		return "item"
+	case *ir.Count:
+		return "n"
+	case *ir.Binary:
+		return hints[e.Op]
+	case *ir.Cond:
+		return "result"
+	case *ir.Unary:
+		return "negated"
+	case *ir.Call:
+		return map[string]string{ir.Abs: "magnitude", ir.Least: "smallest", ir.Greatest: "largest"}[e.Func]
+	case *ir.Convert:
+		if e.To == ir.String {
+			return "text"
+		}
+		return "converted"
+	}
+	return "value"
+}
+
+// Nested failing operations become locals, in evaluation order.
+func (b *body) hoist(e ir.Expr) {
+	// A clone is written as part of what it copies.
+	for c, ok := e.(*ir.Clone); ok; c, ok = e.(*ir.Clone) {
+		e = c.X
+	}
+	var nested []ir.Expr
+	var visit func(x ir.Expr)
+	visit = func(x ir.Expr) {
+		// Branches cannot fail, so they stay inside their conditional.
+		operands := ir.Operands(x)
+		if c, ok := x.(*ir.Cond); ok {
+			operands = []ir.Expr{c.If}
+		}
+		for _, o := range operands {
+			visit(o)
+		}
+		// A conditional inside another expression reads better named.
+		_, conditional := x.(*ir.Cond)
+		if x != e && (conditional || ir.Failure(x) != ir.NoFailure) {
+			nested = append(nested, x)
+		}
+	}
+	visit(e)
+	// One short index reads well where it is used.
+	if len(nested) == 1 && ir.Failure(e) == ir.NoFailure {
+		if at, ok := nested[0].(*ir.CheckedAt); ok && isCopy(at.Type()) && simple(at.X) && simple(at.Index) {
+			return
+		}
+	}
+	for _, x := range nested {
+		value, f := b.natural(x)
+		if isCopy(x.Type()) {
+			f = scalar
+		}
+		name := b.names.Unique(hint(x))
+		b.statement("let "+name+" =", value, ";")
+		b.temps[x] = &binding{name: name, form: f}
+	}
+}
+
+func simple(e ir.Expr) bool {
+	switch e := e.(type) {
+	case *ir.Ref, *ir.Const:
+		return true
+	case *ir.IndexToInt64:
+		return simple(e.X)
+	}
+	return false
+}
+
+func (b *body) newList(s *ir.NewList) {
+	var value *node
+	if s.Cap == nil {
+		value = callOf("Vec::new")
+	} else {
+		b.hoist(s.Cap)
+		value = callOf("Vec::with_capacity", b.value(s.Cap))
+	}
+	b.statement(b.declare(s.Var), value, ";")
+}

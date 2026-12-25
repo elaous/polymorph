@@ -1,0 +1,547 @@
+package python
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+
+	"github.com/elaous/polymorph/fn/emit"
+	"github.com/elaous/polymorph/fn/ir"
+)
+
+type body struct {
+	*generator
+	lines  []string
+	indent int
+	vars   map[*ir.Var]string
+	reads  map[*ir.Var]bool
+	// refs counts the reads of each variable.
+	refs map[*ir.Var]int
+	// scopes are the names of the open blocks.
+	scopes []map[string]bool
+	// used is the hint a name had, which reuse must keep.
+	used map[string]string
+	// items names the elements that a loop reads instead of indexing.
+	items map[element]string
+}
+
+// element is list[index], the list given as a path.
+type element struct {
+	index *ir.Var
+	list  string
+}
+
+func (g *generator) function(f *ir.Function) string {
+	b := &body{
+		generator: g, indent: 1, vars: map[*ir.Var]string{}, reads: emit.Reads(f.Body), refs: map[*ir.Var]int{},
+		scopes: []map[string]bool{{}}, used: map[string]string{}, items: map[element]string{},
+	}
+	ir.Walk(f.Body, func(ir.Stmt) {}, func(e ir.Expr) {
+		if r, ok := e.(*ir.Ref); ok {
+			b.refs[r.Var]++
+		}
+	})
+	for _, m := range g.types {
+		b.scopes[0][m] = true
+	}
+	var params, names []string
+	var types []ir.Type
+	for _, p := range f.Params {
+		name := b.declare(p)
+		names, types = append(names, name), append(types, p.Type)
+		params = append(params, name+": "+g.typeName(p.Type, true))
+	}
+	b.stmts(f.Body)
+
+	result := g.typeName(f.Result, false)
+	name := g.funcs[f]
+	signature := fmt.Sprintf("def %s(%s) -> %s:", name, strings.Join(params, ", "), result)
+	if len(signature) > lineWidth {
+		signature = fmt.Sprintf("def %s(\n    %s,\n) -> %s:", name, strings.Join(params, ",\n    "), result)
+	}
+	return signature + "\n" + docstring(f.Doc, ranges(names, types)) + strings.Join(b.lines, "\n") + "\n"
+}
+
+// fresh takes a name free here; siblings may reuse it for one type.
+func (b *body) fresh(hint string, t ir.Type) string {
+	hint = escape(hint, keywords, reserved)
+	kind := b.typeHint(t)
+	taken := func(name string) bool {
+		for _, s := range b.scopes {
+			if s[name] {
+				return true
+			}
+		}
+		previous, ok := b.used[name]
+		return ok && previous != kind
+	}
+	name := hint
+	for i := 1; taken(name); i++ {
+		name = strings.TrimSuffix(hint, "_") + strconv.Itoa(i)
+	}
+	b.scopes[len(b.scopes)-1][name] = true
+	b.used[name] = kind
+	return name
+}
+
+// typeHint does not record an import.
+func (b *body) typeHint(t ir.Type) string {
+	if t.Kind == ir.List {
+		return "list[" + b.typeHint(*t.Elem) + "]"
+	}
+	return b.typeName(t, false)
+}
+
+func (b *body) declare(v *ir.Var) string {
+	b.vars[v] = b.fresh(snake(v.Name), v.Type)
+	return b.vars[v]
+}
+
+func (b *body) line(format string, args ...any) {
+	b.lines = append(b.lines, strings.Repeat("    ", b.indent)+fmt.Sprintf(format, args...))
+}
+
+func (b *body) push() { b.scopes = append(b.scopes, map[string]bool{}) }
+
+func (b *body) pop() { b.scopes = b.scopes[:len(b.scopes)-1] }
+
+func (b *body) block(f func()) {
+	b.push()
+	b.indent++
+	start := len(b.lines)
+	f()
+	if len(b.lines) == start {
+		b.line("pass")
+	}
+	b.indent--
+	b.pop()
+}
+
+func (b *body) stmts(stmts []ir.Stmt) {
+	for i := 0; i < len(stmts); {
+		if n := b.idiom(stmts[i:]); n > 0 {
+			i += n
+			continue
+		}
+		b.stmt(stmts[i])
+		i++
+	}
+}
+
+func (b *body) stmt(s ir.Stmt) {
+	switch s := s.(type) {
+	case *ir.Let:
+		// Python needs no declaration without a value.
+		if s.Value == nil {
+			b.declare(s.Var)
+			return
+		}
+		value := b.expr(s.Value)
+		b.set(b.declare(s.Var)+" = ", value)
+	case *ir.Assign:
+		b.assign(s.Var, s.Value)
+	case *ir.If:
+		b.ifStmt("if", s)
+	case *ir.ForEach, *ir.ForRange:
+		b.push()
+		target, iterable, inner := b.header(s)
+		b.line("for %s in %s:", target, iterable)
+		b.block(func() { b.stmts(inner) })
+		b.pop()
+	case *ir.NewList:
+		t := b.typeName(s.Var.Type, false)
+		b.line("%s: %s = []", b.declare(s.Var), t)
+	case *ir.Append:
+		b.line("%s.append(%s)", b.vars[s.Var], b.expr(s.Value))
+	case *ir.Break:
+		b.line("break")
+	case *ir.Return:
+		b.ret(s.Value)
+	case *ir.Fail:
+		b.line("raise %s(%s)", exception(s.Kind), strconv.Quote(s.Message))
+	}
+}
+
+func exception(k ir.FailKind) string {
+	switch k {
+	case ir.Overflow:
+		return "OverflowError"
+	case ir.DivisionByZero, ir.ModulusByZero:
+		return "ZeroDivisionError"
+	case ir.IndexOutOfRange:
+		return "IndexError"
+	}
+	return "ValueError"
+}
+
+var compound = map[ir.BinaryOp]string{ir.Add: "+=", ir.Sub: "-=", ir.Mul: "*="}
+
+func (b *body) assign(v *ir.Var, value ir.Expr) {
+	name := b.vars[v]
+	self := func(e ir.Expr) bool {
+		r, ok := e.(*ir.Ref)
+		return ok && r.Var == v
+	}
+	switch e := value.(type) {
+	case *ir.Cond:
+		switch {
+		case self(e.Then) && self(e.Else):
+			b.line("_ = %s", b.expr(e.If))
+			return
+		case self(e.Else):
+			b.line("if %s:", b.expr(e.If))
+			b.block(func() { b.assign(v, e.Then) })
+			return
+		case self(e.Then):
+			b.line("if %s:", b.expr(negation(e.If)))
+			b.block(func() { b.assign(v, e.Else) })
+			return
+		}
+	case *ir.Binary:
+		k := e.X.Type().Kind
+		// bytes stay rebound: += would mutate a bytearray argument.
+		if op := compound[e.Op]; op != "" && self(e.X) && !e.Checked && k.Numeric() && k != ir.Float32 {
+			b.line("%s %s %s", name, op, b.expr(e.Y))
+			return
+		}
+	}
+	b.set(name+" = ", b.expr(value))
+}
+
+func (b *body) ifStmt(keyword string, s *ir.If) {
+	b.line("%s %s:", keyword, b.expr(s.Cond))
+	b.block(func() { b.stmts(s.Then) })
+	if len(s.Else) == 0 {
+		return
+	}
+	if next, ok := s.Else[0].(*ir.If); ok && len(s.Else) == 1 {
+		b.ifStmt("elif", next)
+		return
+	}
+	b.line("else:")
+	b.block(func() { b.stmts(s.Else) })
+}
+
+func (b *body) ret(value ir.Expr) {
+	if c, ok := value.(*ir.Cond); ok {
+		b.line("if %s:", b.expr(c.If))
+		b.block(func() { b.ret(c.Then) })
+		b.ret(c.Else)
+		return
+	}
+	b.set("return ", b.expr(value))
+}
+
+// set writes a statement, in parentheses when it is too long.
+func (b *body) set(prefix, value string) {
+	if len(prefix)+len(value)+4*b.indent <= lineWidth || strings.HasPrefix(value, "[") {
+		b.line("%s%s", prefix, value)
+		return
+	}
+	b.line("%s(", prefix)
+	b.indent++
+	b.line("%s", value)
+	b.indent--
+	b.line(")")
+}
+
+// header opens a loop: its target, iterable and body. The caller pops.
+func (b *body) header(s ir.Stmt) (target, iterable string, inner []ir.Stmt) {
+	switch s := s.(type) {
+	case *ir.ForEach:
+		iterable = b.expr(s.List)
+		target = "_"
+		if s.Item != nil && b.reads[s.Item] {
+			target = b.declare(s.Item)
+		}
+		return target, iterable, s.Body
+	case *ir.ForRange:
+		if target, iterable, ok := b.direct(s); ok {
+			return target, iterable, s.Body
+		}
+		iterable = b.expr(s.Count)
+		if s.Start != 0 {
+			iterable = fmt.Sprintf("%d, %s", s.Start, iterable)
+		}
+		target = "_"
+		if b.reads[s.Var] {
+			target = b.declare(s.Var)
+		}
+		return target, "range(" + iterable + ")", s.Body
+	}
+	panic(fmt.Sprintf("python: loop %T", s))
+}
+
+// path identifies a parameter, local or field, and gives its base variable.
+func listPath(e ir.Expr) (string, *ir.Var) {
+	switch e := e.(type) {
+	case *ir.Ref:
+		return fmt.Sprintf("%p", e.Var), e.Var
+	case *ir.Select:
+		if p, v := listPath(e.X); v != nil {
+			return p + "." + e.Field.Name, v
+		}
+	}
+	return "", nil
+}
+
+// direct iterates the lists that a loop indexes with proven positions.
+func (b *body) direct(s *ir.ForRange) (target, iterable string, ok bool) {
+	if s.Start != 0 {
+		return "", "", false
+	}
+	// Skipping a count read nowhere else would leave it unused.
+	if r, ok := s.Count.(*ir.Ref); ok && b.refs[r.Var] == 1 {
+		return "", "", false
+	}
+	inside := map[*ir.Var]bool{}
+	var lists []ir.Expr
+	seen := map[string]bool{}
+	uses, indexing := 0, 0
+	ir.Walk(s.Body, func(s ir.Stmt) {
+		if v := declared(s); v != nil {
+			inside[v] = true
+		}
+		if loop, ok := s.(*ir.ForEach); ok {
+			inside[loop.Item] = true
+		}
+		if loop, ok := s.(*ir.ForRange); ok {
+			inside[loop.Var] = true
+		}
+	}, func(e ir.Expr) {
+		if r, ok := e.(*ir.Ref); ok && r.Var == s.Var {
+			uses++
+		}
+		at, ok := e.(*ir.At)
+		if !ok {
+			return
+		}
+		if r, ok := at.Index.(*ir.Ref); !ok || r.Var != s.Var {
+			return
+		}
+		p, base := listPath(at.X)
+		if base == nil || inside[base] {
+			return
+		}
+		indexing++
+		if !seen[p] {
+			seen[p] = true
+			lists = append(lists, at.X)
+		}
+	})
+	if len(lists) == 0 {
+		return "", "", false
+	}
+	var iterables, targets []string
+	for _, list := range lists {
+		text := b.expr(list)
+		name := text[strings.LastIndex(text, ".")+1:]
+		if singular, plural := strings.CutSuffix(name, "s"); plural && len(singular) > 2 {
+			name = singular
+		} else {
+			name = strings.TrimSuffix(name, "_") + "_" + snake(s.Var.Name)
+		}
+		element := element{s.Var, ""}
+		element.list, _ = listPath(list)
+		var t ir.Type
+		if list.Type().Kind == ir.Bytes {
+			t = ir.Scalar(ir.Uint8)
+		} else {
+			t = *list.Type().Elem
+		}
+		item := b.fresh(name, t)
+		b.items[element] = item
+		iterables, targets = append(iterables, text), append(targets, item)
+	}
+	target, iterable = targets[0], iterables[0]
+	if len(lists) > 1 {
+		target, iterable = strings.Join(targets, ", "), "zip("+strings.Join(iterables, ", ")+")"
+	}
+	if uses > indexing {
+		if len(lists) > 1 {
+			target = "(" + target + ")"
+		}
+		target, iterable = b.declare(s.Var)+", "+target, "enumerate("+iterable+")"
+	}
+	return target, iterable, true
+}
+
+func declared(s ir.Stmt) *ir.Var {
+	switch s := s.(type) {
+	case *ir.Let:
+		return s.Var
+	case *ir.NewList:
+		return s.Var
+	}
+	return nil
+}
+
+func returns(s ir.Stmt, v *ir.Var) bool {
+	r, ok := s.(*ir.Return)
+	if !ok || v == nil {
+		return false
+	}
+	ref, ok := r.Value.(*ir.Ref)
+	return ok && ref.Var == v
+}
+
+func loopBody(s ir.Stmt) []ir.Stmt {
+	switch s := s.(type) {
+	case *ir.ForEach:
+		return s.Body
+	case *ir.ForRange:
+		return s.Body
+	}
+	return nil
+}
+
+// only returns the single statement of a block as a T.
+func only[T ir.Stmt](stmts []ir.Stmt) (T, bool) {
+	var zero T
+	if len(stmts) != 1 {
+		return zero, false
+	}
+	s, ok := stmts[0].(T)
+	return s, ok
+}
+
+func boolean(e ir.Expr) (value, ok bool) {
+	c, ok := e.(*ir.Const)
+	if !ok {
+		return false, false
+	}
+	value, ok = c.Value.(bool)
+	return value, ok
+}
+
+// idiom writes a comprehension, any or all; it counts the statements used.
+func (b *body) idiom(stmts []ir.Stmt) int {
+	if len(stmts) < 2 {
+		return 0
+	}
+	switch first := stmts[0].(type) {
+	case *ir.NewList:
+		return b.comprehension(stmts, first)
+	case *ir.Let:
+		return b.quantifierValue(stmts, first)
+	case *ir.ForEach, *ir.ForRange:
+		return b.quantifierReturn(first, stmts[1])
+	}
+	return 0
+}
+
+// bind starts the statement that yields v, returning it when that follows.
+func (b *body) bind(stmts []ir.Stmt, v *ir.Var) (string, int) {
+	if len(stmts) > 2 && returns(stmts[2], v) {
+		return "return ", 3
+	}
+	return "", 2
+}
+
+func (b *body) comprehension(stmts []ir.Stmt, list *ir.NewList) int {
+	inner := loopBody(stmts[1])
+	var conditions []ir.Expr
+	for {
+		cond, ok := only[*ir.If](inner)
+		if !ok || len(cond.Else) != 0 {
+			break
+		}
+		conditions, inner = append(conditions, cond.Cond), cond.Then
+	}
+	last, ok := only[*ir.Append](inner)
+	if !ok || last.Var != list.Var {
+		return 0
+	}
+	b.push()
+	target, iterable, _ := b.header(stmts[1])
+	value := b.operand(last.Value, precOr)
+	clauses := []string{"for " + target + " in " + iterable}
+	for _, c := range conditions {
+		clauses = append(clauses, "if "+b.operand(c, precOr))
+	}
+	b.pop()
+
+	prefix, used := b.bind(stmts, list.Var)
+	if prefix == "" {
+		prefix = b.declare(list.Var) + " = "
+	}
+	if len(conditions) == 0 && value == target {
+		b.line("%slist(%s)", prefix, iterable)
+		return used
+	}
+	whole := prefix + "[" + value + " " + strings.Join(clauses, " ") + "]"
+	if len(whole)+4*b.indent <= lineWidth {
+		b.line("%s", whole)
+		return used
+	}
+	b.line("%s[", prefix)
+	b.indent++
+	b.line("%s", value)
+	for _, c := range clauses {
+		b.line("%s", c)
+	}
+	b.indent--
+	b.line("]")
+	return used
+}
+
+// decision matches a loop whose body only reacts to a condition.
+func decision(loop ir.Stmt) (*ir.If, bool) {
+	cond, ok := only[*ir.If](loopBody(loop))
+	return cond, ok && len(cond.Else) == 0
+}
+
+// quantifier is any(cond ...), or all(not cond ...) when all.
+func (b *body) quantifier(loop ir.Stmt, cond ir.Expr, all bool) string {
+	name := "any"
+	if all {
+		name, cond = "all", negation(cond)
+	}
+	b.push()
+	target, iterable, _ := b.header(loop)
+	test := b.operand(cond, precOr)
+	b.pop()
+	return fmt.Sprintf("%s(%s for %s in %s)", name, test, target, iterable)
+}
+
+func (b *body) quantifierReturn(loop, after ir.Stmt) int {
+	cond, ok := decision(loop)
+	if !ok {
+		return 0
+	}
+	inside, ok := only[*ir.Return](cond.Then)
+	outside, ok2 := after.(*ir.Return)
+	if !ok || !ok2 {
+		return 0
+	}
+	found, ok := boolean(inside.Value)
+	otherwise, ok2 := boolean(outside.Value)
+	if !ok || !ok2 || found == otherwise {
+		return 0
+	}
+	b.set("return ", b.quantifier(loop, cond.Cond, !found))
+	return 2
+}
+
+func (b *body) quantifierValue(stmts []ir.Stmt, let *ir.Let) int {
+	initial, ok := boolean(let.Value)
+	cond, ok2 := decision(stmts[1])
+	if !ok || !ok2 || len(cond.Then) != 2 {
+		return 0
+	}
+	assign, ok := cond.Then[0].(*ir.Assign)
+	_, stops := cond.Then[1].(*ir.Break)
+	if !ok || !stops || assign.Var != let.Var {
+		return 0
+	}
+	if found, ok := boolean(assign.Value); !ok || found == initial {
+		return 0
+	}
+	value := b.quantifier(stmts[1], cond.Cond, initial)
+	prefix, used := b.bind(stmts, let.Var)
+	if prefix == "" {
+		prefix = b.declare(let.Var) + " = "
+	}
+	b.set(prefix, value)
+	return used
+}

@@ -1,0 +1,164 @@
+import { functions } from "./functions.js";
+
+declare const process: {
+  getBuiltinModule(name: "node:fs"): { readFileSync(fd: number, encoding: "utf8"): string };
+  stdout: { write(text: string): void };
+};
+
+interface Shape {
+  kind: string;
+  elem?: Shape;
+  fields?: { name: string; type: Shape }[];
+}
+
+let tokens: string[] = [];
+let position = 0;
+const next = (): string => tokens[position++];
+
+const scratch = new DataView(new ArrayBuffer(8));
+const utf8Decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+const utf8Encoder = new TextEncoder();
+
+function unhex(text: string): Uint8Array {
+  const out = new Uint8Array((text.length - 1) / 2);
+  for (let i = 0; i < out.length; i++) {
+    out[i] = parseInt(text.slice(1 + 2 * i, 3 + 2 * i), 16);
+  }
+  return out;
+}
+
+function hex(data: Uint8Array): string {
+  return "s" + Array.from(data, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function decode(shape: Shape): unknown {
+  switch (shape.kind) {
+    case "bool":
+      return next() === "1";
+    case "int64":
+    case "uint64":
+      return BigInt(next());
+    case "float32":
+      scratch.setUint32(0, parseInt(next(), 16));
+      return scratch.getFloat32(0);
+    case "float64":
+      scratch.setBigUint64(0, BigInt("0x" + next()));
+      return scratch.getFloat64(0);
+    case "string":
+      return utf8Decoder.decode(unhex(next()));
+    case "bytes":
+      return Uint8Array.from({ length: Number(next()) }, () => Number(next()));
+    case "list": {
+      const length = Number(next());
+      const element = shape.elem!;
+      // Number lists are deliberately array-likes that cannot be iterated.
+      if (/int|float/.test(element.kind)) {
+        const items: Record<number, unknown> & { length: number } = { length };
+        for (let i = 0; i < length; i++) {
+          items[i] = decode(element);
+        }
+        return items;
+      }
+      return Array.from({ length }, () => decode(element));
+    }
+    case "message": {
+      const record: Record<string, unknown> = {};
+      for (const field of shape.fields ?? []) {
+        record[field.name] = decode(field.type);
+      }
+      return record;
+    }
+    default:
+      return Number(next());
+  }
+}
+
+function expect(ok: boolean, value: unknown, kind: string): void {
+  if (!ok) {
+    throw new TypeError(`${String(value)} is not a ${kind}`);
+  }
+}
+
+function encode(out: string[], shape: Shape, value: any): void {
+  const kind = shape.kind;
+  switch (kind) {
+    case "bool":
+      expect(typeof value === "boolean", value, kind);
+      out.push(value ? "1" : "0");
+      return;
+    case "int64":
+    case "uint64":
+      expect(typeof value === "bigint", value, kind);
+      out.push(String(value));
+      return;
+    case "float32":
+      expect(typeof value === "number" && Object.is(Math.fround(value), value), value, kind);
+      scratch.setFloat32(0, value);
+      out.push(scratch.getUint32(0).toString(16).padStart(8, "0"));
+      return;
+    case "float64":
+      expect(typeof value === "number", value, kind);
+      scratch.setFloat64(0, value);
+      out.push(scratch.getBigUint64(0).toString(16).padStart(16, "0"));
+      return;
+    case "string":
+      expect(typeof value === "string", value, kind);
+      out.push(hex(utf8Encoder.encode(value)));
+      return;
+    case "bytes":
+      expect(value instanceof Uint8Array, value, kind);
+      out.push(String(value.length), ...Array.from(value as Uint8Array, String));
+      return;
+    case "list":
+      out.push(String(value.length));
+      for (let i = 0; i < value.length; i++) {
+        encode(out, shape.elem!, value[i]);
+      }
+      return;
+    case "message":
+      for (const field of shape.fields ?? []) {
+        encode(out, field.type, value[field.name]);
+      }
+      return;
+    default:
+      expect(Number.isInteger(value), value, kind);
+      out.push(Object.is(value, -0) ? "-0" : String(value));
+  }
+}
+
+const rangeFailures = [
+  "integer overflow",
+  "index out of range",
+  "range size out of bounds",
+  "value out of range for conversion",
+];
+
+const input = process.getBuiltinModule("node:fs").readFileSync(0, "utf8");
+const answers: string[] = [];
+for (const line of input.split("\n")) {
+  if (line === "") {
+    continue;
+  }
+  tokens = line.split(" ");
+  position = 0;
+  const fn = functions[Number(next())];
+  const args = fn.params.map(decode);
+  let result: unknown;
+  try {
+    result = fn.call(...args);
+  } catch (error) {
+    // Anything but the two expected classes is a driver crash.
+    if (!(error instanceof Error) || error.constructor !== (rangeFailures.includes(error.message) ? RangeError : Error)) {
+      throw error;
+    }
+    answers.push("fail " + hex(utf8Encoder.encode(error.message)));
+    continue;
+  }
+  if (fn.result.kind === "list") {
+    expect(Array.isArray(result), result, "array");
+  }
+  const out = ["ok"];
+  encode(out, fn.result, result);
+  answers.push(out.join(" "));
+}
+process.stdout.write(answers.join("\n") + "\n");

@@ -1,0 +1,266 @@
+package golang
+
+import (
+	"fmt"
+	"math"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/elaous/polymorph/fn/ir"
+)
+
+const (
+	precOr = iota + 1
+	precAnd
+	precCompare
+	precAdd
+	precMul
+	precUnary
+	precAtom
+)
+
+var operators = map[ir.BinaryOp]struct {
+	text string
+	prec int
+}{
+	ir.Add: {"+", precAdd}, ir.Sub: {"-", precAdd}, ir.Mul: {"*", precMul}, ir.Div: {"/", precMul}, ir.Rem: {"%", precMul},
+	ir.Eq: {"==", precCompare}, ir.Ne: {"!=", precCompare}, ir.Lt: {"<", precCompare}, ir.Le: {"<=", precCompare},
+	ir.Gt: {">", precCompare}, ir.Ge: {">=", precCompare}, ir.And: {"&&", precAnd}, ir.Or: {"||", precOr},
+}
+
+func (b *body) expr(e ir.Expr) string {
+	s, _ := b.print(e)
+	return s
+}
+
+// operand parenthesizes e when it binds looser than prec.
+func (b *body) operand(e ir.Expr, prec int) string {
+	s, p := b.print(e)
+	if p < prec {
+		return "(" + s + ")"
+	}
+	return s
+}
+
+// typed prints e where its type cannot come from the context.
+func (b *body) typed(e ir.Expr) string {
+	s := b.expr(e)
+	c, ok := e.(*ir.Const)
+	if !ok {
+		return s
+	}
+	switch k := c.T.Kind; {
+	case k == ir.Index, k == ir.Bool, k == ir.String, k == ir.Bytes, strings.HasPrefix(s, "float32("):
+		return s
+	case k == ir.Float64:
+		return s
+	default:
+		return k.String() + "(" + s + ")"
+	}
+}
+
+func (b *body) constant(c *ir.Const) (string, int) {
+	switch v := c.Value.(type) {
+	case int64:
+		if c.T.Kind == ir.Int64 && v == math.MinInt64 {
+			b.imports["math"] = true
+			return "math.MinInt64", precAtom
+		}
+		s := strconv.FormatInt(v, 10)
+		if v < 0 {
+			return s, precUnary
+		}
+		return s, precAtom
+	case uint64:
+		return strconv.FormatUint(v, 10), precAtom
+	case float64:
+		return b.float(c.T.Kind, v)
+	case bool:
+		return strconv.FormatBool(v), precAtom
+	case string:
+		return strconv.Quote(v), precAtom
+	case []byte:
+		if utf8.Valid(v) {
+			return "[]byte(" + strconv.Quote(string(v)) + ")", precAtom
+		}
+		parts := make([]string, len(v))
+		for i, x := range v {
+			parts[i] = fmt.Sprintf("0x%02x", x)
+		}
+		return "[]byte{" + strings.Join(parts, ", ") + "}", precAtom
+	}
+	panic(fmt.Sprintf("golang: constant %T", c.Value))
+}
+
+func (b *body) float(k ir.Kind, v float64) (string, int) {
+	var special string
+	switch {
+	case math.IsNaN(v):
+		special = "math.NaN()"
+	case math.IsInf(v, 1):
+		special = "math.Inf(1)"
+	case math.IsInf(v, -1):
+		special = "math.Inf(-1)"
+	case v == 0 && math.Signbit(v):
+		special = "math.Copysign(0, -1)"
+	}
+	if special != "" {
+		b.imports["math"] = true
+		if k == ir.Float32 {
+			return "float32(" + special + ")", precAtom
+		}
+		return special, precAtom
+	}
+	s := strconv.FormatFloat(v, 'g', -1, k.Bits())
+	if !strings.ContainsAny(s, ".e") {
+		s += ".0"
+	}
+	if v < 0 {
+		return s, precUnary
+	}
+	return s, precAtom
+}
+
+func (b *body) print(e ir.Expr) (string, int) {
+	if ir.Failure(e) != ir.NoFailure {
+		return b.hoist(e), precAtom
+	}
+	switch e := e.(type) {
+	case *ir.Const:
+		return b.constant(e)
+	case *ir.Ref:
+		return b.vars[e.Var], precAtom
+	case *ir.Select:
+		return b.operand(e.X, precAtom) + "." + b.fields[e.Field], precAtom
+	case *ir.Len:
+		return "len(" + b.expr(e.X) + ")", precAtom
+	case *ir.RuneCount:
+		b.imports["unicode/utf8"] = true
+		return "utf8.RuneCountInString(" + b.expr(e.X) + ")", precAtom
+	case *ir.At:
+		x := b.operand(e.X, precAtom)
+		return x + "[" + b.expr(e.Index) + "]", precAtom
+	case *ir.IndexToInt64:
+		return "int64(" + b.expr(e.X) + ")", precAtom
+	case *ir.Count:
+		return "int(" + b.expr(e.X) + ")", precAtom
+	case *ir.Convert:
+		from := e.X
+		if size, ok := from.(*ir.IndexToInt64); ok {
+			from = size.X
+		}
+		x := b.expr(from)
+		return b.typeName(e.Type()) + "(" + x + ")", precAtom
+	case *ir.Unary:
+		x := b.operand(e.X, precUnary)
+		if e.Op == ir.Not {
+			if rest, negated := strings.CutPrefix(x, "!"); negated {
+				return rest, precUnary
+			}
+			return "!" + x, precUnary
+		}
+		if strings.HasPrefix(x, "-") {
+			x = "(" + x + ")"
+		}
+		return "-" + x, precUnary
+	case *ir.Binary:
+		return b.binary(e)
+	case *ir.Cond:
+		return b.temp("result", e), precAtom
+	case *ir.Call:
+		return library[e.Func](b, e)
+	case *ir.Clone:
+		if e.Type().Kind == ir.Bytes {
+			b.imports["bytes"] = true
+			return "bytes.Clone(" + b.expr(e.X) + ")", precAtom
+		}
+		b.imports["slices"] = true
+		return "slices.Clone(" + b.expr(e.X) + ")", precAtom
+	}
+	panic(fmt.Sprintf("golang: expression %T", e))
+}
+
+func (b *body) binary(e *ir.Binary) (string, int) {
+	k := e.X.Type().Kind
+	op := operators[e.Op]
+	if k == ir.Bytes {
+		x, y := b.expr(e.X), b.expr(e.Y)
+		if e.Op == ir.Add {
+			b.helpers["concat"] = true
+			return "concat(" + x + ", " + y + ")", precAtom
+		}
+		b.imports["bytes"] = true
+		switch e.Op {
+		case ir.Eq:
+			return "bytes.Equal(" + x + ", " + y + ")", precAtom
+		case ir.Ne:
+			return "!bytes.Equal(" + x + ", " + y + ")", precUnary
+		}
+		return "bytes.Compare(" + x + ", " + y + ") " + op.text + " 0", precCompare
+	}
+	left := op.prec
+	// Chained comparisons read badly without parentheses.
+	if op.prec == precCompare {
+		left++
+	}
+	x := b.operand(e.X, left)
+	var y string
+	if c, ok := e.Y.(*ir.Const); ok && e.Op == ir.Div && k.Float() && c.Value.(float64) == 0 && !math.Signbit(c.Value.(float64)) {
+		// Go rejects division by a constant zero.
+		b.imports["math"] = true
+		y = "math.Copysign(0, 1)"
+		if k == ir.Float32 {
+			y = "float32(" + y + ")"
+		}
+	} else if e.Op == ir.And || e.Op == ir.Or {
+		// Lazy operands cannot fail; regrouping is safe.
+		y = b.operand(e.Y, op.prec)
+	} else {
+		y = b.operand(e.Y, op.prec+1)
+	}
+	s := x + " " + op.text + " " + y
+	// The conversion stops fused multiply-add.
+	if e.Op == ir.Mul && k.Float() {
+		return k.String() + "(" + s + ")", precAtom
+	}
+	return s, op.prec
+}
+
+// temp stores a value that Go cannot write as an expression.
+func (b *body) temp(hint string, e *ir.Cond) string {
+	v := &ir.Var{Name: hint, Type: e.Type()}
+	b.let(&ir.Let{Var: v, Value: e})
+	return b.vars[v]
+}
+
+var hints = map[ir.BinaryOp]string{ir.Add: "sum", ir.Sub: "diff", ir.Mul: "product", ir.Div: "quotient", ir.Rem: "remainder"}
+
+// hoist evaluates a failing operation into a variable.
+func (b *body) hoist(e ir.Expr) string {
+	hint := "value"
+	switch e := e.(type) {
+	case *ir.CheckedAt:
+		hint = "item"
+	case *ir.Count:
+		hint = "n"
+	case *ir.Binary:
+		hint = hints[e.Op]
+	case *ir.Unary:
+		hint = "negated"
+	case *ir.Call:
+		hint = strings.TrimPrefix(e.Func, "math.")
+		hint = map[string]string{"abs": "magnitude", "least": "smallest", "greatest": "largest"}[hint]
+	case *ir.Convert:
+		hint = "converted"
+		if e.To == ir.String {
+			hint = "text"
+		}
+	}
+	call := b.call(e)
+	name := b.names.Unique(hint)
+	b.line("%s, err := %s", name, call)
+	b.errScopes[len(b.errScopes)-1] = true
+	b.check()
+	return name
+}

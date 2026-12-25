@@ -1,0 +1,152 @@
+// Package conformance compares generated code with cel-go.
+// The driver protocol is in docs/functions.md.
+package conformance
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/elaous/polymorph/fn/emit"
+	"github.com/elaous/polymorph/fn/ir"
+	"github.com/elaous/polymorph/fn/load"
+	"github.com/elaous/polymorph/fn/lower"
+)
+
+// Program is a driver ready to be written to an empty directory.
+type Program struct {
+	// Files includes the generated sources, keyed by slash-separated path.
+	Files map[string]string
+	// Build commands run once, in the directory, before Run.
+	Build [][]string
+	Run   []string
+	// Env is added to the environment of every command.
+	Env []string
+}
+
+// Runner builds the driver of one language. Register it from an init function.
+type Runner interface {
+	// Language is the name of the emitter.
+	Language() string
+	// Tools are the commands that must be on the path.
+	Tools() []string
+	Program(f *ir.File, generated map[string]string) (Program, error)
+}
+
+var runners []Runner
+
+func Register(r Runner) { runners = append(runners, r) }
+
+func Runners() []Runner { return runners }
+
+// Result of checking one file in one language.
+type Result struct {
+	Cases int
+	// Succeeded counts each function's non-failing reference cases.
+	Succeeded  map[string]int
+	Mismatches []string
+}
+
+// Check builds once and runs every case in one process.
+func Check(path string, runner Runner, seed uint64, dir string) (*Result, error) {
+	loaded, err := load.Load(path)
+	if err != nil {
+		return nil, err
+	}
+	file, err := lower.File(loaded)
+	if err != nil {
+		return nil, err
+	}
+	emitter, ok := emit.Lookup(runner.Language())
+	if !ok {
+		return nil, fmt.Errorf("no emitter for %s", runner.Language())
+	}
+	generated, err := emitter.Emit(file)
+	if err != nil {
+		return nil, err
+	}
+	program, err := runner.Program(file, generated)
+	if err != nil {
+		return nil, err
+	}
+
+	cases := Cases(file, seed)
+	result := &Result{Cases: len(cases), Succeeded: map[string]int{}}
+	var input strings.Builder
+	expected := make([]outcome, len(cases))
+	references, err := references(loaded)
+	if err != nil {
+		return nil, err
+	}
+	for i, c := range cases {
+		fn := file.Functions[c.Function]
+		tokens := []string{fmt.Sprint(c.Function)}
+		for j, p := range fn.Params {
+			tokens = encode(tokens, p.Type, c.Args[j])
+		}
+		input.WriteString(strings.Join(tokens, " ") + "\n")
+		expected[i] = references[c.Function].eval(fn, c.Args)
+		if !expected[i].failed {
+			result.Succeeded[fn.Name]++
+		}
+	}
+
+	output, err := execute(program, dir, input.String())
+	if err != nil {
+		return nil, err
+	}
+	lines := strings.Split(strings.TrimSuffix(output, "\n"), "\n")
+	if len(lines) != len(cases) {
+		return nil, fmt.Errorf("the driver answered %d of %d cases", len(lines), len(cases))
+	}
+	for i, line := range lines {
+		c := cases[i]
+		fn := file.Functions[c.Function]
+		if problem := expected[i].compare(fn, line); problem != "" {
+			sent := strings.SplitN(input.String(), "\n", i+2)[i]
+			result.Mismatches = append(result.Mismatches, fmt.Sprintf("%s: %s\n  input: %.300s", fn.Name, problem, sent))
+		}
+	}
+	return result, nil
+}
+
+func execute(program Program, dir, input string) (string, error) {
+	for name, content := range program.Files {
+		path := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			return "", err
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			return "", err
+		}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	run := func(args []string, stdin string) (string, error) {
+		name := args[0]
+		if strings.HasPrefix(name, "./") {
+			name = filepath.Join(dir, name)
+		}
+		cmd := exec.CommandContext(ctx, name, args[1:]...)
+		cmd.Dir = dir
+		cmd.Env = append(os.Environ(), program.Env...)
+		cmd.Stdin = strings.NewReader(stdin)
+		var stdout, stderr bytes.Buffer
+		cmd.Stdout, cmd.Stderr = &stdout, &stderr
+		if err := cmd.Run(); err != nil {
+			return "", fmt.Errorf("%s: %w\n%s%s", strings.Join(args, " "), err, stdout.String(), stderr.String())
+		}
+		return stdout.String(), nil
+	}
+	for _, step := range program.Build {
+		if _, err := run(step, ""); err != nil {
+			return "", err
+		}
+	}
+	return run(program.Run, input)
+}
