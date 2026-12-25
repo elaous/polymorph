@@ -54,3 +54,12 @@ func TestCompileNeedsItsFlags(t *testing.T) {
 		}
 	}
 }
+
+func TestHelpPrintsUsage(t *testing.T) {
+	for _, args := range [][]string{{"--help"}, {"-h"}, {"help"}, {"compile", "--help"}} {
+		var out strings.Builder
+		if err := run(args, &out); err != nil || !strings.HasPrefix(out.String(), "usage:") {
+			t.Errorf("%v: got %v, %q", args, err, out.String())
+		}
+	}
+}
