@@ -206,6 +206,7 @@ pub fn peak(
     checked_max(largest, value)
 }
 
+#[allow(clippy::needless_bool)]
 pub fn any(
     _narrow: &[i8],
     _levels: &[u8],
@@ -221,6 +222,7 @@ pub fn any(
     false
 }
 
+#[allow(clippy::needless_bool)]
 pub fn none(
     _narrow: &[i8],
     _levels: &[u8],
