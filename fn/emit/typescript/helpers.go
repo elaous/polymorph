@@ -46,7 +46,7 @@ function compareStrings(a: string, b: string): number {
   const length = Math.min(a.length, b.length);
   for (let i = 0; i < length; i++) {
     if (a[i] !== b[i]) {
-      return a[i] - b[i];
+      return a[i]! - b[i]!;
     }
   }
   return a.length - b.length;
@@ -72,7 +72,7 @@ function compareStrings(a: string, b: string): number {
   if (index < 0n || index >= BigInt(items.length)) {
     throw new RangeError("index out of range");
   }
-  return items[Number(index)];
+  return items[Number(index)]!;
 }`},
 	"checkRange": {source: `function checkRange(size: bigint): number {
   if (size < 0n || size > 2147483647n) {

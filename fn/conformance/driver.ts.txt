@@ -13,7 +13,7 @@ interface Shape {
 
 let tokens: string[] = [];
 let position = 0;
-const next = (): string => tokens[position++];
+const next = (): string => tokens[position++]!;
 
 const scratch = new DataView(new ArrayBuffer(8));
 const utf8Decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
@@ -141,7 +141,7 @@ for (const line of input.split("\n")) {
   }
   tokens = line.split(" ");
   position = 0;
-  const fn = functions[Number(next())];
+  const fn = functions[Number(next())]!;
   const args = fn.params.map(decode);
   let result: unknown;
   try {

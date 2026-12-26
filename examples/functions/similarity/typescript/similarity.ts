@@ -7,7 +7,7 @@ export function dot(a: ArrayLike<number>, b: ArrayLike<number>): number {
   }
   let acc = 0;
   for (let i = 0; i < a.length; i++) {
-    acc += a[i] * b[i];
+    acc += a[i]! * b[i]!;
   }
   return acc;
 }
@@ -19,12 +19,12 @@ export function cosine(a: ArrayLike<number>, b: ArrayLike<number>): number {
   }
   let s = 0;
   for (let i = 0; i < a.length; i++) {
-    const x = a[i];
+    const x = a[i]!;
     s += x * x;
   }
   let t = 0;
   for (let i = 0; i < b.length; i++) {
-    const y = b[i];
+    const y = b[i]!;
     t += y * y;
   }
   const norms = Math.sqrt(s) * Math.sqrt(t);
@@ -33,7 +33,7 @@ export function cosine(a: ArrayLike<number>, b: ArrayLike<number>): number {
   }
   let acc = 0;
   for (let i = 0; i < a.length; i++) {
-    acc += a[i] * b[i];
+    acc += a[i]! * b[i]!;
   }
   return acc / norms;
 }

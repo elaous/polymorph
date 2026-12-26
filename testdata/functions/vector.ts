@@ -7,7 +7,7 @@ export function dot(a: ArrayLike<number>, b: ArrayLike<number>): number {
   }
   let acc = 0;
   for (let i = 0; i < a.length; i++) {
-    acc += a[i] * b[i];
+    acc += a[i]! * b[i]!;
   }
   return acc;
 }
@@ -16,7 +16,7 @@ export function dot(a: ArrayLike<number>, b: ArrayLike<number>): number {
 export function looseDot(a: ArrayLike<number>, b: ArrayLike<number>): number {
   let acc = 0;
   for (let i = 0; i < a.length; i++) {
-    acc = a[i] * itemAt(b, BigInt(i)) + acc;
+    acc = a[i]! * itemAt(b, BigInt(i)) + acc;
   }
   return acc;
 }
@@ -28,7 +28,7 @@ export function mean(a: ArrayLike<number>, b: ArrayLike<number>): number {
   }
   let sum = 0;
   for (let i = 0; i < a.length; i++) {
-    const x = a[i];
+    const x = a[i]!;
     sum += x;
   }
   return sum / a.length;
@@ -41,13 +41,13 @@ export function variance(a: ArrayLike<number>, b: ArrayLike<number>): number {
   }
   let sum = 0;
   for (let i = 0; i < a.length; i++) {
-    const x = a[i];
+    const x = a[i]!;
     sum += x;
   }
   const mean = sum / a.length;
   let sum1 = 0;
   for (let i = 0; i < a.length; i++) {
-    const x = a[i];
+    const x = a[i]!;
     sum1 += (x - mean) * (x - mean);
   }
   return sum1 / Number(BigInt(a.length) - 1n);
@@ -56,7 +56,7 @@ export function variance(a: ArrayLike<number>, b: ArrayLike<number>): number {
 export function norm(a: ArrayLike<number>, b: ArrayLike<number>): number {
   let acc = 0;
   for (let i = 0; i < a.length; i++) {
-    const x = a[i];
+    const x = a[i]!;
     acc += x * x;
   }
   return Math.sqrt(acc);
@@ -79,7 +79,7 @@ export function clamp(x: number, low: number, high: number, values: ArrayLike<nu
 export function argMax(a: ArrayLike<number>, b: ArrayLike<number>): bigint {
   let best = 0n;
   for (let i = 0; i < a.length; i++) {
-    if (a[i] > itemAt(a, best)) {
+    if (a[i]! > itemAt(a, best)) {
       best = BigInt(i);
     }
   }
@@ -107,7 +107,7 @@ export function movingSum(a: ArrayLike<number>, width: bigint): number[] {
 export function scale(x: number, low: number, high: number, values: ArrayLike<number>): number[] {
   const out: number[] = [];
   for (let i = 0; i < values.length; i++) {
-    const v = values[i];
+    const v = values[i]!;
     out.push(v * x);
   }
   return out;
@@ -116,7 +116,7 @@ export function scale(x: number, low: number, high: number, values: ArrayLike<nu
 export function positives(a: ArrayLike<number>, b: ArrayLike<number>): number[] {
   const out: number[] = [];
   for (let i = 0; i < a.length; i++) {
-    const v = a[i];
+    const v = a[i]!;
     if (v > 0) {
       out.push(v);
     }
@@ -127,7 +127,7 @@ export function positives(a: ArrayLike<number>, b: ArrayLike<number>): number[] 
 export function scaledPositives(a: ArrayLike<number>, b: ArrayLike<number>): number[] {
   const out: number[] = [];
   for (let i = 0; i < a.length; i++) {
-    const v = a[i];
+    const v = a[i]!;
     if (v > 0) {
       const u = v * 2;
       if (u > 1) {
@@ -141,7 +141,7 @@ export function scaledPositives(a: ArrayLike<number>, b: ArrayLike<number>): num
 export function sumOfSquares(a: ArrayLike<number>, b: ArrayLike<number>): number {
   let acc = 0;
   for (let i = 0; i < a.length; i++) {
-    const v = a[i];
+    const v = a[i]!;
     const s = v * v;
     if (s < 100) {
       acc += s;
@@ -155,13 +155,13 @@ export function differences(a: ArrayLike<number>, b: ArrayLike<number>): number[
     throw new Error("a must dominate b");
   }
   for (let i = 0; i < a.length; i++) {
-    if (!(a[i] >= b[i])) {
+    if (!(a[i]! >= b[i]!)) {
       throw new Error("a must dominate b");
     }
   }
   const out: number[] = [];
   for (let i = 0; i < b.length; i++) {
-    out.push(a[i] - b[i]);
+    out.push(a[i]! - b[i]!);
   }
   return out;
 }
@@ -169,12 +169,12 @@ export function differences(a: ArrayLike<number>, b: ArrayLike<number>): number[
 export function elementwise(a: ArrayLike<number>, b: ArrayLike<number>): number[] {
   const doubled: number[] = [];
   for (let i = 0; i < a.length; i++) {
-    const v = a[i];
+    const v = a[i]!;
     doubled.push(v + v);
   }
   const out: number[] = [];
   for (let i = 0; i < a.length; i++) {
-    out.push(doubled[i] - a[i]);
+    out.push(doubled[i]! - a[i]!);
   }
   return out;
 }
@@ -183,7 +183,7 @@ export function doubled(a: ArrayLike<number>, b: ArrayLike<number>): number[] {
   const n = a.length;
   const out: number[] = [];
   for (let i = 0; i < n; i++) {
-    out.push(a[i] * 2 + n);
+    out.push(a[i]! * 2 + n);
   }
   return out;
 }
@@ -194,7 +194,7 @@ export function trivially(a: ArrayLike<number>, b: ArrayLike<number>): boolean {
 
 export function allPositive(a: ArrayLike<number>, b: ArrayLike<number>): boolean {
   for (let i = 0; i < a.length; i++) {
-    const v = a[i];
+    const v = a[i]!;
     if (!(v > 0)) {
       return false;
     }
@@ -207,7 +207,7 @@ export function anyNegative(a: ArrayLike<number>, b: ArrayLike<number>): boolean
     return false;
   }
   for (let i = 0; i < a.length; i++) {
-    const v = a[i];
+    const v = a[i]!;
     if (v < 0) {
       return true;
     }
@@ -221,7 +221,7 @@ export function noneNegative(a: ArrayLike<number>, b: ArrayLike<number>): boolea
   }
   let found = false;
   for (let i = 0; i < a.length; i++) {
-    const v = a[i];
+    const v = a[i]!;
     if (v < 0) {
       found = true;
       break;
@@ -233,7 +233,7 @@ export function noneNegative(a: ArrayLike<number>, b: ArrayLike<number>): boolea
 export function verdict(a: ArrayLike<number>, b: ArrayLike<number>): bigint {
   let found = false;
   for (let i = 0; i < a.length; i++) {
-    const v = a[i];
+    const v = a[i]!;
     if (v > 1) {
       found = true;
       break;
@@ -244,7 +244,7 @@ export function verdict(a: ArrayLike<number>, b: ArrayLike<number>): bigint {
   }
   let ok = true;
   for (let i = 0; i < a.length; i++) {
-    const v = a[i];
+    const v = a[i]!;
     if (v !== v) {
       ok = false;
       break;
@@ -259,10 +259,10 @@ export function verdict(a: ArrayLike<number>, b: ArrayLike<number>): bigint {
 export function contains(a: ArrayLike<number>, b: ArrayLike<number>): boolean {
   let found = false;
   for (let i = 0; i < a.length; i++) {
-    const v = a[i];
+    const v = a[i]!;
     let found1 = false;
     for (let j = 0; j < b.length; j++) {
-      const w = b[j];
+      const w = b[j]!;
       if (v === w) {
         found1 = true;
         break;
@@ -279,10 +279,10 @@ export function contains(a: ArrayLike<number>, b: ArrayLike<number>): boolean {
 export function pairSum(a: ArrayLike<number>, b: ArrayLike<number>): number {
   let acc = 0;
   for (let i = 0; i < a.length; i++) {
-    const x = a[i];
+    const x = a[i]!;
     let inner = x;
     for (let j = 0; j < b.length; j++) {
-      const y = b[j];
+      const y = b[j]!;
       inner += y * x;
     }
     acc += inner;
@@ -293,7 +293,7 @@ export function pairSum(a: ArrayLike<number>, b: ArrayLike<number>): number {
 export function positiveSum(a: ArrayLike<number>, b: ArrayLike<number>): number {
   let acc = 0;
   for (let i = 0; i < a.length; i++) {
-    const x = a[i];
+    const x = a[i]!;
     if (x > 0) {
       acc += x;
     }
@@ -304,7 +304,7 @@ export function positiveSum(a: ArrayLike<number>, b: ArrayLike<number>): number 
 export function lastNegative(a: ArrayLike<number>, b: ArrayLike<number>): number {
   let last = 1;
   for (let i = 0; i < a.length; i++) {
-    const x = a[i];
+    const x = a[i]!;
     if (!(x >= 0)) {
       last = x;
     }
@@ -315,15 +315,15 @@ export function lastNegative(a: ArrayLike<number>, b: ArrayLike<number>): number
 export function smallest(a: ArrayLike<number>, b: ArrayLike<number>): number {
   const out: number[] = [];
   for (let i = 0; i < a.length; i++) {
-    const v = a[i];
+    const v = a[i]!;
     out.push(v * v);
   }
   if (out.length === 0) {
     throw new Error("empty list");
   }
-  let smallest = out[0];
+  let smallest = out[0]!;
   for (let i = 1; i < out.length; i++) {
-    smallest = least(smallest, out[i]);
+    smallest = least(smallest, out[i]!);
   }
   return smallest;
 }
@@ -340,7 +340,7 @@ export function infinite(
 ): number[] {
   const out: number[] = [];
   for (let i = 0; i < values.length; i++) {
-    const v = values[i];
+    const v = values[i]!;
     out.push(v / 0 + (v > Infinity ? 0 : -0) + x / -0);
   }
   return out;
@@ -361,7 +361,7 @@ export function names(
   const err = type + len;
   let int = err;
   for (let i = 0; i < range.length; i++) {
-    const float64 = range[i];
+    const float64 = range[i]!;
     int = int + float64 * math + errors;
   }
   return int;
@@ -372,7 +372,7 @@ export function shadow(x: number, low: number, high: number, values: ArrayLike<n
   const x2 = x1 * x1;
   let low1 = x2;
   for (let i = 0; i < values.length; i++) {
-    const x3 = values[i];
+    const x3 = values[i]!;
     low1 += x3;
   }
   return low1 + x1;
@@ -407,7 +407,7 @@ function itemAt<T>(items: ArrayLike<T>, index: bigint): T {
   if (index < 0n || index >= BigInt(items.length)) {
     throw new RangeError("index out of range");
   }
-  return items[Number(index)];
+  return items[Number(index)]!;
 }
 
 function least(a: number, b: number): number {

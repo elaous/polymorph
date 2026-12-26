@@ -170,7 +170,7 @@ func (b *body) print(e ir.Expr) (string, int) {
 		return b.apply("countCodePoints", e.X)
 	case *ir.At:
 		x := b.operand(e.X, precAtom)
-		return x + "[" + b.expr(e.Index) + "]", precAtom
+		return x + "[" + b.expr(e.Index) + "]!", precAtom
 	case *ir.CheckedAt:
 		return b.apply("itemAt", e.X, e.Index)
 	case *ir.IndexToInt64:

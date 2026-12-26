@@ -77,7 +77,7 @@ func (typescriptRunner) Program(f *ir.File, generated map[string]string) (Progra
 	files["functions.ts"] = table.String()
 	return Program{
 		Files: files,
-		Build: [][]string{{"tsc", "--strict", "--target", "ES2022", "--noUnusedLocals", "--module", "nodenext", "driver.ts"}},
+		Build: [][]string{{"tsc", "--strict", "--noUncheckedIndexedAccess", "--target", "ES2022", "--noUnusedLocals", "--module", "nodenext", "driver.ts"}},
 		Run:   []string{"node", "driver.js"},
 	}, nil
 }

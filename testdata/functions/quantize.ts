@@ -8,7 +8,7 @@
 export function scale(v: ArrayLike<number>): number {
   let largest = 0;
   for (let i = 0; i < v.length; i++) {
-    const x = v[i];
+    const x = v[i]!;
     if (Math.abs(x) > largest) {
       largest = Math.abs(x);
     }
@@ -28,7 +28,7 @@ export function scale(v: ArrayLike<number>): number {
 export function dequantize(q: ArrayLike<number>, scale: number): number[] {
   const out: number[] = [];
   for (let i = 0; i < q.length; i++) {
-    const x = q[i];
+    const x = q[i]!;
     out.push(Math.fround(x * scale));
   }
   return out;
@@ -46,7 +46,7 @@ export function dot(a: ArrayLike<number>, b: ArrayLike<number>): bigint {
   }
   let acc = 0n;
   for (let i = 0; i < a.length; i++) {
-    acc += BigInt(a[i]) * BigInt(b[i]);
+    acc += BigInt(a[i]!) * BigInt(b[i]!);
   }
   return acc;
 }
@@ -59,7 +59,7 @@ export function dot(a: ArrayLike<number>, b: ArrayLike<number>): bigint {
 export function norm(a: ArrayLike<number>): number {
   let acc = 0n;
   for (let i = 0; i < a.length; i++) {
-    const x = a[i];
+    const x = a[i]!;
     acc += BigInt(x) * BigInt(x);
   }
   return Math.fround(Math.sqrt(Number(acc)));
@@ -77,12 +77,12 @@ export function cosine(a: ArrayLike<number>, b: ArrayLike<number>): number {
   }
   let acc = 0n;
   for (let i = 0; i < a.length; i++) {
-    const x = a[i];
+    const x = a[i]!;
     acc += BigInt(x) * BigInt(x);
   }
   let acc1 = 0n;
   for (let i = 0; i < b.length; i++) {
-    const x = b[i];
+    const x = b[i]!;
     acc1 += BigInt(x) * BigInt(x);
   }
   const norms = Math.fround(Math.fround(Math.sqrt(Number(acc))) * Math.fround(Math.sqrt(Number(acc1))));
@@ -91,7 +91,7 @@ export function cosine(a: ArrayLike<number>, b: ArrayLike<number>): number {
   }
   let acc2 = 0n;
   for (let i = 0; i < a.length; i++) {
-    acc2 += BigInt(a[i]) * BigInt(b[i]);
+    acc2 += BigInt(a[i]!) * BigInt(b[i]!);
   }
   return Math.fround(roundToFloat32(acc2) / norms);
 }
