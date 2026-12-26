@@ -74,20 +74,22 @@ func newGenerator(file *ir.File) *generator {
 }
 
 func (g *generator) importSource() string {
-	var plain, from []string
+	var plain, from, typed []string
 	for name := range g.imports {
 		switch name {
 		case "Sequence":
 			from = append(from, "from collections.abc import Sequence")
 		case "dataclass":
 			from = append(from, "from dataclasses import dataclass")
-		case "Protocol":
-			from = append(from, "from typing import Protocol")
-		case "TypeVar":
-			from = append(from, "from typing import TypeVar")
+		case "Protocol", "TypeVar":
+			typed = append(typed, name)
 		default:
 			plain = append(plain, "import "+name)
 		}
+	}
+	if len(typed) > 0 {
+		slices.Sort(typed)
+		from = append(from, "from typing import "+strings.Join(typed, ", "))
 	}
 	slices.Sort(plain)
 	slices.Sort(from)

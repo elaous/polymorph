@@ -420,3 +420,32 @@ service S {
 		t.Errorf("got %v", err)
 	}
 }
+
+func TestHostMethodNamesThatAreBuiltins(t *testing.T) {
+	for _, name := range []string{"size", "at", "string", "int64", "has", "reduce", "dyn"} {
+		source := header + `message M { int64 value = 1; }
+service S {
+  rpc ` + name + `(M) returns (M) { option (polymorph.v1.host) = {}; }
+  rpc F(M) returns (M) { option (polymorph.v1.function) = { body: "value" }; }
+}
+`
+		if _, err := compile(t, source); err == nil || !strings.Contains(err.Error(), "CEL function or macro") {
+			t.Errorf("%s: got %v", name, err)
+		}
+	}
+}
+
+func TestHostCallFoldedAwayNeedsNoHost(t *testing.T) {
+	file, err := compile(t, header+`message M { int64 value = 1; }
+service S {
+  rpc Put(M) returns (M) { option (polymorph.v1.host) = {}; }
+  rpc F(M) returns (M) { option (polymorph.v1.function) = { body: "false ? Put(value) : value" }; }
+}
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if file.Functions[0].Host != nil {
+		t.Error("the function still takes a host")
+	}
+}

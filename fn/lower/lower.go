@@ -60,9 +60,8 @@ type lowerer struct {
 	sizes map[string]string
 	// fresh holds results of comprehensions that a binding may rename.
 	fresh map[*ir.Var]bool
-	// host names the methods the caller implements; called is set on use.
-	host   map[string]*ir.HostMethod
-	called bool
+	// host names the methods the caller implements.
+	host map[string]*ir.HostMethod
 	// borrowed holds locals that may alias an input buffer.
 	borrowed map[*ir.Var]bool
 }
@@ -103,9 +102,11 @@ func function(fn *load.Function) (result *ir.Function, err error) {
 	l.ast, l.label = fn.Body.NativeRep(), "body"
 	l.tail(l.ast.Expr(), env)
 	out.Body = l.simplify(l.out)
-	if l.called {
-		out.Host = fn.Host
-	}
+	ir.Walk(out.Body, func(ir.Stmt) {}, func(e ir.Expr) {
+		if _, ok := e.(*ir.HostCall); ok {
+			out.Host = fn.Host
+		}
+	})
 	out.Fails = ir.CanFail(out.Body)
 	return out, nil
 }
@@ -245,7 +246,6 @@ func (l *lowerer) hostReturn(m *ir.HostMethod, args []ast.Expr, env *scope) {
 		l.emit(stmts...)
 		values[i] = x
 	}
-	l.called = true
 	l.emit(&ir.Return{Value: &ir.HostCall{Method: m, Args: values}})
 }
 

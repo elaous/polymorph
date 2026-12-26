@@ -79,6 +79,9 @@ service EventBus {
 - Go passes a `context.Context` first to the function and to the host method, and both return an `error`.
   TypeScript functions that call the host are `async` and host methods return a `Promise`. Python calls are
   synchronous. A failure of the host reaches the caller unchanged.
+- A host method MUST NOT take the name of a CEL function or macro, such as `size`.
+- A file still needs at least one function.
+- Host results are used as they come back: Python and TypeScript do not check their declared widths.
 - Only the Go, Python and TypeScript backends support host methods; the others reject the file.
 - The reference evaluator cannot run them, so `testdata/host/` is tested with a fake host in each language
   instead of by conformance.

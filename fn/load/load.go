@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 
 	"cel.dev/cel-go/cel"
 	"cel.dev/cel-go/common/types"
@@ -224,6 +225,10 @@ func (l *loader) host(service protoreflect.ServiceDescriptor) *ir.HostService {
 		if !ok {
 			continue
 		}
+		if builtin(string(m.Name())) {
+			l.report(m, "%s: a host method cannot take the name of a CEL function or macro", m.Name())
+			continue
+		}
 		if _, both, _ := l.option(m.Options(), "polymorph.v1.function"); both {
 			l.report(m, "%s: a host method cannot also be a function", m.Name())
 			continue
@@ -244,6 +249,20 @@ func (l *loader) host(service protoreflect.ServiceDescriptor) *ir.HostService {
 	l.file.Hosts = append(l.file.Hosts, out)
 	return out
 }
+
+var builtins = sync.OnceValue(func() map[string]bool {
+	names := map[string]bool{"has": true, "reduce": true}
+	env, err := cel.NewEnv(baseOptions()...)
+	if err != nil {
+		panic(err)
+	}
+	for name := range env.Functions() {
+		names[name] = true
+	}
+	return names
+})
+
+func builtin(name string) bool { return builtins()[name] }
 
 // signature reads the request fields and the one response field.
 func (l *loader) signature(m protoreflect.MethodDescriptor) (params []Param, result ir.Type, ok bool) {

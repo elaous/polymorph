@@ -118,7 +118,7 @@ func newGenerator(file *ir.File, taken map[string]bool) *generator {
 	}
 	for _, h := range file.Hosts {
 		g.hosts[h] = types.Unique(camel(h.Service, true) + "Host")
-		methods := emit.NewNamer()
+		methods := emit.NewNamer("constructor")
 		for _, m := range h.Methods {
 			g.methods[m] = methods.Unique(camel(m.Name, false))
 		}

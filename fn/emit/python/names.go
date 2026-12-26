@@ -17,7 +17,7 @@ var reserved = set(`abs all any bin bool bytearray bytes chr complex dict dir di
 	filter float format hash hex id input int isinstance iter len list map max memoryview min next object
 	oct open ord pow print range repr reversed round set slice sorted str sum super tuple type vars zip
 	ArithmeticError Exception IndexError OverflowError UnicodeDecodeError ValueError ZeroDivisionError
-	ctypes math dataclass Sequence TypeVar`)
+	ctypes math dataclass Sequence TypeVar Protocol`)
 
 var fieldReserved = set(`bool bytes float int list str dataclass Sequence`)
 
@@ -94,7 +94,7 @@ func (g *generator) declareNames() {
 		g.hosts[h] = top.Unique(escape(pascal(h.Service)+"Host", keywords, reserved))
 		methods := emit.NewNamer()
 		for _, m := range h.Methods {
-			g.methods[m] = methods.Unique(escape(snake(m.Name), keywords))
+			g.methods[m] = methods.Unique(escape(snake(m.Name), keywords, fieldReserved))
 		}
 	}
 }
