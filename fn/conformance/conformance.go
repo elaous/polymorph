@@ -83,6 +83,9 @@ func Check(path string, runner Runner, seed uint64, dir string) (*Result, error)
 	if err != nil {
 		return nil, err
 	}
+	for _, fn := range file.Functions {
+		result.Succeeded[fn.Name] = 0
+	}
 	for i, c := range cases {
 		fn := file.Functions[c.Function]
 		tokens := []string{fmt.Sprint(c.Function)}

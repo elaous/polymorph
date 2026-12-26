@@ -1,0 +1,90 @@
+package lower
+
+import (
+	"regexp"
+	"strings"
+
+	"cel.dev/cel-go/common/ast"
+	"cel.dev/cel-go/common/types"
+	"github.com/elaous/polymorph/fn/ir"
+)
+
+func stringConst(s string) ir.Expr { return &ir.Const{T: ir.Scalar(ir.String), Value: s} }
+
+// appended returns what a chain of concatenations adds to v, or nil.
+func appended(x ir.Expr, v *ir.Var) ir.Expr {
+	b, ok := x.(*ir.Binary)
+	if !ok || b.Op != ir.Add || b.X.Type().Kind != ir.String {
+		return nil
+	}
+	if r, ok := b.X.(*ir.Ref); ok && r.Var == v {
+		return b.Y
+	}
+	if rest := appended(b.X, v); rest != nil {
+		return &ir.Binary{Op: ir.Add, X: rest, Y: b.Y}
+	}
+	return nil
+}
+
+var stringTests = map[string]func(s, t string) bool{
+	ir.StartsWith: strings.HasPrefix, ir.EndsWith: strings.HasSuffix, ir.Contains: strings.Contains,
+}
+
+func (l *lowerer) stringTest(name string, x, y ir.Expr) ir.Expr {
+	l.restrict(name)
+	if a, ok := x.(*ir.Const); ok {
+		if b, ok := y.(*ir.Const); ok {
+			return boolConst(stringTests[name](a.Value.(string), b.Value.(string)))
+		}
+	}
+	return &ir.Call{Func: name, Args: []ir.Expr{x, y}, T: ir.Scalar(ir.Bool)}
+}
+
+func (l *lowerer) isSplit(x ir.Expr) bool {
+	switch x := x.(type) {
+	case *ir.Call:
+		return x.Func == ir.Split
+	case *ir.Ref:
+		return l.splits[x.Var]
+	}
+	return false
+}
+
+var literalArguments = map[string]string{ir.Matches: "pattern", ir.Split: "separator", ir.Strip: "cutset"}
+
+// stringLibrary lowers the functions whose argument is a literal.
+func (l *lowerer) stringLibrary(name string, x ir.Expr, args []ast.Expr) ir.Expr {
+	l.restrict(name)
+	if len(args) != 1 {
+		l.fail("%s with a limit is not supported", name)
+	}
+	var text types.String
+	literal := args[0].Kind() == ast.LiteralKind
+	if literal {
+		text, literal = args[0].AsLiteral().(types.String)
+	}
+	l.at = args[0].ID()
+	if !literal || text == "" {
+		l.fail("the %s of %s must be a non-empty string literal", literalArguments[name], name)
+	}
+	c, folds := x.(*ir.Const)
+	call := &ir.Call{Func: name, Args: []ir.Expr{x, stringConst(string(text))}, T: ir.Scalar(ir.String)}
+	switch name {
+	case ir.Matches:
+		pattern, err := portablePattern(string(text))
+		if err != nil {
+			l.fail("the pattern of matches %v", err)
+		}
+		if folds {
+			return boolConst(regexp.MustCompile(string(text)).MatchString(c.Value.(string)))
+		}
+		call.Args[1], call.T = stringConst(pattern), ir.Scalar(ir.Bool)
+	case ir.Split:
+		call.T = ir.ListOf(ir.Scalar(ir.String))
+	case ir.Strip:
+		if folds {
+			return stringConst(strings.Trim(c.Value.(string), string(text)))
+		}
+	}
+	return call
+}

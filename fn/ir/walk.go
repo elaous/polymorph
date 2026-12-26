@@ -29,6 +29,8 @@ func Operands(e Expr) []Expr {
 		return e.Args
 	case *Clone:
 		return []Expr{e.X}
+	case *FuncCall:
+		return e.Args
 	case *HostCall:
 		return e.Args
 	}
@@ -60,6 +62,8 @@ func Exprs(s Stmt) []Expr {
 		add(s.Value)
 	case *Return:
 		add(s.Value)
+	case *Fail:
+		add(s.Text)
 	}
 	return out
 }
@@ -137,6 +141,10 @@ func Failure(e Expr) FailKind {
 			return Overflow
 		}
 		return NaNComparison
+	case *FuncCall:
+		if e.Func.Fails {
+			return CallFailed
+		}
 	case *HostCall:
 		return HostFailed
 	}

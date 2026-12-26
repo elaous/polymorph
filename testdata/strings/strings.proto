@@ -1,0 +1,177 @@
+syntax = "proto3";
+
+package strings.v1;
+
+import "polymorph/v1/function.proto";
+
+service Strings {
+  // Greeting joins text in order.
+  rpc Greeting(Pair) returns (Text) {
+    option (polymorph.v1.function) = { body: "'<' + a + ', ' + (b + '>\\n')" };
+  }
+
+  // JoinAll appends every item to a prefix.
+  rpc JoinAll(Items) returns (Text) {
+    option (polymorph.v1.function) = { body: "reduce(items, item, joined, prefix, joined + item + '😀')" };
+  }
+
+  rpc StartsWith(Pair) returns (Flag) {
+    option (polymorph.v1.function) = { body: "a.startsWith(b)" };
+  }
+
+  rpc EndsWith(Pair) returns (Flag) {
+    option (polymorph.v1.function) = { body: "a.endsWith(b)" };
+  }
+
+  rpc Contains(Pair) returns (Flag) {
+    option (polymorph.v1.function) = { body: "a.contains(b)" };
+  }
+
+  // Lacks negates tests whose operator form differs by language.
+  rpc Lacks(Pair) returns (Flag) {
+    option (polymorph.v1.function) = {
+      body: "!a.contains(b) && !a.startsWith('é') && !a.endsWith('\\n') || a.contains(b + b) == b.contains('')"
+    };
+  }
+
+  // Decoded reports the first operand that is not UTF-8.
+  rpc Decoded(Raws) returns (Flag) {
+    option (polymorph.v1.function) = { body: "string(x[0]).contains(string(y))" };
+  }
+
+  // Fields splits on every comma.
+  rpc Fields(One) returns (Texts) {
+    option (polymorph.v1.function) = { body: "text.split(',')" };
+  }
+
+  // Overlapping splits on a separator that can overlap itself.
+  rpc Overlapping(One) returns (Texts) {
+    option (polymorph.v1.function) = { body: "text.split('--').map(part, '[' + part + ']')" };
+  }
+
+  rpc EmojiParts(One) returns (Count) {
+    option (polymorph.v1.function) = { body: "size(text.split('😀'))" };
+  }
+
+  // First needs no check: a split has at least one part.
+  rpc First(One) returns (Text) {
+    option (polymorph.v1.function) = { body: "text.split(':')[0]" };
+  }
+
+  rpc Kept(Items) returns (Text) {
+    option (polymorph.v1.function) = { body: "reduce(items, x, acc, prefix.split(','), acc.filter(p, p != x))[0]" };
+  }
+
+  rpc Rotated(Items) returns (Text) {
+    option (polymorph.v1.function) = { body: "reduce(items, x, acc, prefix.split(','), acc[0] == x ? items : acc)[0]" };
+  }
+
+  rpc Nth(At) returns (Text) {
+    option (polymorph.v1.function) = { body: "text.split(':')[index]" };
+  }
+
+  // Longest is the size of the longest line.
+  rpc Longest(One) returns (Count) {
+    option (polymorph.v1.function) = {
+      body: "cel.bind(lines, text.split('\\n'), reduce(lists.range(size(lines)), i, most, 0, math.greatest(most, size(lines[i]))))"
+    };
+  }
+
+  rpc NoEmptyPart(One) returns (Flag) {
+    option (polymorph.v1.function) = { body: "text.split('/').all(part, part != '')" };
+  }
+
+  rpc AnyLabel(One) returns (Flag) {
+    option (polymorph.v1.function) = { body: "text.split('.').exists(label, label.matches('^[a-z][a-z0-9-]*$'))" };
+  }
+
+  // Cleaned drops the empty parts and the space around the others.
+  rpc Cleaned(One) returns (Texts) {
+    option (polymorph.v1.function) = {
+      body: "text.split(',').map(part, part.strip(' \\t\\n')).filter(part, part != '')"
+    };
+  }
+
+  rpc Strip(One) returns (Text) {
+    option (polymorph.v1.function) = { body: "text.strip('/é😀-]^\\\\')" };
+  }
+
+  // Folded calls have constant operands.
+  rpc Folded(One) returns (Text) {
+    option (polymorph.v1.function) = {
+      body: "'a-b'.contains('-') && 'ab\\n'.matches('^[a-z]+$') ? text : '--x-'.strip('-') + 'y'"
+    };
+  }
+}
+
+service Patterns {
+  rpc Name(One) returns (Flag) {
+    option (polymorph.v1.function) = { body: "text.matches('^[a-zA-Z_][a-zA-Z0-9_]*$')" };
+  }
+
+  rpc Empty(One) returns (Flag) {
+    option (polymorph.v1.function) = { body: "text.matches('^$')" };
+  }
+
+  rpc Counts(One) returns (Flag) {
+    option (polymorph.v1.function) = { body: "text.matches('^a{2}b{1,}c{0,3}d?😀+$')" };
+  }
+
+  // Negated classes match newlines and characters outside the BMP.
+  rpc Negated(One) returns (Flag) {
+    option (polymorph.v1.function) = { body: "text.matches('^[^a-c\\n]{1,3}$')" };
+  }
+
+  rpc AnyButSlash(One) returns (Flag) {
+    option (polymorph.v1.function) = { body: "!text.matches(r'^/[^/]*/?$')" };
+  }
+
+  rpc Punctuation(One) returns (Flag) {
+    option (polymorph.v1.function) = { body: "text.matches(r'^\\^\\$\\\\\\.\\*\\+\\?\\(\\)\\[\\]\\{\\}\\|\\/\\-\\_$')" };
+  }
+
+  // PunctuationClass repeats members that some engines read as set operators.
+  rpc PunctuationClass(One) returns (Flag) {
+    option (polymorph.v1.function) = { body: "text.matches(r'^[-&&||~~\\[\\]\\^\\\\\"+-\\/]+$')" };
+  }
+
+  rpc Unprintable(One) returns (Flag) {
+    option (polymorph.v1.function) = { body: "text.matches('^[\\u0000-\\u001f\\u2028\\ufeff]+[^\\u0000-\\U0010ffff]?\\t?$')" };
+  }
+
+  rpc Wide(One) returns (Flag) {
+    option (polymorph.v1.function) = { body: "text.matches('^[à-ÿ日😀-😎]*$')" };
+  }
+
+  rpc Quotes(One) returns (Flag) {
+    option (polymorph.v1.function) = { body: "text.matches('^[`\"\\']*$')" };
+  }
+
+  rpc Field(Holder) returns (Flag) {
+    option (polymorph.v1.function) = { body: "user.name.matches('^[a-z]+$') || user.name.matches('^[a-z]+-[0-9]{2}$')" };
+  }
+}
+
+message Pair {
+  string a = 1;
+  string b = 2;
+}
+message One { string text = 1; }
+message At {
+  string text = 1;
+  int64 index = 2;
+}
+message Items {
+  string prefix = 1;
+  repeated string items = 2;
+}
+message Raws {
+  repeated bytes x = 1;
+  bytes y = 2;
+}
+message User { string name = 1; }
+message Holder { User user = 1; }
+message Flag { bool value = 1; }
+message Count { int64 value = 1; }
+message Text { string value = 1; }
+message Texts { repeated string values = 1; }

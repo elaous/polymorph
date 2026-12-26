@@ -3,6 +3,7 @@ package lower_test
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -73,11 +74,18 @@ func TestRejectedBodies(t *testing.T) {
 		{"double", "double(n)", "double() is not supported, use float64()"},
 		{"uint64", "uint(n)", "uint() is not supported, use uint64()"},
 		{"uint32", "raw[0]", "use b.at(i)"},
-		{"bool", "s.startsWith('a')", "function startsWith is not supported"},
-		{"bool", "s.matches('a')", "function matches is not supported"},
+		{"string", "s.replace('a', 'b')", "function replace is not supported"},
+		{"bool", "s.matches('a')", "the pattern of matches must start with ^"},
+		{"bool", "s.matches(s)", "the pattern of matches must be a non-empty string literal"},
+		{"bool", "s.matches('^' + 'a$')", "must be a non-empty string literal"},
+		{"int64", "size(s.split(''))", "the separator of split must be a non-empty string literal"},
+		{"int64", "size(s.split(s))", "the separator of split must be a non-empty string literal"},
+		{"int64", "size(s.split(',', 2))", "split with a limit is not supported"},
+		{"string", "s.strip('')", "the cutset of strip must be a non-empty string literal"},
+		{"string", "s.strip(s)", "the cutset of strip must be a non-empty string literal"},
 		{"bool", "n in [1, 2]", "operator in is not supported"},
 		{"string", "string(n)", "function string on int64 is not supported"},
-		{"string", "s + s", "arithmetic on string is not supported"},
+		{"string", "s - s", "no matching overload"},
 		{"int64", "size([1, 2])", "list literals are not supported"},
 		{"int64", "size({1: 2})", "map literals are not supported"},
 		{"double", "t.v1.Point{x: 1.0}.x", "cannot construct a message"},
@@ -447,5 +455,102 @@ service S {
 	}
 	if file.Functions[0].Host != nil {
 		t.Error("the function still takes a host")
+	}
+}
+
+func TestSplitIndexProofs(t *testing.T) {
+	for body, checked := range map[string]int{
+		"s.split(',')[0]": 0,
+		"cel.bind(parts, s.split(','), parts[0] + parts[0])":                                          0,
+		"cel.bind(parts, s.split(','), reduce(lists.range(size(parts)), i, acc, '', acc + parts[i]))": 0,
+		"s.split(',')[1]":                          1,
+		"s.split(',').filter(p, p != '')[0]":       1,
+		"(n > 0 ? s.split(',') : s.split(';'))[0]": 1,
+	} {
+		if got := checkedIndexes(lowered(t, "string", body)); got != checked {
+			t.Errorf("%s: %d checked indexes, want %d", body, got, checked)
+		}
+	}
+}
+
+func messageCEL(require, message string) string {
+	return strings.Replace(function("int64", "n", require), quoted(require)+" }", quoted(require)+" "+message+" }", 1)
+}
+
+func TestRejectedMessages(t *testing.T) {
+	for message, want := range map[string]string{
+		`message_cel: "n"`:                     "require 1 message_cel has type int64, not string",
+		`message_cel: "s.split(',')[1]"`:       "a failure message cannot fail itself",
+		`message_cel: "string(raw)"`:           "a failure message cannot fail itself",
+		`message_cel: "n / n > 0 ? 'a' : 'b'"`: "a failure message cannot fail itself",
+		`message_cel: "missing"`:               "require 1 message_cel:1:1: undeclared reference",
+		`message: "a" message_cel: "s"`:        "has both message and message_cel",
+	} {
+		if _, err := compile(t, messageCEL("n > 0", message)); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: got %v", message, err)
+		}
+	}
+}
+
+func TestMessageCELKeepsSizeProofs(t *testing.T) {
+	source := strings.Replace(function("double", "reduce(lists.range(size(a)), i, acc, 0.0, acc + b[i])", "n > 0 && size(a) == size(b)"),
+		"size(b)\" }", "size(b)\" message_cel: \"s\" }", 1)
+	file, err := compile(t, source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := checkedIndexes(file.Functions[0]); n != 0 {
+		t.Errorf("%d checked indexes", n)
+	}
+}
+
+func TestRejectedCalls(t *testing.T) {
+	for name, c := range map[string]struct{ rpcs, want string }{
+		"operand":       {`rpc F(M) returns (M) { BODY "G(value) + 1" } rpc G(M) returns (M) { BODY "value" }`, "F: body:1:2: the function G can only be the whole result"},
+		"argument":      {`rpc F(M) returns (M) { BODY "G(G(value))" } rpc G(M) returns (M) { BODY "value" }`, "the function G can only be the whole result"},
+		"bound value":   {`rpc F(M) returns (M) { BODY "cel.bind(x, G(value), x)" } rpc G(M) returns (M) { BODY "value" }`, "the function G can only be the whole result"},
+		"arguments":     {`rpc F(M) returns (M) { BODY "G(1.0)" } rpc G(M) returns (M) { BODY "value" }`, "no matching overload"},
+		"itself":        {`rpc F(M) returns (M) { BODY "value > 0 ? F(value - 1) : 0" }`, "F: recursion is not supported: F calls F"},
+		"dead branch":   {`rpc F(M) returns (M) { BODY "false ? F(value) : 0" }`, "recursion is not supported"},
+		"cycle":         {`rpc F(M) returns (M) { BODY "G(value)" } rpc G(M) returns (M) { BODY "H(value)" } rpc H(M) returns (M) { BODY "G(value)" }`, "G: recursion is not supported: G calls H calls G"},
+		"built in":      {`rpc size(M) returns (M) { BODY "value" }`, "size: a function cannot take the name of a CEL function or macro"},
+		"strip":         {`rpc strip(M) returns (M) { BODY "value" }`, "a function cannot take the name of a CEL function or macro"},
+		"other service": {`rpc F(M) returns (M) { BODY "G(value)" } } service T { rpc G(M) returns (M) { BODY "value" }`, "undeclared reference to 'G'"},
+	} {
+		body := regexp.MustCompile(`BODY ("[^"]*")`).ReplaceAllString(c.rpcs, `option (polymorph.v1.function) = { body: $1 };`)
+		_, err := compile(t, header+"message M { int64 value = 1; }\nservice S { "+body+" }\n")
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: got %v", name, err)
+		}
+	}
+	require := header + `message M { int64 value = 1; }
+message B { bool value = 1; }
+service S {
+  rpc F(M) returns (M) { option (polymorph.v1.function) = { require: { cel: "G(value)" } body: "value" }; }
+  rpc G(M) returns (B) { option (polymorph.v1.function) = { body: "value > 0" }; }
+}
+`
+	if _, err := compile(t, require); err == nil || !strings.Contains(err.Error(), "require 1:1:2: the function G can only be the whole result") {
+		t.Errorf("require: got %v", err)
+	}
+}
+
+func TestCallersInheritFailureAndHost(t *testing.T) {
+	file, err := compile(t, header+`message M { int64 value = 1; }
+service S {
+  rpc Outer(M) returns (M) { option (polymorph.v1.function) = { body: "Middle(value)" }; }
+  rpc Middle(M) returns (M) { option (polymorph.v1.function) = { body: "Put(value)" }; }
+  rpc Plain(M) returns (M) { option (polymorph.v1.function) = { body: "Same(value)" }; }
+  rpc Same(M) returns (M) { option (polymorph.v1.function) = { body: "value" }; }
+  rpc Put(M) returns (M) { option (polymorph.v1.host) = {}; }
+}
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []bool{true, true, false, false} {
+		if f := file.Functions[i]; f.Fails != want || (f.Host != nil) != want {
+			t.Errorf("%s: Fails = %v, Host = %v", f.Name, f.Fails, f.Host)
+		}
 	}
 }

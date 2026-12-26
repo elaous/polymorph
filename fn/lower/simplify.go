@@ -44,6 +44,10 @@ func (l *lowerer) prune(stmts []ir.Stmt) []ir.Stmt {
 			s.Value = fold(s.Value)
 		case *ir.Return:
 			s.Value = fold(s.Value)
+		case *ir.Fail:
+			if s.Text != nil {
+				s.Text = fold(s.Text)
+			}
 		case *ir.If:
 			s.Cond = fold(s.Cond)
 			s.Then, s.Else = l.prune(s.Then), l.prune(s.Else)
@@ -123,6 +127,10 @@ func fold(e ir.Expr) ir.Expr {
 			if !canFail(nil, e.X) {
 				return e.Y
 			}
+		}
+	case *ir.FuncCall:
+		for i := range e.Args {
+			e.Args[i] = fold(e.Args[i])
 		}
 	case *ir.HostCall:
 		for i := range e.Args {

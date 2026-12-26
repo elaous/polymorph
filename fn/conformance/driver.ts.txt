@@ -142,7 +142,7 @@ for (const line of input.split("\n")) {
   tokens = line.split(" ");
   position = 0;
   const fn = functions[Number(next())]!;
-  const args = fn.params.map(decode);
+  const args = (fn.params ?? []).map(decode);
   let result: unknown;
   try {
     result = fn.call(...args);

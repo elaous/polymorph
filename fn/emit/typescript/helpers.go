@@ -30,6 +30,19 @@ var helpers = map[string]helper{
   }
   return count;
 }`},
+	"stripCodePoints": {source: `/** Removes the code points of cutset from both ends of text. */
+function stripCodePoints(text: string, cutset: string): string {
+  const points = [...text];
+  let start = 0;
+  let end = points.length;
+  while (start < end && cutset.includes(points[start]!)) {
+    start++;
+  }
+  while (end > start && cutset.includes(points[end - 1]!)) {
+    end--;
+  }
+  return points.slice(start, end).join("");
+}`},
 	"compareStrings": {source: `/** Orders by code point, unlike the < operator. */
 function compareStrings(a: string, b: string): number {
   const length = Math.min(a.length, b.length);

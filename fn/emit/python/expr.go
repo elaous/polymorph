@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/elaous/polymorph/fn/emit"
 	"github.com/elaous/polymorph/fn/ir"
 )
 
@@ -115,6 +116,13 @@ func (b *body) print(e ir.Expr) (string, int) {
 				if inner.Op == ir.Eq || inner.Op == ir.Ne {
 					return b.print(negation(inner))
 				}
+			case *ir.Call:
+				if searches(inner) {
+					return b.search(inner, "not in"), precCompare
+				}
+				if inner.Func == ir.Matches {
+					return b.match(inner) + " is None", precCompare
+				}
 			}
 			return "not " + b.operand(e.X, precNot), precNot
 		}
@@ -139,7 +147,16 @@ func (b *body) print(e ir.Expr) (string, int) {
 		for i, a := range e.Args {
 			args[i] = b.expr(a)
 		}
-		return "host." + b.methods[e.Method] + "(" + strings.Join(args, ", ") + ")", precAtom
+		return b.host + "." + b.methods[e.Method] + "(" + strings.Join(args, ", ") + ")", precAtom
+	case *ir.FuncCall:
+		var args []string
+		if e.Func.Host != nil {
+			args = append(args, b.host)
+		}
+		for _, a := range e.Args {
+			args = append(args, b.expr(a))
+		}
+		return b.funcs[e.Func] + "(" + strings.Join(args, ", ") + ")", precAtom
 	case *ir.Clone:
 		if e.Type().Kind == ir.Bytes {
 			return b.call("bytes", e.X)
@@ -244,9 +261,41 @@ func (b *body) integerDivision(e *ir.Binary) (string, int) {
 	return s, precAtom
 }
 
+var stringMethods = map[string]string{
+	ir.StartsWith: "startswith", ir.EndsWith: "endswith", ir.Split: "split", ir.Strip: "strip",
+}
+
+func (b *body) method(name string, c *ir.Call) string {
+	x := b.operand(c.Args[0], precAtom)
+	return x + "." + name + "(" + b.expr(c.Args[1]) + ")"
+}
+
+// searches excludes two failing operands, which in evaluates in reverse.
+func searches(c *ir.Call) bool {
+	fails := func(e ir.Expr) bool { return ir.CanFail([]ir.Stmt{&ir.Return{Value: e}}) }
+	return c.Func == ir.Contains && !(fails(c.Args[0]) && fails(c.Args[1]))
+}
+
+func (b *body) search(c *ir.Call, operator string) string {
+	return b.operand(c.Args[1], precAdd) + " " + operator + " " + b.operand(c.Args[0], precAdd)
+}
+
+func (b *body) match(c *ir.Call) string {
+	return b.patterns[emit.PatternOf(c)] + ".fullmatch(" + b.expr(c.Args[0]) + ")"
+}
+
 func (b *body) library(c *ir.Call) (string, int) {
 	k := c.T.Kind
 	switch c.Func {
+	case ir.StartsWith, ir.EndsWith, ir.Split, ir.Strip:
+		return b.method(stringMethods[c.Func], c), precAtom
+	case ir.Contains:
+		if searches(c) {
+			return b.search(c, "in"), precCompare
+		}
+		return b.method("find", c) + " >= 0", precCompare
+	case ir.Matches:
+		return b.match(c) + " is not None", precCompare
 	case ir.Sqrt:
 		s, _ := b.call(b.helper("_sqrt"), c.Args...)
 		if k == ir.Float32 {

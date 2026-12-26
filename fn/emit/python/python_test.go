@@ -11,7 +11,7 @@ import (
 )
 
 func TestGoldenFiles(t *testing.T) {
-	sources, err := filepath.Glob("../../../testdata/functions/*.proto")
+	sources, err := filepath.Glob("../../../testdata/*/*.proto")
 	if err != nil || len(sources) == 0 {
 		t.Fatal("no test files", err)
 	}
