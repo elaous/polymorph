@@ -318,7 +318,8 @@ graphify update .            # writes graphify-out/ (GRAPH_REPORT.md, graph.json
 graphify explain "fn/ir/expr.go::Binary"
 ```
 
-`graphify-out/` is not committed because it goes stale with every change; rerun `graphify update .` after editing.
+`graphify-out/graph.json` and `GRAPH_REPORT.md` are committed and the rest is ignored; rerun `graphify update .`
+after editing.
 `.graphifyignore` leaves out `testdata/` and the generated code of the examples.
 
 ## License
