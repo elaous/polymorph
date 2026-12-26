@@ -124,6 +124,10 @@ func fold(e ir.Expr) ir.Expr {
 				return e.Y
 			}
 		}
+	case *ir.HostCall:
+		for i := range e.Args {
+			e.Args[i] = fold(e.Args[i])
+		}
 	case *ir.Cond:
 		e.If, e.Then, e.Else = fold(e.If), fold(e.Then), fold(e.Else)
 		if c, ok := e.If.(*ir.Const); ok {

@@ -33,6 +33,9 @@ func (g *generator) function(out *strings.Builder, f *ir.Function) {
 		}
 	}, func(ir.Expr) {})
 	var params []string
+	if f.Host != nil {
+		params = append(params, b.names.Unique("ctx")+" context.Context", b.names.Unique("host")+" "+g.hosts[f.Host])
+	}
 	for i, p := range f.Params {
 		name := b.name(p, p.Name)
 		if i+1 < len(f.Params) && f.Params[i+1].Type.Equal(p.Type) {

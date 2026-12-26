@@ -25,6 +25,8 @@ type generator struct {
 	types   map[*ir.Message]string
 	fields  map[*ir.Field]string
 	funcs   map[*ir.Function]string
+	hosts   map[*ir.HostService]string
+	methods map[*ir.HostMethod]string
 }
 
 // Emit writes one file, <package>/<source>.go.
@@ -33,6 +35,9 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 	var types, funcs strings.Builder
 	for _, m := range file.Messages {
 		g.message(&types, m)
+	}
+	for _, h := range file.Hosts {
+		g.host(&types, h)
 	}
 	for _, f := range file.Functions {
 		g.function(&funcs, f)
@@ -67,6 +72,7 @@ func newGenerator(file *ir.File) *generator {
 	g := &generator{
 		file: file, imports: map[string]bool{}, helpers: map[string]bool{}, errors: map[ir.FailKind]bool{},
 		types: map[*ir.Message]string{}, fields: map[*ir.Field]string{}, funcs: map[*ir.Function]string{},
+		hosts: map[*ir.HostService]string{}, methods: map[*ir.HostMethod]string{},
 	}
 	g.declareNames()
 	return g
@@ -79,6 +85,23 @@ func (g *generator) message(out *strings.Builder, m *ir.Message) {
 	for _, f := range m.Fields {
 		comment(out, f.Doc)
 		fmt.Fprintf(out, "%s %s\n", g.fields[f], g.typeName(f.Type))
+	}
+	out.WriteString("}\n")
+}
+
+func (g *generator) host(out *strings.Builder, h *ir.HostService) {
+	g.imports["context"] = true
+	out.WriteString("\n")
+	comment(out, g.hosts[h]+" is what the caller of this package implements.")
+	fmt.Fprintf(out, "type %s interface {\n", g.hosts[h])
+	for _, m := range h.Methods {
+		names := g.namer()
+		params := []string{names.Unique("ctx") + " context.Context"}
+		for _, p := range m.Params {
+			params = append(params, names.Unique(camel(p.Name, false))+" "+g.typeName(p.Type))
+		}
+		comment(out, m.Doc)
+		fmt.Fprintf(out, "%s(%s) (%s, error)\n", g.methods[m], strings.Join(params, ", "), g.typeName(m.Result))
 	}
 	out.WriteString("}\n")
 }

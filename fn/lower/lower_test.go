@@ -388,3 +388,64 @@ func TestDeadCode(t *testing.T) {
 		t.Error("a failing value was removed")
 	}
 }
+
+func TestRejectedHostCalls(t *testing.T) {
+	const source = header + `message M { int64 value = 1; }
+service S {
+  rpc Put(M) returns (M) { option (polymorph.v1.host) = {}; }
+  rpc F(M) returns (M) { option (polymorph.v1.function) = { BODY }; }
+}
+`
+	for body, want := range map[string]string{
+		`body: "Put(value) + 1"`:                            "can only be the whole result",
+		`require: { cel: "Put(value) == 0" } body: "value"`: "can only be the whole result",
+		`body: "Put(Put(value))"`:                           "can only be the whole result",
+		`body: "value == 0 ? value : Put(value) + value"`:   "can only be the whole result",
+	} {
+		_, err := compile(t, strings.Replace(source, "BODY", body, 1))
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: got %v", body, err)
+		}
+	}
+	both := header + `message M { int64 value = 1; }
+service S {
+  rpc F(M) returns (M) {
+    option (polymorph.v1.host) = {};
+    option (polymorph.v1.function) = { body: "value" };
+  }
+  rpc G(M) returns (M) { option (polymorph.v1.function) = { body: "value" }; }
+}
+`
+	if _, err := compile(t, both); err == nil || !strings.Contains(err.Error(), "cannot also be a function") {
+		t.Errorf("got %v", err)
+	}
+}
+
+func TestHostMethodNamesThatAreBuiltins(t *testing.T) {
+	for _, name := range []string{"size", "at", "string", "int64", "has", "reduce", "dyn"} {
+		source := header + `message M { int64 value = 1; }
+service S {
+  rpc ` + name + `(M) returns (M) { option (polymorph.v1.host) = {}; }
+  rpc F(M) returns (M) { option (polymorph.v1.function) = { body: "value" }; }
+}
+`
+		if _, err := compile(t, source); err == nil || !strings.Contains(err.Error(), "CEL function or macro") {
+			t.Errorf("%s: got %v", name, err)
+		}
+	}
+}
+
+func TestHostCallFoldedAwayNeedsNoHost(t *testing.T) {
+	file, err := compile(t, header+`message M { int64 value = 1; }
+service S {
+  rpc Put(M) returns (M) { option (polymorph.v1.host) = {}; }
+  rpc F(M) returns (M) { option (polymorph.v1.function) = { body: "false ? Put(value) : value" }; }
+}
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if file.Functions[0].Host != nil {
+		t.Error("the function still takes a host")
+	}
+}

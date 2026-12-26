@@ -117,6 +117,12 @@ type Call struct {
 	Checked bool
 }
 
+// HostCall is only ever the value of a Return.
+type HostCall struct {
+	Method *HostMethod
+	Args   []Expr
+}
+
 // Clone copies a list or bytes value that would otherwise alias an input.
 type Clone struct{ X Expr }
 
@@ -134,6 +140,7 @@ func (e *Unary) Type() Type        { return e.X.Type() }
 func (e *Cond) Type() Type         { return e.Then.Type() }
 func (e *Call) Type() Type         { return e.T }
 func (e *Clone) Type() Type        { return e.X.Type() }
+func (e *HostCall) Type() Type     { return e.Method.Result }
 
 func (e *Binary) Type() Type {
 	if e.Op.Comparison() || e.Op == And || e.Op == Or {
@@ -164,3 +171,4 @@ func (*Binary) expr()       {}
 func (*Cond) expr()         {}
 func (*Call) expr()         {}
 func (*Clone) expr()        {}
+func (*HostCall) expr()     {}

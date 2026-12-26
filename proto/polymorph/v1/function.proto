@@ -19,6 +19,9 @@ message Function {
   string body = 2;
 }
 
+// An rpc that the caller of the generated code implements. It has no body.
+message Host {}
+
 // The width of a narrowed integer field.
 enum Type {
   TYPE_UNSPECIFIED = 0;
@@ -30,6 +33,7 @@ enum Type {
 
 extend google.protobuf.MethodOptions {
   Function function = 50100;
+  Host host = 50102;
 }
 
 extend google.protobuf.FieldOptions {

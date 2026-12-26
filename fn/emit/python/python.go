@@ -22,6 +22,8 @@ type generator struct {
 	types   map[*ir.Message]string
 	fields  map[*ir.Field]string
 	funcs   map[*ir.Function]string
+	hosts   map[*ir.HostService]string
+	methods map[*ir.HostMethod]string
 }
 
 // lineWidth is where signatures and comprehensions wrap.
@@ -33,6 +35,9 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 	var blocks []string
 	for _, m := range file.Messages {
 		blocks = append(blocks, g.message(m))
+	}
+	for _, h := range file.Hosts {
+		blocks = append(blocks, g.host(h))
 	}
 	for _, f := range file.Functions {
 		blocks = append(blocks, g.function(f))
@@ -62,24 +67,29 @@ func newGenerator(file *ir.File) *generator {
 	g := &generator{
 		file: file, imports: map[string]bool{}, helpers: map[string]helper{},
 		types: map[*ir.Message]string{}, fields: map[*ir.Field]string{}, funcs: map[*ir.Function]string{},
+		hosts: map[*ir.HostService]string{}, methods: map[*ir.HostMethod]string{},
 	}
 	g.declareNames()
 	return g
 }
 
 func (g *generator) importSource() string {
-	var plain, from []string
+	var plain, from, typed []string
 	for name := range g.imports {
 		switch name {
 		case "Sequence":
 			from = append(from, "from collections.abc import Sequence")
 		case "dataclass":
 			from = append(from, "from dataclasses import dataclass")
-		case "TypeVar":
-			from = append(from, "from typing import TypeVar")
+		case "Protocol", "TypeVar":
+			typed = append(typed, name)
 		default:
 			plain = append(plain, "import "+name)
 		}
+	}
+	if len(typed) > 0 {
+		slices.Sort(typed)
+		from = append(from, "from typing import "+strings.Join(typed, ", "))
 	}
 	slices.Sort(plain)
 	slices.Sort(from)
@@ -114,6 +124,32 @@ func (g *generator) message(m *ir.Message) string {
 	}
 	if doc == "" && len(m.Fields) == 0 {
 		out.WriteString("    pass\n")
+	}
+	return out.String()
+}
+
+func (g *generator) host(h *ir.HostService) string {
+	g.imports["Protocol"] = true
+	var out strings.Builder
+	fmt.Fprintf(&out, "class %s(Protocol):\n", g.hosts[h])
+	out.WriteString(`    """What the caller of this module implements."""` + "\n")
+	for _, m := range h.Methods {
+		names := emit.NewNamer("self")
+		params := []string{"self"}
+		for _, p := range m.Params {
+			params = append(params, names.Unique(escape(snake(p.Name), keywords))+": "+g.typeName(p.Type, true))
+		}
+		head := fmt.Sprintf("    def %s(", g.methods[m])
+		tail := fmt.Sprintf(") -> %s:", g.typeName(m.Result, false))
+		signature := head + strings.Join(params, ", ") + tail
+		if len(signature) > lineWidth {
+			signature = head + "\n        " + strings.Join(params, ",\n        ") + ",\n    " + tail
+		}
+		out.WriteString("\n" + signature + "\n")
+		if doc := docstring(m.Doc, nil); doc != "" {
+			out.WriteString(strings.ReplaceAll("    "+strings.TrimSuffix(doc, "\n"), "\n    ", "\n        ") + "\n")
+		}
+		out.WriteString("        ...\n")
 	}
 	return out.String()
 }

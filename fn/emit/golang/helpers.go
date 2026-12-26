@@ -195,6 +195,12 @@ func (b *body) call(e ir.Expr) string {
 		return b.helper(checkedOps[e.Op]+suffix) + "(" + x + ", " + b.expr(e.Y) + ")"
 	case *ir.Call:
 		return failingCall(b, e)
+	case *ir.HostCall:
+		args := []string{"ctx"}
+		for _, a := range e.Args {
+			args = append(args, b.expr(a))
+		}
+		return "host." + b.methods[e.Method] + "(" + strings.Join(args, ", ") + ")"
 	case *ir.Convert:
 		x := b.expr(e.X)
 		from := e.X.Type().Kind
