@@ -1039,6 +1039,7 @@ func (l *lowerer) reduce(c ast.ComprehensionExpr, env *scope) ir.Expr {
 	initStmts, init := l.captured(c.AccuInit(), env)
 	l.emit(initStmts...)
 	acc := l.declare(name, init)
+	delete(l.splits, acc)
 	l.fresh[acc] = true
 	start, integer := l.ranges[acc]
 	delete(l.ranges, acc)

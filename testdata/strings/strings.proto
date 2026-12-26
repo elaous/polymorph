@@ -58,6 +58,14 @@ service Strings {
     option (polymorph.v1.function) = { body: "text.split(':')[0]" };
   }
 
+  rpc Kept(Items) returns (Text) {
+    option (polymorph.v1.function) = { body: "reduce(items, x, acc, prefix.split(','), acc.filter(p, p != x))[0]" };
+  }
+
+  rpc Rotated(Items) returns (Text) {
+    option (polymorph.v1.function) = { body: "reduce(items, x, acc, prefix.split(','), acc[0] == x ? items : acc)[0]" };
+  }
+
   rpc Nth(At) returns (Text) {
     option (polymorph.v1.function) = { body: "text.split(':')[index]" };
   }

@@ -106,6 +106,34 @@ func First(text string) string {
 	return strings.Split(text, ":")[0]
 }
 
+func Kept(prefix string, items []string) (string, error) {
+	acc := strings.Split(prefix, ",")
+	for _, x := range items {
+		var out []string
+		for _, p := range acc {
+			if p != x {
+				out = append(out, p)
+			}
+		}
+		acc = out
+	}
+	return at(acc, 0)
+}
+
+func Rotated(prefix string, items []string) (string, error) {
+	acc := strings.Split(prefix, ",")
+	for _, x := range items {
+		item, err := at(acc, 0)
+		if err != nil {
+			return "", err
+		}
+		if item == x {
+			acc = items
+		}
+	}
+	return at(acc, 0)
+}
+
 func Nth(text string, index int64) (string, error) {
 	return at(strings.Split(text, ":"), index)
 }

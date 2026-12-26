@@ -84,6 +84,22 @@ def first(text: str) -> str:
     return text.split(":")[0]
 
 
+def kept(prefix: str, items: Sequence[str]) -> str:
+    acc = prefix.split(",")
+    for x in items:
+        out = [p for p in acc if p != x]
+        acc = out
+    return _at(acc, 0)
+
+
+def rotated(prefix: str, items: Sequence[str]) -> str:
+    acc = prefix.split(",")
+    for x in items:
+        if _at(acc, 0) == x:
+            acc = items
+    return _at(acc, 0)
+
+
 def nth(text: str, index: int) -> str:
     """index: int64, -2**63 to 2**63 - 1."""
     return _at(text.split(":"), index)

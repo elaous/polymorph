@@ -64,6 +64,30 @@ export function first(text: string): string {
   return text.split(":")[0]!;
 }
 
+export function kept(prefix: string, items: readonly string[]): string {
+  let acc: string[] = prefix.split(",");
+  for (const x of items) {
+    const out: string[] = [];
+    for (const p of acc) {
+      if (p !== x) {
+        out.push(p);
+      }
+    }
+    acc = out;
+  }
+  return itemAt(acc, 0n);
+}
+
+export function rotated(prefix: string, items: readonly string[]): string {
+  let acc: readonly string[] = prefix.split(",");
+  for (const x of items) {
+    if (itemAt(acc, 0n) === x) {
+      acc = items;
+    }
+  }
+  return itemAt(acc, 0n);
+}
+
 /** @param index int64, -(2^63) to 2^63 - 1 */
 export function nth(text: string, index: bigint): string {
   return itemAt(text.split(":"), index);

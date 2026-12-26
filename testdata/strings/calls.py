@@ -77,10 +77,10 @@ def shadowed(
     strings: str,
     regexp: str,
     regexp_pattern: str,
-    re: str,
+    re_: str,
 ) -> str:
     """Shadowed has parameters named like what its body calls."""
-    if _REGEXP_PATTERN.fullmatch(regexp) is None or re not in strings:
+    if _REGEXP_PATTERN.fullmatch(regexp) is None or re_ not in strings:
         raise ValueError(regexp_pattern + path1)
     return path(path1.strip("/"), strings, regexp)
 
