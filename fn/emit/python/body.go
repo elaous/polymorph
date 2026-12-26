@@ -46,6 +46,10 @@ func (g *generator) function(f *ir.Function) string {
 	}
 	var params, names []string
 	var types []ir.Type
+	if f.Host != nil {
+		b.scopes[0]["host"] = true
+		params = append(params, "host: "+g.hosts[f.Host])
+	}
 	for _, p := range f.Params {
 		name := b.declare(p)
 		names, types = append(names, name), append(types, p.Type)

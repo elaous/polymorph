@@ -85,6 +85,13 @@ func (g *generator) declareNames() {
 		}
 		g.funcs[f] = top.Unique(name)
 	}
+	for _, h := range g.file.Hosts {
+		g.hosts[h] = top.Unique(camel(h.Service, true) + "Host")
+		methods := emit.NewNamer()
+		for _, m := range h.Methods {
+			g.methods[m] = methods.Unique(camel(m.Name, true))
+		}
+	}
 }
 
 func (g *generator) namer() *emit.Namer {
@@ -93,6 +100,9 @@ func (g *generator) namer() *emit.Namer {
 		reserved = append(reserved, n)
 	}
 	for _, n := range g.funcs {
+		reserved = append(reserved, n)
+	}
+	for _, n := range g.hosts {
 		reserved = append(reserved, n)
 	}
 	return emit.NewNamer(reserved...)

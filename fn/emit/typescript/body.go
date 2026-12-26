@@ -25,6 +25,9 @@ func (g *generator) function(out *strings.Builder, f *ir.Function) {
 	b := &body{generator: g, indent: 1, names: emit.NewNamer(g.reserved()...), vars: map[*ir.Var]string{}, reads: emit.Reads(f.Body)}
 	b.analyze(f)
 	var params, tags []string
+	if f.Host != nil {
+		params = append(params, b.names.Unique("host")+": "+g.hosts[f.Host])
+	}
 	for _, p := range f.Params {
 		name := b.name(p)
 		params = append(params, name+": "+g.typeName(p.Type))
@@ -38,6 +41,10 @@ func (g *generator) function(out *strings.Builder, f *ir.Function) {
 	docComment(out, "", f.Doc, tags)
 	head := "export function " + g.funcs[f] + "("
 	tail := "): " + g.newType(f.Result) + " {"
+	if f.Host != nil {
+		head = "export async function " + g.funcs[f] + "("
+		tail = "): Promise<" + g.newType(f.Result) + "> {"
+	}
 	signature := head + strings.Join(params, ", ") + tail
 	if len(signature) > lineWidth {
 		signature = head + "\n  " + strings.Join(params, ",\n  ") + ",\n" + tail

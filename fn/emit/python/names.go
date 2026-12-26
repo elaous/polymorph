@@ -90,6 +90,13 @@ func (g *generator) declareNames() {
 		}
 		g.funcs[f] = top.Unique(escape(name, keywords, reserved))
 	}
+	for _, h := range g.file.Hosts {
+		g.hosts[h] = top.Unique(escape(pascal(h.Service)+"Host", keywords, reserved))
+		methods := emit.NewNamer()
+		for _, m := range h.Methods {
+			g.methods[m] = methods.Unique(escape(snake(m.Name), keywords))
+		}
+	}
 }
 
 // FunctionNames returns the Python name of each function of the file, in order.

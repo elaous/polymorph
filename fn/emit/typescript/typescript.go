@@ -26,6 +26,8 @@ type generator struct {
 	types   map[*ir.Message]string
 	fields  map[*ir.Field]string
 	funcs   map[*ir.Function]string
+	hosts   map[*ir.HostService]string
+	methods map[*ir.HostMethod]string
 }
 
 // Emit writes one module, <source>.ts.
@@ -49,6 +51,9 @@ func (g *generator) render(file *ir.File) string {
 	for _, m := range file.Messages {
 		g.message(&out, m)
 	}
+	for _, h := range file.Hosts {
+		g.host(&out, h)
+	}
 	for _, f := range file.Functions {
 		g.function(&out, f)
 	}
@@ -71,7 +76,7 @@ var keywords = strings.Fields(`arguments await break case catch class const cont
 	let new null package private protected public return static super switch this throw true try typeof
 	undefined var void while with yield NaN Infinity`)
 
-var globals = strings.Fields(`Array ArrayLike BigInt Math Number Uint8Array TextDecoder TextEncoder Error RangeError`)
+var globals = strings.Fields(`Array ArrayLike BigInt Math Number Promise Uint8Array TextDecoder TextEncoder Error RangeError`)
 
 func (g *generator) reserved() []string {
 	names := append(append([]string{}, keywords...), globals...)
@@ -101,6 +106,7 @@ func newGenerator(file *ir.File, taken map[string]bool) *generator {
 	g := &generator{
 		taken: taken, helpers: map[string]bool{}, types: map[*ir.Message]string{},
 		fields: map[*ir.Field]string{}, funcs: map[*ir.Function]string{},
+		hosts: map[*ir.HostService]string{}, methods: map[*ir.HostMethod]string{},
 	}
 	types := emit.NewNamer(append(globals, "string", "number", "boolean", "bigint")...)
 	for _, m := range file.Messages {
@@ -108,6 +114,13 @@ func newGenerator(file *ir.File, taken map[string]bool) *generator {
 		fields := emit.NewNamer()
 		for _, f := range m.Fields {
 			g.fields[f] = fields.Unique(camel(f.Name, false))
+		}
+	}
+	for _, h := range file.Hosts {
+		g.hosts[h] = types.Unique(camel(h.Service, true) + "Host")
+		methods := emit.NewNamer()
+		for _, m := range h.Methods {
+			g.methods[m] = methods.Unique(camel(m.Name, false))
 		}
 	}
 	count := map[string]int{}
@@ -162,6 +175,28 @@ func docComment(out *strings.Builder, indent, doc string, tags []string) {
 		}
 		fmt.Fprintf(out, "%s */\n", indent)
 	}
+}
+
+func (g *generator) host(out *strings.Builder, h *ir.HostService) {
+	out.WriteString("\n")
+	docComment(out, "", "What the caller of this module implements.", nil)
+	fmt.Fprintf(out, "export interface %s {\n", g.hosts[h])
+	for _, m := range h.Methods {
+		names := emit.NewNamer(g.reserved()...)
+		var params []string
+		for _, p := range m.Params {
+			params = append(params, names.Unique(camel(p.Name, false))+": "+g.typeName(p.Type))
+		}
+		docComment(out, "  ", m.Doc, nil)
+		head := "  " + g.methods[m] + "("
+		tail := "): Promise<" + g.newType(m.Result) + ">;"
+		signature := head + strings.Join(params, ", ") + tail
+		if len(signature) > lineWidth {
+			signature = head + "\n    " + strings.Join(params, ",\n    ") + ",\n  " + tail
+		}
+		out.WriteString(signature + "\n")
+	}
+	out.WriteString("}\n")
 }
 
 // rangeNote states the declared range that the TypeScript type is wider than.

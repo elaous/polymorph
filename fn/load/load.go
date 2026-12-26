@@ -55,6 +55,7 @@ type File struct {
 	Source   string
 	Package  string
 	Messages []*ir.Message
+	Hosts    []*ir.HostService
 	// Functions holds those without problems.
 	Functions []*Function
 	Problems  Problems
@@ -67,6 +68,8 @@ type Function struct {
 	Requires           []Require
 	Body               *cel.Ast
 	Env                *cel.Env
+	// Host is the service's host interface, or nil.
+	Host *ir.HostService
 	// Problem returns an error at this function.
 	Problem func(message string) Problem
 }
@@ -182,6 +185,7 @@ func (l *loader) report(d protoreflect.Descriptor, format string, args ...any) {
 func (l *loader) load(file protoreflect.FileDescriptor) {
 	declared := 0
 	for i := range file.Services().Len() {
+		host := l.host(file.Services().Get(i))
 		methods := file.Services().Get(i).Methods()
 		for j := range methods.Len() {
 			m := methods.Get(j)
@@ -195,7 +199,7 @@ func (l *loader) load(file protoreflect.FileDescriptor) {
 			}
 			declared++
 			before := len(l.file.Problems)
-			fn := l.function(m, value.Message())
+			fn := l.function(m, value.Message(), host)
 			if fn != nil && len(l.file.Problems) == before {
 				l.file.Functions = append(l.file.Functions, fn)
 			}
@@ -206,39 +210,82 @@ func (l *loader) load(file protoreflect.FileDescriptor) {
 	}
 }
 
-func (l *loader) function(m protoreflect.MethodDescriptor, option protoreflect.Message) *Function {
-	fn := &Function{
-		Service: string(m.Parent().Name()),
-		Name:    string(m.Name()),
-		Doc:     comments(m),
-		Problem: func(message string) Problem { return problemAt(m, "%s: %s", m.Name(), message) },
+// host reads the rpcs of a service that the caller implements.
+func (l *loader) host(service protoreflect.ServiceDescriptor) *ir.HostService {
+	out := &ir.HostService{Service: string(service.Name())}
+	methods := service.Methods()
+	for i := range methods.Len() {
+		m := methods.Get(i)
+		_, ok, err := l.option(m.Options(), "polymorph.v1.host")
+		if err != nil {
+			l.report(m, "%s: %v", m.Name(), err)
+			continue
+		}
+		if !ok {
+			continue
+		}
+		if _, both, _ := l.option(m.Options(), "polymorph.v1.function"); both {
+			l.report(m, "%s: a host method cannot also be a function", m.Name())
+			continue
+		}
+		params, result, ok := l.signature(m)
+		if !ok {
+			continue
+		}
+		method := &ir.HostMethod{Name: string(m.Name()), Doc: comments(m), Result: result}
+		for _, p := range params {
+			method.Params = append(method.Params, &ir.Var{Name: p.Name, Type: p.Type})
+		}
+		out.Methods = append(out.Methods, method)
 	}
+	if len(out.Methods) == 0 {
+		return nil
+	}
+	l.file.Hosts = append(l.file.Hosts, out)
+	return out
+}
+
+// signature reads the request fields and the one response field.
+func (l *loader) signature(m protoreflect.MethodDescriptor) (params []Param, result ir.Type, ok bool) {
 	if m.IsStreamingClient() || m.IsStreamingServer() {
 		l.report(m, "%s: a function cannot stream", m.Name())
-		return nil
+		return nil, result, false
 	}
 	before := len(l.file.Problems)
 	if m.Input().ParentFile().Syntax() != protoreflect.Proto3 {
 		l.report(m, "%s: messages must use proto3", m.Name())
-		return nil
+		return nil, result, false
 	}
 	fields := m.Input().Fields()
 	for i := range fields.Len() {
 		f := fields.Get(i)
 		if t, ok := l.fieldType(f); ok {
-			fn.Params = append(fn.Params, Param{string(f.Name()), t})
+			params = append(params, Param{string(f.Name()), t})
 		}
 	}
 	if results := m.Output().Fields(); results.Len() != 1 {
 		l.report(m, "%s: the response message %s must have exactly one field, it has %d", m.Name(), m.Output().Name(), results.Len())
 	} else if t, ok := l.fieldType(results.Get(0)); ok {
-		fn.Result = t
+		result = t
 	}
-	if len(l.file.Problems) > before {
+	return params, result, len(l.file.Problems) == before
+}
+
+func (l *loader) function(m protoreflect.MethodDescriptor, option protoreflect.Message, host *ir.HostService) *Function {
+	fn := &Function{
+		Host:    host,
+		Service: string(m.Parent().Name()),
+		Name:    string(m.Name()),
+		Doc:     comments(m),
+		Problem: func(message string) Problem { return problemAt(m, "%s: %s", m.Name(), message) },
+	}
+	params, result, ok := l.signature(m)
+	if !ok {
 		return nil
 	}
+	fn.Params, fn.Result = params, result
 
-	env, err := l.env(fn.Params)
+	env, err := l.env(fn.Params, host)
 	if err != nil {
 		l.report(m, "%s: %v", m.Name(), err)
 		return nil
@@ -314,7 +361,7 @@ func (l *loader) compile(m protoreflect.MethodDescriptor, env *cel.Env, label, s
 	return nil
 }
 
-func (l *loader) env(params []Param) (*cel.Env, error) {
+func (l *loader) env(params []Param, host *ir.HostService) (*cel.Env, error) {
 	registry, err := types.NewRegistry()
 	if err != nil {
 		return nil, err
@@ -326,6 +373,15 @@ func (l *loader) env(params []Param) (*cel.Env, error) {
 	opts := append([]cel.EnvOption{cel.CustomTypeProvider(p)}, baseOptions()...)
 	for _, param := range params {
 		opts = append(opts, cel.Variable(param.Name, CELType(param.Type)))
+	}
+	if host != nil {
+		for _, m := range host.Methods {
+			args := make([]*cel.Type, len(m.Params))
+			for i, p := range m.Params {
+				args[i] = CELType(p.Type)
+			}
+			opts = append(opts, cel.Function(m.Name, cel.Overload("host_"+m.Name, args, CELType(m.Result))))
+		}
 	}
 	return cel.NewEnv(opts...)
 }

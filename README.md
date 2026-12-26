@@ -12,6 +12,9 @@ small numeric kernels.
 The earlier infrastructure language is on the branch
 [`archive/infrastructure-language`](https://github.com/elaous/polymorph/tree/archive/infrastructure-language).
 
+A function can also call methods that the caller implements, such as a cloud SDK call: see
+[host methods](docs/functions.md#host-methods).
+
 ## Install
 
 You need Go 1.24 or newer.

@@ -192,6 +192,12 @@ func (b *body) print(e ir.Expr) (string, int) {
 		return cond + " ? " + then + " : " + b.expr(e.Else), precCond
 	case *ir.Call:
 		return b.library(e)
+	case *ir.HostCall:
+		args := make([]string, len(e.Args))
+		for i, a := range e.Args {
+			args[i] = b.expr(a)
+		}
+		return "host." + b.methods[e.Method] + "(" + strings.Join(args, ", ") + ")", precAtom
 	case *ir.Clone:
 		switch {
 		case e.Type().Kind == ir.Bytes:

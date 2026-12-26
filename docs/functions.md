@@ -53,6 +53,36 @@ message DotResponse { double value = 1; }
 - The type of the body MUST equal the type of the response field. A body cannot construct a message yet.
 - Leading comments on the method become the documentation comment of the generated function.
 
+## Host methods
+
+An `rpc` with the `(polymorph.v1.host) = {}` option has no body: the caller of the generated code implements it,
+for example with a cloud SDK. Its request and response follow the rules of a function's.
+
+```proto
+service EventBus {
+  rpc PutEvent(Event) returns (EventId) { option (polymorph.v1.host) = {}; }
+
+  rpc Publish(Event) returns (EventId) {
+    option (polymorph.v1.function) = {
+      require: { cel: "size(bytes(detail)) <= 262144", message: "the detail is too large" }
+      body: "PutEvent(bus, detail)"
+    };
+  }
+}
+```
+
+- The host methods of a service form one interface, `<Service>Host`. A function that calls one takes it as its
+  first argument. Only functions of the same service can call it.
+- A host call MUST be the whole result of a body, or of a branch of `?:`, `&&`, `||` or `cel.bind`. It cannot
+  appear in a `require`, an argument or a larger expression.
+- Arguments are evaluated left to right, after every `require`.
+- Go passes a `context.Context` first to the function and to the host method, and both return an `error`.
+  TypeScript functions that call the host are `async` and host methods return a `Promise`. Python calls are
+  synchronous. A failure of the host reaches the caller unchanged.
+- Only the Go, Python and TypeScript backends support host methods; the others reject the file.
+- The reference evaluator cannot run them, so `testdata/host/` is tested with a fake host in each language
+  instead of by conformance.
+
 ## Numbers
 
 Every number has an exact width. Each language uses its closest type; where it has none, the generated
@@ -303,7 +333,7 @@ reconsidered. The measured times are 1.00 to 1.06 times handwritten Go.
 
 In the suggested order. The numbers are stable: a finished item is struck through, not removed.
 
-1. **Calls between functions.** A body can call another function of the same file.
+1. **Calls between functions.** A body can call another function of the same file. Host methods are done.
 2. **Several results and message construction.** A response may have more than one field.
 3. **Function catalog.** Strings, bytes, math and rounding first; see [catalog.md](catalog.md).
 4. **Unrolled integer sums.** The optimizer takes four elements per step in a fold that only adds.

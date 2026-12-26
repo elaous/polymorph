@@ -15,7 +15,7 @@ import (
 
 // The error is load.Problems, including loading problems.
 func File(f *load.File) (*ir.File, error) {
-	out := &ir.File{Source: f.Source, Package: f.Package, Messages: f.Messages}
+	out := &ir.File{Source: f.Source, Package: f.Package, Messages: f.Messages, Hosts: f.Hosts}
 	problems := slices.Clone(f.Problems)
 	for _, fn := range f.Functions {
 		lowered, err := function(fn)
@@ -60,6 +60,9 @@ type lowerer struct {
 	sizes map[string]string
 	// fresh holds results of comprehensions that a binding may rename.
 	fresh map[*ir.Var]bool
+	// host names the methods the caller implements; called is set on use.
+	host   map[string]*ir.HostMethod
+	called bool
 	// borrowed holds locals that may alias an input buffer.
 	borrowed map[*ir.Var]bool
 }
@@ -80,6 +83,12 @@ func function(fn *load.Function) (result *ir.Function, err error) {
 	}()
 
 	out := &ir.Function{Service: fn.Service, Name: fn.Name, Doc: fn.Doc, Result: fn.Result}
+	if fn.Host != nil {
+		l.host = map[string]*ir.HostMethod{}
+		for _, m := range fn.Host.Methods {
+			l.host[m.Name] = m
+		}
+	}
 	var env *scope
 	for _, p := range fn.Params {
 		v := &ir.Var{Name: p.Name, Type: p.Type}
@@ -94,6 +103,9 @@ func function(fn *load.Function) (result *ir.Function, err error) {
 	l.ast, l.label = fn.Body.NativeRep(), "body"
 	l.tail(l.ast.Expr(), env)
 	out.Body = l.simplify(l.out)
+	if l.called {
+		out.Host = fn.Host
+	}
 	out.Fails = ir.CanFail(out.Body)
 	return out, nil
 }
@@ -169,6 +181,10 @@ func (l *lowerer) tail(e ast.Expr, env *scope) {
 	case ast.CallKind:
 		call := e.AsCall()
 		args := call.Args()
+		if m, ok := l.host[call.FunctionName()]; ok && !call.IsMemberFunction() {
+			l.hostReturn(m, args, env)
+			return
+		}
 		switch call.FunctionName() {
 		case operators.Conditional:
 			cond := l.lower(args[0], env)
@@ -212,6 +228,25 @@ func (l *lowerer) tail(e ast.Expr, env *scope) {
 		}
 	}
 	l.emit(&ir.Return{Value: l.owned(l.lower(e, env))})
+}
+
+// hostReturn evaluates the arguments left to right, then calls.
+func (l *lowerer) hostReturn(m *ir.HostMethod, args []ast.Expr, env *scope) {
+	values := make([]ir.Expr, len(args))
+	for i, arg := range args {
+		stmts, x := l.captured(arg, env)
+		if canFail(stmts, x) {
+			for j, earlier := range values[:i] {
+				if canFail(nil, earlier) {
+					values[j] = &ir.Ref{Var: l.declare("arg", earlier)}
+				}
+			}
+		}
+		l.emit(stmts...)
+		values[i] = x
+	}
+	l.called = true
+	l.emit(&ir.Return{Value: &ir.HostCall{Method: m, Args: values}})
 }
 
 // owned copies a buffer that would otherwise alias an input.
@@ -383,6 +418,9 @@ func (l *lowerer) call(e ast.Expr, env *scope) ir.Expr {
 	}
 	if name == operators.In {
 		l.fail("operator in is not supported")
+	}
+	if _, ok := l.host[name]; ok {
+		l.fail("the host method %s can only be the whole result of a body", name)
 	}
 	l.fail("function %s is not supported", name)
 	return nil

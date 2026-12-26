@@ -6,8 +6,22 @@ type File struct {
 	// Package is the protobuf package, possibly empty.
 	Package string
 	// Messages are the used records, dependencies first.
-	Messages  []*Message
+	Messages []*Message
+	// Hosts are the services with rpcs the caller implements.
+	Hosts     []*HostService
 	Functions []*Function
+}
+
+// HostService is the interface a caller implements for one service.
+type HostService struct {
+	Service string
+	Methods []*HostMethod
+}
+
+type HostMethod struct {
+	Name, Doc string
+	Params    []*Var
+	Result    Type
 }
 
 type Function struct {
@@ -18,6 +32,8 @@ type Function struct {
 	Result        Type
 	// Every path ends in Return or Fail.
 	Body []Stmt
+	// Host is set when Body calls a host method.
+	Host *HostService
 	// Fails says whether any statement or expression in Body can fail.
 	Fails bool
 }
@@ -43,12 +59,13 @@ const (
 	NaNComparison
 	EmptyList
 	InvalidUTF8
+	HostFailed
 )
 
 var failMessages = [...]string{
 	"", "requirement failed", "integer overflow", "division by zero", "modulus by zero",
 	"index out of range", "range size out of bounds", "value out of range for conversion",
-	"NaN values cannot be ordered", "empty list", "invalid UTF-8",
+	"NaN values cannot be ordered", "empty list", "invalid UTF-8", "host call failed",
 }
 
 // Message is every backend's text, except for RequireFailed.

@@ -1,6 +1,7 @@
 package emit
 
 import (
+	"errors"
 	"slices"
 
 	"github.com/elaous/polymorph/fn/ir"
@@ -28,4 +29,12 @@ func Languages() []string {
 	}
 	slices.Sort(names)
 	return names
+}
+
+// RejectHosts is for backends that cannot yet emit host interfaces.
+func RejectHosts(f *ir.File) error {
+	if len(f.Hosts) > 0 {
+		return errors.New("host methods are not supported yet")
+	}
+	return nil
 }
