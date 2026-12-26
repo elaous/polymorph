@@ -201,6 +201,8 @@ func (b *body) call(e ir.Expr) string {
 			args = append(args, b.expr(a))
 		}
 		return "host." + b.methods[e.Method] + "(" + strings.Join(args, ", ") + ")"
+	case *ir.FuncCall:
+		return b.funcCall(e)
 	case *ir.Convert:
 		x := b.expr(e.X)
 		from := e.X.Type().Kind
@@ -217,6 +219,17 @@ func (b *body) call(e ir.Expr) string {
 		return b.helper("convert") + "[" + e.To.String() + "](" + x + ")"
 	}
 	panic(fmt.Sprintf("golang: failing expression %T", e))
+}
+
+func (b *body) funcCall(e *ir.FuncCall) string {
+	var args []string
+	if e.Func.Host != nil {
+		args = []string{"ctx", "host"}
+	}
+	for _, a := range e.Args {
+		args = append(args, b.expr(a))
+	}
+	return b.funcs[e.Func] + "(" + strings.Join(args, ", ") + ")"
 }
 
 // helperSource collects the helpers in use and records what they need.

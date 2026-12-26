@@ -26,7 +26,7 @@ type generator struct {
 
 // Emit writes one module, <source>.rs.
 func (Emitter) Emit(file *ir.File) (map[string]string, error) {
-	if err := emit.RejectHosts(file); err != nil {
+	if err := emit.RejectRestricted(file); err != nil {
 		return nil, err
 	}
 	g := newGenerator(file)

@@ -107,6 +107,16 @@ const (
 	// Ties and -0.0 keep the first; checked floats reject NaN.
 	Least    = "math.least"
 	Greatest = "math.greatest"
+	// The string tests compare code points and return Bool.
+	StartsWith = "startsWith"
+	EndsWith   = "endsWith"
+	Contains   = "contains"
+	// Matches takes a constant pattern, anchored at both ends.
+	Matches = "matches"
+	// Split takes a non-empty constant and returns at least one part.
+	Split = "split"
+	// Strip takes a non-empty constant set of code points.
+	Strip = "strip"
 )
 
 // Call applies a library function named by Func.
@@ -115,6 +125,12 @@ type Call struct {
 	Args    []Expr
 	T       Type
 	Checked bool
+}
+
+// FuncCall is a Return's value, or its lazy operand when infallible.
+type FuncCall struct {
+	Func *Function
+	Args []Expr
 }
 
 // HostCall is only ever the value of a Return.
@@ -140,6 +156,7 @@ func (e *Unary) Type() Type        { return e.X.Type() }
 func (e *Cond) Type() Type         { return e.Then.Type() }
 func (e *Call) Type() Type         { return e.T }
 func (e *Clone) Type() Type        { return e.X.Type() }
+func (e *FuncCall) Type() Type     { return e.Func.Result }
 func (e *HostCall) Type() Type     { return e.Method.Result }
 
 func (e *Binary) Type() Type {
@@ -171,4 +188,5 @@ func (*Binary) expr()       {}
 func (*Cond) expr()         {}
 func (*Call) expr()         {}
 func (*Clone) expr()        {}
+func (*FuncCall) expr()     {}
 func (*HostCall) expr()     {}

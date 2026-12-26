@@ -71,8 +71,19 @@ type Function struct {
 	Env                *cel.Env
 	// Host is the service's host interface, or nil.
 	Host *ir.HostService
+	// Peers are the functions of the service, by name.
+	Peers map[string]*Function
 	// Problem returns an error at this function.
 	Problem func(message string) Problem
+}
+
+// Declare makes the function callable in CEL; it has no binding by default.
+func (f *Function) Declare(opts ...cel.OverloadOpt) cel.EnvOption {
+	args := make([]*cel.Type, len(f.Params))
+	for i, p := range f.Params {
+		args[i] = CELType(p.Type)
+	}
+	return cel.Function(f.Name, cel.Overload("function_"+f.Name, args, CELType(f.Result), opts...))
 }
 
 type Param struct {
@@ -83,6 +94,8 @@ type Param struct {
 type Require struct {
 	Source, Message string
 	AST             *cel.Ast
+	// MessageAST gives the message instead, or is nil.
+	MessageAST *cel.Ast
 }
 
 // Imports resolve beside the file, then in the working directory.
@@ -188,6 +201,8 @@ func (l *loader) load(file protoreflect.FileDescriptor) {
 	for i := range file.Services().Len() {
 		host := l.host(file.Services().Get(i))
 		methods := file.Services().Get(i).Methods()
+		peers := map[string]*Function{}
+		var bodies []func()
 		for j := range methods.Len() {
 			m := methods.Get(j)
 			value, ok, err := l.option(m.Options(), "polymorph.v1.function")
@@ -199,11 +214,21 @@ func (l *loader) load(file protoreflect.FileDescriptor) {
 				continue
 			}
 			declared++
-			before := len(l.file.Problems)
-			fn := l.function(m, value.Message(), host)
-			if fn != nil && len(l.file.Problems) == before {
-				l.file.Functions = append(l.file.Functions, fn)
+			fn := l.declaration(m, host, peers)
+			if fn == nil {
+				continue
 			}
+			peers[fn.Name] = fn
+			bodies = append(bodies, func() {
+				before := len(l.file.Problems)
+				l.define(fn, m, value.Message())
+				if len(l.file.Problems) == before {
+					l.file.Functions = append(l.file.Functions, fn)
+				}
+			})
+		}
+		for _, define := range bodies {
+			define()
 		}
 	}
 	if declared == 0 {
@@ -290,9 +315,15 @@ func (l *loader) signature(m protoreflect.MethodDescriptor) (params []Param, res
 	return params, result, len(l.file.Problems) == before
 }
 
-func (l *loader) function(m protoreflect.MethodDescriptor, option protoreflect.Message, host *ir.HostService) *Function {
+// declaration reads all but the expressions, which may call peers.
+func (l *loader) declaration(m protoreflect.MethodDescriptor, host *ir.HostService, peers map[string]*Function) *Function {
+	if builtin(string(m.Name())) {
+		l.report(m, "%s: a function cannot take the name of a CEL function or macro", m.Name())
+		return nil
+	}
 	fn := &Function{
 		Host:    host,
+		Peers:   peers,
 		Service: string(m.Parent().Name()),
 		Name:    string(m.Name()),
 		Doc:     comments(m),
@@ -303,11 +334,14 @@ func (l *loader) function(m protoreflect.MethodDescriptor, option protoreflect.M
 		return nil
 	}
 	fn.Params, fn.Result = params, result
+	return fn
+}
 
-	env, err := l.env(fn.Params, host)
+func (l *loader) define(fn *Function, m protoreflect.MethodDescriptor, option protoreflect.Message) {
+	env, err := l.env(fn)
 	if err != nil {
 		l.report(m, "%s: %v", m.Name(), err)
-		return nil
+		return
 	}
 	fn.Env = env
 	field := func(msg protoreflect.Message, name protoreflect.Name) protoreflect.Value {
@@ -326,10 +360,28 @@ func (l *loader) function(m protoreflect.MethodDescriptor, option protoreflect.M
 			l.report(m, "%s: %s has type %s, not bool", m.Name(), label, typeName(t))
 			continue
 		}
+		dynamic := field(r, "message_cel").String()
+		if dynamic != "" {
+			if message != "" {
+				l.report(m, "%s: %s has both message and message_cel", m.Name(), label)
+				continue
+			}
+			label += " message_cel"
+			text := l.compile(m, env, label, dynamic)
+			if text == nil {
+				continue
+			}
+			if t := text.OutputType().String(); t != "string" {
+				l.report(m, "%s: %s has type %s, not string", m.Name(), label, typeName(t))
+				continue
+			}
+			fn.Requires = append(fn.Requires, Require{Source: source, AST: ast, MessageAST: text})
+			continue
+		}
 		if message == "" {
 			message = "requirement failed: " + source
 		}
-		fn.Requires = append(fn.Requires, Require{source, message, ast})
+		fn.Requires = append(fn.Requires, Require{Source: source, Message: message, AST: ast})
 	}
 	if ast := l.compile(m, env, "body", field(option, "body").String()); ast != nil {
 		if got, want := ast.OutputType().String(), CELType(fn.Result).String(); got != want {
@@ -337,7 +389,6 @@ func (l *loader) function(m protoreflect.MethodDescriptor, option protoreflect.M
 		}
 		fn.Body = ast
 	}
-	return fn
 }
 
 var (
@@ -380,7 +431,7 @@ func (l *loader) compile(m protoreflect.MethodDescriptor, env *cel.Env, label, s
 	return nil
 }
 
-func (l *loader) env(params []Param, host *ir.HostService) (*cel.Env, error) {
+func (l *loader) env(fn *Function) (*cel.Env, error) {
 	registry, err := types.NewRegistry()
 	if err != nil {
 		return nil, err
@@ -390,11 +441,14 @@ func (l *loader) env(params []Param, host *ir.HostService) (*cel.Env, error) {
 		p.messages[m.FullName] = m
 	}
 	opts := append([]cel.EnvOption{cel.CustomTypeProvider(p)}, baseOptions()...)
-	for _, param := range params {
+	for _, param := range fn.Params {
 		opts = append(opts, cel.Variable(param.Name, CELType(param.Type)))
 	}
-	if host != nil {
-		for _, m := range host.Methods {
+	for _, peer := range fn.Peers {
+		opts = append(opts, peer.Declare())
+	}
+	if fn.Host != nil {
+		for _, m := range fn.Host.Methods {
 			args := make([]*cel.Type, len(m.Params))
 			for i, p := range m.Params {
 				args[i] = CELType(p.Type)

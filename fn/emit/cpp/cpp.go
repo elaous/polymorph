@@ -30,7 +30,7 @@ type generator struct {
 
 // Emit writes <package path>/<source>.h and .cc.
 func (Emitter) Emit(file *ir.File) (map[string]string, error) {
-	if err := emit.RejectHosts(file); err != nil {
+	if err := emit.RejectRestricted(file); err != nil {
 		return nil, err
 	}
 	g := newGenerator(file)

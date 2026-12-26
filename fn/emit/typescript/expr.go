@@ -8,6 +8,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/elaous/polymorph/fn/emit"
 	"github.com/elaous/polymorph/fn/ir"
 )
 
@@ -197,7 +198,16 @@ func (b *body) print(e ir.Expr) (string, int) {
 		for i, a := range e.Args {
 			args[i] = b.expr(a)
 		}
-		return "host." + b.methods[e.Method] + "(" + strings.Join(args, ", ") + ")", precAtom
+		return b.host + "." + b.methods[e.Method] + "(" + strings.Join(args, ", ") + ")", precAtom
+	case *ir.FuncCall:
+		var args []string
+		if e.Func.Host != nil {
+			args = append(args, b.host)
+		}
+		for _, a := range e.Args {
+			args = append(args, b.expr(a))
+		}
+		return b.funcs[e.Func] + "(" + strings.Join(args, ", ") + ")", precAtom
 	case *ir.Clone:
 		switch {
 		case e.Type().Kind == ir.Bytes:
@@ -320,6 +330,8 @@ func (b *body) binary(e *ir.Binary) (string, int) {
 			return "!" + s, precUnary
 		}
 		return b.ordering("compareBytes", e)
+	case k == ir.String && e.Op == ir.Add:
+		return b.infix(e)
 	case k == ir.String && e.Op != ir.Eq && e.Op != ir.Ne:
 		return b.ordering("compareStrings", e)
 	case e.Op.Comparison() || e.Op == ir.And || e.Op == ir.Or:
@@ -360,9 +372,40 @@ func (b *body) ordering(helper string, e *ir.Binary) (string, int) {
 	return s + " " + op.text + " 0", op.prec
 }
 
+// regex prints a pattern as a literal.
+func regex(pattern string) string {
+	var out strings.Builder
+	for _, r := range pattern {
+		switch {
+		case r == '/':
+			out.WriteString(`\/`)
+		case r == '\n':
+			out.WriteString(`\n`)
+		case r == '\t':
+			out.WriteString(`\t`)
+		case unicode.IsPrint(r):
+			out.WriteRune(r)
+		default:
+			fmt.Fprintf(&out, `\u{%x}`, r)
+		}
+	}
+	return "/^" + out.String() + "$/u"
+}
+
+var stringMethods = map[string]string{
+	ir.StartsWith: "startsWith", ir.EndsWith: "endsWith", ir.Contains: "includes", ir.Split: "split",
+}
+
 func (b *body) library(c *ir.Call) (string, int) {
 	k := c.T.Kind
 	switch c.Func {
+	case ir.StartsWith, ir.EndsWith, ir.Contains, ir.Split:
+		x := b.operand(c.Args[0], precAtom)
+		return x + "." + stringMethods[c.Func] + "(" + b.expr(c.Args[1]) + ")", precAtom
+	case ir.Strip:
+		return b.apply("stripCodePoints", c.Args...)
+	case ir.Matches:
+		return regex(emit.PatternOf(c)) + ".test(" + b.expr(c.Args[0]) + ")", precAtom
 	case ir.Sqrt:
 		s, p := b.apply("Math.sqrt", c.Args...)
 		if k == ir.Float32 {

@@ -11,6 +11,8 @@ message Require {
   string cel = 1;
   // The failure message when the expression is false.
   string message = 2;
+  // A CEL string expression over the parameters that gives the message instead.
+  string message_cel = 3;
 }
 
 message Function {

@@ -23,6 +23,8 @@ type body struct {
 	used map[string]string
 	// items names the elements that a loop reads instead of indexing.
 	items map[element]string
+	// host names the parameter that implements the host methods.
+	host string
 }
 
 // element is list[index], the list given as a path.
@@ -44,11 +46,14 @@ func (g *generator) function(f *ir.Function) string {
 	for _, m := range g.types {
 		b.scopes[0][m] = true
 	}
+	for _, called := range emit.Calls(f.Body) {
+		b.scopes[0][g.funcs[called]] = true
+	}
 	var params, names []string
 	var types []ir.Type
 	if f.Host != nil {
-		b.scopes[0]["host"] = true
-		params = append(params, "host: "+g.hosts[f.Host])
+		b.host = b.fresh("host", ir.Scalar(ir.Bool))
+		params = append(params, b.host+": "+g.hosts[f.Host])
 	}
 	for _, p := range f.Params {
 		name := b.declare(p)
@@ -162,8 +167,24 @@ func (b *body) stmt(s ir.Stmt) {
 	case *ir.Return:
 		b.ret(s.Value)
 	case *ir.Fail:
+		if s.Text != nil {
+			b.raise(exception(s.Kind), b.expr(s.Text))
+			return
+		}
 		b.line("raise %s(%s)", exception(s.Kind), strconv.Quote(s.Message))
 	}
+}
+
+func (b *body) raise(class, message string) {
+	if line := "raise " + class + "(" + message + ")"; len(line)+4*b.indent <= lineWidth {
+		b.line("%s", line)
+		return
+	}
+	b.line("raise %s(", class)
+	b.indent++
+	b.line("%s", message)
+	b.indent--
+	b.line(")")
 }
 
 func exception(k ir.FailKind) string {
@@ -204,7 +225,7 @@ func (b *body) assign(v *ir.Var, value ir.Expr) {
 	case *ir.Binary:
 		k := e.X.Type().Kind
 		// bytes stay rebound: += would mutate a bytearray argument.
-		if op := compound[e.Op]; op != "" && self(e.X) && !e.Checked && k.Numeric() && k != ir.Float32 {
+		if op := compound[e.Op]; op != "" && self(e.X) && !e.Checked && (k.Numeric() || k == ir.String) && k != ir.Float32 {
 			b.line("%s %s %s", name, op, b.expr(e.Y))
 			return
 		}

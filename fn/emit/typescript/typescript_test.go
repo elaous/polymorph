@@ -12,7 +12,7 @@ import (
 )
 
 func TestGoldenFiles(t *testing.T) {
-	sources, err := filepath.Glob("../../../testdata/functions/*.proto")
+	sources, err := filepath.Glob("../../../testdata/*/*.proto")
 	if err != nil || len(sources) == 0 {
 		t.Fatal("no test files", err)
 	}
@@ -54,7 +54,7 @@ func TestGoldenFilesPassIndexedAccessCheck(t *testing.T) {
 	if _, err := exec.LookPath("tsc"); err != nil {
 		t.Skip("tsc is not on the path")
 	}
-	files, err := filepath.Glob(filepath.Join("..", "..", "..", "testdata", "functions", "*.ts"))
+	files, err := filepath.Glob(filepath.Join("..", "..", "..", "testdata", "*", "*.ts"))
 	for i := range files {
 		files[i], _ = filepath.Abs(files[i])
 	}

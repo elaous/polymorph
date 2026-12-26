@@ -90,6 +90,9 @@ func (g *generator) declareNames() {
 		}
 		g.funcs[f] = top.Unique(escape(name, keywords, reserved))
 	}
+	for _, p := range emit.Patterns(g.file) {
+		g.patterns[p.Source] = top.Unique("_" + strings.ToUpper(snake(p.Subject)) + "_PATTERN")
+	}
 	for _, h := range g.file.Hosts {
 		g.hosts[h] = top.Unique(escape(pascal(h.Service)+"Host", keywords, reserved))
 		methods := emit.NewNamer()

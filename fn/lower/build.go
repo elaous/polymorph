@@ -53,6 +53,18 @@ func (l *lowerer) not(x ir.Expr) ir.Expr {
 	return &ir.Unary{Op: ir.Not, X: x}
 }
 
+// deny is not, with the negation moved into && and ||.
+func (l *lowerer) deny(x ir.Expr) ir.Expr {
+	if b, ok := x.(*ir.Binary); ok && (b.Op == ir.And || b.Op == ir.Or) {
+		op := ir.And
+		if b.Op == ir.And {
+			op = ir.Or
+		}
+		return &ir.Binary{Op: op, X: l.deny(b.X), Y: l.deny(b.Y)}
+	}
+	return l.not(x)
+}
+
 func isZero(e ir.Expr) bool {
 	c, ok := e.(*ir.Const)
 	return ok && c.Value == int64(0)
@@ -67,8 +79,15 @@ func (l *lowerer) negate(x ir.Expr) ir.Expr {
 
 func (l *lowerer) arithmetic(op ir.BinaryOp, x, y ir.Expr) ir.Expr {
 	k := x.Type().Kind
-	if !k.Numeric() && !(op == ir.Add && k == ir.Bytes) {
+	if !k.Numeric() && !(op == ir.Add && (k == ir.Bytes || k == ir.String)) {
 		l.fail("arithmetic on %s is not supported", x.Type())
+	}
+	if k == ir.String {
+		l.restrict("string concatenation")
+		// Concatenation associates, so chains need no parentheses.
+		if rest, ok := y.(*ir.Binary); ok {
+			x, y = l.arithmetic(op, x, rest.X), rest.Y
+		}
 	}
 	if a, ok := constant(x); ok {
 		if b, ok := constant(y); ok {

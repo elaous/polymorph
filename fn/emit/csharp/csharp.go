@@ -36,7 +36,7 @@ type class struct {
 
 // Emit writes one file, <Source>.cs.
 func (Emitter) Emit(file *ir.File) (map[string]string, error) {
-	if err := emit.RejectHosts(file); err != nil {
+	if err := emit.RejectRestricted(file); err != nil {
 		return nil, err
 	}
 	g := newGenerator(file)

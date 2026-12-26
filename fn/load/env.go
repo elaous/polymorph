@@ -1,6 +1,8 @@
 package load
 
 import (
+	"strings"
+
 	"cel.dev/cel-go/cel"
 	"cel.dev/cel-go/common"
 	"cel.dev/cel-go/common/ast"
@@ -96,6 +98,7 @@ func ReduceMacro() cel.Macro { return cel.GlobalMacro("reduce", 5, reduceMacro) 
 func baseOptions() []cel.EnvOption {
 	opts := []cel.EnvOption{
 		ext.Math(),
+		ext.Strings(),
 		ext.Lists(ext.ListsMaxRangeSize(ir.MaxRange)),
 		ext.Bindings(),
 		cel.Macros(ReduceMacro()),
@@ -106,6 +109,10 @@ func baseOptions() []cel.EnvOption {
 					return types.NewErr("%s", ir.IndexOutOfRange.Message())
 				}
 				return num{kind: ir.Uint8, u: uint64(data[at])}
+			}))),
+		cel.Function("strip", cel.MemberOverload("string_strip", []*cel.Type{cel.StringType, cel.StringType}, cel.StringType,
+			cel.BinaryBinding(func(s, cutset ref.Val) ref.Val {
+				return types.String(strings.Trim(string(s.(types.String)), string(cutset.(types.String))))
 			}))),
 	}
 

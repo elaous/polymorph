@@ -19,14 +19,20 @@ type body struct {
 	assigned map[*ir.Var]bool
 	// views may hold a read-only input rather than a new array.
 	views map[*ir.Var]bool
+	// host names the parameter that implements the host methods.
+	host string
 }
 
 func (g *generator) function(out *strings.Builder, f *ir.Function) {
 	b := &body{generator: g, indent: 1, names: emit.NewNamer(g.reserved()...), vars: map[*ir.Var]string{}, reads: emit.Reads(f.Body)}
 	b.analyze(f)
+	for _, called := range emit.Calls(f.Body) {
+		b.names.Unique(g.funcs[called])
+	}
 	var params, tags []string
 	if f.Host != nil {
-		params = append(params, b.names.Unique("host")+": "+g.hosts[f.Host])
+		b.host = b.names.Unique("host")
+		params = append(params, b.host+": "+g.hosts[f.Host])
 	}
 	for _, p := range f.Params {
 		name := b.name(p)
@@ -161,7 +167,11 @@ func (b *body) stmt(s ir.Stmt) {
 	case *ir.Return:
 		b.line("return %s;", b.expr(s.Value))
 	case *ir.Fail:
-		b.line("throw new %s(%s);", errorClass(s.Kind), quote(s.Message))
+		message := quote(s.Message)
+		if s.Text != nil {
+			message = b.expr(s.Text)
+		}
+		b.line("throw new %s(%s);", errorClass(s.Kind), message)
 	}
 }
 
@@ -204,7 +214,7 @@ func (b *body) assign(s *ir.Assign) {
 		r, self := e.X.(*ir.Ref)
 		k := e.X.Type().Kind
 		op := compound[e.Op]
-		exact := k == ir.Float64 || big(k) || k.Unsigned() || k.Signed() && e.Op != ir.Mul
+		exact := k == ir.Float64 || k == ir.String || big(k) || k.Unsigned() || k.Signed() && e.Op != ir.Mul
 		if self && r.Var == s.Var && !e.Checked && op != "" && exact {
 			if c, ok := e.Y.(*ir.Const); ok && k.Integer() && e.Op != ir.Mul && fmt.Sprint(c.Value) == "1" {
 				b.line("%s%s;", name, op[:1]+op[:1])

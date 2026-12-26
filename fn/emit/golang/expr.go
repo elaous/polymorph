@@ -170,6 +170,8 @@ func (b *body) print(e ir.Expr) (string, int) {
 		return b.temp("result", e), precAtom
 	case *ir.Call:
 		return library[e.Func](b, e)
+	case *ir.FuncCall:
+		return b.funcCall(e), precAtom
 	case *ir.Clone:
 		if e.Type().Kind == ir.Bytes {
 			b.imports["bytes"] = true

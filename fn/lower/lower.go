@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math/big"
 	"slices"
+	"strings"
 
 	"cel.dev/cel-go/common/ast"
 	"cel.dev/cel-go/common/operators"
@@ -17,18 +18,101 @@ import (
 func File(f *load.File) (*ir.File, error) {
 	out := &ir.File{Source: f.Source, Package: f.Package, Messages: f.Messages, Hosts: f.Hosts}
 	problems := slices.Clone(f.Problems)
+	p := &program{
+		file: out, functions: map[*load.Function]*ir.Function{}, done: map[*load.Function]bool{},
+		failures: map[*load.Function]error{},
+	}
 	for _, fn := range f.Functions {
-		lowered, err := function(fn)
-		if err != nil {
+		p.lower(fn)
+	}
+	for _, fn := range f.Functions {
+		if err := p.failures[fn]; err != nil {
 			problems = append(problems, fn.Problem(err.Error()))
-			continue
 		}
-		out.Functions = append(out.Functions, lowered)
+		out.Functions = append(out.Functions, p.function(fn))
 	}
 	if len(problems) > 0 {
 		return nil, problems
 	}
 	return out, nil
+}
+
+type program struct {
+	file      *ir.File
+	functions map[*load.Function]*ir.Function
+	done      map[*load.Function]bool
+	failures  map[*load.Function]error
+}
+
+// function has no body or Fails until fn is lowered.
+func (p *program) function(fn *load.Function) *ir.Function {
+	out := p.functions[fn]
+	if out == nil {
+		out = &ir.Function{Service: fn.Service, Name: fn.Name, Doc: fn.Doc, Result: fn.Result}
+		for _, param := range fn.Params {
+			out.Params = append(out.Params, &ir.Var{Name: param.Name, Type: param.Type})
+		}
+		p.functions[fn] = out
+	}
+	return out
+}
+
+// lower takes callees first, since Fails and Host depend on them.
+func (p *program) lower(fn *load.Function) {
+	if p.done[fn] || fn.Body == nil {
+		return
+	}
+	p.done[fn] = true
+	if cycle := recursion(fn); cycle != nil {
+		p.failures[fn] = rejection{"recursion is not supported: " + strings.Join(cycle, " calls ")}
+		return
+	}
+	for _, callee := range callees(fn) {
+		p.lower(callee)
+	}
+	p.failures[fn] = p.define(fn)
+}
+
+func callees(fn *load.Function) []*load.Function {
+	var out []*load.Function
+	var visit func(ast.Expr)
+	visit = func(e ast.Expr) {
+		if e.Kind() == ast.CallKind && !e.AsCall().IsMemberFunction() {
+			if peer := fn.Peers[e.AsCall().FunctionName()]; peer != nil && !slices.Contains(out, peer) {
+				out = append(out, peer)
+			}
+		}
+		kids, _ := children(e)
+		for _, c := range kids {
+			visit(c)
+		}
+	}
+	if fn.Body != nil {
+		visit(fn.Body.NativeRep().Expr())
+	}
+	return out
+}
+
+// recursion returns the names on a path from fn to itself, if any.
+func recursion(fn *load.Function) []string {
+	seen := map[*load.Function]bool{}
+	var find func(from *load.Function) []string
+	find = func(from *load.Function) []string {
+		for _, callee := range callees(from) {
+			if callee == fn {
+				return []string{from.Name, fn.Name}
+			}
+			if seen[callee] {
+				continue
+			}
+			seen[callee] = true
+			if rest := find(callee); rest != nil {
+				return append([]string{from.Name}, rest...)
+			}
+		}
+		return nil
+	}
+	return find(fn)
 }
 
 type rejection struct{ message string }
@@ -60,16 +144,22 @@ type lowerer struct {
 	sizes map[string]string
 	// fresh holds results of comprehensions that a binding may rename.
 	fresh map[*ir.Var]bool
+	// splits holds locals that are the result of split.
+	splits map[*ir.Var]bool
+	// program is what the functions of the file share.
+	program *program
+	peers   map[string]*load.Function
 	// host names the methods the caller implements.
 	host map[string]*ir.HostMethod
 	// borrowed holds locals that may alias an input buffer.
 	borrowed map[*ir.Var]bool
 }
 
-func function(fn *load.Function) (result *ir.Function, err error) {
+func (p *program) define(fn *load.Function) (err error) {
 	l := &lowerer{
 		ranges: map[*ir.Var]interval{}, sizeVars: map[*ir.Var]ir.Expr{}, counters: map[*ir.Var]string{},
 		sizes: map[string]string{}, fresh: map[*ir.Var]bool{}, borrowed: map[*ir.Var]bool{},
+		splits: map[*ir.Var]bool{}, program: p, peers: fn.Peers,
 	}
 	defer func() {
 		if r := recover(); r != nil {
@@ -81,7 +171,7 @@ func function(fn *load.Function) (result *ir.Function, err error) {
 		}
 	}()
 
-	out := &ir.Function{Service: fn.Service, Name: fn.Name, Doc: fn.Doc, Result: fn.Result}
+	out := p.function(fn)
 	if fn.Host != nil {
 		l.host = map[string]*ir.HostMethod{}
 		for _, m := range fn.Host.Methods {
@@ -89,26 +179,58 @@ func function(fn *load.Function) (result *ir.Function, err error) {
 		}
 	}
 	var env *scope
-	for _, p := range fn.Params {
-		v := &ir.Var{Name: p.Name, Type: p.Type}
+	for _, v := range out.Params {
 		l.borrowed[v] = true
-		out.Params = append(out.Params, v)
-		env = env.with(p.Name, &ir.Ref{Var: v})
+		env = env.with(v.Name, &ir.Ref{Var: v})
 	}
 	for i, r := range fn.Requires {
 		l.ast, l.label = r.AST.NativeRep(), fmt.Sprintf("require %d", i+1)
-		l.requirement(l.ast.Expr(), env, r.Message)
+		l.requirement(l.ast.Expr(), env, r.MessageAST == nil, l.failure(r, env, l.label))
 	}
 	l.ast, l.label = fn.Body.NativeRep(), "body"
 	l.tail(l.ast.Expr(), env)
 	out.Body = l.simplify(l.out)
 	ir.Walk(out.Body, func(ir.Stmt) {}, func(e ir.Expr) {
-		if _, ok := e.(*ir.HostCall); ok {
+		switch e := e.(type) {
+		case *ir.HostCall:
 			out.Host = fn.Host
+		case *ir.FuncCall:
+			if e.Func.Host != nil {
+				out.Host = fn.Host
+			}
 		}
 	})
 	out.Fails = ir.CanFail(out.Body)
-	return out, nil
+	return nil
+}
+
+// restrict records a feature that some backends lack.
+func (l *lowerer) restrict(feature string) {
+	if !slices.Contains(l.program.file.Restricted, feature) {
+		l.program.file.Restricted = append(l.program.file.Restricted, feature)
+	}
+}
+
+// failure builds new statements at each call: a Var is declared once.
+func (l *lowerer) failure(r load.Require, env *scope, label string) func() []ir.Stmt {
+	if r.MessageAST == nil {
+		return func() []ir.Stmt { return []ir.Stmt{&ir.Fail{Kind: ir.RequireFailed, Message: r.Message}} }
+	}
+	l.restrict("message_cel")
+	return func() []ir.Stmt {
+		outer, outerLabel := l.ast, l.label
+		defer func() { l.ast, l.label = outer, outerLabel }()
+		l.ast, l.label = r.MessageAST.NativeRep(), label+" message_cel"
+		stmts, text := l.captured(l.ast.Expr(), env)
+		if canFail(stmts, text) {
+			l.at = l.ast.Expr().ID()
+			l.fail("a failure message cannot fail itself")
+		}
+		if c, ok := text.(*ir.Const); ok {
+			return append(stmts, &ir.Fail{Kind: ir.RequireFailed, Message: c.Value.(string)})
+		}
+		return append(stmts, &ir.Fail{Kind: ir.RequireFailed, Text: text})
+	}
 }
 
 func (l *lowerer) fail(format string, args ...any) {
@@ -142,35 +264,50 @@ func (l *lowerer) declare(name string, value ir.Expr) *ir.Var {
 	v := &ir.Var{Name: name, Type: value.Type()}
 	l.emit(&ir.Let{Var: v, Value: value})
 	l.borrowed[v] = l.aliases(value)
+	l.splits[v] = l.isSplit(value)
 	if k := v.Type.Kind; k.Integer() || k == ir.Index {
 		l.ranges[v] = l.bounds(value)
 	}
 	return v
 }
 
-func (l *lowerer) requirement(e ast.Expr, env *scope, message string) {
+// requirement tests each part of an && alone when split.
+func (l *lowerer) requirement(e ast.Expr, env *scope, split bool, failure func() []ir.Stmt) {
 	l.at = e.ID()
-	failure := &ir.Fail{Kind: ir.RequireFailed, Message: message}
-	if e.Kind() == ast.CallKind && e.AsCall().FunctionName() == operators.LogicalAnd {
+	if split && e.Kind() == ast.CallKind && e.AsCall().FunctionName() == operators.LogicalAnd {
 		args := e.AsCall().Args()
 		l.leftOperand(args[0], env, "&&", func(stmts []ir.Stmt, x ir.Expr) {})
-		l.requirement(args[0], env, message)
-		l.requirement(args[1], env, message)
+		l.requirement(args[0], env, split, failure)
+		l.requirement(args[1], env, split, failure)
 		return
 	}
 	if e.Kind() == ast.ComprehensionKind {
 		if c := e.AsComprehension(); quantifier(c) == "all" {
-			l.quantify(c, env, failure)
+			l.quantify(c, env, failure()...)
 			return
 		}
 	}
 	cond := l.lower(e, env)
-	l.emit(&ir.If{Cond: l.not(cond), Then: []ir.Stmt{failure}})
-	if eq, ok := cond.(*ir.Binary); ok && eq.Op == ir.Eq {
-		a, aok := eq.X.(*ir.Len)
-		b, bok := eq.Y.(*ir.Len)
-		if aok && bok {
-			l.unite(path(a.X), path(b.X))
+	denied := l.not(cond)
+	if !split {
+		denied = l.deny(cond)
+	}
+	l.emit(&ir.If{Cond: denied, Then: failure()})
+	l.learn(cond)
+}
+
+// learn unites the sizes that a true condition equates.
+func (l *lowerer) learn(cond ir.Expr) {
+	b, ok := cond.(*ir.Binary)
+	switch {
+	case ok && b.Op == ir.And:
+		l.learn(b.X)
+		l.learn(b.Y)
+	case ok && b.Op == ir.Eq:
+		x, xok := b.X.(*ir.Len)
+		y, yok := b.Y.(*ir.Len)
+		if xok && yok {
+			l.unite(path(x.X), path(y.X))
 		}
 	}
 }
@@ -183,7 +320,12 @@ func (l *lowerer) tail(e ast.Expr, env *scope) {
 		call := e.AsCall()
 		args := call.Args()
 		if m, ok := l.host[call.FunctionName()]; ok && !call.IsMemberFunction() {
-			l.hostReturn(m, args, env)
+			l.emit(&ir.Return{Value: &ir.HostCall{Method: m, Args: l.arguments(args, env)}})
+			return
+		}
+		if peer := l.peers[call.FunctionName()]; peer != nil && !call.IsMemberFunction() {
+			l.restrict("calls between functions")
+			l.emit(&ir.Return{Value: &ir.FuncCall{Func: l.program.function(peer), Args: l.arguments(args, env)}})
 			return
 		}
 		switch call.FunctionName() {
@@ -231,8 +373,8 @@ func (l *lowerer) tail(e ast.Expr, env *scope) {
 	l.emit(&ir.Return{Value: l.owned(l.lower(e, env))})
 }
 
-// hostReturn evaluates the arguments left to right, then calls.
-func (l *lowerer) hostReturn(m *ir.HostMethod, args []ast.Expr, env *scope) {
+// arguments lowers call arguments so that they fail left to right.
+func (l *lowerer) arguments(args []ast.Expr, env *scope) []ir.Expr {
 	values := make([]ir.Expr, len(args))
 	for i, arg := range args {
 		stmts, x := l.captured(arg, env)
@@ -246,7 +388,7 @@ func (l *lowerer) hostReturn(m *ir.HostMethod, args []ast.Expr, env *scope) {
 		l.emit(stmts...)
 		values[i] = x
 	}
-	l.emit(&ir.Return{Value: &ir.HostCall{Method: m, Args: values}})
+	return values
 }
 
 // owned copies a buffer that would otherwise alias an input.
@@ -383,6 +525,11 @@ func (l *lowerer) call(e ast.Expr, env *scope) ir.Expr {
 	case operators.Index, "at":
 		x, y := both()
 		return l.index(x, y)
+	case ir.StartsWith, ir.EndsWith, ir.Contains:
+		x, y := both()
+		return l.stringTest(name, x, y)
+	case ir.Matches, ir.Split, ir.Strip:
+		return l.stringLibrary(name, operand(0), args[1:])
 	case "size":
 		x := operand(0)
 		switch x.Type().Kind {
@@ -421,6 +568,9 @@ func (l *lowerer) call(e ast.Expr, env *scope) ir.Expr {
 	}
 	if _, ok := l.host[name]; ok {
 		l.fail("the host method %s can only be the whole result of a body", name)
+	}
+	if l.peers[name] != nil {
+		l.fail("the function %s can only be the whole result of a body", name)
 	}
 	l.fail("function %s is not supported", name)
 	return nil
@@ -523,6 +673,9 @@ func (l *lowerer) index(x, i ir.Expr) ir.Expr {
 		if bound := l.counters[c.Var]; bound != "" && path(x) != "" && l.class(bound) == l.class(path(x)) {
 			return &ir.At{X: x, Index: c}
 		}
+	}
+	if isZero(i) && l.isSplit(x) {
+		return &ir.At{X: x, Index: &ir.Const{T: ir.Scalar(ir.Index), Value: int64(0)}}
 	}
 	return &ir.CheckedAt{X: x, Index: i}
 }
@@ -674,7 +827,11 @@ func (l *lowerer) source(e ast.Expr, env *scope, fuse bool) loop {
 	if x.Type().Kind != ir.List {
 		l.fail("iterating %s is not supported", x.Type())
 	}
-	return loop{list: l.stable("items", x)}
+	name := "items"
+	if l.isSplit(x) {
+		name = "parts"
+	}
+	return loop{list: l.stable(name, x)}
 }
 
 // consume fuses only infallible stages, keeping cel-go's failure order.
@@ -934,6 +1091,9 @@ func (l *lowerer) assignInto(acc *ir.Var, e ast.Expr, env *scope, sums *[]*ir.Bi
 	x := l.lower(e, env)
 	if r, ok := x.(*ir.Ref); ok && r.Var == acc {
 		return
+	}
+	if rest := appended(x, acc); rest != nil {
+		x = &ir.Binary{Op: ir.Add, X: &ir.Ref{Var: acc}, Y: rest}
 	}
 	if sum, ok := x.(*ir.Binary); ok && (sum.Op == ir.Add || sum.Op == ir.Sub) {
 		*sums = append(*sums, sum)

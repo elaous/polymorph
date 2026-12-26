@@ -46,12 +46,31 @@ message DotResponse { double value = 1; }
   have exactly one field; the function returns that field's value directly.
 - `require` is repeated. Each entry is a boolean CEL expression and a message, checked in order before
   the body.
+- `message_cel` replaces `message` with a CEL string expression over the parameters, such as
+  `"'invalid name: ' + name"`. It is evaluated only when its `require` is false. A message that can fail MUST be
+  rejected, and so MUST an entry with both. An entry with neither reports the source of its expression.
 - Types in this version: the numbers under "Numbers", `bool`, `string`, `bytes`, `repeated` of those, and messages
   made of those (read by field, singly or in a list). Everything else MUST be rejected with its position.
 - Messages MUST be proto3. Maps, enums, oneofs, `optional` fields, `sint`, `fixed` and `sfixed` integers,
   recursive messages and `google.protobuf` types MUST be rejected.
 - The type of the body MUST equal the type of the response field. A body cannot construct a message yet.
 - Leading comments on the method become the documentation comment of the generated function.
+
+## Calls between functions
+
+A body can call another function of the same service by its name, with the request fields as arguments:
+`body: "name == '' ? '' : Path(region, name)"`.
+
+- A call MUST be the whole result of a body, or of a branch of `?:`, `&&`, `||` or `cel.bind`. It cannot appear in a
+  `require`, an argument or a larger expression.
+- Arguments are evaluated left to right. The `require` entries of the callee run, and its failure reaches the caller
+  unchanged.
+- Direct and indirect recursion MUST be rejected, even in a branch that never runs.
+- A function that reaches a host method through a call takes the host too, and in Go the context. In TypeScript it is
+  `async`.
+- A function MUST NOT take the name of a CEL function or macro, such as `size` or `split`.
+- Only the Go, Python and TypeScript backends support calls, `message_cel` and the [string
+  operations](#string-operations); the others reject the file.
 
 ## Host methods
 
@@ -143,13 +162,39 @@ code keeps the declared range and precision.
   buffer that the caller supplies is an optimization and comes with the tuning section.
 
 - Concatenation and ordering follow `cel-go`. A bytes or list result is a new buffer; buffers nested in it
-  MAY be shared with the arguments. String concatenation is not supported yet.
+  MAY be shared with the arguments.
+
+### String operations
+
+| CEL | Result |
+| --- | --- |
+| `a + b` | the concatenation |
+| `s.startsWith(t)`, `s.endsWith(t)`, `s.contains(t)` | `bool`; true for an empty `t` |
+| `s.split(sep)` | the list of parts, at least one; `''.split(',')` is one empty part |
+| `s.strip(cutset)` | `s` without the leading and trailing code points that are in `cutset` |
+| `s.matches(pattern)` | `bool` |
+
+- `sep`, `cutset` and `pattern` MUST be non-empty string literals. `split` has no limit argument.
+- `s.split(sep)[0]` is a proven index.
+- `strip` is an addition of polymorph; the others are `cel-go`'s, `split` from `ext.Strings`.
+
+A pattern MUST start with `^` and end with `$`, so it tests the whole string. Between them it takes only what
+RE2, Python and ECMAScript read alike:
+
+- literal characters, and ASCII punctuation escaped with `\`;
+- classes such as `[a-z_-]` and `[^/]`. In a class, `[`, `]` and `\` MUST be escaped, and `-` too unless it is first
+  or last. A negated class matches a newline;
+- `*`, `+`, `?`, `{m}`, `{m,}` and `{m,n}` after a character or class, with counts up to 1000.
+
+Groups, `|`, an unescaped `.`, `\d` and similar classes, lazy quantifiers and everything else MUST be rejected.
+Python and JavaScript backtrack: a pattern SHOULD NOT put quantifiers side by side on overlapping classes, as in
+`^a*a*a*b$`, when the text is untrusted and long.
 
 ## Expressions
 
 Supported: literals, parameters, field access, indexing, `size`, arithmetic, comparisons, `&&`, `||`, `!`,
-`?:`, the conversions above, `math.sqrt`, `math.abs`, `math.least`, `math.greatest`, `lists.range(n)`, `cel.bind`, the
-`all`, `exists`, `filter` and `map` macros, and
+`?:`, the conversions above, the [string operations](#string-operations), `math.sqrt`, `math.abs`, `math.least`,
+`math.greatest`, `lists.range(n)`, `cel.bind`, the `all`, `exists`, `filter` and `map` macros, and
 `reduce(list, item, acc, initial, step)`, a left fold.
 
 Functions beyond operators, sizes and conversions are one kind of IR node, a call that names the function. The
@@ -269,8 +314,13 @@ Conformance does not accept these. A test file MUST NOT depend on them.
 - Every list or bytes value that `At` reads at a `ForRange` variable starting at 0 has exactly as many elements as
   the loop has steps, so a backend MAY iterate over it directly. Lowering MUST keep this true.
 - `Clone` marks a list or bytes value that would otherwise alias an argument.
-- `Call` names a function: `math.sqrt`, `math.abs`, `math.least` or `math.greatest`. A backend renders it
-  from a table by name.
+- `Call` names a function: `math.sqrt`, `math.abs`, `math.least`, `math.greatest` or a string operation. A backend
+  renders it from a table by name. The second argument of `split`, `strip` and `matches` is a constant; a pattern
+  comes without its anchors, normalized to escapes that every engine accepts.
+- `Fail.Text`, when set, is the message. Neither it nor the statements before it fail.
+- `FuncCall` is the value of a `Return`, or its lazy right operand when the callee cannot fail. The callee can come
+  later in the file. `Function.Host` is also set when only a callee needs the host.
+- `File.Restricted` names the features in use that a backend may lack. Such a backend MUST reject the file.
 
 ## Output
 
@@ -299,8 +349,9 @@ problem is reported with its position. Nothing is written either when two output
 
 ## Conformance
 
-`fn/conformance` compiles each file of `testdata/functions/` for each language, runs every function on
-fixed edge cases and seeded random inputs, and compares the value, or the failure message, with `cel-go`.
+`fn/conformance` compiles each file of `testdata/functions/` for each language, and of `testdata/strings/` for Go,
+Python and TypeScript. It runs every function on fixed edge cases and seeded random inputs, and compares the
+value, or the failure message, with `cel-go`.
 In a function that uses `lists.range`, generated integers between 4097 and 2147483647 are made smaller: the
 reference would run out of memory. Values cross the
 process boundary as text that keeps every bit (the hexadecimal bits of a double, decimal integers). A language
@@ -336,9 +387,10 @@ reconsidered. The measured times are 1.00 to 1.06 times handwritten Go.
 
 In the suggested order. The numbers are stable: a finished item is struck through, not removed.
 
-1. **Calls between functions.** A body can call another function of the same file. Host methods are done.
+1. ~~**Calls between functions.**~~ Done, with host methods, string operations and `message_cel`, for Go, Python and
+   TypeScript. Rust, C++ and C# still lack all four.
 2. **Several results and message construction.** A response may have more than one field.
-3. **Function catalog.** Strings, bytes, math and rounding first; see [catalog.md](catalog.md).
+3. **Function catalog.** More strings, bytes, math and rounding first; see [catalog.md](catalog.md).
 4. **Unrolled integer sums.** The optimizer takes four elements per step in a fold that only adds.
    - It MUST apply only to integer sums whose overflow check was proven unnecessary. With a check, a reordered
      partial sum could fail where the original does not.

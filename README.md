@@ -290,9 +290,10 @@ Inside a full vector search the ratio is about 1.00. The other languages are not
 ## Limits
 
 - A function returns one value: a scalar, a list or an existing message. It cannot build a message.
-- A function cannot call another function. `compile` takes one `.proto` file at a time.
+- A function can call others of its service, only as its whole result. `compile` takes one `.proto` file at a time.
 - No maps, enums, oneofs, `optional` fields, `google.protobuf` types or recursive messages.
-- No string concatenation, and only part of CEL: see [expressions](docs/functions.md#expressions).
+- Only part of CEL: see [expressions](docs/functions.md#expressions).
+- Rust, C++ and C# lack string operations, `message_cel`, host methods and calls between functions.
 - Python and TypeScript output does not check that an argument is within its declared integer range.
 - An overflow check stays where the compiler cannot prove the range, even if no real input overflows.
 - The C++ output has been built with g++ and clang++, not MSVC.

@@ -2,6 +2,7 @@ package conformance
 
 import (
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"regexp"
 	"strings"
@@ -15,35 +16,97 @@ import (
 )
 
 type reference struct {
-	requires []cel.Program
-	messages []string
+	params   []load.Param
+	requires []requirement
 	body     cel.Program
 }
 
-func references(f *load.File) ([]reference, error) {
-	out := make([]reference, len(f.Functions))
+type requirement struct {
+	holds cel.Program
+	// text gives the message instead, when set.
+	text    cel.Program
+	message string
+}
+
+// requireError is a false requirement, here or in a called function.
+type requireError struct{ message string }
+
+func (e requireError) Error() string { return e.message }
+
+func references(f *load.File) ([]*reference, error) {
+	out := make([]*reference, len(f.Functions))
+	byFunction := map[*load.Function]*reference{}
 	for i, fn := range f.Functions {
-		for _, r := range fn.Requires {
-			program, err := fn.Env.Program(r.AST)
-			if err != nil {
-				return nil, err
-			}
-			out[i].requires = append(out[i].requires, program)
-			out[i].messages = append(out[i].messages, r.Message)
+		out[i] = &reference{params: fn.Params}
+		byFunction[fn] = out[i]
+	}
+	for i, fn := range f.Functions {
+		var calls []cel.EnvOption
+		for _, peer := range fn.Peers {
+			calls = append(calls, peer.Declare(cel.FunctionBinding(byFunction[peer].call)))
 		}
-		program, err := fn.Env.Program(fn.Body)
+		env, err := fn.Env.Extend(calls...)
 		if err != nil {
 			return nil, err
 		}
-		out[i].body = program
+		for _, r := range fn.Requires {
+			next := requirement{message: r.Message}
+			if next.holds, err = env.Program(r.AST); err != nil {
+				return nil, err
+			}
+			if r.MessageAST != nil {
+				if next.text, err = env.Program(r.MessageAST); err != nil {
+					return nil, err
+				}
+			}
+			out[i].requires = append(out[i].requires, next)
+		}
+		if out[i].body, err = env.Program(fn.Body); err != nil {
+			return nil, err
+		}
 	}
 	return out, nil
 }
 
+func (r *reference) call(args ...ref.Val) ref.Val {
+	activation := map[string]any{}
+	for i, p := range r.params {
+		activation[p.Name] = args[i]
+	}
+	v, err := r.run(activation)
+	if err != nil {
+		return types.WrapErr(err)
+	}
+	return v
+}
+
+func (r *reference) run(activation map[string]any) (ref.Val, error) {
+	for _, require := range r.requires {
+		v, _, err := require.holds.Eval(activation)
+		if err != nil {
+			return nil, err
+		}
+		if v == types.True {
+			continue
+		}
+		if require.text == nil {
+			return nil, requireError{require.message}
+		}
+		text, _, err := require.text.Eval(activation)
+		if err != nil {
+			return nil, fmt.Errorf("the failure message failed: %w", err)
+		}
+		return nil, requireError{string(text.(types.String))}
+	}
+	v, _, err := r.body.Eval(activation)
+	return v, err
+}
+
 type outcome struct {
 	failed bool
-	// message is the failure every backend must report.
+	// message is the failure every backend must report, if known.
 	message string
+	known   bool
 	// cause is the cel-go error.
 	cause string
 	value []string
@@ -65,29 +128,24 @@ var celFailures = []struct {
 }
 
 func failure(err error) outcome {
+	var require requireError
+	if errors.As(err, &require) {
+		return outcome{failed: true, message: require.message, known: true, cause: "require is false"}
+	}
 	for _, f := range celFailures {
 		if f.text.MatchString(err.Error()) {
-			return outcome{failed: true, message: f.kind.Message(), cause: err.Error()}
+			return outcome{failed: true, message: f.kind.Message(), known: true, cause: err.Error()}
 		}
 	}
 	return outcome{failed: true, cause: err.Error()}
 }
 
-func (r reference) eval(fn *ir.Function, args []any) outcome {
+func (r *reference) eval(fn *ir.Function, args []any) outcome {
 	activation := map[string]any{}
 	for i, p := range fn.Params {
 		activation[p.Name] = toCEL(p.Type, args[i])
 	}
-	for i, require := range r.requires {
-		v, _, err := require.Eval(activation)
-		if err != nil {
-			return failure(err)
-		}
-		if v != types.True {
-			return outcome{failed: true, message: r.messages[i], cause: "require is false"}
-		}
-	}
-	v, _, err := r.body.Eval(activation)
+	v, err := r.run(activation)
 	if err != nil {
 		return failure(err)
 	}
@@ -153,7 +211,7 @@ func (o outcome) compare(fn *ir.Function, line string) string {
 		if !o.failed {
 			return fmt.Sprintf("failed with %q, cel-go gives %.200s", message, strings.Join(o.value, " "))
 		}
-		if o.message == "" {
+		if !o.known {
 			return fmt.Sprintf("cel-go failure has no kind: %s", o.cause)
 		}
 		if o.message != string(message) {
