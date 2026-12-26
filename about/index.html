@@ -46,10 +46,10 @@ pre { background: var(--panel); border: 1px solid var(--line); border-radius: 8p
 
 <h2>Install</h2>
 <p>Go 1.24 or newer.</p>
-<pre><code>go install github.com/elaous/polymorph/cmd/polymorph@latest</code></pre>
+<pre tabindex="0" role="region" aria-label="Install command"><code>go install github.com/elaous/polymorph/cmd/polymorph@latest</code></pre>
 
 <h2>Write the function</h2>
-<pre><code>syntax = "proto3";
+<pre tabindex="0" role="region" aria-label="Function definition"><code>syntax = "proto3";
 package vector.v1;
 
 import "polymorph/v1/function.proto";
@@ -71,11 +71,11 @@ message Pair {
 message Result { double value = 1; }</code></pre>
 
 <h2>Compile it</h2>
-<pre><code>polymorph compile --lang go,python,typescript,rust,cpp,csharp --out gen vector.proto</code></pre>
+<pre tabindex="0" role="region" aria-label="Compile command"><code>polymorph compile --lang go,python,typescript,rust,cpp,csharp --out gen vector.proto</code></pre>
 
 <h2>Read what you get</h2>
-<p>The output is ordinary code with no runtime library. This is the Python file.</p>
-<pre><code>def dot(a: Sequence[float], b: Sequence[float]) -&gt; float:
+<p>The output is ordinary code with no runtime library. This is the Python function, without its header and imports.</p>
+<pre tabindex="0" role="region" aria-label="Generated Python function"><code>def dot(a: Sequence[float], b: Sequence[float]) -&gt; float:
     """Dot returns the dot product of a and b."""
     if len(a) != len(b):
         raise ValueError("a and b must have the same length")
