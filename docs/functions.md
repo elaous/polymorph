@@ -42,8 +42,9 @@ message DotResponse { double value = 1; }
 ## Declarations
 
 - Every `rpc` with the `(polymorph.v1.function)` option is a function. Streaming methods MUST be rejected.
-- The fields of the request message are the parameters, in declaration order. The response message MUST
-  have exactly one field; the function returns that field's value directly.
+- The fields of the request message are the parameters, in declaration order.
+- A response with one field returns that field's value directly. A response with more fields returns the response
+  message, which the body [builds](#messages). A response without fields MUST be rejected.
 - `require` is repeated. Each entry is a boolean CEL expression and a message, checked in order before
   the body.
 - `message_cel` replaces `message` with a CEL string expression over the parameters, such as
@@ -51,10 +52,30 @@ message DotResponse { double value = 1; }
   rejected, and so MUST an entry with both. An entry with neither reports the source of its expression.
 - Types in this version: the numbers under "Numbers", `bool`, `string`, `bytes`, `repeated` of those, and messages
   made of those (read by field, singly or in a list). Everything else MUST be rejected with its position.
-- Messages MUST be proto3. Maps, enums, oneofs, `optional` fields, `sint`, `fixed` and `sfixed` integers,
-  recursive messages and `google.protobuf` types MUST be rejected.
-- The type of the body MUST equal the type of the response field. A body cannot construct a message yet.
+- Messages MUST be proto3. Maps, enums, oneofs, `sint`, `fixed` and `sfixed` integers, recursive messages and
+  `google.protobuf` types MUST be rejected.
+- `optional` is taken on a scalar field of a message used as a value, such as a configuration passed as one
+  parameter. It MUST be rejected on a parameter, a single result, `bytes` and messages.
+- The type of the body MUST equal the type of the response.
 - Leading comments on the method become the documentation comment of the generated function.
+
+## Messages
+
+`has(m.field)` says whether an `optional` field is set, and reading an unset one gives its zero value. `has` on
+any other field MUST be rejected.
+
+`Path{prefix: p, all: true}` builds a message of the file's signatures. Every field that is not `optional` MUST be
+listed; an `optional` field left out stays unset. Field values fail in the order written.
+
+| Language | An `optional` field | Unset |
+| --- | --- | --- |
+| Go | `*T` | `nil` |
+| Python | `T \| None` | `None` |
+| TypeScript | `name?: T \| undefined` | `undefined` |
+
+In Python only the optional fields after the last required one have a default.
+
+Only the Go, Python and TypeScript backends support optional fields and message construction.
 
 ## Calls between functions
 
@@ -172,11 +193,14 @@ code keeps the declared range and precision.
 | `s.startsWith(t)`, `s.endsWith(t)`, `s.contains(t)` | `bool`; true for an empty `t` |
 | `s.split(sep)` | the list of parts, at least one; `''.split(',')` is one empty part |
 | `s.strip(cutset)` | `s` without the leading and trailing code points that are in `cutset` |
+| `s.rstrip(cutset)` | the same, at the end only |
+| `s.lowerAscii()` | `s` with `A` to `Z` lowered and every other code point kept |
 | `s.matches(pattern)` | `bool` |
 
 - `sep`, `cutset` and `pattern` MUST be non-empty string literals. `split` has no limit argument.
 - `s.split(sep)[0]` is a proven index.
-- `strip` is an addition of polymorph; the others are `cel-go`'s, `split` from `ext.Strings`.
+- `strip` and `rstrip` are additions of polymorph; the others are `cel-go`'s, `split` and `lowerAscii` from
+`ext.Strings`.
 
 A pattern MUST start with `^` and end with `$`, so it tests the whole string. Between them it takes only what
 RE2, Python and ECMAScript read alike:
@@ -203,7 +227,8 @@ Functions beyond operators, sizes and conversions are one kind of IR node, a cal
 - `math.sqrt` takes a float, `int64` or `uint64`; other integers MUST be converted first. `math.abs`,
   `math.least` and `math.greatest` take every width. `least` and `greatest` also take one list.
 - `==` and `!=` take numbers, `bool`, `string` and `bytes`; ordering excludes `bool`. Comparing lists or
-  messages, `in`, list and map literals, `has` and `exists_one` MUST be rejected.
+  messages, `in`, list and map literals and `exists_one` MUST be rejected. [`has`](#messages) takes an
+  `optional` field.
 
 Any other function that CEL knows MUST be reported as unsupported at compile time, naming it. It MUST NOT
 reach an emitter.
@@ -314,6 +339,8 @@ Conformance does not accept these. A test file MUST NOT depend on them.
 - Every list or bytes value that `At` reads at a `ForRange` variable starting at 0 has exactly as many elements as
   the loop has steps, so a backend MAY iterate over it directly. Lowering MUST keep this true.
 - `Clone` marks a list or bytes value that would otherwise alias an argument.
+- `Has` tests an `optional` field. A `Select` of one reads the zero value when unset. `NewRecord.Fields` follows
+  `Message.Fields`, with nil for a field left unset.
 - `Call` names a function: `math.sqrt`, `math.abs`, `math.least`, `math.greatest` or a string operation. A backend
   renders it from a table by name. The second argument of `split`, `strip` and `matches` is a constant; a pattern
   comes without its anchors, normalized to escapes that every engine accepts.
@@ -372,7 +399,7 @@ spaces:
 | `float32`, `float64` | 8 or 16 hex digits, the IEEE 754 bits |
 | `string` | `s` and the hex of its UTF-8 bytes |
 | list, `bytes` | the element count, then each element (bytes as `uint8`) |
-| message | each field in declaration order |
+| message | each field in declaration order; an `optional` one is `0`, or `1` and its value |
 
 The answer is `ok` and the tokens of the result, or `fail s<hex of the failure message>`. A failed `require`
 MUST answer with its message.
@@ -389,7 +416,7 @@ In the suggested order. The numbers are stable: a finished item is struck throug
 
 1. ~~**Calls between functions.**~~ Done, with host methods, string operations and `message_cel`, for Go, Python and
    TypeScript. Rust, C++ and C# still lack all four.
-2. **Several results and message construction.** A response may have more than one field.
+2. ~~**Several results and message construction.**~~ Done, with `optional` fields, for Go, Python and TypeScript.
 3. **Function catalog.** More strings, bytes, math and rounding first; see [catalog.md](catalog.md).
 4. **Unrolled integer sums.** The optimizer takes four elements per step in a fold that only adds.
    - It MUST apply only to integer sums whose overflow check was proven unnecessary. With a check, a reordered

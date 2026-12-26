@@ -113,7 +113,11 @@ func (g *generator) message(out *strings.Builder, m *ir.Message) {
 	fmt.Fprintf(out, "type %s struct {\n", g.types[m])
 	for _, f := range m.Fields {
 		comment(out, f.Doc)
-		fmt.Fprintf(out, "%s %s\n", g.fields[f], g.typeName(f.Type))
+		name := g.typeName(f.Type)
+		if f.Optional {
+			name = "*" + name
+		}
+		fmt.Fprintf(out, "%s %s\n", g.fields[f], name)
 	}
 	out.WriteString("}\n")
 }

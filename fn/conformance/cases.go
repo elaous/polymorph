@@ -201,6 +201,11 @@ func (g *generator) edges(t ir.Type) []any {
 			fields[i] = e
 			out = append(out, fields)
 		}
+		if f.Optional {
+			fields := g.small(t).([]any)
+			fields[i] = nil
+			out = append(out, fields)
+		}
 	}
 	if len(out) == 0 {
 		out = []any{[]any{}}
@@ -243,7 +248,9 @@ func (g *generator) small(t ir.Type) any {
 	}
 	out := make([]any, len(t.Message.Fields))
 	for i, f := range t.Message.Fields {
-		out[i] = g.small(f.Type)
+		if !f.Optional || g.r.IntN(3) > 0 {
+			out[i] = g.small(f.Type)
+		}
 	}
 	return out
 }
@@ -256,7 +263,9 @@ func (g *generator) random(t ir.Type) any {
 	case ir.Record:
 		out := make([]any, len(t.Message.Fields))
 		for i, f := range t.Message.Fields {
-			out[i] = g.random(f.Type)
+			if !f.Optional || g.r.IntN(3) > 0 {
+				out[i] = g.random(f.Type)
+			}
 		}
 		return out
 	}

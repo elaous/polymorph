@@ -17,6 +17,11 @@ import (
 // The error is load.Problems, including loading problems.
 func File(f *load.File) (*ir.File, error) {
 	out := &ir.File{Source: f.Source, Package: f.Package, Messages: f.Messages, Hosts: f.Hosts}
+	for _, m := range f.Messages {
+		if slices.ContainsFunc(m.Fields, func(f *ir.Field) bool { return f.Optional }) {
+			out.Restricted = []string{"optional fields"}
+		}
+	}
 	problems := slices.Clone(f.Problems)
 	p := &program{
 		file: out, functions: map[*load.Function]*ir.Function{}, done: map[*load.Function]bool{},
@@ -440,15 +445,28 @@ func (l *lowerer) lower(e ast.Expr, env *scope) ir.Expr {
 		l.fail("%s is not supported as a value", e.AsIdent())
 	case ast.SelectKind:
 		sel := e.AsSelect()
-		if sel.IsTestOnly() {
-			l.fail("function has is not supported")
-		}
 		x := l.lower(sel.Operand(), env)
+		l.at = e.ID()
+		switch x.(type) {
+		case *ir.Ref, *ir.Select, *ir.At, *ir.CheckedAt:
+		default:
+			// Go and TypeScript need a typed name here.
+			if x.Type().Kind == ir.Record {
+				x = &ir.Ref{Var: l.declare("record", x)}
+			}
+		}
 		if x.Type().Kind == ir.Record {
 			for _, f := range x.Type().Message.Fields {
-				if f.Name == sel.FieldName() {
+				if f.Name != sel.FieldName() {
+					continue
+				}
+				if !sel.IsTestOnly() {
 					return &ir.Select{X: x, Field: f}
 				}
+				if !f.Optional {
+					l.fail("has needs an optional field, %s is not one", f.Name)
+				}
+				return &ir.Has{X: x, Field: f}
 			}
 		}
 		l.fail("field %s is not supported", sel.FieldName())
@@ -461,10 +479,45 @@ func (l *lowerer) lower(e ast.Expr, env *scope) ir.Expr {
 	case ast.MapKind:
 		l.fail("map literals are not supported")
 	case ast.StructKind:
-		l.fail("a body cannot construct a message")
+		return l.construct(e, env)
 	}
 	l.fail("unsupported expression")
 	return nil
+}
+
+// construct lowers a message literal; fields fail in the order written.
+func (l *lowerer) construct(e ast.Expr, env *scope) ir.Expr {
+	name := l.ast.GetType(e.ID()).TypeName()
+	at := slices.IndexFunc(l.program.file.Messages, func(m *ir.Message) bool { return m.FullName == name })
+	if at < 0 {
+		l.fail("%s cannot be constructed", name)
+	}
+	message := l.program.file.Messages[at]
+	var positions []int
+	var values []ast.Expr
+	for _, entry := range e.AsStruct().Fields() {
+		field := entry.AsStructField()
+		i := slices.IndexFunc(message.Fields, func(f *ir.Field) bool { return f.Name == field.Name() })
+		switch {
+		case field.IsOptional():
+			l.fail("the optional syntax ?%s is not supported", field.Name())
+		case i < 0 || slices.Contains(positions, i):
+			l.fail("field %s is unknown or repeated", field.Name())
+		}
+		positions, values = append(positions, i), append(values, field.Value())
+	}
+	out := &ir.NewRecord{Message: message, Fields: make([]ir.Expr, len(message.Fields))}
+	for i, x := range l.arguments(values, env) {
+		out.Fields[positions[i]] = l.owned(x)
+	}
+	l.at = e.ID()
+	for i, f := range message.Fields {
+		if out.Fields[i] == nil && !f.Optional {
+			l.fail("%s needs the field %s", message.Name, f.Name)
+		}
+	}
+	l.restrict("message construction")
+	return out
 }
 
 var arithmeticOps = map[string]ir.BinaryOp{
@@ -528,8 +581,10 @@ func (l *lowerer) call(e ast.Expr, env *scope) ir.Expr {
 	case ir.StartsWith, ir.EndsWith, ir.Contains:
 		x, y := both()
 		return l.stringTest(name, x, y)
-	case ir.Matches, ir.Split, ir.Strip:
+	case ir.Matches, ir.Split, ir.Strip, ir.Rstrip:
 		return l.stringLibrary(name, operand(0), args[1:])
+	case ir.LowerASCII:
+		return l.lowerASCII(operand(0))
 	case "size":
 		x := operand(0)
 		switch x.Type().Kind {

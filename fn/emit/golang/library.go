@@ -22,6 +22,8 @@ func init() {
 		ir.Split:      stringsCall("Split"),
 		ir.Strip:      stringsCall("Trim"),
 		ir.Matches:    matches,
+		ir.Rstrip:     stringsCall("TrimRight"),
+		ir.LowerASCII: helperCall("lowerASCII"),
 	}
 }
 
@@ -30,6 +32,12 @@ func stringsCall(name string) func(*body, *ir.Call) (string, int) {
 		b.imports["strings"] = true
 		x := b.expr(c.Args[0])
 		return "strings." + name + "(" + x + ", " + b.expr(c.Args[1]) + ")", precAtom
+	}
+}
+
+func helperCall(name string) func(*body, *ir.Call) (string, int) {
+	return func(b *body, c *ir.Call) (string, int) {
+		return b.helper(name) + "(" + b.args(c) + ")", precAtom
 	}
 }
 

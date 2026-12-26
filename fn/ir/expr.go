@@ -21,6 +21,18 @@ type Select struct {
 	Field *Field
 }
 
+// Has tests whether an optional field is set.
+type Has struct {
+	X     Expr
+	Field *Field
+}
+
+// NewRecord builds a message. Fields follows Message.Fields; nil is unset.
+type NewRecord struct {
+	Message *Message
+	Fields  []Expr
+}
+
 // Len is the Index-typed element count of a list, or byte count of bytes.
 type Len struct{ X Expr }
 
@@ -117,6 +129,10 @@ const (
 	Split = "split"
 	// Strip takes a non-empty constant set of code points.
 	Strip = "strip"
+	// Rstrip is Strip at the end only.
+	Rstrip = "rstrip"
+	// LowerASCII lowers A to Z alone.
+	LowerASCII = "lowerAscii"
 )
 
 // Call applies a library function named by Func.
@@ -146,6 +162,8 @@ func (e *Const) Type() Type        { return e.T }
 func (e *Ref) Type() Type          { return e.Var.Type }
 func (e *Select) Type() Type       { return e.Field.Type }
 func (e *Len) Type() Type          { return Scalar(Index) }
+func (e *Has) Type() Type          { return Scalar(Bool) }
+func (e *NewRecord) Type() Type    { return RecordOf(e.Message) }
 func (e *RuneCount) Type() Type    { return Scalar(Index) }
 func (e *At) Type() Type           { return elem(e.X.Type()) }
 func (e *CheckedAt) Type() Type    { return elem(e.X.Type()) }
@@ -177,6 +195,8 @@ func (*Const) expr()        {}
 func (*Ref) expr()          {}
 func (*Select) expr()       {}
 func (*Len) expr()          {}
+func (*Has) expr()          {}
+func (*NewRecord) expr()    {}
 func (*RuneCount) expr()    {}
 func (*At) expr()           {}
 func (*CheckedAt) expr()    {}

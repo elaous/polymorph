@@ -303,14 +303,21 @@ func (l *loader) signature(m protoreflect.MethodDescriptor) (params []Param, res
 	fields := m.Input().Fields()
 	for i := range fields.Len() {
 		f := fields.Get(i)
-		if t, ok := l.fieldType(f); ok {
+		if t, ok := l.fieldType(f, false); ok {
 			params = append(params, Param{string(f.Name()), t})
 		}
 	}
-	if results := m.Output().Fields(); results.Len() != 1 {
-		l.report(m, "%s: the response message %s must have exactly one field, it has %d", m.Name(), m.Output().Name(), results.Len())
-	} else if t, ok := l.fieldType(results.Get(0)); ok {
-		result = t
+	switch results := m.Output().Fields(); results.Len() {
+	case 0:
+		l.report(m, "%s: the response message %s has no field", m.Name(), m.Output().Name())
+	case 1:
+		if t, ok := l.fieldType(results.Get(0), false); ok {
+			result = t
+		}
+	default:
+		if record, ok := l.message(m, m.Output()); ok {
+			result = ir.RecordOf(record)
+		}
 	}
 	return params, result, len(l.file.Problems) == before
 }
@@ -385,7 +392,11 @@ func (l *loader) define(fn *Function, m protoreflect.MethodDescriptor, option pr
 	}
 	if ast := l.compile(m, env, "body", field(option, "body").String()); ast != nil {
 		if got, want := ast.OutputType().String(), CELType(fn.Result).String(); got != want {
-			l.report(m, "%s: body has type %s, the response field is %s", m.Name(), typeName(got), fn.Result)
+			what := "the response field is"
+			if fn.Result.Kind == ir.Record && m.Output().Fields().Len() > 1 {
+				what = "the response is"
+			}
+			l.report(m, "%s: body has type %s, %s %s", m.Name(), typeName(got), what, short(m, fn.Result))
 		}
 		fn.Body = ast
 	}
@@ -436,7 +447,7 @@ func (l *loader) env(fn *Function) (*cel.Env, error) {
 	if err != nil {
 		return nil, err
 	}
-	p := &provider{Registry: registry, messages: map[string]*ir.Message{}}
+	p := &provider{Registry: registry, pkg: l.file.Package, messages: map[string]*ir.Message{}}
 	for _, m := range l.messages {
 		p.messages[m.FullName] = m
 	}
@@ -471,7 +482,8 @@ var scalars = map[protoreflect.Kind]ir.Kind{
 	protoreflect.BoolKind: ir.Bool, protoreflect.StringKind: ir.String, protoreflect.BytesKind: ir.Bytes,
 }
 
-func (l *loader) fieldType(f protoreflect.FieldDescriptor) (ir.Type, bool) {
+// fieldType reads a field; only a message used as a value has optional ones.
+func (l *loader) fieldType(f protoreflect.FieldDescriptor, member bool) (ir.Type, bool) {
 	var t ir.Type
 	fail := func(what string) (ir.Type, bool) {
 		l.report(f, "field %s: %s is not supported", f.FullName(), what)
@@ -480,9 +492,11 @@ func (l *loader) fieldType(f protoreflect.FieldDescriptor) (ir.Type, bool) {
 	switch {
 	case f.IsMap():
 		return fail("a map")
-	case f.HasOptionalKeyword():
+	case f.HasOptionalKeyword() && !member:
 		return fail("an optional field")
-	case f.ContainingOneof() != nil:
+	case f.HasOptionalKeyword() && (f.Kind() == protoreflect.MessageKind || f.Kind() == protoreflect.BytesKind):
+		return fail("an optional " + f.Kind().String())
+	case f.ContainingOneof() != nil && !f.HasOptionalKeyword():
 		return fail("a oneof")
 	}
 	kind, scalar := scalars[f.Kind()]
@@ -515,15 +529,15 @@ func (l *loader) fieldType(f protoreflect.FieldDescriptor) (ir.Type, bool) {
 	return t, true
 }
 
-func (l *loader) message(from protoreflect.FieldDescriptor, d protoreflect.MessageDescriptor) (*ir.Message, bool) {
+func (l *loader) message(from protoreflect.Descriptor, d protoreflect.MessageDescriptor) (*ir.Message, bool) {
 	name := d.FullName()
 	if strings.HasPrefix(string(name), "google.protobuf.") {
-		l.report(from, "field %s: well-known type %s is not supported", from.FullName(), name)
+		l.report(from, "%s: well-known type %s is not supported", from.FullName(), name)
 		return nil, false
 	}
 	for _, active := range l.active {
 		if active == name {
-			l.report(from, "field %s: recursive message %s is not supported", from.FullName(), name)
+			l.report(from, "%s: recursive message %s is not supported", from.FullName(), name)
 			return nil, false
 		}
 	}
@@ -531,7 +545,7 @@ func (l *loader) message(from protoreflect.FieldDescriptor, d protoreflect.Messa
 		return m, true
 	}
 	if d.ParentFile().Syntax() != protoreflect.Proto3 {
-		l.report(from, "field %s: messages must use proto3", from.FullName())
+		l.report(from, "%s: messages must use proto3", from.FullName())
 		return nil, false
 	}
 	l.active = append(l.active, name)
@@ -544,9 +558,11 @@ func (l *loader) message(from protoreflect.FieldDescriptor, d protoreflect.Messa
 	ok := true
 	for i := range d.Fields().Len() {
 		f := d.Fields().Get(i)
-		t, fieldOK := l.fieldType(f)
+		t, fieldOK := l.fieldType(f, true)
 		ok = ok && fieldOK
-		m.Fields = append(m.Fields, &ir.Field{Name: string(f.Name()), Doc: comments(f), Type: t})
+		m.Fields = append(m.Fields, &ir.Field{
+			Name: string(f.Name()), Doc: comments(f), Type: t, Optional: f.HasOptionalKeyword(),
+		})
 	}
 	if !ok {
 		return nil, false
@@ -563,4 +579,12 @@ func comments(d protoreflect.Descriptor) string {
 		lines[i] = strings.TrimRight(strings.TrimPrefix(line, " "), " \t")
 	}
 	return strings.TrimSpace(strings.Join(lines, "\n"))
+}
+
+// short drops the package from a message type.
+func short(m protoreflect.MethodDescriptor, t ir.Type) string {
+	if pkg := string(m.ParentFile().Package()); pkg != "" {
+		return strings.TrimPrefix(t.String(), pkg+".")
+	}
+	return t.String()
 }

@@ -143,13 +143,27 @@ func (g *generator) message(m *ir.Message) string {
 	if doc != "" && len(m.Fields) > 0 {
 		out.WriteString("\n")
 	}
-	for _, f := range m.Fields {
+	// Only trailing optional fields can have a default.
+	required := 0
+	for i, f := range m.Fields {
+		if !f.Optional {
+			required = i + 1
+		}
+	}
+	for i, f := range m.Fields {
 		if f.Doc != "" {
 			for _, line := range strings.Split(f.Doc, "\n") {
 				out.WriteString(strings.TrimRight("    # "+line, " ") + "\n")
 			}
 		}
-		fmt.Fprintf(&out, "    %s: %s\n", g.fields[f], g.typeName(f.Type, true))
+		hint := g.typeName(f.Type, true)
+		if f.Optional {
+			hint += " | None"
+			if i >= required {
+				hint += " = None"
+			}
+		}
+		fmt.Fprintf(&out, "    %s: %s\n", g.fields[f], hint)
 	}
 	if doc == "" && len(m.Fields) == 0 {
 		out.WriteString("    pass\n")

@@ -50,7 +50,9 @@ func (l *lowerer) isSplit(x ir.Expr) bool {
 	return false
 }
 
-var literalArguments = map[string]string{ir.Matches: "pattern", ir.Split: "separator", ir.Strip: "cutset"}
+var literalArguments = map[string]string{
+	ir.Matches: "pattern", ir.Split: "separator", ir.Strip: "cutset", ir.Rstrip: "cutset",
+}
 
 // stringLibrary lowers the functions whose argument is a literal.
 func (l *lowerer) stringLibrary(name string, x ir.Expr, args []ast.Expr) ir.Expr {
@@ -85,6 +87,23 @@ func (l *lowerer) stringLibrary(name string, x ir.Expr, args []ast.Expr) ir.Expr
 		if folds {
 			return stringConst(strings.Trim(c.Value.(string), string(text)))
 		}
+	case ir.Rstrip:
+		if folds {
+			return stringConst(strings.TrimRight(c.Value.(string), string(text)))
+		}
 	}
 	return call
+}
+
+func (l *lowerer) lowerASCII(x ir.Expr) ir.Expr {
+	l.restrict(ir.LowerASCII)
+	if c, ok := x.(*ir.Const); ok {
+		return stringConst(strings.Map(func(r rune) rune {
+			if 'A' <= r && r <= 'Z' {
+				return r + 'a' - 'A'
+			}
+			return r
+		}, c.Value.(string)))
+	}
+	return &ir.Call{Func: ir.LowerASCII, Args: []ir.Expr{x}, T: ir.Scalar(ir.String)}
 }
