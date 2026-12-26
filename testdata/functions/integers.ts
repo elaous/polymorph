@@ -7,7 +7,7 @@
 export function total(values: ArrayLike<bigint>, x: bigint): bigint {
   let acc = 0n;
   for (let i = 0; i < values.length; i++) {
-    const v = values[i];
+    const v = values[i]!;
     acc = checkInt64(acc + v);
   }
   return acc;
@@ -70,7 +70,7 @@ export function proven(values: ArrayLike<bigint>, x: bigint): bigint {
 export function ratios(values: ArrayLike<bigint>, x: bigint): bigint[] {
   const out: bigint[] = [];
   for (let i = 0; i < values.length; i++) {
-    const v = values[i];
+    const v = values[i]!;
     out.push(divideInt64(v, x));
   }
   return out;
@@ -83,7 +83,7 @@ export function ratios(values: ArrayLike<bigint>, x: bigint): bigint[] {
 export function allRatios(values: ArrayLike<bigint>, x: bigint): boolean {
   const out: bigint[] = [];
   for (let i = 0; i < values.length; i++) {
-    const v = values[i];
+    const v = values[i]!;
     out.push(divideInt64(v, x));
   }
   for (const q of out) {
@@ -101,7 +101,7 @@ export function allRatios(values: ArrayLike<bigint>, x: bigint): boolean {
 export function quotients(values: ArrayLike<bigint>, x: bigint): bigint {
   const out: bigint[] = [];
   for (let i = 0; i < values.length; i++) {
-    const v = values[i];
+    const v = values[i]!;
     if (divideInt64(v, x) > 1n) {
       out.push(v);
     }
@@ -238,7 +238,7 @@ function itemAt<T>(items: ArrayLike<T>, index: bigint): T {
   if (index < 0n || index >= BigInt(items.length)) {
     throw new RangeError("index out of range");
   }
-  return items[Number(index)];
+  return items[Number(index)]!;
 }
 
 function remainderInt64(a: bigint, b: bigint): bigint {

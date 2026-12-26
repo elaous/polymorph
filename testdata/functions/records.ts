@@ -134,5 +134,5 @@ function itemAt<T>(items: ArrayLike<T>, index: bigint): T {
   if (index < 0n || index >= BigInt(items.length)) {
     throw new RangeError("index out of range");
   }
-  return items[Number(index)];
+  return items[Number(index)]!;
 }

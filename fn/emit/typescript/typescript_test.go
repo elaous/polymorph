@@ -2,6 +2,7 @@ package typescript
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -46,5 +47,19 @@ func TestGoldenFiles(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestGoldenFilesPassIndexedAccessCheck(t *testing.T) {
+	if _, err := exec.LookPath("tsc"); err != nil {
+		t.Skip("tsc is not on the path")
+	}
+	files, err := filepath.Glob("../../../testdata/functions/*.ts")
+	if err != nil || len(files) == 0 {
+		t.Fatal("no golden files", err)
+	}
+	args := append([]string{"--noEmit", "--strict", "--noUncheckedIndexedAccess", "--target", "es2022", "--lib", "es2022,dom", "--module", "esnext", "--moduleResolution", "bundler"}, files...)
+	if out, err := exec.Command("tsc", args...).CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, out)
 	}
 }

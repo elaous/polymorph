@@ -255,7 +255,7 @@ func (b *body) forEach(s *ir.ForEach) {
 		b.line("for (let %s = 0; %s < %s.length; %s++) {", i, i, list, i)
 		b.nest(func() {
 			if used {
-				b.line("const %s = %s[%s];", item, list, i)
+				b.line("const %s = %s[%s]!;", item, list, i)
 			}
 			b.stmts(s.Body)
 		})
