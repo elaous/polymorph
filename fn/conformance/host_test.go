@@ -141,7 +141,7 @@ func TestHostCalls(t *testing.T) {
 		{"go", map[string]string{"go.mod": "module driver\n\ngo 1.21\n", "main.go": goHostDriver}, [][]string{{"go", "vet", "./..."}, {"go", "run", "."}}},
 		{"python", map[string]string{"main.py": pythonHostDriver}, [][]string{{"python3", "main.py"}}},
 		{"typescript", map[string]string{"package.json": `{"type": "module"}`, "driver.ts": typescriptHostDriver},
-			[][]string{{"tsc", "--strict", "--target", "es2022", "--module", "nodenext", "--lib", "es2022,dom", "--outDir", "out", "driver.ts", "events.ts"}, {"node", "out/driver.js"}}},
+			[][]string{{"tsc", "--strict", "--noUncheckedIndexedAccess", "--target", "es2022", "--module", "nodenext", "--lib", "es2022,dom", "--outDir", "out", "driver.ts", "events.ts"}, {"node", "out/driver.js"}}},
 	} {
 		t.Run(c.language, func(t *testing.T) {
 			for _, command := range c.commands {

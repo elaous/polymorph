@@ -128,7 +128,7 @@ export function dot(a: ArrayLike<number>, b: ArrayLike<number>): number {
   }
   let acc = 0;
   for (let i = 0; i < a.length; i++) {
-    acc += a[i] * b[i];
+    acc += a[i]! * b[i]!;
   }
   return acc;
 }
