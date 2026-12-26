@@ -31,12 +31,12 @@ func compile(args []string, stdout io.Writer) error {
 		return err
 	}
 	sources := map[string]string{}
-	for name, source := range files {
+	for _, name := range slices.Sorted(maps.Keys(files)) {
 		path := filepath.Join(*out, filepath.FromSlash(name))
 		if sameFile(path, flags.Arg(0)) {
 			return fmt.Errorf("--out would overwrite the source file %s", path)
 		}
-		sources[path] = source
+		sources[path] = files[name]
 	}
 	for _, path := range slices.Sorted(maps.Keys(sources)) {
 		if err := writeFile(path, sources[path]); err != nil {
