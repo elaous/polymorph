@@ -237,6 +237,14 @@ public static class Vector
 
 </details>
 
+## Use as a library
+
+`fn/compile` does what the command does and returns the sources instead of writing them:
+
+```go
+sources, err := compile.File("vector.proto", "go", "python") // keys like "go/vectorv1/vector.go"
+```
+
 ## Types
 
 | Protobuf field | Go | Python | TypeScript | Rust | C++ | C# |
