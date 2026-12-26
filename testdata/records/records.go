@@ -28,6 +28,22 @@ type Path struct {
 	Parts  []string
 }
 
+type Summary struct {
+	Count int64
+	Any   bool
+	Last  Layout
+}
+
+type Pair struct {
+	A    int64
+	B    int64
+	Seen *int64
+}
+
+type Item struct {
+	X int64
+}
+
 // Describe names the fields that are set.
 func Describe(layout Layout) string {
 	result := "no sort"
@@ -85,6 +101,67 @@ func Domain(path string) (string, error) {
 		return lowerASCII(item), nil
 	}
 	return "none", nil
+}
+
+// Layouts builds one message for each number.
+func Layouts(values []int64) Summary {
+	all := make([]Layout, len(values))
+	for i, x := range values {
+		all[i] = Layout{Limit: ref(x), Kind: "n"}
+	}
+	found := false
+	for _, l := range all {
+		if l.Limit != nil {
+			found = true
+			break
+		}
+	}
+	acc := Layout{Kind: "none"}
+	for _, x := range values {
+		acc = Layout{Limit: ref(x), Kind: acc.Kind + "x"}
+	}
+	return Summary{Count: int64(len(all)), Any: found, Last: acc}
+}
+
+// Swap exchanges the two counts once for each number.
+func Swap(values []int64) Pair {
+	acc := Pair{A: 0, B: 1}
+	for _, x := range values {
+		acc = Pair{A: acc.B, B: acc.A, Seen: ref(x)}
+	}
+	return acc
+}
+
+// Probe reads fields straight from a literal.
+func Probe(layouts []Layout, n int64) (string, error) {
+	if len(layouts) == 0 {
+		return "", errors.New("no layout")
+	}
+	pair := Pair{A: n, B: n}
+	record := Pair{A: n, B: n}
+	record1 := Pair{A: n, B: n}
+	result := "unseen"
+	if record.Seen != nil {
+		result = "seen"
+	}
+	result1 := ""
+	if record1.A == pair.B {
+		result1 = " same"
+	}
+	item, err := at(layouts, 0)
+	if err != nil {
+		return "", err
+	}
+	result2 := ""
+	if item.Sort == nil {
+		result2 = " unsorted"
+	}
+	return result + result1 + result2, nil
+}
+
+// Shadowed keeps a parameter named like a message.
+func Shadowed(item Item) int64 {
+	return item.X
 }
 
 func Default(name string) (Layout, error) {

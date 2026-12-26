@@ -183,6 +183,9 @@ func (b *body) print(e ir.Expr) (string, int) {
 			}
 			fields = append(fields, name)
 		}
+		if len(fields) == 0 {
+			return "{}", precAtom
+		}
 		return "{ " + strings.Join(fields, ", ") + " }", precAtom
 	case *ir.Len:
 		return b.operand(e.X, precAtom) + ".length", precAtom

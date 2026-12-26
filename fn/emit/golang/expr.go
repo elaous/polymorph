@@ -174,10 +174,10 @@ func (b *body) print(e ir.Expr) (string, int) {
 		x := b.expr(from)
 		return b.typeName(e.Type()) + "(" + x + ")", precAtom
 	case *ir.Unary:
-		x := b.operand(e.X, precUnary)
 		if has, ok := e.X.(*ir.Has); ok && e.Op == ir.Not {
 			return b.operand(has.X, precAtom) + "." + b.fields[has.Field] + " == nil", precCompare
 		}
+		x := b.operand(e.X, precUnary)
 		if e.Op == ir.Not {
 			if rest, negated := strings.CutPrefix(x, "!"); negated {
 				return rest, precUnary

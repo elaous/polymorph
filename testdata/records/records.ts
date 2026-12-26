@@ -15,6 +15,27 @@ export interface Path {
   readonly parts: readonly string[];
 }
 
+export interface Summary {
+  /** int64, -(2^63) to 2^63 - 1. */
+  readonly count: bigint;
+  readonly any: boolean;
+  readonly last: Layout;
+}
+
+export interface Pair {
+  /** int64, -(2^63) to 2^63 - 1. */
+  readonly a: bigint;
+  /** int64, -(2^63) to 2^63 - 1. */
+  readonly b: bigint;
+  /** int64, -(2^63) to 2^63 - 1. */
+  readonly seen?: bigint | undefined;
+}
+
+export interface Item {
+  /** int64, -(2^63) to 2^63 - 1. */
+  readonly x: bigint;
+}
+
 /** Describe names the fields that are set. */
 export function describe(layout: Layout): string {
   return (layout.sort != null ? "sort=" + (layout.sort ?? "") : "no sort") + (layout.ttl != null && layout.sort == null ? ", ttl alone" : "") + (layout.kind === "" ? "" : ", " + layout.kind);
@@ -52,6 +73,66 @@ export function domain(path: string): string {
     return lowerAscii(itemAt(path.split("@"), BigInt(path.split("@").length) - 1n));
   }
   return "none";
+}
+
+/**
+ * Layouts builds one message for each number.
+ *
+ * @param values int64 values, -(2^63) to 2^63 - 1
+ */
+export function layouts(values: ArrayLike<bigint>): Summary {
+  const all: Layout[] = [];
+  for (let i = 0; i < values.length; i++) {
+    const x = values[i]!;
+    all.push({ limit: x, kind: "n" });
+  }
+  let found = false;
+  for (const l of all) {
+    if (l.limit != null) {
+      found = true;
+      break;
+    }
+  }
+  let acc: Layout = { kind: "none" };
+  for (let i = 0; i < values.length; i++) {
+    const x = values[i]!;
+    acc = { limit: x, kind: acc.kind + "x" };
+  }
+  return { count: BigInt(all.length), any: found, last: acc };
+}
+
+/**
+ * Swap exchanges the two counts once for each number.
+ *
+ * @param values int64 values, -(2^63) to 2^63 - 1
+ */
+export function swap(values: ArrayLike<bigint>): Pair {
+  let acc: Pair = { a: 0n, b: 1n };
+  for (let i = 0; i < values.length; i++) {
+    const x = values[i]!;
+    acc = { a: acc.b, b: acc.a, seen: x };
+  }
+  return acc;
+}
+
+/**
+ * Probe reads fields straight from a literal.
+ *
+ * @param n int64, -(2^63) to 2^63 - 1
+ */
+export function probe(layouts: readonly Layout[], n: bigint): string {
+  if (layouts.length === 0) {
+    throw new Error("no layout");
+  }
+  const pair: Pair = { a: n, b: n };
+  const record: Pair = { a: n, b: n };
+  const record1: Pair = { a: n, b: n };
+  return (record.seen != null ? "seen" : "unseen") + (record1.a === pair.b ? " same" : "") + (itemAt(layouts, 0n).sort == null ? " unsorted" : "");
+}
+
+/** Shadowed keeps a parameter named like a message. */
+export function shadowed(item: Item): bigint {
+  return item.x;
 }
 
 export function default1(name: string): Layout {

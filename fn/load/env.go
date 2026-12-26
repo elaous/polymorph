@@ -40,12 +40,22 @@ func CELType(t ir.Type) *types.Type {
 // provider declares the messages, so that fields keep their declared widths.
 type provider struct {
 	*types.Registry
+	pkg      string
 	messages map[string]*ir.Message
 }
 
+// message accepts a name with or without the file's package.
+func (p *provider) message(name string) (*ir.Message, bool) {
+	if m, ok := p.messages[name]; ok {
+		return m, true
+	}
+	m, ok := p.messages[p.pkg+"."+name]
+	return m, ok
+}
+
 func (p *provider) FindStructType(name string) (*types.Type, bool) {
-	if _, ok := p.messages[name]; ok {
-		return types.NewTypeTypeWithParam(types.NewObjectType(name)), true
+	if m, ok := p.message(name); ok {
+		return types.NewTypeTypeWithParam(types.NewObjectType(m.FullName)), true
 	}
 	return p.Registry.FindStructType(name)
 }
@@ -86,7 +96,7 @@ func (p *provider) FindStructFieldType(name, field string) (*types.FieldType, bo
 
 // NewValue builds the record of a message that a body constructs.
 func (p *provider) NewValue(name string, fields map[string]ref.Val) ref.Val {
-	m, ok := p.messages[name]
+	m, ok := p.message(name)
 	if !ok {
 		return p.Registry.NewValue(name, fields)
 	}

@@ -447,14 +447,11 @@ func (l *loader) env(fn *Function) (*cel.Env, error) {
 	if err != nil {
 		return nil, err
 	}
-	p := &provider{Registry: registry, messages: map[string]*ir.Message{}}
+	p := &provider{Registry: registry, pkg: l.file.Package, messages: map[string]*ir.Message{}}
 	for _, m := range l.messages {
 		p.messages[m.FullName] = m
 	}
 	opts := append([]cel.EnvOption{cel.CustomTypeProvider(p)}, baseOptions()...)
-	if l.file.Package != "" {
-		opts = append(opts, cel.Container(l.file.Package))
-	}
 	for _, param := range fn.Params {
 		opts = append(opts, cel.Variable(param.Name, CELType(param.Type)))
 	}

@@ -447,6 +447,14 @@ func (l *lowerer) lower(e ast.Expr, env *scope) ir.Expr {
 		sel := e.AsSelect()
 		x := l.lower(sel.Operand(), env)
 		l.at = e.ID()
+		switch x.(type) {
+		case *ir.Ref, *ir.Select, *ir.At, *ir.CheckedAt:
+		default:
+			// Go and TypeScript need a typed name here.
+			if x.Type().Kind == ir.Record {
+				x = &ir.Ref{Var: l.declare("record", x)}
+			}
+		}
 		if x.Type().Kind == ir.Record {
 			for _, f := range x.Type().Message.Fields {
 				if f.Name != sel.FieldName() {

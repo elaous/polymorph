@@ -25,6 +25,31 @@ class Path:
     parts: Sequence[str]
 
 
+@dataclass(frozen=True)
+class Summary:
+    """count: int64, -2**63 to 2**63 - 1."""
+
+    count: int
+    any: bool
+    last: Layout
+
+
+@dataclass(frozen=True)
+class Pair:
+    """a, b, seen: int64, -2**63 to 2**63 - 1."""
+
+    a: int
+    b: int
+    seen: int | None = None
+
+
+@dataclass(frozen=True)
+class Item:
+    """x: int64, -2**63 to 2**63 - 1."""
+
+    x: int
+
+
 def describe(layout: Layout) -> str:
     """Describe names the fields that are set."""
     return (
@@ -61,6 +86,50 @@ def domain(path: str) -> str:
     if len(path.split("@")) == 2:
         return _ascii_lower(_at(path.split("@"), len(path.split("@")) - 1))
     return "none"
+
+
+def layouts(values: Sequence[int]) -> Summary:
+    """Layouts builds one message for each number.
+
+    values: int64 items, -2**63 to 2**63 - 1.
+    """
+    all_ = [Layout(sort=None, limit=x, kind="n", ttl=None, strict=None) for x in values]
+    found = any(l.limit is not None for l in all_)
+    acc = Layout(sort=None, limit=None, kind="none", ttl=None, strict=None)
+    for x in values:
+        acc = Layout(sort=None, limit=x, kind=acc.kind + "x", ttl=None, strict=None)
+    return Summary(count=len(all_), any=found, last=acc)
+
+
+def swap(values: Sequence[int]) -> Pair:
+    """Swap exchanges the two counts once for each number.
+
+    values: int64 items, -2**63 to 2**63 - 1.
+    """
+    acc = Pair(a=0, b=1, seen=None)
+    for x in values:
+        acc = Pair(a=acc.b, b=acc.a, seen=x)
+    return acc
+
+
+def probe(layouts: Sequence[Layout], n: int) -> str:
+    """Probe reads fields straight from a literal.
+
+    n: int64, -2**63 to 2**63 - 1.
+    """
+    if len(layouts) == 0:
+        raise ValueError("no layout")
+    pair = Pair(a=n, b=n, seen=None)
+    record = Pair(a=n, b=n, seen=None)
+    record1 = Pair(a=n, b=n, seen=None)
+    return (
+        ("seen" if record.seen is not None else "unseen") + (" same" if record1.a == pair.b else "") + (" unsorted" if _at(layouts, 0).sort is None else "")
+    )
+
+
+def shadowed(item: Item) -> int:
+    """Shadowed keeps a parameter named like a message."""
+    return item.x
 
 
 def default(name: str) -> Layout:

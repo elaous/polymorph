@@ -159,7 +159,7 @@ export function e(
   flag: boolean,
   flags: readonly boolean[],
 ): P {
-  let best = p;
+  let best: P = p;
   for (const q of ps) {
     if (q.type > best.type) {
       best = q;

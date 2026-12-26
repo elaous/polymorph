@@ -146,6 +146,14 @@ func fold(e ir.Expr) ir.Expr {
 		}
 	case *ir.Select:
 		e.X = fold(e.X)
+	case *ir.Has:
+		e.X = fold(e.X)
+	case *ir.NewRecord:
+		for i, f := range e.Fields {
+			if f != nil {
+				e.Fields[i] = fold(f)
+			}
+		}
 	case *ir.CheckedAt:
 		e.X, e.Index = fold(e.X), fold(e.Index)
 	case *ir.Count:
