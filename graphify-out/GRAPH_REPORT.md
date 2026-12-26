@@ -1,17 +1,17 @@
-# Graph Report - pm-re  (2026-12-26)
+# Graph Report - polymorph  (2026-12-26)
 
 ## Corpus Check
-- 89 files · ~67,670 words
+- 89 files · ~67,675 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 5 file(s) not represented in the graph (top: (none) 4, .proto 1)
 
 ## Summary
-- 1207 nodes · 4552 edges · 45 communities (36 shown, 9 thin omitted)
-- Extraction: 73% EXTRACTED · 27% INFERRED · 0% AMBIGUOUS · INFERRED: 1247 edges (avg confidence: 0.85)
+- 1207 nodes · 4545 edges · 45 communities (36 shown, 9 thin omitted)
+- Extraction: 73% EXTRACTED · 27% INFERRED · 0% AMBIGUOUS · INFERRED: 1242 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `00744804`
+- Built from commit: `1b3022f2`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -76,11 +76,11 @@
   CONTRIBUTING.md → fn/emit/rust/layout.go
 - `Expressions` --references--> `abs()`  [INFERRED]
   docs/functions.md → fn/load/math.go
-- `Conformance` --references--> `Runner`  [INFERRED]
-  docs/functions.md → fn/conformance/conformance.go
-- `For emitter authors` --references--> `Namer`  [INFERRED]
-  docs/functions.md → fn/emit/names.go
-- `For emitter authors` --references--> `Len`  [INFERRED]
+- `For emitter authors` --references--> `Call`  [INFERRED]
+  docs/functions.md → fn/ir/expr.go
+- `For emitter authors` --references--> `Count`  [INFERRED]
+  docs/functions.md → fn/ir/expr.go
+- `For emitter authors` --references--> `At`  [INFERRED]
   docs/functions.md → fn/ir/expr.go
 
 ## Import Cycles
@@ -93,16 +93,16 @@ Cohesion: 0.06
 Nodes (47): tsMember, tsShape, helper, Emitter, TestFileRefusesBadLanguages(), TestFileReturnsEachLanguage(), Register(), init() (+39 more)
 
 ### Community 1 - "body"
-Cohesion: 0.06
-Nodes (60): For emitter authors, assignedAfter(), boolValue(), elseIf(), hint(), lateInit(), returned(), simple() (+52 more)
+Cohesion: 0.09
+Nodes (44): boolValue(), elseIf(), hint(), selfChoice(), simple(), untried(), absurd(), borrow() (+36 more)
 
 ### Community 2 - "Expr"
-Cohesion: 0.08
-Nodes (36): isNaN(), same(), sameOperands(), ListOf(), Scalar(), reduceMacro(), additive(), children() (+28 more)
+Cohesion: 0.07
+Nodes (38): isNaN(), same(), sameOperands(), ListOf(), Scalar(), CanFail(), reduceMacro(), additive() (+30 more)
 
 ### Community 3 - "Stmt"
-Cohesion: 0.07
-Nodes (38): multipliesFloats(), Reads(), boolean(), decision(), declared(), listPath(), loopBody(), only() (+30 more)
+Cohesion: 0.05
+Nodes (50): For emitter authors, multipliesFloats(), Reads(), boolean(), decision(), declared(), listPath(), loopBody() (+42 more)
 
 ### Community 4 - "body"
 Cohesion: 0.11
@@ -113,16 +113,16 @@ Cohesion: 0.11
 Nodes (13): body, class, rep, scope, join(), newScope(), sequenceRep(), elem() (+5 more)
 
 ### Community 6 - "Kind"
-Cohesion: 0.07
-Nodes (34): helper, fromCEL(), toCEL(), float(), suffixed(), division(), element(), extreme() (+26 more)
+Cohesion: 0.06
+Nodes (36): outcome, helper, failure(), fromCEL(), toCEL(), float(), suffixed(), division() (+28 more)
 
 ### Community 7 - "testing.T"
-Cohesion: 0.17
-Nodes (19): TestToolsAccept(), TestGoldenFilesPassIndexedAccessCheck(), checkedArithmetic(), checkedIndexes(), compile(), function(), lowered(), quoted() (+11 more)
+Cohesion: 0.20
+Nodes (17): TestToolsAccept(), TestGoldenFilesPassIndexedAccessCheck(), compile(), function(), lowered(), quoted(), TestDeadCode(), TestEveryProblemIsReportedWithItsPosition() (+9 more)
 
 ### Community 8 - "body"
-Cohesion: 0.12
-Nodes (10): float(), positive(), quote(), signed(), indented(), init(), title(), big() (+2 more)
+Cohesion: 0.13
+Nodes (9): float(), positive(), quote(), signed(), indented(), init(), title(), big() (+1 more)
 
 ### Community 9 - "body"
 Cohesion: 0.15
@@ -145,32 +145,32 @@ Cohesion: 0.09
 Nodes (11): CELType(), builtin(), comments(), problemAt(), typeName(), Function, loader, Param (+3 more)
 
 ### Community 14 - "File"
-Cohesion: 0.22
-Nodes (12): Program, csharpCalls(), Declared(), newGenerator(), newGenerator(), FunctionNames(), ClassNames(), FunctionNames() (+4 more)
+Cohesion: 0.25
+Nodes (10): Program, csharpCalls(), newGenerator(), FunctionNames(), ClassNames(), FunctionNames(), ModulePath(), newGenerator() (+2 more)
 
 ### Community 15 - "Check"
-Cohesion: 0.33
-Nodes (7): Runner, Conformance, Check(), execute(), Runners(), TestConformance(), encode()
+Cohesion: 0.22
+Nodes (9): reference, Runner, Conformance, Check(), execute(), Runners(), TestConformance(), references() (+1 more)
 
 ### Community 16 - "generator"
-Cohesion: 0.28
-Nodes (4): docstring(), ranges(), Emitter, generator
+Cohesion: 0.20
+Nodes (9): docstring(), ranges(), checkedArithmetic(), checkedIndexes(), Function, HostMethod, HostService, Emitter (+1 more)
 
 ### Community 17 - "Function"
-Cohesion: 0.20
-Nodes (9): comment(), TestGoldenFiles(), camel(), packageName(), Emitter, generator, Function, HostMethod (+1 more)
+Cohesion: 0.24
+Nodes (5): comment(), TestGoldenFiles(), packageName(), Emitter, generator
 
 ### Community 18 - "csharp/csharp.go"
-Cohesion: 0.21
-Nodes (15): Emitter, generator, baseName(), camel(), docLines(), escape(), identifier(), NamesOf() (+7 more)
+Cohesion: 0.18
+Nodes (17): Emitter, generator, Names, baseName(), camel(), docLines(), escape(), identifier() (+9 more)
 
 ### Community 19 - "generator"
-Cohesion: 0.24
-Nodes (6): Emitter, generator, comment(), includes(), namespaces(), TestGoldenFiles()
+Cohesion: 0.16
+Nodes (11): Emitter, generator, Names, comment(), Declared(), includes(), namespaces(), newGenerator() (+3 more)
 
 ### Community 20 - "Message"
-Cohesion: 0.14
-Nodes (18): Names, Names, rustType(), typescriptShape(), RejectHosts(), attribute(), helperNames(), camel() (+10 more)
+Cohesion: 0.15
+Nodes (16): rustType(), typescriptShape(), attribute(), quote(), helperNames(), docComment(), hasFloat(), moduleName() (+8 more)
 
 ### Community 21 - "Type"
 Cohesion: 0.06
@@ -193,8 +193,8 @@ Cohesion: 0.17
 Nodes (12): Code graph (optional), Documentation, Install, License, Limits, Output, polymorph, Quick start (+4 more)
 
 ### Community 27 - "File"
-Cohesion: 0.18
-Nodes (7): outcome, reference, failure(), references(), File(), File, Problems
+Cohesion: 0.40
+Nodes (3): File(), File, Problems
 
 ### Community 28 - "main.go"
 Cohesion: 0.26
@@ -202,7 +202,7 @@ Nodes (10): compile(), TestCompileNeedsItsFlags(), TestCompileWritesEachLanguage
 
 ### Community 29 - "Namer"
 Cohesion: 0.20
-Nodes (9): Namer, pascal(), NewNamer(), Words(), escape(), moduleName(), pascal(), snake() (+1 more)
+Nodes (10): Namer, camel(), NewNamer(), Words(), escape(), moduleName(), pascal(), snake() (+2 more)
 
 ### Community 30 - "examples_test.go"
 Cohesion: 0.33
@@ -241,16 +241,16 @@ Nodes (4): Reporting a vulnerability, Scope, Security policy, Supported versions
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `Expr` connect `Expr` to `ir/expr.go`, `body`, `Stmt`, `body`, `body`, `body`, `body`, `Type`?**
-  _High betweenness centrality (0.155) - this node is a cross-community bridge._
+  _High betweenness centrality (0.119) - this node is a cross-community bridge._
 - **What connects `github.com/elaous/polymorph` to the rest of the system?**
   _1 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `ir/expr.go` be split into smaller, more focused modules?**
-  _Cohesion score 0.05895352152837183 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.0588109495295124 - nodes in this community are weakly interconnected._
 - **Why does `Type` connect `Type` to `ir/expr.go`, `body`, `Expr`, `Stmt`, `body`, `body`, `Kind`, `body`, `loader`, `Check`, `generator`, `Function`, `generator`, `Message`, `generator`?**
-  _High betweenness centrality (0.102) - this node is a cross-community bridge._
+  _High betweenness centrality (0.071) - this node is a cross-community bridge._
 - **Should `body` be split into smaller, more focused modules?**
-  _Cohesion score 0.06003645477329688 - nodes in this community are weakly interconnected._
-- **Why does `Var` connect `body` to `ir/expr.go`, `Expr`, `Stmt`, `body`, `body`, `body`, `body`, `Function`, `Type`?**
-  _High betweenness centrality (0.072) - this node is a cross-community bridge._
+  _Cohesion score 0.08673267326732673 - nodes in this community are weakly interconnected._
+- **Why does `Stmt` connect `Stmt` to `ir/expr.go`, `body`, `Expr`, `body`, `body`, `body`, `body`, `generator`?**
+  _High betweenness centrality (0.047) - this node is a cross-community bridge._
 - **Should `Expr` be split into smaller, more focused modules?**
-  _Cohesion score 0.07589658048373644 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.07448519948519948 - nodes in this community are weakly interconnected._

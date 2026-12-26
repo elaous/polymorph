@@ -164,20 +164,20 @@ func (b *body) stmts(stmts []ir.Stmt, tail bool) {
 				return
 			}
 		}
-		if boolBranches(stmts[i], rest) {
+		if boolBranches(stmts[i], rest, tail) {
 			b.allow("clippy::needless_bool")
 		}
 		b.stmt(stmts[i], tail && len(rest) == 0)
 	}
 }
 
-func boolBranches(s ir.Stmt, rest []ir.Stmt) bool {
+func boolBranches(s ir.Stmt, rest []ir.Stmt, tail bool) bool {
 	x, ok := s.(*ir.If)
 	if !ok {
 		return false
 	}
 	other := x.Else
-	if len(other) == 0 && len(rest) > 0 {
+	if len(other) == 0 && len(rest) > 0 && tail {
 		other = rest[:1]
 	}
 	return returnsBool(x.Then) && returnsBool(other)
