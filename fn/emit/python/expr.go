@@ -80,7 +80,27 @@ func (b *body) print(e ir.Expr) (string, int) {
 	case *ir.Ref:
 		return b.vars[e.Var], precAtom
 	case *ir.Select:
-		return b.operand(e.X, precAtom) + "." + b.fields[e.Field], precAtom
+		field := b.operand(e.X, precAtom) + "." + b.fields[e.Field]
+		if !e.Field.Optional {
+			return field, precAtom
+		}
+		// "or" would turn -0.0 into 0.0.
+		if e.Field.Type.Kind.Float() {
+			return "(" + field + " if " + field + " is not None else 0.0)", precAtom
+		}
+		return "(" + field + " or " + zero(e.Field.Type.Kind) + ")", precAtom
+	case *ir.Has:
+		return b.operand(e.X, precAtom) + "." + b.fields[e.Field] + " is not None", precCompare
+	case *ir.NewRecord:
+		var fields []string
+		for i, f := range e.Message.Fields {
+			value := "None"
+			if e.Fields[i] != nil {
+				value = b.expr(e.Fields[i])
+			}
+			fields = append(fields, b.fields[f]+"="+value)
+		}
+		return b.types[e.Message] + "(" + strings.Join(fields, ", ") + ")", precAtom
 	case *ir.Len:
 		return b.call("len", e.X)
 	case *ir.RuneCount:
@@ -108,6 +128,8 @@ func (b *body) print(e ir.Expr) (string, int) {
 	case *ir.Unary:
 		if e.Op == ir.Not {
 			switch inner := e.X.(type) {
+			case *ir.Has:
+				return b.operand(inner.X, precAtom) + "." + b.fields[inner.Field] + " is None", precCompare
 			case *ir.Unary:
 				if inner.Op == ir.Not {
 					return b.print(inner.X)
@@ -263,6 +285,18 @@ func (b *body) integerDivision(e *ir.Binary) (string, int) {
 
 var stringMethods = map[string]string{
 	ir.StartsWith: "startswith", ir.EndsWith: "endswith", ir.Split: "split", ir.Strip: "strip",
+	ir.Rstrip: "rstrip",
+}
+
+// zero is what an unset optional field reads as.
+func zero(k ir.Kind) string {
+	switch k {
+	case ir.Bool:
+		return "False"
+	case ir.String:
+		return `""`
+	}
+	return "0"
 }
 
 func (b *body) method(name string, c *ir.Call) string {
@@ -287,7 +321,9 @@ func (b *body) match(c *ir.Call) string {
 func (b *body) library(c *ir.Call) (string, int) {
 	k := c.T.Kind
 	switch c.Func {
-	case ir.StartsWith, ir.EndsWith, ir.Split, ir.Strip:
+	case ir.LowerASCII:
+		return b.call(b.helper("_ascii_lower"), c.Args[0])
+	case ir.StartsWith, ir.EndsWith, ir.Split, ir.Strip, ir.Rstrip:
 		return b.method(stringMethods[c.Func], c), precAtom
 	case ir.Contains:
 		if searches(c) {

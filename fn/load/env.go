@@ -70,13 +70,31 @@ func (p *provider) FindStructFieldType(name, field string) (*types.FieldType, bo
 	for i, f := range m.Fields {
 		if f.Name == field {
 			return &types.FieldType{
-				Type:    CELType(f.Type),
-				IsSet:   func(any) bool { return true },
-				GetFrom: func(obj any) (any, error) { return obj.(*Record).Fields[i], nil },
+				Type:  CELType(f.Type),
+				IsSet: func(obj any) bool { return !f.Optional || obj.(*Record).Fields[i] != nil },
+				GetFrom: func(obj any) (any, error) {
+					if v := obj.(*Record).Fields[i]; v != nil {
+						return v, nil
+					}
+					return Zero(f.Type.Kind), nil
+				},
 			}, true
 		}
 	}
 	return nil, false
+}
+
+// NewValue builds the record of a message that a body constructs.
+func (p *provider) NewValue(name string, fields map[string]ref.Val) ref.Val {
+	m, ok := p.messages[name]
+	if !ok {
+		return p.Registry.NewValue(name, fields)
+	}
+	record := &Record{Message: m, Fields: make([]ref.Val, len(m.Fields))}
+	for i, f := range m.Fields {
+		record.Fields[i] = fields[f.Name]
+	}
+	return record
 }
 
 func reduceMacro(f cel.MacroExprFactory, _ ast.Expr, args []ast.Expr) (ast.Expr, *common.Error) {
@@ -109,6 +127,10 @@ func baseOptions() []cel.EnvOption {
 					return types.NewErr("%s", ir.IndexOutOfRange.Message())
 				}
 				return num{kind: ir.Uint8, u: uint64(data[at])}
+			}))),
+		cel.Function("rstrip", cel.MemberOverload("string_rstrip", []*cel.Type{cel.StringType, cel.StringType}, cel.StringType,
+			cel.BinaryBinding(func(s, cutset ref.Val) ref.Val {
+				return types.String(strings.TrimRight(string(s.(types.String)), string(cutset.(types.String))))
 			}))),
 		cel.Function("strip", cel.MemberOverload("string_strip", []*cel.Type{cel.StringType, cel.StringType}, cel.StringType,
 			cel.BinaryBinding(func(s, cutset ref.Val) ref.Val {

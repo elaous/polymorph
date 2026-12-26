@@ -169,7 +169,11 @@ func toCEL(t ir.Type, v any) ref.Val {
 	case ir.Record:
 		record := &load.Record{Message: t.Message}
 		for i, f := range t.Message.Fields {
-			record.Fields = append(record.Fields, toCEL(f.Type, v.([]any)[i]))
+			var field ref.Val
+			if value := v.([]any)[i]; value != nil || !f.Optional {
+				field = toCEL(f.Type, value)
+			}
+			record.Fields = append(record.Fields, field)
 		}
 		return record
 	}
@@ -195,7 +199,17 @@ func fromCEL(tokens []string, t ir.Type, v ref.Val) []string {
 		return tokens
 	case ir.Record:
 		for i, f := range t.Message.Fields {
-			tokens = fromCEL(tokens, f.Type, v.(*load.Record).Fields[i])
+			value := v.(*load.Record).Fields[i]
+			if f.Optional {
+				if value == nil {
+					tokens = append(tokens, "0")
+					continue
+				}
+				tokens = append(tokens, "1")
+			} else if value == nil {
+				value = load.Zero(f.Type.Kind)
+			}
+			tokens = fromCEL(tokens, f.Type, value)
 		}
 		return tokens
 	}

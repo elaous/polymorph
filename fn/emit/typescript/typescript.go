@@ -148,7 +148,11 @@ func (g *generator) message(out *strings.Builder, m *ir.Message) {
 			doc = strings.TrimPrefix(doc+"\n"+note+".", "\n")
 		}
 		docComment(out, "  ", doc, nil)
-		fmt.Fprintf(out, "  readonly %s: %s;\n", g.fields[f], g.typeName(f.Type))
+		mark, name := "", g.typeName(f.Type)
+		if f.Optional {
+			mark, name = "?", name+" | undefined"
+		}
+		fmt.Fprintf(out, "  readonly %s%s: %s;\n", g.fields[f], mark, name)
 	}
 	out.WriteString("}\n")
 }

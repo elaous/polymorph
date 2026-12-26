@@ -15,7 +15,7 @@ func TestConformance(t *testing.T) {
 	if err != nil || len(files) == 0 {
 		t.Fatal("no test files", err)
 	}
-	restricted, err := filepath.Glob("../../testdata/strings/*.proto")
+	restricted, err := filepath.Glob("../../testdata/[sr][te]*/*.proto")
 	if err != nil || len(restricted) == 0 {
 		t.Fatal("no string test files", err)
 	}

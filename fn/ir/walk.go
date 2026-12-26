@@ -5,6 +5,16 @@ func Operands(e Expr) []Expr {
 	switch e := e.(type) {
 	case *Select:
 		return []Expr{e.X}
+	case *Has:
+		return []Expr{e.X}
+	case *NewRecord:
+		var out []Expr
+		for _, f := range e.Fields {
+			if f != nil {
+				out = append(out, f)
+			}
+		}
+		return out
 	case *Len:
 		return []Expr{e.X}
 	case *RuneCount:

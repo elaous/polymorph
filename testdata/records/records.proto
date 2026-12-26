@@ -1,0 +1,73 @@
+syntax = "proto3";
+package records.v1;
+
+import "polymorph/v1/function.proto";
+
+service Records {
+  // Describe names the fields that are set.
+  rpc Describe(DescribeRequest) returns (Text) {
+    option (polymorph.v1.function) = {
+      body: "(has(layout.sort) ? 'sort=' + layout.sort : 'no sort') + (has(layout.ttl) && !has(layout.sort) ? ', ttl alone' : '') + (layout.kind == '' ? '' : ', ' + layout.kind)"
+    };
+  }
+
+  // Count reads unset numbers and flags as zero.
+  rpc Count(DescribeRequest) returns (Number) {
+    option (polymorph.v1.function) = {
+      require: { cel: "!has(layout.limit) || layout.limit > 0", message: "the limit starts at 1" }
+      body: "has(layout.strict) && layout.strict ? layout.limit : layout.limit + int64(size(layout.sort))"
+    };
+  }
+
+  // SplitPath drops the trailing slashes and a final wildcard.
+  rpc SplitPath(PathRequest) returns (Path) {
+    option (polymorph.v1.function) = {
+      require: { cel: "path.startsWith('/')", message_cel: "'no leading slash: ' + path" }
+      body: "Checked(path, path.endsWith('/*') ? path.rstrip('*').rstrip('/') : path.rstrip('/'), path.endsWith('/*'))"
+    };
+  }
+
+  rpc Checked(CheckedRequest) returns (Path) {
+    option (polymorph.v1.function) = {
+      require: { cel: "prefix != ''", message_cel: "'empty path: ' + path" }
+      body: "Path{prefix: prefix, all: all, parts: prefix.split('/')}"
+    };
+  }
+
+  // Domain lowers the ASCII letters after the first @.
+  rpc Domain(PathRequest) returns (Text) {
+    option (polymorph.v1.function) = {
+      body: "size(path.split('@')) == 2 ? path.split('@')[size(path.split('@')) - 1].lowerAscii() : 'NONE'.lowerAscii()"
+    };
+  }
+
+  rpc Default(Name) returns (Layout) {
+    option (polymorph.v1.function) = {
+      body: "name == '' ? Layout{kind: 'string'} : Layout{sort: name, kind: 'string', limit: 100 / int64(size(name)), strict: false}"
+    };
+  }
+}
+
+message Layout {
+  optional string sort = 1;
+  optional int64 limit = 2;
+  string kind = 3;
+  optional string ttl = 4;
+  optional bool strict = 5;
+}
+
+message DescribeRequest { Layout layout = 1; }
+message Name { string name = 1; }
+message PathRequest { string path = 1; }
+message CheckedRequest {
+  string path = 1;
+  string prefix = 2;
+  bool all = 3;
+}
+message Text { string value = 1; }
+message Number { int64 value = 1; }
+message Path {
+  string prefix = 1;
+  bool all = 2;
+  repeated string parts = 3;
+}

@@ -132,7 +132,28 @@ func (b *body) print(e ir.Expr) (string, int) {
 	case *ir.Ref:
 		return b.vars[e.Var], precAtom
 	case *ir.Select:
-		return b.operand(e.X, precAtom) + "." + b.fields[e.Field], precAtom
+		field := b.operand(e.X, precAtom) + "." + b.fields[e.Field]
+		if e.Field.Optional {
+			return b.helper("orZero") + "(" + field + ")", precAtom
+		}
+		return field, precAtom
+	case *ir.Has:
+		return b.operand(e.X, precAtom) + "." + b.fields[e.Field] + " != nil", precCompare
+	case *ir.NewRecord:
+		var fields []string
+		for i, f := range e.Message.Fields {
+			if e.Fields[i] == nil {
+				continue
+			}
+			var value string
+			if f.Optional {
+				value = b.helper("ref") + "(" + b.typed(e.Fields[i]) + ")"
+			} else {
+				value = b.expr(e.Fields[i])
+			}
+			fields = append(fields, b.fields[f]+": "+value)
+		}
+		return b.types[e.Message] + "{" + strings.Join(fields, ", ") + "}", precAtom
 	case *ir.Len:
 		return "len(" + b.expr(e.X) + ")", precAtom
 	case *ir.RuneCount:
@@ -154,6 +175,9 @@ func (b *body) print(e ir.Expr) (string, int) {
 		return b.typeName(e.Type()) + "(" + x + ")", precAtom
 	case *ir.Unary:
 		x := b.operand(e.X, precUnary)
+		if has, ok := e.X.(*ir.Has); ok && e.Op == ir.Not {
+			return b.operand(has.X, precAtom) + "." + b.fields[has.Field] + " == nil", precCompare
+		}
 		if e.Op == ir.Not {
 			if rest, negated := strings.CutPrefix(x, "!"); negated {
 				return rest, precUnary

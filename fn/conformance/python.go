@@ -37,7 +37,11 @@ func (pythonRunner) Program(f *ir.File, generated map[string]string) (Program, e
 		case ir.Record:
 			var fields strings.Builder
 			for _, field := range t.Message.Fields {
-				fields.WriteString(describe(field.Type) + ", ")
+				shape := describe(field.Type)
+				if field.Optional {
+					shape = fmt.Sprintf(`{"optional": %s}`, shape)
+				}
+				fields.WriteString(shape + ", ")
 			}
 			return fmt.Sprintf("(generated.%s, (%s))", classes[t.Message], fields.String())
 		}

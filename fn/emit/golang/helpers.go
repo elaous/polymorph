@@ -116,6 +116,23 @@ var helpers = map[string]helper{
 	}
 	return string(b), nil
 }`},
+	"orZero": {source: `func orZero[T any](p *T) T {
+	var zero T
+	if p != nil {
+		return *p
+	}
+	return zero
+}`},
+	"ref": {source: `func ref[T any](v T) *T { return &v }`},
+	"lowerASCII": {imports: []string{"strings"}, source: `// lowerASCII lowers A to Z alone.
+func lowerASCII(s string) string {
+	return strings.Map(func(r rune) rune {
+		if 'A' <= r && r <= 'Z' {
+			return r + 'a' - 'A'
+		}
+		return r
+	}, s)
+}`},
 	"concat": {source: `func concat(a, b []byte) []byte {
 	return append(append(make([]byte, 0, len(a)+len(b)), a...), b...)
 }`},
