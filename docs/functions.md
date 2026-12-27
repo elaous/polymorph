@@ -33,7 +33,8 @@ message DotResponse { double value = 1; }
 ## Source files
 
 A function is declared in a `.proto` file, described here, or in a `.poly` file, described in [syntax.md](syntax.md).
-Both give the same generated code. Files compiled together MUST all be of one kind.
+Both generate the same code, apart from the differences listed in
+[syntax.md, section 7](syntax.md#7-effect-on-what-exists). Files compiled together MUST all be of one kind.
 
 ## Why protobuf and CEL
 
