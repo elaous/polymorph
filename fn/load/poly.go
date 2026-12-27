@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"cel.dev/cel-go/cel"
 	"cel.dev/cel-go/common/ast"
@@ -44,8 +45,10 @@ type polyFunction struct {
 
 type polyLoader struct {
 	*loader
-	roots   []string
-	read    map[string]*polyFile
+	roots []string
+	read  map[string]*polyFile
+	// opened holds the parsed files in the order read.
+	opened  []*polyFile
 	structs map[string]*polyStruct
 }
 
@@ -107,7 +110,10 @@ func loadPoly(dir string, names []string) (*File, error) {
 
 // open parses a file and what it imports, once.
 func (p *polyLoader) open(name, path string) (*polyFile, error) {
-	path = filepath.Clean(path)
+	path, err := filepath.Abs(path)
+	if err != nil {
+		return nil, err
+	}
 	if f, ok := p.read[path]; ok {
 		return f, nil
 	}
@@ -129,6 +135,7 @@ func (p *polyLoader) open(name, path string) (*polyFile, error) {
 	}
 	f := &polyFile{name: name, tree: tree, visible: map[string]*polyStruct{}, loading: true}
 	p.read[path] = f
+	p.opened = append(p.opened, f)
 	defer func() { f.loading = false }()
 	for _, s := range tree.Structs {
 		if first, ok := p.structs[s.Name]; ok {
@@ -165,7 +172,10 @@ func (p *polyLoader) follow(from *polyFile, i *syntax.Import) (*polyFile, error)
 		return nil, nil
 	}
 	for _, root := range p.roots {
-		path := filepath.Join(root, i.Path)
+		path, err := filepath.Abs(filepath.Join(root, i.Path))
+		if err != nil {
+			return nil, err
+		}
 		if f, ok := p.read[path]; ok {
 			if f != nil && f.loading {
 				p.fail(from.name, i.Pos, "%s: import cycle", i.Path)
@@ -212,6 +222,14 @@ func (p *polyLoader) records(inputs []*polyFile) {
 		for _, s := range f.tree.Structs {
 			if found := f.visible[s.Name]; found != nil && found.decl == s {
 				p.emit(p.record(found))
+			}
+		}
+	}
+	// Imported structs are checked even when nothing uses them.
+	for _, f := range p.opened {
+		for _, s := range f.tree.Structs {
+			if found := f.visible[s.Name]; found != nil && found.decl == s {
+				p.record(found)
 			}
 		}
 	}
@@ -308,21 +326,24 @@ func (p *polyLoader) signature(f *polyFile, s *syntax.Signature) (params []Param
 	return params, result, ok && found
 }
 
-// className names the C# class of the functions.
+// className names the C# class of the functions, as an identifier.
 func (p *polyLoader) className() string {
-	pascal := func(s string) string {
-		var b strings.Builder
-		for _, word := range strings.FieldsFunc(s, func(r rune) bool { return r == '_' || r == '-' || r == '.' }) {
-			r := []rune(word)
-			r[0] = unicode.ToUpper(r[0])
-			b.WriteString(string(r))
+	name := strings.Map(func(r rune) rune {
+		if r < utf8.RuneSelf && (unicode.IsLetter(r) || unicode.IsDigit(r)) {
+			return r
 		}
-		return b.String()
+		return '_'
+	}, p.file.Name)
+	plain := strings.ReplaceAll(name, "_", "")
+	if plain == "" {
+		return "functions"
 	}
-	if p.structs[pascal(p.file.Name)] != nil {
-		return p.file.Name + "_functions"
+	for taken := range p.structs {
+		if strings.EqualFold(taken, plain) {
+			return name + "_functions"
+		}
 	}
-	return p.file.Name
+	return name
 }
 
 // declarations reads all signatures, so that bodies can call ahead.
@@ -455,7 +476,9 @@ func (p *polyLoader) define(fn *polyFunction) {
 			return nil
 		}
 		p.collectHosts(fn, out)
-		p.emitBuilt(provide, out)
+		if !p.emitBuilt(fn, provide, out) {
+			return nil
+		}
 		return out
 	}
 	requires := 0
@@ -510,13 +533,24 @@ func calls(a *cel.Ast) []string {
 }
 
 // emitBuilt writes out structs that only a body names.
-func (p *polyLoader) emitBuilt(provide *provider, a *cel.Ast) {
+func (p *polyLoader) emitBuilt(fn *polyFunction, provide *provider, a *cel.Ast) bool {
+	ok := true
 	root := ast.NavigateAST(a.NativeRep())
 	for _, e := range ast.MatchDescendants(root, ast.KindMatcher(ast.StructKind)) {
-		if m, ok := provide.message(e.AsStruct().TypeName()); ok {
-			p.emit(m)
+		m, found := provide.message(e.AsStruct().TypeName())
+		if !found {
+			continue
 		}
+		if fn.file.visible[m.Name] == nil {
+			at := a.NativeRep().SourceInfo().GetStartLocation(e.ID())
+			p.loader.add(fn.Problem(Position{Line: at.Line(), Column: at.Column() + 1},
+				fmt.Sprintf("there is no struct %s here", m.Name)))
+			ok = false
+			continue
+		}
+		p.emit(m)
 	}
+	return ok
 }
 
 func (p *polyLoader) collectHosts(fn *polyFunction, a *cel.Ast) {

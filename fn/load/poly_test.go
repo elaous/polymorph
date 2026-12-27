@@ -196,3 +196,53 @@ func TestPolyFileSets(t *testing.T) {
 		}
 	}
 }
+
+func TestPolyClassIsAnIdentifier(t *testing.T) {
+	for name, want := range map[string]string{
+		"my-file.poly": "my_file_functions",
+		"a b.poly":     "a_b",
+		"+.poly":       "functions",
+	} {
+		source := "package t\nstruct MyFile { a: int8 }\nfunction f(m: MyFile) -> int8 { m.a }\n"
+		f, err := build(t, map[string]string{name: source}, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := f.Functions[0].Service; got != want {
+			t.Errorf("%s: class %q, want %q", name, got, want)
+		}
+	}
+}
+
+func TestPolyImportsAreNotTransitive(t *testing.T) {
+	files := map[string]string{
+		"w.poly": "package w\nstruct C { x: int64 }\n",
+		"u.poly": "package u\nimport \"w.poly\"\nstruct B { c: C }\n",
+		"t.poly": "package t\nimport \"u.poly\"\nfunction f(b: B) -> int64 { C{x: 1}.x }\n",
+	}
+	_, err := build(t, files, "t.poly")
+	if err == nil || !strings.Contains(err.Error(), "t.poly:3:30: f: there is no struct C here") {
+		t.Errorf("got %v", err)
+	}
+	files["w.poly"] = "package w\nstruct C { x: int64 }\nstruct D { y: Nope }\n"
+	_, err = build(t, files, "t.poly")
+	if err == nil || !strings.Contains(err.Error(), "w.poly:3:15: there is no struct Nope here") {
+		t.Errorf("got %v", err)
+	}
+}
+
+func TestPolyLineEndingsDoNotReachMessages(t *testing.T) {
+	f, err := one(t, "function f(a: int8) -> int8 {\r\n  require a > int8(0) &&\r\n    a < int8(5)\r\n  a\r\n}\r\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var message string
+	ir.Walk(f.Functions[0].Body, func(s ir.Stmt) {
+		if fail, ok := s.(*ir.Fail); ok && fail.Message != "" {
+			message = fail.Message
+		}
+	}, func(ir.Expr) {})
+	if message != "requirement failed: a > int8(0) &&\n    a < int8(5)" {
+		t.Errorf("message %q", message)
+	}
+}
