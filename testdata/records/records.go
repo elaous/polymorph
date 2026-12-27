@@ -40,10 +40,6 @@ type Pair struct {
 	Seen *int64
 }
 
-type Item struct {
-	X int64
-}
-
 // Describe names the fields that are set.
 func Describe(layout Layout) string {
 	result := "no sort"
@@ -157,11 +153,6 @@ func Probe(layouts []Layout, n int64) (string, error) {
 		result2 = " unsorted"
 	}
 	return result + result1 + result2, nil
-}
-
-// Shadowed keeps a parameter named like a message.
-func Shadowed(item Item) int64 {
-	return item.X
 }
 
 func Default(name string) (Layout, error) {

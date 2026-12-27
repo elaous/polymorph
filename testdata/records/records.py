@@ -43,13 +43,6 @@ class Pair:
     seen: int | None = None
 
 
-@dataclass(frozen=True)
-class Item:
-    """x: int64, -2**63 to 2**63 - 1."""
-
-    x: int
-
-
 def describe(layout: Layout) -> str:
     """describe names the fields that are set."""
     return (
@@ -125,11 +118,6 @@ def probe(layouts: Sequence[Layout], n: int) -> str:
     return (
         ("seen" if record.seen is not None else "unseen") + (" same" if record1.a == pair.b else "") + (" unsorted" if _at(layouts, 0).sort is None else "")
     )
-
-
-def shadowed(item: Item) -> int:
-    """shadowed keeps a parameter named like a message."""
-    return item.x
 
 
 def default(name: str) -> Layout:
