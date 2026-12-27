@@ -49,6 +49,9 @@ The package maps as the protobuf package does today. The file name is the unit n
   and import cycles MUST be rejected.
 - Every struct of the files compiled together is written to the output, used or not. An imported one that is not
   compiled with them is written only if used, into each output, as today.
+- Structs are written dependencies first, in order of first use by a signature, as today; unused ones follow in source
+  order.
+- The files compiled together MUST declare at least one function; an imported file need not.
 
 ## 2. Types
 
@@ -75,7 +78,7 @@ struct Line {
 ```
 
 - Fields end at a newline or a comma: `struct Point { x: float64, y: float64 }`.
-- Structs cannot nest or contain themselves, directly or indirectly.
+- A struct cannot be declared inside another, or contain itself, directly or indirectly. A field MAY be a struct.
 - `name?: T` marks a field that MAY be absent. `has(line.note)` tells whether it is set, and reading an unset one gives
   its zero value. `has` on any other field MUST be rejected. Only a numeric, `bool` or `string` field can be marked: not
   `bytes`, a list, a struct, a parameter or a single result. It is a property of the field, not a type, so there is no
@@ -126,7 +129,7 @@ parameters such as `function f<T>`. All fit the grammar later without changing o
   `filter` cover them, and every function still terminates.
 
 - A function calls others in the same file by name: `name == "" ? "" : path(region, name)`. Today's rule stays: a call
-  MUST be the whole result or a whole branch of `?:`, `&&` or `||`, never part of a `let`, `require` or larger
+  MUST be the whole result or a whole branch of `?:`, `&&`, `||` or `cel.bind`, never part of a `let`, `require` or larger
   expression. Recursion MUST be rejected.
 
 ### Host methods
@@ -183,7 +186,10 @@ NL        = one or more newlines, with any comments between them ;
 
 Outside `sep`, `NL` and `X`, whitespace, newlines and comments MAY appear between any two tokens. A comma can be
 followed by newlines, and `NL` is optional before `}` and at the end of the file. `package`, `import`, `function`, `let`
-and `return` are already reserved in CEL. `require` MUST NOT name a parameter, `let` or function. `struct`, `host` and
+and `return` are already reserved in CEL. A parameter, `let` or function MUST NOT be a CEL reserved word (`as`, `break`,
+`const`, `continue`, `else`, `false`, `for`, `function`, `if`, `import`, `in`, `let`, `loop`, `namespace`, `null`,
+`package`, `return`, `true`, `var`, `void`, `while`), and a field MUST NOT be `in`, `true`, `false` or `null`: CEL
+cannot read it. `require` MUST NOT name a parameter, `let` or function. `struct`, `host` and
 `private` are keywords only where a declaration starts, so fields and parameters MAY use them.
 
 ### Finding and parsing the CEL
@@ -258,14 +264,14 @@ The source has one style, and the compiler MUST reject others: `snake_case` for 
 | parameter `type` | `type1` | `type_` | `type` | `r#type` | `type` | `type` |
 
 - **Reserved words are the generator's problem.** Any valid source name MUST work in all six languages. The escapes
-  exist today: a number in Go, `_` in Python and C++, `r#` in Rust, `@` in C#.
+  exist today: a number in Go and TypeScript, `_` in Python and C++, `r#` in Rust, `@` in C#.
 - **Collisions between public names become errors.** Today they get a number without a warning: a message `Total` and a
   function `total` make Go's function `Total1`. A new declaration can then rename an existing API.
-  Two names of functions, structs and hosts in one output, or two fields of one struct, MUST be rejected when they are
-  equal after removing `_` and ignoring case, whatever `--lang` says. Local names keep getting numbers.
+  Two names of functions, structs and host interfaces (`<Name>Host`) in one output, two fields of one struct, or two
+  methods of one host, MUST be rejected when they are equal after removing `_` and ignoring case, whatever `--lang` says. Local names keep getting numbers.
 - **CEL names.** A function cannot take the name of a CEL function or macro. With `snake_case` this bites more often:
-  `trim`, `join` and `split` are rejected today although CEL has them only as methods (`s.trim()`). The rule SHOULD cover only
-  names that CEL calls without a receiver, such as `size`; a trial showed `trim(s)` and `s.trim()` can coexist. New
+  `trim`, `join` and `split` are rejected today although CEL has them only as methods (`s.trim()`). In `.poly`, the rule SHOULD cover
+  only names that CEL calls without a receiver, such as `size`; a trial showed `trim(s)` and `s.trim()` can coexist. New
   catalog functions SHOULD have a prefix, such as `strings.`, so they never take a name from a user.
 - **Doc comments.** When the first word is the source name, each generator writes its own name there: `// dot returns`
   becomes `// Dot returns` in Go and stays `dot returns` in Python, which prints `Dot returns` today.
@@ -309,7 +315,7 @@ One pull request each, in order. Every step MUST leave `go test ./...` passing, 
 golden file unless the step says so.
 
 1. **Prepare the core.** Give the errors of `fn/lower` a line and column instead of text, and let `load.Function` format
-   them; `.proto` messages stay the same. `ir.File.Base` already names the outputs, so the `.poly` front end sets it.
+   them; `.proto` messages stay the same. `load.File.Name` already sets the output name, so the `.poly` front end fills it.
 2. **Parser.** New package `fn/syntax`: scanner, parser and tree with positions, following section 4. It does not import
    CEL. Test every production, every error position, strings that contain `}` and `,`, CRLF, and a fuzz test that never
    panics.
@@ -320,7 +326,8 @@ golden file unless the step says so.
    change).
 5. **Prove equivalence.** Write a `.poly` twin of each file in `testdata/` and compare its output with the existing golden
    files. Two services become one group. The C# class differs where the service is not named after the file
-   (`edges`, `records`). A file that tests names outside the style stays `.proto` only.
+   (`edges`, `records`). Declarations that test names outside the style, such as
+   `message item` in `records`, move to their own `.proto` file first.
 6. **`let`.** Make `load.Function` hold an ordered list of `let` and `require`. Lower a `let` with the code of `cel.bind`,
    without its restriction. Evaluate it eagerly in `fn/conformance/reference.go`. Add cases where an early `let` fails.
 7. **`private`.** A flag in the IR and the forms of section 5. The conformance drivers skip private functions and test
