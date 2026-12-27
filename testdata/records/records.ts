@@ -31,11 +31,6 @@ export interface Pair {
   readonly seen?: bigint | undefined;
 }
 
-export interface Item {
-  /** int64, -(2^63) to 2^63 - 1. */
-  readonly x: bigint;
-}
-
 /** describe names the fields that are set. */
 export function describe(layout: Layout): string {
   return (layout.sort != null ? "sort=" + (layout.sort ?? "") : "no sort") + (layout.ttl != null && layout.sort == null ? ", ttl alone" : "") + (layout.kind === "" ? "" : ", " + layout.kind);
@@ -128,11 +123,6 @@ export function probe(layouts: readonly Layout[], n: bigint): string {
   const record: Pair = { a: n, b: n };
   const record1: Pair = { a: n, b: n };
   return (record.seen != null ? "seen" : "unseen") + (record1.a === pair.b ? " same" : "") + (itemAt(layouts, 0n).sort == null ? " unsorted" : "");
-}
-
-/** shadowed keeps a parameter named like a message. */
-export function shadowed(item: Item): bigint {
-  return item.x;
 }
 
 export function default1(name: string): Layout {

@@ -30,6 +30,11 @@ message DotRequest {
 message DotResponse { double value = 1; }
 ```
 
+## Source files
+
+A function is declared in a `.proto` file, described here, or in a `.poly` file, described in [syntax.md](syntax.md).
+Both give the same generated code. Files compiled together MUST all be of one kind.
+
 ## Why protobuf and CEL
 
 - Both are used unmodified. Functions are a custom method option and new operations are CEL macros, so

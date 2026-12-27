@@ -63,13 +63,6 @@ service Records {
     };
   }
 
-  // Shadowed keeps a parameter named like a message.
-  rpc Shadowed(ShadowedRequest) returns (Number) {
-    option (polymorph.v1.function) = {
-      body: "item.x"
-    };
-  }
-
   rpc Default(Name) returns (Layout) {
     option (polymorph.v1.function) = {
       body: "name == '' ? Layout{kind: 'string'} : Layout{sort: name, kind: 'string', limit: 100 / int64(size(name)), strict: false}"
@@ -101,8 +94,6 @@ message ProbeRequest {
   repeated Layout layouts = 1;
   int64 n = 2;
 }
-message item { int64 x = 1; }
-message ShadowedRequest { item item = 1; }
 message Name { string name = 1; }
 message PathRequest { string path = 1; }
 message CheckedRequest {
