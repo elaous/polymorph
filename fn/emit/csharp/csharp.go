@@ -3,7 +3,6 @@ package csharp
 
 import (
 	"fmt"
-	"path"
 	"slices"
 	"strings"
 	"unicode"
@@ -74,7 +73,7 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 }
 
 func baseName(file *ir.File) string {
-	return strings.TrimSuffix(path.Base(file.Source), ".proto")
+	return file.Base()
 }
 
 func (g *generator) message(out *strings.Builder, m *ir.Message) {

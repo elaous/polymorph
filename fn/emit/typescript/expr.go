@@ -449,6 +449,14 @@ func (b *body) library(c *ir.Call) (string, int) {
 		return x + "." + stringMethods[c.Func] + "(" + b.expr(c.Args[1]) + ")", precAtom
 	case ir.Strip:
 		return b.apply("stripCodePoints", c.Args...)
+	case ir.Replace:
+		// replaceAll reads "$" in its replacement as a pattern.
+		x := b.operand(c.Args[0], precAtom)
+		old, fresh := b.expr(c.Args[1]), b.expr(c.Args[2])
+		if strings.Contains(c.Args[2].(*ir.Const).Value.(string), "$") {
+			return x + ".split(" + old + ").join(" + fresh + ")", precAtom
+		}
+		return x + ".replaceAll(" + old + ", " + fresh + ")", precAtom
 	case ir.Rstrip:
 		return b.apply("stripEndCodePoints", c.Args...)
 	case ir.LowerASCII:

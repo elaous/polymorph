@@ -150,6 +150,16 @@ service Patterns {
   rpc Field(Holder) returns (Flag) {
     option (polymorph.v1.function) = { body: "user.name.matches('^[a-z]+$') || user.name.matches('^[a-z]+-[0-9]{2}$')" };
   }
+
+  rpc Escape(One) returns (Text) {
+    option (polymorph.v1.function) = {
+      body: "'\"' + text.replace('\"', '\\\\\"').replace('$', '$$').replace('a', '') + '\"'"
+    };
+  }
+
+  rpc Constant(One) returns (Flag) {
+    option (polymorph.v1.function) = { body: "'a.b.c'.replace('.', '-') == text" };
+  }
 }
 
 message Pair {

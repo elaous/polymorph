@@ -50,6 +50,31 @@ func (l *lowerer) isSplit(x ir.Expr) bool {
 	return false
 }
 
+// replace lowers s.replace(old, new), both literals.
+func (l *lowerer) replace(x ir.Expr, args []ast.Expr) ir.Expr {
+	l.restrict(ir.Replace)
+	if len(args) != 2 {
+		l.fail("replace with a limit is not supported")
+	}
+	var texts [2]string
+	for i, arg := range args {
+		var text types.String
+		literal := arg.Kind() == ast.LiteralKind
+		if literal {
+			text, literal = arg.AsLiteral().(types.String)
+		}
+		l.at = arg.ID()
+		if !literal || i == 0 && text == "" {
+			l.fail("replace takes two string literals, the first not empty")
+		}
+		texts[i] = string(text)
+	}
+	if c, ok := x.(*ir.Const); ok {
+		return stringConst(strings.ReplaceAll(c.Value.(string), texts[0], texts[1]))
+	}
+	return &ir.Call{Func: ir.Replace, Args: []ir.Expr{x, stringConst(texts[0]), stringConst(texts[1])}, T: ir.Scalar(ir.String)}
+}
+
 var literalArguments = map[string]string{
 	ir.Matches: "pattern", ir.Split: "separator", ir.Strip: "cutset", ir.Rstrip: "cutset",
 }

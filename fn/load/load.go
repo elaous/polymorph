@@ -9,12 +9,14 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 
 	"cel.dev/cel-go/cel"
 	"cel.dev/cel-go/common/types"
 	"github.com/bufbuild/protocompile"
+	"github.com/bufbuild/protocompile/linker"
 	"github.com/bufbuild/protocompile/reporter"
 	"github.com/elaous/polymorph/fn/ir"
 	protofiles "github.com/elaous/polymorph/proto"
@@ -52,8 +54,10 @@ func (ps Problems) Error() string {
 }
 
 type File struct {
-	// Source is the base name of the file.
-	Source   string
+	// Source lists the base names of the files.
+	Source string
+	// Name is the base name of the outputs.
+	Name     string
 	Package  string
 	Messages []*ir.Message
 	Hosts    []*ir.HostService
@@ -98,12 +102,14 @@ type Require struct {
 	MessageAST *cel.Ast
 }
 
-// Imports resolve beside the file, then in the working directory.
-func Load(path string) (*File, error) {
-	name := filepath.Base(path)
-	if _, err := os.Stat(path); err != nil {
+// Load reads files of one directory and one package as one.
+// Imports resolve beside them, then in the working directory.
+func Load(paths ...string) (*File, error) {
+	names, err := baseNames(paths)
+	if err != nil {
 		return nil, err
 	}
+	path := paths[0]
 	roots := []string{filepath.Dir(path), "."}
 	resolver := protocompile.ResolverFunc(func(p string) (protocompile.SearchResult, error) {
 		if data, err := protofiles.Files.Open(p); err == nil {
@@ -130,7 +136,7 @@ func Load(path string) (*File, error) {
 			return nil
 		}, nil),
 	}
-	compiled, err := compiler.Compile(context.Background(), name, optionsFile)
+	compiled, err := compiler.Compile(context.Background(), append(slices.Clone(names), optionsFile)...)
 	if len(problems) > 0 {
 		return nil, problems
 	}
@@ -138,18 +144,67 @@ func Load(path string) (*File, error) {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 
+	inputs, options := compiled[:len(names)], compiled[len(names)]
 	l := &loader{
-		file:     &File{Source: name, Package: string(compiled[0].Package())},
+		file:     &File{Source: strings.Join(names, ", "), Name: strings.TrimSuffix(names[0], ".proto"), Package: string(inputs[0].Package())},
 		messages: map[protoreflect.FullName]*ir.Message{},
 		options:  new(protoregistry.Types),
 	}
-	for i := range compiled[1].Extensions().Len() {
-		if err := l.options.RegisterExtension(dynamicpb.NewExtensionType(compiled[1].Extensions().Get(i))); err != nil {
+	for i := range options.Extensions().Len() {
+		if err := l.options.RegisterExtension(dynamicpb.NewExtensionType(options.Extensions().Get(i))); err != nil {
 			return nil, err
 		}
 	}
-	l.load(compiled[0])
+	if len(inputs) > 1 {
+		for _, file := range inputs {
+			if file.Package() != inputs[0].Package() || file.Package() == "" {
+				return nil, Problems{{File: file.Path(), Message: "files compiled together must share one package"}}
+			}
+		}
+		l.file.Name = packageSegment(l.file.Package)
+	}
+	l.unique(inputs)
+	declared := 0
+	for _, file := range inputs {
+		declared += l.load(file)
+	}
+	if declared == 0 {
+		l.file.Problems = append(l.file.Problems, Problem{File: inputs[0].Path(), Message: "no method has the (polymorph.v1.function) option"})
+	}
 	return l.file, nil
+}
+
+// baseNames sorts the files, so their order does not matter.
+func baseNames(paths []string) ([]string, error) {
+	if len(paths) == 0 {
+		return nil, errors.New("no file to load")
+	}
+	names := make([]string, len(paths))
+	for i, path := range paths {
+		if _, err := os.Stat(path); err != nil {
+			return nil, err
+		}
+		if filepath.Clean(filepath.Dir(path)) != filepath.Clean(filepath.Dir(paths[0])) {
+			return nil, fmt.Errorf("%s: files compiled together must share one directory", path)
+		}
+		names[i] = filepath.Base(path)
+	}
+	slices.Sort(names)
+	if len(slices.Compact(slices.Clone(names))) != len(names) {
+		return nil, errors.New("a file is named twice")
+	}
+	return names, nil
+}
+
+var version = regexp.MustCompile(`^v[0-9]+[a-z0-9]*$`)
+
+// packageSegment is the last segment that is not a version.
+func packageSegment(pkg string) string {
+	parts := strings.Split(pkg, ".")
+	for len(parts) > 1 && version.MatchString(parts[len(parts)-1]) {
+		parts = parts[:len(parts)-1]
+	}
+	return parts[len(parts)-1]
 }
 
 type loader struct {
@@ -196,7 +251,29 @@ func (l *loader) report(d protoreflect.Descriptor, format string, args ...any) {
 	l.file.Problems = append(l.file.Problems, p)
 }
 
-func (l *loader) load(file protoreflect.FileDescriptor) {
+// unique rejects a function name two files share, which would rename both.
+func (l *loader) unique(files linker.Files) {
+	owner := map[protoreflect.Name]string{}
+	for _, file := range files {
+		for i := range file.Services().Len() {
+			methods := file.Services().Get(i).Methods()
+			for j := range methods.Len() {
+				m := methods.Get(j)
+				if _, ok, _ := l.option(m.Options(), "polymorph.v1.function"); !ok {
+					continue
+				}
+				if first, taken := owner[m.Name()]; taken && first != file.Path() {
+					l.report(m, "%s: a function of this name is already declared in %s", m.Name(), first)
+					continue
+				}
+				owner[m.Name()] = file.Path()
+			}
+		}
+	}
+}
+
+// load returns how many functions the file declares.
+func (l *loader) load(file protoreflect.FileDescriptor) int {
 	declared := 0
 	for i := range file.Services().Len() {
 		host := l.host(file.Services().Get(i))
@@ -231,9 +308,7 @@ func (l *loader) load(file protoreflect.FileDescriptor) {
 			define()
 		}
 	}
-	if declared == 0 {
-		l.file.Problems = append(l.file.Problems, Problem{File: file.Path(), Message: "no method has the (polymorph.v1.function) option"})
-	}
+	return declared
 }
 
 // host reads the rpcs of a service that the caller implements.

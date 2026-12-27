@@ -1,8 +1,15 @@
 package ir
 
+import (
+	"path"
+	"strings"
+)
+
 type File struct {
 	// Source is named in the generated-code marker.
 	Source string
+	// Name is the base name of the outputs, or empty.
+	Name string
 	// Package is the protobuf package, possibly empty.
 	Package string
 	// Messages are the used records, dependencies first.
@@ -12,6 +19,14 @@ type File struct {
 	Functions []*Function
 	// Restricted names the features in use that some backends lack.
 	Restricted []string
+}
+
+// Base is the base name of the outputs.
+func (f *File) Base() string {
+	if f.Name != "" {
+		return f.Name
+	}
+	return strings.TrimSuffix(path.Base(f.Source), ".proto")
 }
 
 // HostService is the interface a caller implements for one service.
