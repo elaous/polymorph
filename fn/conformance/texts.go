@@ -11,6 +11,7 @@ import (
 
 var stringFunctions = map[string]bool{
 	ir.StartsWith: true, ir.EndsWith: true, ir.Contains: true, ir.Matches: true, ir.Split: true, ir.Strip: true,
+	ir.Rstrip: true, ir.LowerASCII: true, ir.Replace: true,
 }
 
 // texts makes strings near what a function looks for.

@@ -30,8 +30,9 @@ type tsShape struct {
 }
 
 type tsMember struct {
-	Name string  `json:"name"`
-	Type tsShape `json:"type"`
+	Name     string  `json:"name"`
+	Type     tsShape `json:"type"`
+	Optional bool    `json:"optional,omitempty"`
 }
 
 func typescriptShape(t ir.Type, names map[*ir.Field]string) tsShape {
@@ -42,7 +43,7 @@ func typescriptShape(t ir.Type, names map[*ir.Field]string) tsShape {
 		shape.Elem = &elem
 	case ir.Record:
 		for _, f := range t.Message.Fields {
-			shape.Fields = append(shape.Fields, tsMember{names[f], typescriptShape(f.Type, names)})
+			shape.Fields = append(shape.Fields, tsMember{names[f], typescriptShape(f.Type, names), f.Optional})
 		}
 	}
 	return shape

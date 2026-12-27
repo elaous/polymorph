@@ -8,7 +8,7 @@ declare const process: {
 interface Shape {
   kind: string;
   elem?: Shape;
-  fields?: { name: string; type: Shape }[];
+  fields?: { name: string; type: Shape; optional?: boolean }[];
 }
 
 let tokens: string[] = [];
@@ -64,6 +64,9 @@ function decode(shape: Shape): unknown {
     case "message": {
       const record: Record<string, unknown> = {};
       for (const field of shape.fields ?? []) {
+        if (field.optional && next() === "0") {
+          continue;
+        }
         record[field.name] = decode(field.type);
       }
       return record;
@@ -117,6 +120,12 @@ function encode(out: string[], shape: Shape, value: any): void {
       return;
     case "message":
       for (const field of shape.fields ?? []) {
+        if (field.optional) {
+          out.push(value[field.name] === undefined ? "0" : "1");
+          if (value[field.name] === undefined) {
+            continue;
+          }
+        }
         encode(out, field.type, value[field.name]);
       }
       return;

@@ -45,7 +45,7 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 	out.WriteString(types.String())
 	out.WriteString(funcs.String())
 	out.WriteString(helpers)
-	return map[string]string{moduleName(file.Source) + ".rs": out.String()}, nil
+	return map[string]string{moduleName(file.Base()) + ".rs": out.String()}, nil
 }
 
 func moduleName(source string) string {
@@ -148,7 +148,7 @@ type Names struct {
 
 func NamesOf(file *ir.File) Names {
 	g := newGenerator(file)
-	out := Names{Module: moduleName(file.Source), Types: g.types, Fields: g.fields}
+	out := Names{Module: moduleName(file.Base()), Types: g.types, Fields: g.fields}
 	for _, f := range file.Functions {
 		out.Functions = append(out.Functions, g.funcs[f])
 	}

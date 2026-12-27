@@ -191,6 +191,14 @@ export function field(user: User): boolean {
   return /^[a-z]+$/u.test(user.name) || /^[a-z]+-[0-9]{2}$/u.test(user.name);
 }
 
+export function escape(text: string): string {
+  return "\"" + text.replaceAll("\"", "\\\"").split("$").join("$$").replaceAll("a", "") + "\"";
+}
+
+export function constant(text: string): boolean {
+  return "a-b-c" === text;
+}
+
 const utf8Decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 function countCodePoints(text: string): number {

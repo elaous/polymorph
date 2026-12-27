@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -74,7 +75,10 @@ func TestRejectedBodies(t *testing.T) {
 		{"double", "double(n)", "double() is not supported, use float64()"},
 		{"uint64", "uint(n)", "uint() is not supported, use uint64()"},
 		{"uint32", "raw[0]", "use b.at(i)"},
-		{"string", "s.replace('a', 'b')", "function replace is not supported"},
+		{"string", "s.substring(1)", "function substring is not supported"},
+		{"string", "s.replace('', 'b')", "replace takes two string literals, the first not empty"},
+		{"string", "s.replace('a', s)", "replace takes two string literals, the first not empty"},
+		{"string", "s.replace('a', 'b', 1)", "replace with a limit is not supported"},
 		{"bool", "s.matches('a')", "the pattern of matches must start with ^"},
 		{"bool", "s.matches(s)", "the pattern of matches must be a non-empty string literal"},
 		{"bool", "s.matches('^' + 'a$')", "must be a non-empty string literal"},
@@ -88,8 +92,8 @@ func TestRejectedBodies(t *testing.T) {
 		{"string", "s - s", "no matching overload"},
 		{"int64", "size([1, 2])", "list literals are not supported"},
 		{"int64", "size({1: 2})", "map literals are not supported"},
-		{"double", "t.v1.Point{x: 1.0}.x", "cannot construct a message"},
-		{"bool", "has(p.x)", "function has is not supported"},
+		{"double", "t.v1.Point{}.x", "Point needs the field x"},
+		{"bool", "has(p.x)", "has needs an optional field"},
 		{"bool", "a == b", "comparing list(float64) values is not supported"},
 		{"bool", "p == p", "comparing t.v1.Point values is not supported"},
 		{"bool", "true < false", "comparing bool values is not supported"},
@@ -153,25 +157,28 @@ func TestRejectedDeclarations(t *testing.T) {
 		return declare(plain, res+"message Req { int64 n = 1; "+decl+" }\n"+extra)
 	}
 	for name, c := range map[string]struct{ source, want string }{
-		"client stream": {declare("rpc F(stream Req) returns (Res) { option (polymorph.v1.function) = { body: \"n\" }; }", res+request), "cannot stream"},
-		"server stream": {declare("rpc F(Req) returns (stream Res) { option (polymorph.v1.function) = { body: \"n\" }; }", res+request), "cannot stream"},
-		"two results":   {declare(plain, "message Res { int64 value = 1; int64 other = 2; }\n"+request), "exactly one field, it has 2"},
-		"no result":     {declare(plain, "message Res {}\n"+request), "exactly one field, it has 0"},
-		"sint32":        {field("sint32 x = 2;", ""), "type sint32 is not supported"},
-		"sint64":        {field("sint64 x = 2;", ""), "type sint64 is not supported"},
-		"fixed32":       {field("fixed32 x = 2;", ""), "type fixed32 is not supported"},
-		"sfixed64":      {field("sfixed64 x = 2;", ""), "type sfixed64 is not supported"},
-		"enum":          {field("E x = 2;", "enum E { E_UNSPECIFIED = 0; }\n"), "type enum is not supported"},
-		"map":           {field("map<string, int64> x = 2;", ""), "a map is not supported"},
-		"optional":      {field("optional int64 x = 2;", ""), "an optional field is not supported"},
-		"oneof":         {field("oneof o { int64 x = 2; }", ""), "a oneof is not supported"},
-		"recursive":     {field("Node x = 2;", "message Node { repeated Node next = 1; }\n"), "recursive message"},
-		"nested type":   {field("Node x = 2;", "message Node { sint32 v = 1; }\n"), "type sint32 is not supported"},
-		"well known":    {strings.Replace(field("google.protobuf.Timestamp x = 2;", ""), header, header+"import \"google/protobuf/timestamp.proto\";\n", 1), "well-known type"},
-		"narrow int64":  {field("int64 x = 2 [(polymorph.v1.type) = INT8];", ""), "(polymorph.v1.type) takes"},
-		"wrong sign":    {field("uint32 x = 2 [(polymorph.v1.type) = INT8];", ""), "(polymorph.v1.type) takes"},
-		"no function":   {declare("rpc F(Req) returns (Res);", res+request), "no method has"},
-		"syntax":        {header + "message {", "syntax error"},
+		"client stream":    {declare("rpc F(stream Req) returns (Res) { option (polymorph.v1.function) = { body: \"n\" }; }", res+request), "cannot stream"},
+		"server stream":    {declare("rpc F(Req) returns (stream Res) { option (polymorph.v1.function) = { body: \"n\" }; }", res+request), "cannot stream"},
+		"two results":      {declare(plain, "message Res { int64 value = 1; int64 other = 2; }\n"+request), "body has type int64, the response is Res"},
+		"no result":        {declare(plain, "message Res {}\n"+request), "has no field"},
+		"sint32":           {field("sint32 x = 2;", ""), "type sint32 is not supported"},
+		"sint64":           {field("sint64 x = 2;", ""), "type sint64 is not supported"},
+		"fixed32":          {field("fixed32 x = 2;", ""), "type fixed32 is not supported"},
+		"sfixed64":         {field("sfixed64 x = 2;", ""), "type sfixed64 is not supported"},
+		"enum":             {field("E x = 2;", "enum E { E_UNSPECIFIED = 0; }\n"), "type enum is not supported"},
+		"map":              {field("map<string, int64> x = 2;", ""), "a map is not supported"},
+		"optional":         {field("optional int64 x = 2;", ""), "an optional field is not supported"},
+		"oneof":            {field("oneof o { int64 x = 2; }", ""), "a oneof is not supported"},
+		"optional result":  {declare(plain, "message Res { optional int64 value = 1; }\n"+request), "an optional field is not supported"},
+		"optional message": {field("Node x = 2;", "message Node { optional Leaf leaf = 1; }\nmessage Leaf { int64 v = 1; }\n"), "an optional message is not supported"},
+		"optional bytes":   {field("Node x = 2;", "message Node { optional bytes v = 1; }\n"), "an optional bytes is not supported"},
+		"recursive":        {field("Node x = 2;", "message Node { repeated Node next = 1; }\n"), "recursive message"},
+		"nested type":      {field("Node x = 2;", "message Node { sint32 v = 1; }\n"), "type sint32 is not supported"},
+		"well known":       {strings.Replace(field("google.protobuf.Timestamp x = 2;", ""), header, header+"import \"google/protobuf/timestamp.proto\";\n", 1), "well-known type"},
+		"narrow int64":     {field("int64 x = 2 [(polymorph.v1.type) = INT8];", ""), "(polymorph.v1.type) takes"},
+		"wrong sign":       {field("uint32 x = 2 [(polymorph.v1.type) = INT8];", ""), "(polymorph.v1.type) takes"},
+		"no function":      {declare("rpc F(Req) returns (Res);", res+request), "no method has"},
+		"syntax":           {header + "message {", "syntax error"},
 	} {
 		if _, err := compile(t, c.source); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: got %v", name, err)
@@ -552,5 +559,29 @@ service S {
 		if f := file.Functions[i]; f.Fails != want || (f.Host != nil) != want {
 			t.Errorf("%s: Fails = %v, Host = %v", f.Name, f.Fails, f.Host)
 		}
+	}
+}
+
+func TestRejectedConstructionAndPresence(t *testing.T) {
+	source := func(body string) string {
+		return header + "service S {\n  rpc F(Req) returns (Res) { option (polymorph.v1.function) = { body: " + quoted(body) +
+			" }; }\n}\nmessage Res { int64 a = 1; optional int64 b = 2; }\nmessage Req { int64 n = 1; Res r = 2; }\n"
+	}
+	for body, want := range map[string]string{
+		"Res{b: n}":                "Res needs the field a",
+		"Res{a: n, a: n}":          "field a is unknown or repeated",
+		"has(r.a) ? r : Res{a: 1}": "has needs an optional field, a is not one",
+		"Res{a: n, c: n}":          "undefined field",
+	} {
+		if _, err := compile(t, source(body)); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: got %v", body, err)
+		}
+	}
+	file, err := compile(t, source("has(r.b) ? r : Res{a: n, b: 2}"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"optional fields", "message construction"}; !slices.Equal(file.Restricted, want) {
+		t.Errorf("restricted %v", file.Restricted)
 	}
 }

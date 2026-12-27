@@ -3,7 +3,6 @@ package python
 
 import (
 	"fmt"
-	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -61,7 +60,7 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 // ModulePath is the slash path of the module, without extension.
 // One directory per package cannot shadow a standard module like numbers.
 func ModulePath(file *ir.File) string {
-	name := moduleName(strings.TrimSuffix(path.Base(file.Source), ".proto"))
+	name := moduleName(file.Base())
 	if file.Package == "" {
 		return name
 	}
@@ -143,13 +142,27 @@ func (g *generator) message(m *ir.Message) string {
 	if doc != "" && len(m.Fields) > 0 {
 		out.WriteString("\n")
 	}
-	for _, f := range m.Fields {
+	// Only trailing optional fields can have a default.
+	required := 0
+	for i, f := range m.Fields {
+		if !f.Optional {
+			required = i + 1
+		}
+	}
+	for i, f := range m.Fields {
 		if f.Doc != "" {
 			for _, line := range strings.Split(f.Doc, "\n") {
 				out.WriteString(strings.TrimRight("    # "+line, " ") + "\n")
 			}
 		}
-		fmt.Fprintf(&out, "    %s: %s\n", g.fields[f], g.typeName(f.Type, true))
+		hint := g.typeName(f.Type, true)
+		if f.Optional {
+			hint += " | None"
+			if i >= required {
+				hint += " = None"
+			}
+		}
+		fmt.Fprintf(&out, "    %s: %s\n", g.fields[f], hint)
 	}
 	if doc == "" && len(m.Fields) == 0 {
 		out.WriteString("    pass\n")

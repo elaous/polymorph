@@ -3,7 +3,6 @@ package typescript
 
 import (
 	"fmt"
-	"path"
 	"strconv"
 	"strings"
 	"unicode"
@@ -33,7 +32,7 @@ type generator struct {
 // Emit writes one module, <source>.ts.
 func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 	_, source := generate(file)
-	base := strings.TrimSuffix(path.Base(file.Source), ".proto")
+	base := file.Base()
 	return map[string]string{base + ".ts": source}, nil
 }
 
@@ -148,7 +147,11 @@ func (g *generator) message(out *strings.Builder, m *ir.Message) {
 			doc = strings.TrimPrefix(doc+"\n"+note+".", "\n")
 		}
 		docComment(out, "  ", doc, nil)
-		fmt.Fprintf(out, "  readonly %s: %s;\n", g.fields[f], g.typeName(f.Type))
+		mark, name := "", g.typeName(f.Type)
+		if f.Optional {
+			mark, name = "?", name+" | undefined"
+		}
+		fmt.Fprintf(out, "  readonly %s%s: %s;\n", g.fields[f], mark, name)
 	}
 	out.WriteString("}\n")
 }

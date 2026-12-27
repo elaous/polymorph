@@ -18,7 +18,7 @@ var predeclared = strings.Fields(`any append bool byte cap clear close comparabl
 
 var helperNames = strings.Fields(`addInt subInt mulInt divInt remInt negInt absInt addUint subUint mulUint
 	divUint remUint convert toInt8 toInt16 toInt32 toInt64 toUint8 toUint16 toUint32 toUint64 decode concat
-	at rangeLen least greatest signed unsigned integer
+	at rangeLen least greatest orZero ref lowerASCII signed unsigned integer
 	errOverflow errDivisionByZero errModulusByZero errIndex errRange errConversion errNaN errUTF8`)
 
 var initialisms = map[string]string{"api": "API", "id": "ID", "url": "URL", "uri": "URI", "http": "HTTP", "json": "JSON"}

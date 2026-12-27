@@ -192,6 +192,14 @@ def field(user: User) -> bool:
     )
 
 
+def escape(text: str) -> str:
+    return "\"" + text.replace("\"", "\\\"").replace("$", "$$").replace("a", "") + "\""
+
+
+def constant(text: str) -> bool:
+    return "a-b-c" == text
+
+
 _T = TypeVar("_T")
 
 

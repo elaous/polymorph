@@ -18,7 +18,12 @@ import (
 
 // File returns sources keyed by slash path, "<language>/...".
 func File(path string, languages ...string) (map[string]string, error) {
-	loaded, err := load.Load(path)
+	return Files([]string{path}, languages...)
+}
+
+// Files compiles files of one package into one output per language.
+func Files(paths []string, languages ...string) (map[string]string, error) {
+	loaded, err := load.Load(paths...)
 	if err != nil {
 		return nil, err
 	}
