@@ -1,6 +1,6 @@
 # The polymorph source language
 
-Status: design for review, not built. Statements about today were checked against the code.
+Status: design approved on 2026-12-27 (section 8), not built. Statements about today were checked against the code.
 
 polymorph gets its own source files as the main input. They feed the same compiler core as `.proto` files, which
 keep working. Bodies stay [CEL](https://cel.dev), so `cel-go` remains the reference for every result.
@@ -23,10 +23,10 @@ return, request and response wrappers, field numbers, options and CEL inside str
 
 | Topic | Decision |
 | --- | --- |
-| Extension | `.poly`. `.pm` is Perl's |
+| Extension | `.poly`. `.pm` is Perl's. Some map and mesh tools use `.poly` too, so an editor MAY guess wrong |
 | Encoding | UTF-8 |
 | First line of code | `package vector.v1`, REQUIRED: lower-case names separated by dots |
-| Imports | `import "money.poly"`, found beside the file, then in the working directory, as today |
+| Imports | `import "money.poly"`, found beside the file, then in the working directory, as today. A `.proto` file cannot be imported |
 | Comments | `//` to the end of the line, the same as in CEL. No block comments |
 | Doc comments | the `//` lines directly above a function, struct, field or host method |
 
@@ -40,12 +40,15 @@ The package maps as the protobuf package does today. The file name is the unit n
 | C++ | `vector/v1/vector.h`, `.cc` | `vector::v1` |
 | C# | `Vector.cs` | `Vector.V1`, static class `Vector` |
 
-- There is no `service`. In C#, where a function needs a class, the class takes the file's name. If a struct has that
-  name, the class is `<File>Functions`.
+- Several files of one directory and one package compile together, as `.proto` files do today: one output per
+  language, named after the last segment of the package that is not a version. Function and struct names MUST be unique
+  across them, and they MUST all be `.poly` or all `.proto`.
+- There is no `service`. In C#, where a function needs a class, the class takes the output's name. If a struct has that
+  name, the class is `<Name>Functions`.
 - An import brings in the structs of the other file, by their bare names, not its functions. Two structs with one name
   and import cycles MUST be rejected.
-- Every struct of the file is written to the output, used or not. An imported one is written only if used, into each
-  output, as today; sharing them is to-do 7.
+- Every struct of the files compiled together is written to the output, used or not. An imported one that is not
+  compiled with them is written only if used, into each output, as today.
 
 ## 2. Types
 
@@ -67,16 +70,24 @@ struct Line {
   // Price of one unit in cents.
   unit_cents: int64
   quantity: int32
+  note?: string
 }
 ```
 
 - Fields end at a newline or a comma: `struct Point { x: float64, y: float64 }`.
 - Structs cannot nest or contain themselves, directly or indirectly.
-- `Line{name: n, unit_cents: 5, quantity: int32(1)}` builds a struct. It is CEL's own syntax. Every field MUST be
-  given, so adding a field never silently means zero. **The compiler rejects this today, in `.proto` too**; see step 7.
+- `name?: T` marks a field that MAY be absent. `has(line.note)` tells whether it is set, and reading an unset one gives
+  its zero value. `has` on any other field MUST be rejected. Only a numeric, `bool` or `string` field can be marked: not
+  `bytes`, a list, a struct, a parameter or a single result. It is a property of the field, not a type, so there is no
+  `optional<T>`.
+- `Line{name: n, unit_cents: 5, quantity: int32(1)}` builds a struct. It is CEL's own syntax. Every field that is not
+  optional MUST be given, so adding a field never silently means zero. An optional one left out stays unset.
 
-Reserved, and rejected with "not supported yet": `map<K, V>`, `optional<T>`, `array<T, N>`, `enum`, `float16`,
-`list<list<T>>` and type parameters such as `function f<T>`. All fit the grammar later without changing old files.
+Optional fields and building a struct already work from `.proto` in Go, Python and TypeScript; the other three reject
+them.
+
+Reserved, and rejected with "not supported yet": `map<K, V>`, `array<T, N>`, `enum`, `float16`, `list<list<T>>` and type
+parameters such as `function f<T>`. All fit the grammar later without changing old files.
 
 ## 3. Functions
 
@@ -94,18 +105,21 @@ Reserved, and rejected with "not supported yet": `map<K, V>`, `optional<T>`, `ar
   }
   ```
 
-  Tuples would need a second construct with a different shape in every target, and would not work in the branches
-  of `?:`. `-> (mean: float64, variance: float64)` stays reserved.
+  A `.proto` response with several fields works the same way today. Tuples would need a second construct with a
+  different shape in every target, and would not work in the branches of `?:`. `-> (mean: float64, variance: float64)`
+  stays reserved.
 
 - `require condition, message` checks before the body. The message is a CEL string: a literal is today's `message`,
   anything else is today's `message_cel`, such as `"invalid name: " + name`. Without a message, the failure shows the
   source of the condition.
 
-- `let name = expression` names a value. **Recommended, because `cel.bind` turns three steps into three nested
-  calls.** It adds no new kind of expression. The rules:
+- `let name = expression` names a value, because `cel.bind` turns three steps into three nested calls. It adds no new
+  kind of expression. The rules:
   - `let` and `require` run in the order written, and a `require` can use an earlier `let`.
-  - A `let` is evaluated where it stands, even if it fails. This is simpler than `cel.bind`, whose value CEL evaluates
-    at first use, so the restriction on failing bindings is not needed. The reference MUST evaluate it the same way.
+  - A `let` is evaluated where it stands, even if it fails: after `let q = a / b`, the result `b == 0 ? 0 : q` still
+    fails when `b` is 0. Write `let q = b == 0 ? 0 : a / b` instead. CEL evaluates a `cel.bind` value at first use, so
+    the compiler rejects one that can fail and is not always used; `let` needs no such rule. The reference evaluator
+    MUST evaluate it the same way.
   - An unused `let`, or one that reuses a parameter's or an earlier `let`'s name, MUST be rejected.
 
 - The last expression is the result. There is no `return`, `if`, loop or assignment: `?:`, `reduce`, `map` and
@@ -147,7 +161,7 @@ import    = "import" STRING NL ;
 decl      = struct | host | [ "private" ] function ;
 
 struct    = "struct" UPPER "{" [ field { sep field } [ sep ] ] "}" ;
-field     = name ":" type ;
+field     = name [ "?" ] ":" type ;
 sep       = "," | NL ;
 
 host      = "host" UPPER "{" signature { NL signature } "}" ;
@@ -196,8 +210,8 @@ the source file. Its default limit of 100,000 code points then counts the whole 
 
 ## 5. Modifiers
 
-**Recommendation: one modifier, `private`, on functions. Everything else is public.** `host` is a kind of declaration,
-not a modifier.
+**There is one modifier, `private`, on functions. Everything else is public.** `host` is a kind of declaration, not a
+modifier.
 
 `private` marks a function that only this file calls. It belongs in the source because it is a promise about the public
 API that no generator can guess. It MUST NOT change a result. A private function that nothing calls MUST be rejected:
@@ -247,10 +261,10 @@ The source has one style, and the compiler MUST reject others: `snake_case` for 
   exist today: a number in Go, `_` in Python and C++, `r#` in Rust, `@` in C#.
 - **Collisions between public names become errors.** Today they get a number without a warning: a message `Total` and a
   function `total` make Go's function `Total1`. A new declaration can then rename an existing API.
-  Two names of functions, structs and hosts in one file, or two fields of one struct, MUST be rejected when they are
+  Two names of functions, structs and hosts in one output, or two fields of one struct, MUST be rejected when they are
   equal after removing `_` and ignoring case, whatever `--lang` says. Local names keep getting numbers.
 - **CEL names.** A function cannot take the name of a CEL function or macro. With `snake_case` this bites more often:
-  `trim` and `join` are rejected today although CEL has them only as methods (`s.trim()`). The rule SHOULD cover only
+  `trim`, `join` and `split` are rejected today although CEL has them only as methods (`s.trim()`). The rule SHOULD cover only
   names that CEL calls without a receiver, such as `size`; a trial showed `trim(s)` and `s.trim()` can coexist. New
   catalog functions SHOULD have a prefix, such as `strings.`, so they never take a name from a user.
 - **Doc comments.** When the first word is the source name, each generator writes its own name there: `// dot returns`
@@ -258,14 +272,17 @@ The source has one style, and the compiler MUST reject others: `snake_case` for 
 
 ## 7. Effect on what exists
 
-**`.proto` input** stays supported and takes the same bodies. `private`, `let` and file positions are only in `.poly`.
-What `.proto` can say maps like this:
+**`.proto` input** stays supported and takes the same bodies. It gets new features only where CEL and protobuf can
+already say them, such as building a message. `private`, `let` and file positions are only in `.poly`. What `.proto`
+can say maps like this:
 
 | `.proto` | `.poly` |
 | --- | --- |
 | `rpc` with the function option, request and response messages | `function`, parameters, `-> T` |
 | `rpc` with the host option | a `function` in a `host` block |
 | `message`, nested message | `struct`; a nested one gets a full name, such as `OrderLine` |
+| `optional` field | `name?: type` |
+| response with several fields | a `struct` as the result |
 | `(polymorph.v1.type) = INT8` | `int8` |
 | `require`, `message`, `message_cel`, `body` | `require x, message` and the result |
 | several services in one file | several `host` blocks. Functions form one group; to keep separate C# classes, use separate files |
@@ -273,17 +290,17 @@ What `.proto` can say maps like this:
 
 **Compatibility.** Generated code for existing `.proto` files MUST NOT change, except for the doc comment rule. An
 equivalent `.poly` file MUST give the same output apart from the source name in the first line and the C# class name.
-`compile.File` and the command keep their form; the extension picks the front end.
+`compile.File`, `compile.Files` and the command keep their form; the extension picks the front end.
 
 **To-do list.**
 
 | Item | Effect |
 | --- | --- |
 | 1 Calls | unchanged. Rust, C++ and C# still lack calls, hosts, string operations and `message_cel`, so also computed `require` messages |
-| 2 Several results | becomes "build a struct" (step 7). A `.proto` response with several fields then returns that message |
+| 2 Several results | done for Go, Python and TypeScript; `.poly` writes the result as a struct. The other three still lack it |
 | 3 Catalog | entries are written in `.poly`; `native` is reserved for their mappings |
 | 6 Tuning | gets its place: `tune` blocks |
-| 7 Packages | `import` exists here only for structs, as today. Two Go files of one package that share a helper do not compile together today; this item MUST fix that |
+| 7 Packages | files of one package compile together, in `.poly` as in `.proto`. `import` brings in structs only; calls across packages are not built |
 | 4, 5, 8, 9 | unaffected. `float16` is reserved for 8 |
 
 ### Implementation plan
@@ -292,13 +309,13 @@ One pull request each, in order. Every step MUST leave `go test ./...` passing, 
 golden file unless the step says so.
 
 1. **Prepare the core.** Give the errors of `fn/lower` a line and column instead of text, and let `load.Function` format
-   them; `.proto` messages stay the same. Replace the six `TrimSuffix(..., ".proto")` calls in the emitters with one
-   method on `ir.File`.
+   them; `.proto` messages stay the same. `ir.File.Base` already names the outputs, so the `.poly` front end sets it.
 2. **Parser.** New package `fn/syntax`: scanner, parser and tree with positions, following section 4. It does not import
    CEL. Test every production, every error position, strings that contain `}` and `,`, CRLF, and a fuzz test that never
    panics.
-3. **Loader.** `fn/load` turns that tree into a `load.File`, without `let` and `private`: types, structs, imports, hosts,
-   `require` and the result. `load.Load` picks the front end by extension.
+3. **Loader.** `fn/load` turns that tree into a `load.File`, without `let` and `private`: types, structs and optional
+   fields, imports, several files, hosts, `require` and the result, including building a struct. `load.Load` picks the
+   front end by extension.
 4. **Names.** Style and collision errors for `.poly`, the narrower CEL name rule, the doc comment rule (golden files
    change).
 5. **Prove equivalence.** Write a `.poly` twin of each file in `testdata/` and compare its output with the existing golden
@@ -306,27 +323,23 @@ golden file unless the step says so.
    (`edges`, `records`). A file that tests names outside the style stays `.proto` only.
 6. **`let`.** Make `load.Function` hold an ordered list of `let` and `require`. Lower a `let` with the code of `cel.bind`,
    without its restriction. Evaluate it eagerly in `fn/conformance/reference.go`. Add cases where an early `let` fails.
-7. **Build a struct.** A new IR node, all six emitters and conformance cases in both inputs. This is the largest step; it
-   MAY be split by language with `File.Restricted`.
-8. **`private`.** A flag in the IR and the forms of section 5. The conformance drivers skip private functions and test
+7. **`private`.** A flag in the IR and the forms of section 5. The conformance drivers skip private functions and test
    them through their callers.
-9. **Make it the main input.** Move the README, examples, `about/` and `docs/functions.md` to `.poly`, with `.proto` in
+8. **Make it the main input.** Move the README, examples, `about/` and `docs/functions.md` to `.poly`, with `.proto` in
    its own section.
 
-Steps 1 to 5 are a usable first version. A formatter and editor highlighting come after step 9.
+Steps 1 to 5 are a usable first version. A formatter and editor highlighting come after step 8.
 
-## 8. Questions for the owner
+## 8. Decisions
 
-1. **Is `.poly` the extension?** Suggested: yes. Some map tools use it for polygon files; `.polymorph` is the
-   unambiguous but long alternative.
-2. **One result per function, with a struct for several values?** Suggested: yes.
-3. **Add `let` as described, evaluated in order?** Suggested: yes. It is the only new behavior in the language.
-4. **Is `private` the only modifier for now?** Suggested: yes, and public is the default.
-5. **`host Name { ... }` blocks for what the caller implements?** Suggested: yes. The alternative, `host function` one by
-   one, needs a rule to name the interface.
-6. **Reject names in another style, and names that collide, instead of renaming them?** Suggested: yes for `.poly`;
-   leave `.proto` as it is.
-7. **May a `.poly` file import messages from a `.proto`?** Suggested: not at first. Add it if someone has schemas to
-   share.
-8. **Does `.proto` get new features?** Suggested: only those that are CEL, such as building a message. Decide on its
-   future after step 9.
+Taken by the owner on 2026-12-27.
+
+1. The extension is `.poly`.
+2. A function has one result; several values are a struct.
+3. `let` is added, and is evaluated where it is written.
+4. `private` is the only modifier; public is the default.
+5. `host Name { ... }` blocks declare what the caller implements.
+6. `.poly` rejects other name styles and colliding names; `.proto` stays as it is.
+7. A `.poly` file cannot import a `.proto` file for now.
+8. `.proto` gets new features only where CEL and protobuf can already say them. Its future is decided after step 8.
+9. An optional field is written `name?: type`.
