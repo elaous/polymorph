@@ -1,0 +1,44 @@
+package lets.v1
+
+// An early let fails even when the result does not need it.
+function guarded_quotient(a: int64, b: int64) -> int64 {
+  let q = a / b
+  b == 0 ? 0 : q
+}
+
+function safe_quotient(a: int64, b: int64) -> int64 {
+  let q = b == 0 ? 0 : a / b
+  q + 0
+}
+
+function ordered(a: int64, b: int64) -> int64 {
+  require b != 0, "b is zero"
+  let q = a / b
+  require q >= 0, "negative quotient"
+  let r = a % b
+  q + r
+}
+
+function product_then_divide(a: int64, b: int64, c: int64) -> int64 {
+  let product = a * b
+  let quotient = a / c
+  c > 1 ? product : quotient
+}
+
+function doubled(a: list<int32>, i: int64) -> list<int32> {
+  let twice = a.map(x, x * int32(2))
+  let picked = twice[i]
+  i < 0 ? a : twice.filter(x, x >= picked)
+}
+
+function count_above(a: list<int64>, floor: int64) -> int64 {
+  let n = size(a)
+  let above = a.filter(x, x > floor)
+  require size(above) <= n
+  int64(size(above))
+}
+
+function copy_of(a: list<uint8>) -> list<uint8> {
+  let same = a
+  same
+}

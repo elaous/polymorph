@@ -531,7 +531,7 @@ func (p *polyLoader) define(fn *polyFunction) {
 		if out == nil {
 			return nil
 		}
-		if got := out.OutputType().String(); got != want {
+		if got := out.OutputType().String(); want != "" && got != want {
 			shown := strings.ReplaceAll(typeName(got), p.file.Package+".", "")
 			expected := strings.ReplaceAll(typeName(want), p.file.Package+".", "")
 			p.loader.add(fn.Problem(Position{Line: x.Start.Line, Column: x.Start.Column},
@@ -544,10 +544,44 @@ func (p *polyLoader) define(fn *polyFunction) {
 		}
 		return out
 	}
+	named := map[string]string{}
+	for _, param := range fn.Params {
+		named[param.Name] = "parameter"
+	}
+	let := func(s *syntax.Statement) bool {
+		if kind, taken := named[s.Name]; taken {
+			p.fail(fn.file.name, s.Pos, "%s: let %s: a %s already has this name", fn.Name, s.Name, kind)
+			return false
+		}
+		if reserved[s.Name] {
+			p.fail(fn.file.name, s.Pos, "%s: %s is a CEL reserved word", fn.Name, s.Name)
+			return false
+		}
+		named[s.Name] = "let"
+		value := compile("let "+s.Name, s.Value, "")
+		if value == nil {
+			return false
+		}
+		if vague(value.OutputType()) {
+			p.fail(fn.file.name, s.Pos, "%s: let %s has no single type", fn.Name, s.Name)
+			return false
+		}
+		next, err := env.Extend(cel.Variable(s.Name, value.OutputType()))
+		if err != nil {
+			p.fail(fn.file.name, s.Pos, "%s: let %s: %v", fn.Name, s.Name, err)
+			return false
+		}
+		env, fn.Env = next, next
+		fn.Statements = append(fn.Statements, Statement{Name: s.Name, Source: tree.Text(s.Value), AST: value})
+		return true
+	}
 	requires := 0
 	for _, s := range fn.decl.Statements {
 		if s.Name != "" {
-			p.fail(fn.file.name, s.Pos, "%s: let is not supported yet", fn.Name)
+			// What follows cannot be checked without the name.
+			if !let(s) {
+				return
+			}
 			continue
 		}
 		requires++
@@ -557,7 +591,7 @@ func (p *polyLoader) define(fn *polyFunction) {
 			continue
 		}
 		source := tree.Text(s.Value)
-		r := Require{Source: source, AST: condition, Message: "requirement failed: " + source}
+		r := Statement{Source: source, AST: condition, Message: "requirement failed: " + source}
 		if s.Message != nil {
 			text := compile(label+" message_cel", *s.Message, cel.StringType.String())
 			if text == nil {
@@ -569,9 +603,18 @@ func (p *polyLoader) define(fn *polyFunction) {
 				r.Message, r.MessageAST = "", text
 			}
 		}
-		fn.Requires = append(fn.Requires, r)
+		fn.Statements = append(fn.Statements, r)
 	}
 	fn.Body = compile("body", fn.decl.Body, CELType(fn.Result).String())
+}
+
+// vague reports a type that CEL left open.
+func vague(t *types.Type) bool {
+	switch t.Kind() {
+	case types.DynKind, types.AnyKind, types.TypeParamKind, types.ErrorKind:
+		return true
+	}
+	return slices.ContainsFunc(t.Parameters(), vague)
 }
 
 func literal(a *cel.Ast) (string, bool) {

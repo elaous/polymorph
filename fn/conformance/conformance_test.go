@@ -6,16 +6,18 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+
+	"github.com/elaous/polymorph/fn/internal/testfiles"
 )
 
 const seed = 1
 
 func TestConformance(t *testing.T) {
-	files, err := filepath.Glob("../../testdata/functions/*.proto")
+	files, err := testfiles.Glob("../../testdata/functions/*")
 	if err != nil || len(files) == 0 {
 		t.Fatal("no test files", err)
 	}
-	restricted, err := filepath.Glob("../../testdata/[sr][te]*/*.proto")
+	restricted, err := testfiles.Glob("../../testdata/[sr][te]*/*")
 	if err != nil || len(restricted) == 0 {
 		t.Fatal("no string test files", err)
 	}

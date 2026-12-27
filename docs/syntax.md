@@ -1,7 +1,7 @@
 # The polymorph source language
 
-Status: design approved on 2026-12-27 (section 8). Steps 1 to 5 of the plan are built, so `polymorph compile` takes
-`.poly` files. `let` and `private` are rejected as not supported yet. Statements about "today" describe the compiler
+Status: design approved on 2026-12-27 (section 8). Steps 1 to 6 of the plan are built, so `polymorph compile` takes
+`.poly` files. `private` is rejected as not supported yet. Statements about "today" describe the compiler
 before these steps.
 
 polymorph gets its own source files as the main input. They feed the same compiler core as `.proto` files, which
@@ -126,6 +126,8 @@ parameters such as `function f<T>`. All fit the grammar later without changing o
     the compiler rejects one that can fail and is not always used; `let` needs no such rule. The reference evaluator
     MUST evaluate it the same way.
   - An unused `let`, or one that reuses a parameter's or an earlier `let`'s name, MUST be rejected.
+  - A `let` that can fail MUST still be read once constants are folded: `let q = a / b` before `true ? 0 : q` is
+    rejected, since no target could use `q`.
 
 - The last expression is the result. There is no `return`, `if`, loop or assignment: `?:`, `reduce`, `map` and
   `filter` cover them, and every function still terminates.

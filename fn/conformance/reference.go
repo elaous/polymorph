@@ -16,13 +16,15 @@ import (
 )
 
 type reference struct {
-	params   []load.Param
-	requires []requirement
-	body     cel.Program
+	params     []load.Param
+	statements []statement
+	body       cel.Program
 }
 
-type requirement struct {
-	holds cel.Program
+// statement is a let when name is set, else a requirement.
+type statement struct {
+	name  string
+	value cel.Program
 	// text gives the message instead, when set.
 	text    cel.Program
 	message string
@@ -49,9 +51,9 @@ func references(f *load.File) ([]*reference, error) {
 		if err != nil {
 			return nil, err
 		}
-		for _, r := range fn.Requires {
-			next := requirement{message: r.Message}
-			if next.holds, err = env.Program(r.AST); err != nil {
+		for _, r := range fn.Statements {
+			next := statement{name: r.Name, message: r.Message}
+			if next.value, err = env.Program(r.AST); err != nil {
 				return nil, err
 			}
 			if r.MessageAST != nil {
@@ -59,7 +61,7 @@ func references(f *load.File) ([]*reference, error) {
 					return nil, err
 				}
 			}
-			out[i].requires = append(out[i].requires, next)
+			out[i].statements = append(out[i].statements, next)
 		}
 		if out[i].body, err = env.Program(fn.Body); err != nil {
 			return nil, err
@@ -81,18 +83,22 @@ func (r *reference) call(args ...ref.Val) ref.Val {
 }
 
 func (r *reference) run(activation map[string]any) (ref.Val, error) {
-	for _, require := range r.requires {
-		v, _, err := require.holds.Eval(activation)
+	for _, s := range r.statements {
+		v, _, err := s.value.Eval(activation)
 		if err != nil {
 			return nil, err
+		}
+		if s.name != "" {
+			activation[s.name] = v
+			continue
 		}
 		if v == types.True {
 			continue
 		}
-		if require.text == nil {
-			return nil, requireError{require.message}
+		if s.text == nil {
+			return nil, requireError{s.message}
 		}
-		text, _, err := require.text.Eval(activation)
+		text, _, err := s.text.Eval(activation)
 		if err != nil {
 			return nil, fmt.Errorf("the failure message failed: %w", err)
 		}

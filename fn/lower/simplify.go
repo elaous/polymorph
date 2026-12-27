@@ -230,37 +230,55 @@ func reads(body []ir.Stmt, v *ir.Var) bool {
 
 // unread lists locals that only feed themselves and cannot fail.
 func unread(body []ir.Stmt) map[*ir.Var]bool {
-	declared, kept := map[*ir.Var]bool{}, map[*ir.Var]bool{}
+	declared, fallible := map[*ir.Var]bool{}, map[*ir.Var]bool{}
 	ir.Walk(body, func(s ir.Stmt) {
-		var target *ir.Var
-		var value ir.Expr
-		switch s := s.(type) {
-		case *ir.Let:
-			target, value = s.Var, s.Value
+		target, value := written(s)
+		switch s.(type) {
+		case *ir.Let, *ir.NewList:
 			declared[target] = true
-		case *ir.NewList:
-			target = s.Var
-			declared[target] = true
-		case *ir.Assign:
-			target, value = s.Var, s.Value
-		case *ir.Append:
-			target, value = s.Var, s.Value
 		}
 		if value != nil && canFail(nil, value) {
-			kept[target] = true
+			fallible[target] = true
 		}
+	}, func(ir.Expr) {})
+	used := consumed(body)
+	for v := range declared {
+		if used[v] || fallible[v] {
+			delete(declared, v)
+		}
+	}
+	return declared
+}
+
+// written returns the local a statement writes, and the value written.
+func written(s ir.Stmt) (*ir.Var, ir.Expr) {
+	switch s := s.(type) {
+	case *ir.Let:
+		return s.Var, s.Value
+	case *ir.NewList:
+		return s.Var, nil
+	case *ir.Assign:
+		return s.Var, s.Value
+	case *ir.Append:
+		return s.Var, s.Value
+	}
+	return nil, nil
+}
+
+// consumed lists the locals read by something other than their own writes.
+func consumed(body []ir.Stmt) map[*ir.Var]bool {
+	used := map[*ir.Var]bool{}
+	ir.Walk(body, func(s ir.Stmt) {
+		target, _ := written(s)
 		for _, e := range ir.Exprs(s) {
 			ir.Walk([]ir.Stmt{&ir.Return{Value: e}}, func(ir.Stmt) {}, func(e ir.Expr) {
 				if r, ok := e.(*ir.Ref); ok && r.Var != target {
-					kept[r.Var] = true
+					used[r.Var] = true
 				}
 			})
 		}
 	}, func(ir.Expr) {})
-	for v := range kept {
-		delete(declared, v)
-	}
-	return declared
+	return used
 }
 
 func without(stmts []ir.Stmt, dead map[*ir.Var]bool) []ir.Stmt {

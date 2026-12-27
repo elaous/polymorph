@@ -5,15 +5,15 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 
+	"github.com/elaous/polymorph/fn/internal/testfiles"
 	"github.com/elaous/polymorph/fn/load"
 	"github.com/elaous/polymorph/fn/lower"
 )
 
 func TestGoldenFiles(t *testing.T) {
-	sources, err := filepath.Glob("../../../testdata/functions/*.proto")
+	sources, err := testfiles.Glob("../../../testdata/functions/*")
 	if err != nil || len(sources) == 0 {
 		t.Fatal("no test files", err)
 	}
@@ -32,7 +32,7 @@ func TestGoldenFiles(t *testing.T) {
 			if err != nil || len(files) != 1 {
 				t.Fatal(len(files), err)
 			}
-			golden := strings.TrimSuffix(source, ".proto") + ".rs"
+			golden := testfiles.Base(source) + ".rs"
 			for _, got := range files {
 				if os.Getenv("UPDATE_GOLDEN") != "" {
 					if err := os.WriteFile(golden, []byte(got), 0o644); err != nil {
