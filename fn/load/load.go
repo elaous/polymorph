@@ -78,7 +78,14 @@ type Function struct {
 	// Peers are the functions of the service, by name.
 	Peers map[string]*Function
 	// Problem returns an error at this function.
-	Problem func(message string) Problem
+	Problem func(at Position, message string) Problem
+}
+
+// Position is a place in a CEL source; the zero value is the function.
+type Position struct {
+	// Label names the source: "body", "require 1".
+	Label        string
+	Line, Column int
 }
 
 // Declare makes the function callable in CEL; it has no binding by default.
@@ -242,7 +249,11 @@ func problemAt(d protoreflect.Descriptor, format string, args ...any) Problem {
 }
 
 func (l *loader) report(d protoreflect.Descriptor, format string, args ...any) {
-	p := problemAt(d, format, args...)
+	l.add(problemAt(d, format, args...))
+}
+
+// add appends a problem once.
+func (l *loader) add(p Problem) {
 	for _, seen := range l.file.Problems {
 		if seen == p {
 			return
@@ -409,7 +420,12 @@ func (l *loader) declaration(m protoreflect.MethodDescriptor, host *ir.HostServi
 		Service: string(m.Parent().Name()),
 		Name:    string(m.Name()),
 		Doc:     comments(m),
-		Problem: func(message string) Problem { return problemAt(m, "%s: %s", m.Name(), message) },
+		Problem: func(at Position, message string) Problem {
+			if at.Label != "" {
+				message = fmt.Sprintf("%s:%d:%d: %s", at.Label, at.Line, at.Column, message)
+			}
+			return problemAt(m, "%s: %s", m.Name(), message)
+		},
 	}
 	params, result, ok := l.signature(m)
 	if !ok {
@@ -434,7 +450,7 @@ func (l *loader) define(fn *Function, m protoreflect.MethodDescriptor, option pr
 		r := requires.Get(i).Message()
 		source, message := field(r, "cel").String(), field(r, "message").String()
 		label := fmt.Sprintf("require %d", i+1)
-		ast := l.compile(m, env, label, source)
+		ast := l.compile(fn, env, label, source)
 		if ast == nil {
 			continue
 		}
@@ -449,7 +465,7 @@ func (l *loader) define(fn *Function, m protoreflect.MethodDescriptor, option pr
 				continue
 			}
 			label += " message_cel"
-			text := l.compile(m, env, label, dynamic)
+			text := l.compile(fn, env, label, dynamic)
 			if text == nil {
 				continue
 			}
@@ -465,7 +481,7 @@ func (l *loader) define(fn *Function, m protoreflect.MethodDescriptor, option pr
 		}
 		fn.Requires = append(fn.Requires, Require{Source: source, Message: message, AST: ast})
 	}
-	if ast := l.compile(m, env, "body", field(option, "body").String()); ast != nil {
+	if ast := l.compile(fn, env, "body", field(option, "body").String()); ast != nil {
 		if got, want := ast.OutputType().String(), CELType(fn.Result).String(); got != want {
 			what := "the response field is"
 			if fn.Result.Kind == ir.Record && m.Output().Fields().Len() > 1 {
@@ -492,9 +508,9 @@ func typeName(s string) string {
 	})
 }
 
-func (l *loader) compile(m protoreflect.MethodDescriptor, env *cel.Env, label, source string) *cel.Ast {
+func (l *loader) compile(fn *Function, env *cel.Env, label, source string) *cel.Ast {
 	if strings.TrimSpace(source) == "" {
-		l.report(m, "%s: %s is empty", m.Name(), label)
+		l.add(fn.Problem(Position{}, label+" is empty"))
 		return nil
 	}
 	ast, issues := env.Compile(source)
@@ -512,7 +528,7 @@ func (l *loader) compile(m protoreflect.MethodDescriptor, env *cel.Env, label, s
 		default:
 			msg = typeName(msg)
 		}
-		l.report(m, "%s: %s:%d:%d: %s", m.Name(), label, e.Location.Line(), e.Location.Column()+1, msg)
+		l.add(fn.Problem(Position{label, e.Location.Line(), e.Location.Column() + 1}, msg))
 	}
 	return nil
 }

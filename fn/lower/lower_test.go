@@ -585,3 +585,29 @@ func TestRejectedConstructionAndPresence(t *testing.T) {
 		t.Errorf("restricted %v", file.Restricted)
 	}
 }
+
+func TestProblemsCarryExpressionPositions(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "t.proto")
+	source := function("int64", "cel.bind(q, 1 / n, 2)")
+	if err := os.WriteFile(path, []byte(source), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := load.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []load.Position
+	for _, fn := range loaded.Functions {
+		report := fn.Problem
+		fn.Problem = func(at load.Position, message string) load.Problem {
+			got = append(got, at)
+			return report(at, message)
+		}
+	}
+	if _, err := lower.File(loaded); err == nil {
+		t.Fatal("accepted")
+	}
+	if len(got) != 1 || got[0].Label != "body" || got[0].Line != 1 || got[0].Column < 1 {
+		t.Errorf("got %+v, want one position in the body", got)
+	}
+}
