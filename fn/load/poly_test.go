@@ -1,0 +1,248 @@
+package load_test
+
+import (
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/elaous/polymorph/fn/ir"
+	"github.com/elaous/polymorph/fn/load"
+	"github.com/elaous/polymorph/fn/lower"
+)
+
+// build writes files and compiles those named, in order.
+func build(t *testing.T, files map[string]string, names ...string) (*ir.File, error) {
+	t.Helper()
+	dir := t.TempDir()
+	for name, source := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(source), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var paths []string
+	for _, name := range names {
+		paths = append(paths, filepath.Join(dir, name))
+	}
+	loaded, err := load.Load(paths...)
+	if err != nil {
+		return nil, err
+	}
+	return lower.File(loaded)
+}
+
+func one(t *testing.T, source string) (*ir.File, error) {
+	t.Helper()
+	return build(t, map[string]string{"t.poly": "package t.v1\n" + source}, "t.poly")
+}
+
+func messageNames(f *ir.File) []string {
+	var out []string
+	for _, m := range f.Messages {
+		out = append(out, m.Name)
+	}
+	return out
+}
+
+func TestPolyStructsAndFunctions(t *testing.T) {
+	f, err := one(t, `struct Unused { a: int8 }
+struct Order { lines: list<Line>, note?: string }
+struct Line { quantity: int32 }
+struct Total { count: int64 }
+
+// count returns how many lines there are.
+function count(order: Order) -> Total {
+  require size(order.lines) > 0, "no lines"
+  require !has(order.note) || order.note != "",
+    "empty note: " + order.note
+  require size(order.lines) < 100
+  Total{count: int64(size(order.lines))}
+}
+
+function first(order: Order) -> int32 {
+  size(order.lines) > 0 ? head(order) : int32(0)
+}
+
+function head(order: Order) -> int32 { order.lines[0].quantity }
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := messageNames(f), []string{"Line", "Order", "Total", "Unused"}; !slices.Equal(got, want) {
+		t.Errorf("structs %v, want %v", got, want)
+	}
+	if len(f.Functions) != 3 || f.Name != "t" || f.Source != "t.poly" || f.Package != "t.v1" {
+		t.Errorf("%d functions in %q from %q", len(f.Functions), f.Name, f.Source)
+	}
+	if f.Functions[0].Doc != "count returns how many lines there are." || f.Functions[0].Service != "t" {
+		t.Errorf("doc %q, class %q", f.Functions[0].Doc, f.Functions[0].Service)
+	}
+}
+
+func TestPolyClassAvoidsAStruct(t *testing.T) {
+	f, err := one(t, "struct T { a: int8 }\nfunction f(t: T) -> int8 { t.a }\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := f.Functions[0].Service; got != "t_functions" {
+		t.Errorf("class %q", got)
+	}
+}
+
+func TestPolyHosts(t *testing.T) {
+	f, err := one(t, `host Bus {
+  function send(detail: string) -> string
+}
+function direct(detail: string) -> string { send(detail) }
+function through(detail: string) -> string { direct(detail) }
+function none(detail: string) -> string { detail }
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []bool
+	for _, fn := range f.Functions {
+		got = append(got, fn.Host != nil)
+	}
+	if !slices.Equal(got, []bool{true, true, false}) || len(f.Hosts) != 1 || f.Hosts[0].Service != "Bus" {
+		t.Errorf("hosts %v %v", got, f.Hosts)
+	}
+}
+
+func TestPolySeveralFilesAndImports(t *testing.T) {
+	files := map[string]string{
+		"money.poly": "package money.v1\nstruct Money { cents: int64 }\nstruct Rate { r: int8 }\n",
+		"b.poly":     "package shop.v1\nimport \"money.poly\"\nfunction b(m: Money) -> int64 { m.cents }\n",
+		"a.poly":     "package shop.v1\nimport \"money.poly\"\nstruct A { m: Money }\nfunction a(x: A) -> int64 { x.m.cents }\n",
+	}
+	f, err := build(t, files, "b.poly", "a.poly")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := messageNames(f), []string{"Money", "A"}; !slices.Equal(got, want) {
+		t.Errorf("structs %v, want %v", got, want)
+	}
+	built := map[string]string{
+		"money.poly": files["money.poly"],
+		"t.poly":     "package shop.v1\nimport \"money.poly\"\nfunction f() -> int64 { Money{cents: 1}.cents }\n",
+	}
+	g, err := build(t, built, "t.poly")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := messageNames(g); !slices.Equal(got, []string{"Money"}) {
+		t.Errorf("structs %v, want the built one", got)
+	}
+	if f.Name != "shop" || f.Source != "a.poly, b.poly" || f.Functions[0].Name != "a" {
+		t.Errorf("name %q source %q", f.Name, f.Source)
+	}
+}
+
+func TestPolyProblems(t *testing.T) {
+	const f = "function f() -> int64 { 1 }\n"
+	for source, want := range map[string]string{
+		"function f() -> int64 {\n  missing }":                       "t.poly:3:3: f: undeclared reference",
+		"function f() -> int64 {\n  true }":                          "t.poly:3:3: f: body has type bool, not int64",
+		"function f(a: int64) -> int64 {\n  require a\n  a }":        "t.poly:3:11: f: require 1 has type int64, not bool",
+		"function f(a: int64) -> int64 {\n  require a > 0, a\n  a }": "t.poly:3:18: f: require 1 message_cel has type int64, not string",
+		"function f(a: int64) -> int64 { let b = a\n b }":            "t.poly:2:33: f: let is not supported yet",
+		"private function f() -> int64 { 1 }":                        "private is not supported yet",
+		"function f(a: int8) -> int8 { a + int8(1) }\n" +
+			"function g() -> int8 { cel.bind(q, f(1), int8(0)) }": "t.poly:3:",
+		"function f(x: Thing) -> int64 { 1 }":        "t.poly:2:15: there is no struct Thing here",
+		"struct A { b: B }\nstruct B { a: A }\n" + f: "a struct cannot contain itself",
+		"struct A { x: int8, x: int8 }\n" + f:        "field x is declared twice",
+		"struct A { x?: list<int8> }\n" + f:          "only a number, bool or string field can be optional",
+		"struct A { x?: bytes }\n" + f:               "only a number, bool or string field can be optional",
+		"struct A {}\nstruct A {}\n" + f:             "a struct of this name is already declared",
+		"function f(a: int8, a: int8) -> int8 { a }": "parameter a is declared twice",
+		f + f:                                   "this name is already declared",
+		"host H { function f() -> bool }\n" + f: "this name is already declared",
+		"host H { function a() -> bool }\nhost H { function b() -> bool }\n" + f: "H: this name is already declared",
+		"host H { function size() -> bool }\n" + f:                               "cannot take the name of a CEL function or macro",
+		"function size() -> bool { true }":                                       "cannot take the name of a CEL function or macro",
+		"host A { function a() -> bool }\nhost B { function b() -> bool }\n" +
+			"function f(x: bool) -> bool { x ? a() : b() }": "calls two hosts, A and B",
+		"struct S { x: int8 }":          "the files declare no function",
+		"function f() -> int64 { 1 ) }": "t.poly:2:27: ",
+		"import \"other.proto\"\n" + f:  "only .poly files can be imported",
+		"import \"../x.poly\"\n" + f:    "an import is a relative path without ..",
+		"import \"gone.poly\"\n" + f:    "gone.poly: file not found",
+		"import \"t.poly\"\n" + f:       "t.poly: import cycle",
+	} {
+		_, err := one(t, source)
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%q: got %v, want %q", source, err, want)
+		}
+	}
+}
+
+func TestPolyFileSets(t *testing.T) {
+	const f = "function f() -> int64 { 1 }\n"
+	for want, files := range map[string]map[string]string{
+		"must share one package":         {"a.poly": "package a\n" + f, "b.poly": "package b\n"},
+		"all be .poly or all .proto":     {"a.poly": "package a\n" + f, "b.proto": ""},
+		"a.poly: import cycle":           {"a.poly": "package a\nimport \"b.poly\"\n" + f, "b.poly": "package a\nimport \"a.poly\"\n"},
+		"b.poly:1:1: a file starts with": {"a.poly": "package a\n" + f, "b.poly": "struct S {}\n"},
+	} {
+		var names []string
+		for name := range files {
+			names = append(names, name)
+		}
+		_, err := build(t, files, names...)
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("got %v, want %q", err, want)
+		}
+	}
+}
+
+func TestPolyClassIsAnIdentifier(t *testing.T) {
+	for name, want := range map[string]string{
+		"my-file.poly": "my_file_functions",
+		"a b.poly":     "a_b",
+		"+.poly":       "functions",
+	} {
+		source := "package t\nstruct MyFile { a: int8 }\nfunction f(m: MyFile) -> int8 { m.a }\n"
+		f, err := build(t, map[string]string{name: source}, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := f.Functions[0].Service; got != want {
+			t.Errorf("%s: class %q, want %q", name, got, want)
+		}
+	}
+}
+
+func TestPolyImportsAreNotTransitive(t *testing.T) {
+	files := map[string]string{
+		"w.poly": "package w\nstruct C { x: int64 }\n",
+		"u.poly": "package u\nimport \"w.poly\"\nstruct B { c: C }\n",
+		"t.poly": "package t\nimport \"u.poly\"\nfunction f(b: B) -> int64 { C{x: 1}.x }\n",
+	}
+	_, err := build(t, files, "t.poly")
+	if err == nil || !strings.Contains(err.Error(), "t.poly:3:30: f: there is no struct C here") {
+		t.Errorf("got %v", err)
+	}
+	files["w.poly"] = "package w\nstruct C { x: int64 }\nstruct D { y: Nope }\n"
+	_, err = build(t, files, "t.poly")
+	if err == nil || !strings.Contains(err.Error(), "w.poly:3:15: there is no struct Nope here") {
+		t.Errorf("got %v", err)
+	}
+}
+
+func TestPolyLineEndingsDoNotReachMessages(t *testing.T) {
+	f, err := one(t, "function f(a: int8) -> int8 {\r\n  require a > int8(0) &&\r\n    a < int8(5)\r\n  a\r\n}\r\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var message string
+	ir.Walk(f.Functions[0].Body, func(s ir.Stmt) {
+		if fail, ok := s.(*ir.Fail); ok && fail.Message != "" {
+			message = fail.Message
+		}
+	}, func(ir.Expr) {})
+	if message != "requirement failed: a > int8(0) &&\n    a < int8(5)" {
+		t.Errorf("message %q", message)
+	}
+}

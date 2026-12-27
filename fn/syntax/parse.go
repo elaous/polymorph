@@ -40,7 +40,7 @@ func Parse(src string) (file *File, err error) {
 	if len(src) > MaxSize {
 		return nil, Errors{{1, 1, "the file is larger than 1 MiB"}}
 	}
-	src = strings.TrimPrefix(src, "\ufeff")
+	src = strings.ReplaceAll(strings.TrimPrefix(src, "\ufeff"), "\r\n", "\n")
 	if at, ok := invalid(src); ok {
 		return nil, Errors{{at.Line, at.Column, "the file is not valid UTF-8"}}
 	}
