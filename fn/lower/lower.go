@@ -25,14 +25,14 @@ func File(f *load.File) (*ir.File, error) {
 	problems := slices.Clone(f.Problems)
 	p := &program{
 		file: out, functions: map[*load.Function]*ir.Function{}, done: map[*load.Function]bool{},
-		failures: map[*load.Function]error{},
+		failures: map[*load.Function]*rejection{},
 	}
 	for _, fn := range f.Functions {
 		p.lower(fn)
 	}
 	for _, fn := range f.Functions {
-		if err := p.failures[fn]; err != nil {
-			problems = append(problems, fn.Problem(err.Error()))
+		if r := p.failures[fn]; r != nil {
+			problems = append(problems, fn.Problem(r.at, r.message))
 		}
 		out.Functions = append(out.Functions, p.function(fn))
 	}
@@ -46,7 +46,7 @@ type program struct {
 	file      *ir.File
 	functions map[*load.Function]*ir.Function
 	done      map[*load.Function]bool
-	failures  map[*load.Function]error
+	failures  map[*load.Function]*rejection
 }
 
 // function has no body or Fails until fn is lowered.
@@ -69,7 +69,7 @@ func (p *program) lower(fn *load.Function) {
 	}
 	p.done[fn] = true
 	if cycle := recursion(fn); cycle != nil {
-		p.failures[fn] = rejection{"recursion is not supported: " + strings.Join(cycle, " calls ")}
+		p.failures[fn] = &rejection{message: "recursion is not supported: " + strings.Join(cycle, " calls ")}
 		return
 	}
 	for _, callee := range callees(fn) {
@@ -120,9 +120,10 @@ func recursion(fn *load.Function) []string {
 	return find(fn)
 }
 
-type rejection struct{ message string }
-
-func (r rejection) Error() string { return r.message }
+type rejection struct {
+	at      load.Position
+	message string
+}
 
 type scope struct {
 	name   string
@@ -160,7 +161,7 @@ type lowerer struct {
 	borrowed map[*ir.Var]bool
 }
 
-func (p *program) define(fn *load.Function) (err error) {
+func (p *program) define(fn *load.Function) (failed *rejection) {
 	l := &lowerer{
 		ranges: map[*ir.Var]interval{}, sizeVars: map[*ir.Var]ir.Expr{}, counters: map[*ir.Var]string{},
 		sizes: map[string]string{}, fresh: map[*ir.Var]bool{}, borrowed: map[*ir.Var]bool{},
@@ -172,7 +173,7 @@ func (p *program) define(fn *load.Function) (err error) {
 			if !ok {
 				panic(r)
 			}
-			err = rejected
+			failed = &rejected
 		}
 	}()
 
@@ -240,7 +241,7 @@ func (l *lowerer) failure(r load.Require, env *scope, label string) func() []ir.
 
 func (l *lowerer) fail(format string, args ...any) {
 	at := l.ast.SourceInfo().GetStartLocation(l.at)
-	panic(rejection{fmt.Sprintf("%s:%d:%d: %s", l.label, at.Line(), at.Column()+1, fmt.Sprintf(format, args...))})
+	panic(rejection{load.Position{Label: l.label, Line: at.Line(), Column: at.Column() + 1}, fmt.Sprintf(format, args...)})
 }
 
 func (l *lowerer) emit(s ...ir.Stmt) { l.out = append(l.out, s...) }
