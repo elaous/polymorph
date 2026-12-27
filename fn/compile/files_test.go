@@ -55,7 +55,7 @@ func TestFilesThatCannotBeJoined(t *testing.T) {
 	for _, c := range []struct{ second, want string }{
 		{other, "must share one package"},
 		{clash, "already defined"},
-		{write(t, dir, "again.proto", header+service("Three", "First")), "already declared in one.proto"},
+		{write(t, dir, "zz.proto", header+service("Three", "First")), "already declared in one.proto"},
 		{elsewhere, "must share one directory"},
 		{one, "named twice"},
 	} {
