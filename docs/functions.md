@@ -375,7 +375,8 @@ polymorph compile --lang go,python,typescript,rust,cpp,csharp --out gen vector.p
 
 It writes `gen/<language>/...`. Several files of one directory and one package compile together into one output
 per language, named after the last segment of the package that is not a version: `vector` for `vector.v1`.
-Function and message names MUST be unique across them. Nothing is written when any function has a problem, and every
+Function and message names MUST be unique across them, and
+they MUST import each other by file name alone. Nothing is written when any function has a problem, and every
 problem is reported with its position. Nothing is written either when two outputs would have the same path.
 
 ## Conformance

@@ -16,6 +16,7 @@ import (
 	"cel.dev/cel-go/cel"
 	"cel.dev/cel-go/common/types"
 	"github.com/bufbuild/protocompile"
+	"github.com/bufbuild/protocompile/linker"
 	"github.com/bufbuild/protocompile/reporter"
 	"github.com/elaous/polymorph/fn/ir"
 	protofiles "github.com/elaous/polymorph/proto"
@@ -162,6 +163,7 @@ func Load(paths ...string) (*File, error) {
 		}
 		l.file.Name = packageSegment(l.file.Package)
 	}
+	l.unique(inputs)
 	declared := 0
 	for _, file := range inputs {
 		declared += l.load(file)
@@ -247,6 +249,27 @@ func (l *loader) report(d protoreflect.Descriptor, format string, args ...any) {
 		}
 	}
 	l.file.Problems = append(l.file.Problems, p)
+}
+
+// unique rejects a function name two files share, which would rename both.
+func (l *loader) unique(files linker.Files) {
+	owner := map[protoreflect.Name]string{}
+	for _, file := range files {
+		for i := range file.Services().Len() {
+			methods := file.Services().Get(i).Methods()
+			for j := range methods.Len() {
+				m := methods.Get(j)
+				if _, ok, _ := l.option(m.Options(), "polymorph.v1.function"); !ok {
+					continue
+				}
+				if first, taken := owner[m.Name()]; taken && first != file.Path() {
+					l.report(m, "%s: a function of this name is already declared in %s", m.Name(), first)
+					continue
+				}
+				owner[m.Name()] = file.Path()
+			}
+		}
+	}
 }
 
 // load returns how many functions the file declares.
