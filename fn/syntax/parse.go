@@ -3,6 +3,7 @@ package syntax
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -26,6 +27,9 @@ type parser struct {
 	src    string
 	tokens []token
 	i      int
+	match  map[int]int
+	// unpackaged is set once a missing package is reported.
+	unpackaged bool
 }
 
 // failure unwinds to the enclosing declaration.
@@ -41,6 +45,7 @@ func Parse(src string) (file *File, err error) {
 		return nil, Errors{{at.Line, at.Column, "the file is not valid UTF-8"}}
 	}
 	p := &parser{src: src, tokens: scan(src)}
+	p.match = p.braces()
 	file = &File{Source: src}
 	var errs Errors
 	attempt := func(parse func()) bool {
@@ -56,6 +61,10 @@ func Parse(src string) (file *File, err error) {
 	p.blank()
 	if t := p.peek(); p.lit(t) != "package" {
 		errs = append(errs, Error{t.pos.Line, t.pos.Column, "a file starts with its package, such as \"package vector.v1\""})
+		p.unpackaged = true
+		if p.lit(t) != "import" && !p.opening() && !p.declares() {
+			p.skipLine()
+		}
 	} else {
 		attempt(func() { p.packageLine(file) })
 	}
@@ -90,6 +99,22 @@ func invalid(src string) (Pos, bool) {
 	return Pos{}, false
 }
 
+// opening reports a "{" on the line of t.
+func (p *parser) opening() bool {
+	for i := p.i; p.tokens[i].kind != newline && p.tokens[i].kind != eof; i++ {
+		if p.lit(p.tokens[i]) == "{" {
+			return true
+		}
+	}
+	return false
+}
+
+func (p *parser) skipLine() {
+	for k := p.peek().kind; k != newline && k != eof; k = p.peek().kind {
+		p.i++
+	}
+}
+
 func catch(parse func()) (out *failure) {
 	defer func() {
 		if r := recover(); r != nil {
@@ -104,33 +129,59 @@ func catch(parse func()) (out *failure) {
 	return nil
 }
 
-// recover skips to what follows the declaration that starts at start.
+// recover skips the declaration that starts at start.
 func (p *parser) recover(start int) {
-	failed, depth := p.i, 0
+	head := p.lit(p.tokens[start])
+	if head == "}" {
+		p.i = start + 1
+		return
+	}
+	line := strings.EqualFold(head, "package") || strings.EqualFold(head, "import")
 	for i := start; i < len(p.tokens)-1; i++ {
-		t := p.tokens[i]
-		if i > start && t.pos.Column == 1 && p.starts(t) {
+		switch {
+		case line && p.tokens[i].kind == newline:
+			p.i = i + 1
+			return
+		case i > start && p.declaresAt(i):
 			p.i = i
 			return
 		}
-		switch p.lit(t) {
-		case "{":
-			depth++
-		case "}":
-			depth--
-			if depth <= 0 && i >= failed-1 {
-				p.i = i + 1
-				return
-			}
+		if end, ok := p.match[i]; ok {
+			p.i = end + 1
+			return
 		}
 	}
 	p.i = len(p.tokens) - 1
 }
 
-func (p *parser) starts(t token) bool {
+// braces maps each "{" to its "}".
+func (p *parser) braces() map[int]int {
+	out, open := map[int]int{}, []int{}
+	for i, t := range p.tokens {
+		switch p.lit(t) {
+		case "{":
+			open = append(open, i)
+		case "}":
+			if n := len(open); n > 0 {
+				out[open[n-1]], open = i, open[:n-1]
+			}
+		}
+	}
+	return out
+}
+
+func (p *parser) declares() bool { return p.declaresAt(p.i) }
+
+// declaresAt reports an unindented keyword followed by a name.
+func (p *parser) declaresAt(i int) bool {
+	t := p.tokens[i]
+	if t.pos.Column != 1 {
+		return false
+	}
 	switch p.lit(t) {
-	case "struct", "host", "function", "private", "import":
-		return true
+	case "struct", "host", "function", "private":
+		next := p.tokens[i+1]
+		return next.kind == identifier && p.lit(next) != "in"
 	}
 	return false
 }
@@ -206,7 +257,7 @@ func (p *parser) packageLine(file *File) {
 	p.next()
 	var parts []string
 	for {
-		t := p.next()
+		t := p.word()
 		if t.kind != identifier || !snake.MatchString(p.lit(t)) {
 			p.fail(t, "expected a lower-case package name, found %s", p.found(t))
 		}
@@ -234,13 +285,19 @@ func (p *parser) declaration(file *File) {
 		if len(file.Structs)+len(file.Hosts)+len(file.Functions) > 0 {
 			p.fail(t, "imports come before declarations")
 		}
-		s := p.next()
+		s := p.word()
 		path := p.lit(s)
 		if s.kind != text || len(path) < 3 || path[0] != '"' || path[1] == '"' || strings.ContainsAny(path, "\\\n") {
 			p.fail(s, "expected a file name in double quotes, found %s", p.found(s))
 		}
 		p.endLine()
 		file.Imports = append(file.Imports, &Import{t.pos, path[1 : len(path)-1]})
+	case "package":
+		if !p.unpackaged {
+			p.fail(t, "the package comes first, and only once")
+		}
+		p.i--
+		p.packageLine(file)
 	case "struct":
 		file.Structs = append(file.Structs, p.structure(t.pos, doc))
 	case "host":
@@ -271,9 +328,10 @@ func (p *parser) doc() string {
 			break
 		}
 		s := strings.TrimPrefix(strings.TrimPrefix(p.lit(t), "//"), " ")
-		lines = append([]string{strings.TrimRight(s, " \t\r")}, lines...)
+		lines = append(lines, strings.TrimRight(s, " \t\r"))
 		line--
 	}
+	slices.Reverse(lines)
 	return strings.TrimSpace(strings.Join(lines, "\n"))
 }
 
@@ -292,7 +350,7 @@ func (p *parser) valueName(what string) (token, string) {
 	if t.kind != identifier || !snake.MatchString(name) {
 		p.fail(t, "a %s name is snake_case, found %s", what, p.found(t))
 	}
-	if name == "require" {
+	if name == "require" && what != "field" {
 		p.fail(t, "%q cannot name a %s", name, what)
 	}
 	return t, name
@@ -388,10 +446,13 @@ func (p *parser) signature(pos Pos, doc string) Signature {
 
 func (p *parser) function(pos Pos, doc string) *Function {
 	out := &Function{Signature: p.signature(pos, doc)}
-	p.expect("{")
+	open := p.expect("{")
 	for {
 		p.blank()
 		t := p.peek()
+		if t.kind == eof || p.declares() {
+			p.fail(open, "%q is not closed", "{")
+		}
 		switch p.lit(t) {
 		case "require":
 			p.next()
@@ -411,7 +472,9 @@ func (p *parser) function(pos Pos, doc string) *Function {
 			p.fail(t, "the function has no result: its last expression is the result")
 		default:
 			out.Body = p.expression(false, false)
-			p.expect("}")
+			if t := p.word(); p.lit(t) != "}" {
+				p.fail(open, "%q is not closed", "{")
+			}
 			return out
 		}
 	}
@@ -438,12 +501,12 @@ func (p *parser) expression(statement, comma bool) Expr {
 		switch {
 		case t.kind == unterminated:
 			p.fail(t, "")
-		case t.kind == eof:
+		case t.kind == eof || p.declares():
 			if len(open) > 0 {
 				o := open[len(open)-1]
 				p.fail(o, "%q is not closed", p.lit(o))
 			}
-			p.fail(t, "expected \"}\", found the end of the file")
+			return p.span(start, end)
 		case t.kind == newline:
 			if statement && len(open) == 0 && !continues[last] {
 				return p.span(start, end)

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/elaous/polymorph/fn/syntax"
 )
@@ -133,26 +134,26 @@ func TestErrors(t *testing.T) {
 	const head = "package t\n"
 	body := func(s string) string { return head + "function f() -> int64 {\n" + s + "\n}\n" }
 	for source, want := range map[string]string{
-		"":                                        "1:1: a file starts with its package",
-		"package T\n":                             `1:9: expected a lower-case package name`,
-		"package t x\n":                           `1:11: expected a new line`,
-		head + "import money\n":                   "2:8: expected a file name",
-		head + `import "a\b"`:                     "2:8: expected a file name",
-		head + "struct A {}\nimport \"b.poly\"":   "3:1: imports come before declarations",
-		head + "enum A {}":                        "2:1: expected struct, host or function",
-		head + "struct a {}":                      "2:8: a struct name is PascalCase",
-		head + "struct A { X: int64 }":            "2:12: a field name is snake_case",
-		head + "struct A { require: int64 }":      `2:12: "require" cannot name a field`,
-		head + "struct A { x int64 }":             `2:14: expected ":"`,
-		head + "struct A { x: int64 y: bool }":    "2:21: expected a comma or a new line",
-		head + "struct A { x: int }":              "2:15: there is no int, use int64",
-		head + "struct A { x: double }":           "2:15: there is no double, use float64",
-		head + "struct A { x: optional<bool> }":   "2:15: there is no optional<T>",
-		head + "struct A { x: map<a, b> }":        "2:15: map is not supported yet",
-		head + "struct A { x: float16 }":          "2:15: float16 is not supported yet",
-		head + "struct A { x: list<list<bool>> }": "2:15: a list of lists is not supported yet",
-		head + "struct A { x: thing }":            "2:15: expected a type",
-		head + "host Bus {}":                      `2:11: expected "function"`,
+		"":                                      "1:1: a file starts with its package",
+		"package T\n":                           `1:9: expected a lower-case package name`,
+		"package t x\n":                         `1:11: expected a new line`,
+		head + "import money\n":                 "2:8: expected a file name",
+		head + `import "a\b"`:                   "2:8: expected a file name",
+		head + "struct A {}\nimport \"b.poly\"": "3:1: imports come before declarations",
+		head + "enum A {}":                      "2:1: expected struct, host or function",
+		head + "struct a {}":                    "2:8: a struct name is PascalCase",
+		head + "struct A { X: int64 }":          "2:12: a field name is snake_case",
+		head + "function f(require: int64) -> int64 { 1 }":              `2:12: "require" cannot name a parameter`,
+		head + "struct A { x int64 }":                                   `2:14: expected ":"`,
+		head + "struct A { x: int64 y: bool }":                          "2:21: expected a comma or a new line",
+		head + "struct A { x: int }":                                    "2:15: there is no int, use int64",
+		head + "struct A { x: double }":                                 "2:15: there is no double, use float64",
+		head + "struct A { x: optional<bool> }":                         "2:15: there is no optional<T>",
+		head + "struct A { x: map<a, b> }":                              "2:15: map is not supported yet",
+		head + "struct A { x: float16 }":                                "2:15: float16 is not supported yet",
+		head + "struct A { x: list<list<bool>> }":                       "2:15: a list of lists is not supported yet",
+		head + "struct A { x: thing }":                                  "2:15: expected a type",
+		head + "host Bus {}":                                            `2:11: expected "function"`,
 		head + "host Bus { function a() -> bool function b() -> bool }": "2:33: expected a new line",
 		head + "function Total() -> int64 { 1 }":                        "2:10: a function name is snake_case",
 		head + "function f<T>() -> int64 { 1 }":                         "2:11: type parameters are not supported yet",
@@ -167,7 +168,9 @@ func TestErrors(t *testing.T) {
 		body("  1)"):                                                    `3:4: unexpected ")"`,
 		body("  'open"):                                                 "3:3: unterminated string",
 		head + "function f() -> int64 { (1":                             `2:25: "(" is not closed`,
-		head + "function f() -> int64 { 1":                              `expected "}", found the end of the file`,
+		head + "function f() -> int64 { 1":                              `2:23: "{" is not closed`,
+		body("  let x = 1\nfunction g() -> int64 { 1 }"):                `2:23: "{" is not closed`,
+		head + "package u":                                              "2:1: the package comes first",
 		head + "}":                                                      "2:1: expected struct, host or function",
 		head + "\xff":                                                   "2:1: the file is not valid UTF-8",
 		head + strings.Repeat(" ", syntax.MaxSize):                      "larger than 1 MiB",
@@ -220,4 +223,53 @@ func FuzzParse(f *testing.F) {
 			}
 		}
 	})
+}
+
+func TestOneMistakeIsOneError(t *testing.T) {
+	for source, want := range map[string]string{
+		"Package t\nfunction f() -> int64 { 1 }":                                         "1:1",
+		"import \"a.poly\"\npackage t":                                                   "1:1",
+		"package t\nhost H {\nfunction a(x: int) -> string\nfunction b() -> string\n}\n": "3:15",
+		"package t\nstruct A {\na: int\nhost: string\n}\n":                               "3:4",
+		"package t\n}\n  struct B {}\n":                                                  "2:1",
+		"package t\nfunction f(\n  a: int,\n  b: bool,\n) -> bool { b }\n":               "3:6",
+	} {
+		_, err := syntax.Parse(source)
+		var errs syntax.Errors
+		if !errors.As(err, &errs) || len(errs) != 1 || !strings.HasPrefix(errs[0].Error(), want+": ") {
+			t.Errorf("%q: got %v, want one error at %s", source, err, want)
+		}
+	}
+}
+
+func TestIndentedDeclarationAfterABadLineIsReported(t *testing.T) {
+	_, err := syntax.Parse("  import foo\n  struct a {}\n")
+	if err == nil || !strings.Contains(err.Error(), "2:10: a struct name is PascalCase") {
+		t.Errorf("got %v", err)
+	}
+}
+
+func TestLineBreaksAndKeywordsAsNames(t *testing.T) {
+	f, err := syntax.Parse("package\nt\nimport\n\"a.poly\"\nstruct A { require: bool }\n" +
+		"function f(host: string, private: list<string>) -> bool {\n  host != '' &&\nhost in private\n}\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := f.Text(f.Functions[0].Body); !strings.HasSuffix(got, "host in private") {
+		t.Errorf("body %q", got)
+	}
+}
+
+func TestLargeFilesStayLinear(t *testing.T) {
+	for _, source := range []string{
+		"package t\n" + strings.Repeat("//\n", 80000) + "struct A {}\n",
+		"package t\n" + strings.Repeat("function f()->int8{(\n", 20000),
+		"package t\n" + strings.Repeat("struct A {(\n", 20000),
+	} {
+		start := time.Now()
+		_, _ = syntax.Parse(source)
+		if took := time.Since(start); took > 5*time.Second {
+			t.Errorf("%.30q took %v", source, took)
+		}
+	}
 }
