@@ -22,19 +22,21 @@ func compile(args []string, stdout io.Writer) error {
 	if errors.Is(err, flag.ErrHelp) {
 		return printUsage(stdout)
 	}
-	if err != nil || flags.NArg() != 1 || *languages == "" || *out == "" {
+	if err != nil || flags.NArg() == 0 || *languages == "" || *out == "" {
 		return errors.New(usage)
 	}
 	// Every language is emitted before the first file is written.
-	files, err := fncompile.File(flags.Arg(0), strings.Split(*languages, ",")...)
+	files, err := fncompile.Files(flags.Args(), strings.Split(*languages, ",")...)
 	if err != nil {
 		return err
 	}
 	sources := map[string]string{}
 	for _, name := range slices.Sorted(maps.Keys(files)) {
 		path := filepath.Join(*out, filepath.FromSlash(name))
-		if sameFile(path, flags.Arg(0)) {
-			return fmt.Errorf("--out would overwrite the source file %s", path)
+		for _, source := range flags.Args() {
+			if sameFile(path, source) {
+				return fmt.Errorf("--out would overwrite the source file %s", path)
+			}
 		}
 		sources[path] = files[name]
 	}

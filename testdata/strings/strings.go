@@ -236,6 +236,14 @@ func Field(user User) bool {
 	return namePattern.MatchString(user.Name) || namePattern1.MatchString(user.Name)
 }
 
+func Escape(text string) string {
+	return "\"" + strings.ReplaceAll(strings.ReplaceAll(strings.ReplaceAll(text, "\"", "\\\""), "$", "$$"), "a", "") + "\""
+}
+
+func Constant(text string) bool {
+	return "a-b-c" == text
+}
+
 func at[T any](s []T, i int64) (T, error) {
 	if i < 0 || i >= int64(len(s)) {
 		var zero T

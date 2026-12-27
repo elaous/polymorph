@@ -34,7 +34,7 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 		return nil, err
 	}
 	g := newGenerator(file)
-	base := strings.TrimSuffix(path.Base(file.Source), ".proto")
+	base := file.Base()
 	var dirs []string
 	if file.Package != "" {
 		dirs = strings.Split(file.Package, ".")

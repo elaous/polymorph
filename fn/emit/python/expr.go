@@ -325,6 +325,9 @@ func (b *body) library(c *ir.Call) (string, int) {
 		return b.call(b.helper("_ascii_lower"), c.Args[0])
 	case ir.StartsWith, ir.EndsWith, ir.Split, ir.Strip, ir.Rstrip:
 		return b.method(stringMethods[c.Func], c), precAtom
+	case ir.Replace:
+		x := b.operand(c.Args[0], precAtom)
+		return x + ".replace(" + b.expr(c.Args[1]) + ", " + b.expr(c.Args[2]) + ")", precAtom
 	case ir.Contains:
 		if searches(c) {
 			return b.search(c, "in"), precCompare

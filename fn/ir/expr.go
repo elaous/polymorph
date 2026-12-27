@@ -131,6 +131,8 @@ const (
 	Strip = "strip"
 	// Rstrip is Strip at the end only.
 	Rstrip = "rstrip"
+	// Replace takes a non-empty constant and its constant replacement.
+	Replace = "replace"
 	// LowerASCII lowers A to Z alone.
 	LowerASCII = "lowerAscii"
 )

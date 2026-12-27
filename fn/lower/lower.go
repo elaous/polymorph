@@ -16,7 +16,7 @@ import (
 
 // The error is load.Problems, including loading problems.
 func File(f *load.File) (*ir.File, error) {
-	out := &ir.File{Source: f.Source, Package: f.Package, Messages: f.Messages, Hosts: f.Hosts}
+	out := &ir.File{Source: f.Source, Name: f.Name, Package: f.Package, Messages: f.Messages, Hosts: f.Hosts}
 	for _, m := range f.Messages {
 		if slices.ContainsFunc(m.Fields, func(f *ir.Field) bool { return f.Optional }) {
 			out.Restricted = []string{"optional fields"}
@@ -585,6 +585,8 @@ func (l *lowerer) call(e ast.Expr, env *scope) ir.Expr {
 		return l.stringLibrary(name, operand(0), args[1:])
 	case ir.LowerASCII:
 		return l.lowerASCII(operand(0))
+	case ir.Replace:
+		return l.replace(operand(0), args[1:])
 	case "size":
 		x := operand(0)
 		switch x.Type().Kind {

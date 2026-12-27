@@ -3,7 +3,6 @@ package typescript
 
 import (
 	"fmt"
-	"path"
 	"strconv"
 	"strings"
 	"unicode"
@@ -33,7 +32,7 @@ type generator struct {
 // Emit writes one module, <source>.ts.
 func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 	_, source := generate(file)
-	base := strings.TrimSuffix(path.Base(file.Source), ".proto")
+	base := file.Base()
 	return map[string]string{base + ".ts": source}, nil
 }
 

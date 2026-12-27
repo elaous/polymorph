@@ -3,7 +3,6 @@ package python
 
 import (
 	"fmt"
-	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -61,7 +60,7 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 // ModulePath is the slash path of the module, without extension.
 // One directory per package cannot shadow a standard module like numbers.
 func ModulePath(file *ir.File) string {
-	name := moduleName(strings.TrimSuffix(path.Base(file.Source), ".proto"))
+	name := moduleName(file.Base())
 	if file.Package == "" {
 		return name
 	}

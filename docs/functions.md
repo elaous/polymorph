@@ -195,12 +195,14 @@ code keeps the declared range and precision.
 | `s.strip(cutset)` | `s` without the leading and trailing code points that are in `cutset` |
 | `s.rstrip(cutset)` | the same, at the end only |
 | `s.lowerAscii()` | `s` with `A` to `Z` lowered and every other code point kept |
+| `s.replace(old, new)` | `s` with every `old` replaced by `new`, left to right |
 | `s.matches(pattern)` | `bool` |
 
-- `sep`, `cutset` and `pattern` MUST be non-empty string literals. `split` has no limit argument.
+- `sep`, `cutset`, `pattern` and `old` MUST be non-empty string literals, and `new` a literal. `split` and `replace`
+  have no limit argument.
 - `s.split(sep)[0]` is a proven index.
-- `strip` and `rstrip` are additions of polymorph; the others are `cel-go`'s, `split` and `lowerAscii` from
-`ext.Strings`.
+- `strip` and `rstrip` are additions of polymorph; the others are `cel-go`'s, `split`, `replace` and
+`lowerAscii` from `ext.Strings`.
 
 A pattern MUST start with `^` and end with `$`, so it tests the whole string. Between them it takes only what
 RE2, Python and ECMAScript read alike:
@@ -371,7 +373,9 @@ Targets: Go 1.21, Python 3.9, TypeScript 5 (ES2022), Rust 2021, C++20 and .NET 8
 polymorph compile --lang go,python,typescript,rust,cpp,csharp --out gen vector.proto
 ```
 
-It writes `gen/<language>/...`. Nothing is written when any function has a problem, and every
+It writes `gen/<language>/...`. Several files of one directory and one package compile together into one output
+per language, named after the last segment of the package that is not a version: `vector` for `vector.v1`.
+Function and message names MUST be unique across them. Nothing is written when any function has a problem, and every
 problem is reported with its position. Nothing is written either when two outputs would have the same path.
 
 ## Conformance
@@ -426,6 +430,7 @@ In the suggested order. The numbers are stable: a finished item is struck throug
      about 7% faster than the generated loop in Go.
 5. **Speed of the other languages.** Only Go has been timed.
 6. **Tuning section.** Choices such as unrolling or a caller-supplied buffer, kept apart from the body.
-7. **Packages and modules.** Several input files, and messages shared between them.
+7. **Packages and modules.** Several files of one package compile together. Modules that call across packages
+   are not built.
 8. **GPU output.** WGSL for functions that run in parallel, with `float16` as a storage format.
 9. **MSVC.** The C++ output has only been built with g++ and clang++.
