@@ -136,7 +136,7 @@ export function ends(values: ArrayLike<bigint>, x: bigint): bigint {
 }
 
 /**
- * Upto lists the integers below x.
+ * upto lists the integers below x.
  *
  * @param x int64, -(2^63) to 2^63 - 1
  */

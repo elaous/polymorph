@@ -35,7 +35,7 @@ class Line:
 
 
 def total(lines: Sequence[Line], limit: int, featured: Item) -> int:
-    """Total returns the price of the order in cents.
+    """total returns the price of the order in cents.
     Quantities are widened before they are multiplied.
 
     limit: int64, -2**63 to 2**63 - 1.

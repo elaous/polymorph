@@ -18,7 +18,7 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-/// Adler32 returns the Adler-32 checksum of data, as used by zlib.
+/// adler32 returns the Adler-32 checksum of data, as used by zlib.
 pub fn adler32(data: &[u8]) -> Result<u32, Error> {
     let mut low = 1_i64;
     for &x in data {

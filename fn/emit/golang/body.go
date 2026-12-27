@@ -51,7 +51,7 @@ func (g *generator) function(out *strings.Builder, f *ir.Function) {
 	b.stmts(f.Body)
 
 	out.WriteString("\n")
-	comment(out, f.Doc)
+	comment(out, emit.Doc(f.Doc, f.Name, g.funcs[f]))
 	fmt.Fprintf(out, "func %s(%s) %s {\n", g.funcs[f], strings.Join(params, ", "), result)
 	if b.errTop {
 		out.WriteString("var err error\n")

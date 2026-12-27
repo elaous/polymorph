@@ -100,7 +100,7 @@ parameters such as `function f<T>`. All fit the grammar later without changing o
   ```
   struct Stats { mean: float64, variance: float64 }
 
-  function stats(a: list<float64>) -> Stats {
+  function summarize(a: list<float64>) -> Stats {
     require size(a) > 0, "a is empty"
     let mean = reduce(a, x, acc, 0.0, acc + x) / float64(size(a))
     let squares = reduce(a, x, acc, 0.0, acc + (x - mean) * (x - mean))

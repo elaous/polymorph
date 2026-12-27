@@ -98,7 +98,7 @@ def ends(values: Sequence[int], x: int) -> int:
 
 
 def upto(x: int) -> list[int]:
-    """Upto lists the integers below x.
+    """upto lists the integers below x.
 
     x: int64, -2**63 to 2**63 - 1.
     """

@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/elaous/polymorph/fn/ir"
 )
@@ -132,3 +133,15 @@ func Patterns(file *ir.File) []Pattern {
 
 // PatternOf returns the constant pattern of a Matches call.
 func PatternOf(c *ir.Call) string { return c.Args[1].(*ir.Const).Value.(string) }
+
+// Doc writes name for source where doc opens with it.
+func Doc(doc, source, name string) string {
+	rest, ok := strings.CutPrefix(doc, source)
+	if !ok || source == "" {
+		return doc
+	}
+	if r, _ := utf8.DecodeRuneInString(rest); r == '_' || r == '-' || unicode.IsLetter(r) || unicode.IsDigit(r) {
+		return doc
+	}
+	return name + rest
+}

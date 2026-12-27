@@ -51,14 +51,14 @@ class Item:
 
 
 def describe(layout: Layout) -> str:
-    """Describe names the fields that are set."""
+    """describe names the fields that are set."""
     return (
         ("sort=" + (layout.sort or "") if layout.sort is not None else "no sort") + (", ttl alone" if layout.ttl is not None and layout.sort is None else "") + ("" if layout.kind == "" else ", " + layout.kind)
     )
 
 
 def count(layout: Layout) -> int:
-    """Count reads unset numbers and flags as zero."""
+    """count reads unset numbers and flags as zero."""
     if not (layout.limit is None or (layout.limit or 0) > 0):
         raise ValueError("the limit starts at 1")
     if layout.strict is not None and (layout.strict or False):
@@ -67,7 +67,7 @@ def count(layout: Layout) -> int:
 
 
 def split_path(path: str) -> Path:
-    """SplitPath drops the trailing slashes and a final wildcard."""
+    """split_path drops the trailing slashes and a final wildcard."""
     if not path.startswith("/"):
         raise ValueError("no leading slash: " + path)
     return (
@@ -82,14 +82,14 @@ def checked(path: str, prefix: str, all_: bool) -> Path:
 
 
 def domain(path: str) -> str:
-    """Domain lowers the ASCII letters after the first @."""
+    """domain lowers the ASCII letters after the first @."""
     if len(path.split("@")) == 2:
         return _ascii_lower(_at(path.split("@"), len(path.split("@")) - 1))
     return "none"
 
 
 def layouts(values: Sequence[int]) -> Summary:
-    """Layouts builds one message for each number.
+    """layouts builds one message for each number.
 
     values: int64 items, -2**63 to 2**63 - 1.
     """
@@ -102,7 +102,7 @@ def layouts(values: Sequence[int]) -> Summary:
 
 
 def swap(values: Sequence[int]) -> Pair:
-    """Swap exchanges the two counts once for each number.
+    """swap exchanges the two counts once for each number.
 
     values: int64 items, -2**63 to 2**63 - 1.
     """
@@ -113,7 +113,7 @@ def swap(values: Sequence[int]) -> Pair:
 
 
 def probe(layouts: Sequence[Layout], n: int) -> str:
-    """Probe reads fields straight from a literal.
+    """probe reads fields straight from a literal.
 
     n: int64, -2**63 to 2**63 - 1.
     """
@@ -128,7 +128,7 @@ def probe(layouts: Sequence[Layout], n: int) -> str:
 
 
 def shadowed(item: Item) -> int:
-    """Shadowed keeps a parameter named like a message."""
+    """shadowed keeps a parameter named like a message."""
     return item.x
 
 

@@ -4,12 +4,12 @@ export interface User {
   readonly name: string;
 }
 
-/** Greeting joins text in order. */
+/** greeting joins text in order. */
 export function greeting(a: string, b: string): string {
   return "<" + a + ", " + b + ">\n";
 }
 
-/** JoinAll appends every item to a prefix. */
+/** joinAll appends every item to a prefix. */
 export function joinAll(prefix: string, items: readonly string[]): string {
   let joined = prefix;
   for (const item of items) {
@@ -30,22 +30,22 @@ export function contains(a: string, b: string): boolean {
   return a.includes(b);
 }
 
-/** Lacks negates tests whose operator form differs by language. */
+/** lacks negates tests whose operator form differs by language. */
 export function lacks(a: string, b: string): boolean {
   return !a.includes(b) && !a.startsWith("é") && !a.endsWith("\n") || a.includes(b + b) === b.includes("");
 }
 
-/** Decoded reports the first operand that is not UTF-8. */
+/** decoded reports the first operand that is not UTF-8. */
 export function decoded(x: readonly Uint8Array[], y: Uint8Array): boolean {
   return decodeUtf8(itemAt(x, 0n)).includes(decodeUtf8(y));
 }
 
-/** Fields splits on every comma. */
+/** fields splits on every comma. */
 export function fields(text: string): string[] {
   return text.split(",");
 }
 
-/** Overlapping splits on a separator that can overlap itself. */
+/** overlapping splits on a separator that can overlap itself. */
 export function overlapping(text: string): string[] {
   const parts = text.split("--");
   const out: string[] = [];
@@ -59,7 +59,7 @@ export function emojiParts(text: string): bigint {
   return BigInt(text.split("😀").length);
 }
 
-/** First needs no check: a split has at least one part. */
+/** first needs no check: a split has at least one part. */
 export function first(text: string): string {
   return text.split(":")[0]!;
 }
@@ -93,7 +93,7 @@ export function nth(text: string, index: bigint): string {
   return itemAt(text.split(":"), index);
 }
 
-/** Longest is the size of the longest line. */
+/** longest is the size of the longest line. */
 export function longest(text: string): bigint {
   const lines = text.split("\n");
   let most = 0n;
@@ -123,7 +123,7 @@ export function anyLabel(text: string): boolean {
   return false;
 }
 
-/** Cleaned drops the empty parts and the space around the others. */
+/** cleaned drops the empty parts and the space around the others. */
 export function cleaned(text: string): string[] {
   const parts = text.split(",");
   const out: string[] = [];
@@ -140,7 +140,7 @@ export function strip(text: string): string {
   return stripCodePoints(text, "/é😀-]^\\");
 }
 
-/** Folded calls have constant operands. */
+/** folded calls have constant operands. */
 export function folded(text: string): string {
   return "xy";
 }
@@ -157,7 +157,7 @@ export function counts(text: string): boolean {
   return /^a{2}b{1,}c{0,3}d?😀+$/u.test(text);
 }
 
-/** Negated classes match newlines and characters outside the BMP. */
+/** negated classes match newlines and characters outside the BMP. */
 export function negated(text: string): boolean {
   return /^[^a-c\n]{1,3}$/u.test(text);
 }
@@ -170,7 +170,7 @@ export function punctuation(text: string): boolean {
   return /^\^\$\\\.\*\+\?\(\)\[\]\{\}\|\/-_$/u.test(text);
 }
 
-/** PunctuationClass repeats members that some engines read as set operators. */
+/** punctuationClass repeats members that some engines read as set operators. */
 export function punctuationClass(text: string): boolean {
   return /^[&|~\[\]\^\\"+-\/]+$/u.test(text);
 }

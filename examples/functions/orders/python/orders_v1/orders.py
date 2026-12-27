@@ -21,7 +21,7 @@ class Line:
 
 
 def total(lines: Sequence[Line]) -> int:
-    """Total returns the price of the order in cents."""
+    """total returns the price of the order in cents."""
     sum_ = 0
     for l in lines:
         sum_ = _int64(sum_ + _int64(l.unit_cents * l.quantity))
@@ -29,7 +29,7 @@ def total(lines: Sequence[Line]) -> int:
 
 
 def item_count(lines: Sequence[Line]) -> int:
-    """ItemCount returns the number of units in the order."""
+    """item_count returns the number of units in the order."""
     sum_ = 0
     for l in lines:
         sum_ = _int64(sum_ + l.quantity)
@@ -37,7 +37,7 @@ def item_count(lines: Sequence[Line]) -> int:
 
 
 def names(lines: Sequence[Line], min_cents: int) -> list[str]:
-    """Names returns the names of the lines that cost at least min_cents.
+    """names returns the names of the lines that cost at least min_cents.
 
     min_cents: int64, -2**63 to 2**63 - 1.
     """

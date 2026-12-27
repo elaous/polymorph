@@ -36,12 +36,12 @@ export interface Item {
   readonly x: bigint;
 }
 
-/** Describe names the fields that are set. */
+/** describe names the fields that are set. */
 export function describe(layout: Layout): string {
   return (layout.sort != null ? "sort=" + (layout.sort ?? "") : "no sort") + (layout.ttl != null && layout.sort == null ? ", ttl alone" : "") + (layout.kind === "" ? "" : ", " + layout.kind);
 }
 
-/** Count reads unset numbers and flags as zero. */
+/** count reads unset numbers and flags as zero. */
 export function count(layout: Layout): bigint {
   if (!(layout.limit == null || (layout.limit ?? 0n) > 0n)) {
     throw new Error("the limit starts at 1");
@@ -52,7 +52,7 @@ export function count(layout: Layout): bigint {
   return checkInt64((layout.limit ?? 0n) + BigInt(countCodePoints((layout.sort ?? ""))));
 }
 
-/** SplitPath drops the trailing slashes and a final wildcard. */
+/** splitPath drops the trailing slashes and a final wildcard. */
 export function splitPath(path: string): Path {
   if (!path.startsWith("/")) {
     throw new Error("no leading slash: " + path);
@@ -67,7 +67,7 @@ export function checked(path: string, prefix: string, all: boolean): Path {
   return { prefix, all, parts: prefix.split("/") };
 }
 
-/** Domain lowers the ASCII letters after the first @. */
+/** domain lowers the ASCII letters after the first @. */
 export function domain(path: string): string {
   if (path.split("@").length === 2) {
     return lowerAscii(itemAt(path.split("@"), BigInt(path.split("@").length) - 1n));
@@ -76,7 +76,7 @@ export function domain(path: string): string {
 }
 
 /**
- * Layouts builds one message for each number.
+ * layouts builds one message for each number.
  *
  * @param values int64 values, -(2^63) to 2^63 - 1
  */
@@ -102,7 +102,7 @@ export function layouts(values: ArrayLike<bigint>): Summary {
 }
 
 /**
- * Swap exchanges the two counts once for each number.
+ * swap exchanges the two counts once for each number.
  *
  * @param values int64 values, -(2^63) to 2^63 - 1
  */
@@ -116,7 +116,7 @@ export function swap(values: ArrayLike<bigint>): Pair {
 }
 
 /**
- * Probe reads fields straight from a literal.
+ * probe reads fields straight from a literal.
  *
  * @param n int64, -(2^63) to 2^63 - 1
  */
@@ -130,7 +130,7 @@ export function probe(layouts: readonly Layout[], n: bigint): string {
   return (record.seen != null ? "seen" : "unseen") + (record1.a === pair.b ? " same" : "") + (itemAt(layouts, 0n).sort == null ? " unsorted" : "");
 }
 
-/** Shadowed keeps a parameter named like a message. */
+/** shadowed keeps a parameter named like a message. */
 export function shadowed(item: Item): bigint {
   return item.x;
 }

@@ -125,7 +125,7 @@ pub fn ends(values: &[i64], _x: i64) -> Result<i64, Error> {
     item2.checked_sub(item3).ok_or(Error::Overflow)
 }
 
-/// Upto lists the integers below x.
+/// upto lists the integers below x.
 pub fn upto(x: i64) -> Result<Vec<i64>, Error> {
     if x > 100 {
         return Err(Error::RequirementFailed("x is too large"));

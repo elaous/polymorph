@@ -78,13 +78,13 @@ func baseName(file *ir.File) string {
 
 func (g *generator) message(out *strings.Builder, m *ir.Message) {
 	out.WriteString("\n")
-	summary(out, "", m.Doc)
+	summary(out, "", emit.Doc(m.Doc, m.Name, g.types[m]))
 	documented := slices.ContainsFunc(m.Fields, func(f *ir.Field) bool { return f.Doc != "" })
 	var fields []string
 	for _, f := range m.Fields {
 		name := g.fields[f]
 		if documented {
-			paramDoc(out, name, f.Doc)
+			paramDoc(out, name, emit.Doc(f.Doc, f.Name, strings.TrimPrefix(name, "@")))
 		}
 		fields = append(fields, g.typeName(f.Type, repArray)+" "+name)
 	}

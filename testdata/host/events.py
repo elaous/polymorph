@@ -18,21 +18,21 @@ class EventBusHost(Protocol):
 
 
 def publish(host: EventBusHost, bus: str, detail: str) -> str:
-    """Publish checks an event, then sends it."""
+    """publish checks an event, then sends it."""
     if len(detail.encode()) > 16:
         raise ValueError("the detail is too large")
     return host.put_event(bus, detail)
 
 
 def route(host: EventBusHost, drop: bool, detail: str) -> str:
-    """Route picks the host call by a flag."""
+    """route picks the host call by a flag."""
     if drop:
         return "dropped"
     return host.put_event("default", detail)
 
 
 def relay(host: EventBusHost, drop: bool, detail: str) -> str:
-    """Relay reaches the host through a function declared before it."""
+    """relay reaches the host through a function declared before it."""
     if detail == "":
         raise ValueError("nothing to drop" if drop else "nothing to relay")
     if drop:
@@ -45,7 +45,7 @@ def name(detail: str) -> str:
 
 
 def sum_(host: EventBusHost, a: int, b: int, values: Sequence[int]) -> int:
-    """Sum calls the host with arguments that can fail.
+    """sum_ calls the host with arguments that can fail.
 
     a, b: int64, -2**63 to 2**63 - 1.
     values: int64 items, -2**63 to 2**63 - 1.

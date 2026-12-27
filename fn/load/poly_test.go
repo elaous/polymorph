@@ -114,7 +114,7 @@ func TestPolySeveralFilesAndImports(t *testing.T) {
 	files := map[string]string{
 		"money.poly": "package money.v1\nstruct Money { cents: int64 }\nstruct Rate { r: int8 }\n",
 		"b.poly":     "package shop.v1\nimport \"money.poly\"\nfunction b(m: Money) -> int64 { m.cents }\n",
-		"a.poly":     "package shop.v1\nimport \"money.poly\"\nstruct A { m: Money }\nfunction a(x: A) -> int64 { x.m.cents }\n",
+		"a.poly":     "package shop.v1\nimport \"money.poly\"\nstruct A { m: Money }\nfunction first(x: A) -> int64 { x.m.cents }\n",
 	}
 	f, err := build(t, files, "b.poly", "a.poly")
 	if err != nil {
@@ -134,7 +134,7 @@ func TestPolySeveralFilesAndImports(t *testing.T) {
 	if got := messageNames(g); !slices.Equal(got, []string{"Money"}) {
 		t.Errorf("structs %v, want the built one", got)
 	}
-	if f.Name != "shop" || f.Source != "a.poly, b.poly" || f.Functions[0].Name != "a" {
+	if f.Name != "shop" || f.Source != "a.poly, b.poly" || f.Functions[0].Name != "first" {
 		t.Errorf("name %q source %q", f.Name, f.Source)
 	}
 }
@@ -160,8 +160,8 @@ func TestPolyProblems(t *testing.T) {
 		f + f:                                   "this name is already declared",
 		"host H { function f() -> bool }\n" + f: "this name is already declared",
 		"host H { function a() -> bool }\nhost H { function b() -> bool }\n" + f: "H: this name is already declared",
-		"host H { function size() -> bool }\n" + f:                               "cannot take the name of a CEL function or macro",
-		"function size() -> bool { true }":                                       "cannot take the name of a CEL function or macro",
+		"host H { function size() -> bool }\n" + f:                               "cannot take the name of a CEL function, macro or reserved word",
+		"function size() -> bool { true }":                                       "cannot take the name of a CEL function, macro or reserved word",
 		"host A { function a() -> bool }\nhost B { function b() -> bool }\n" +
 			"function f(x: bool) -> bool { x ? a() : b() }": "calls two hosts, A and B",
 		"struct S { x: int8 }":          "the files declare no function",
@@ -244,5 +244,67 @@ func TestPolyLineEndingsDoNotReachMessages(t *testing.T) {
 	}, func(ir.Expr) {})
 	if message != "requirement failed: a > int8(0) &&\n    a < int8(5)" {
 		t.Errorf("message %q", message)
+	}
+}
+
+func TestPolyNamingRules(t *testing.T) {
+	const f = "function f() -> int64 { 1 }\n"
+	for source, want := range map[string]string{
+		"struct Total { a: int8 }\nfunction total() -> int8 { int8(1) }\n":         "function total: the same name as struct Total",
+		"struct ABc { a: int8 }\nstruct Abc { a: int8 }\n" + f:                     "struct Abc: the same name as struct ABc",
+		"struct BusHost { a: int8 }\nhost Bus { function g() -> bool }\n" + f:      "host interface BusHost: the same name as struct BusHost",
+		"host H {\n  function put_1() -> bool\n  function put1() -> bool\n}\n" + f: "put1: this name is already declared",
+		"struct A { x_y: int8, xy: int8 }\n" + f:                                   "field xy is declared twice",
+		"struct A { null: int8 }\n" + f:                                            "a field cannot be named null",
+		"function f(loop: int8) -> int8 { int8(1) }":                               "loop is a CEL reserved word",
+		"function var() -> int8 { int8(1) }":                                       "reserved word",
+		"function has() -> bool { true }":                                          "cannot take the name of a CEL function",
+		"function string() -> bool { true }":                                       "cannot take the name of a CEL function",
+	} {
+		_, err := one(t, source)
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%q: got %v, want %q", source, err, want)
+		}
+	}
+}
+
+func TestPolyFunctionsMayShareNamesWithMethods(t *testing.T) {
+	_, err := one(t, `function trim(s: string) -> string { s.strip(" ") }
+function split(s: string) -> string { s }
+function join(s: string) -> string { trim(s) }
+function all(s: list<string>) -> bool { s.all(x, x != "") }
+function parts(s: string) -> int64 { int64(size(s.split(","))) }
+function caller(s: string) -> string { split(s) }
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestPolyNamedCallsHideMethods(t *testing.T) {
+	const strip = "function strip(a: string, b: string) -> string { \"mine\" }\n"
+	for source, want := range map[string]string{
+		strip + "function use(s: string) -> string { strip(s, \" \") + \"!\" }\n":                           "the function strip can only be the whole result",
+		"function contains(a: string) -> bool { true }\nfunction use(s: string) -> bool { !contains(s) }\n": "the function contains can only be the whole result",
+		"host H { function replace(a: string, b: string, c: string) -> string }\n" +
+			"function use(s: string) -> string { replace(s, \"a\", \"b\") + \"!\" }\n": "the host method replace can only be the whole result",
+	} {
+		_, err := one(t, source)
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%q: got %v, want %q", source, err, want)
+		}
+	}
+	if _, err := one(t, strip+"function use(s: string) -> string { s.strip(\" \") + \"!\" }\n"); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestPolyClassAvoidsAFunction(t *testing.T) {
+	f, err := one(t, "function t() -> int8 { int8(1) }\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := f.Functions[0].Service; got != "t_functions" {
+		t.Errorf("class %q", got)
 	}
 }

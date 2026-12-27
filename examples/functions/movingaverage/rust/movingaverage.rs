@@ -22,7 +22,7 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-/// MovingAverage returns the mean of each run of width consecutive values.
+/// moving_average returns the mean of each run of width consecutive values.
 pub fn moving_average(values: &[f64], width: i64) -> Result<Vec<f64>, Error> {
     if width <= 0 {
         return Err(Error::RequirementFailed("width must be positive"));

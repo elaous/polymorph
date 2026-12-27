@@ -67,7 +67,7 @@ func (g *generator) function(out *strings.Builder, f *ir.Function) {
 	}
 
 	out.WriteString("\n")
-	docComment(out, f.Doc, "")
+	docComment(out, emit.Doc(f.Doc, f.Name, g.funcs[f]), "")
 	if len(b.allows) > 0 {
 		var lints []string
 		for l := range b.allows {

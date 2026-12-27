@@ -44,7 +44,7 @@ func (g *generator) function(out *strings.Builder, f *ir.Function) {
 	b.stmts(f.Body)
 
 	out.WriteString("\n")
-	docComment(out, "", f.Doc, tags)
+	docComment(out, "", emit.Doc(f.Doc, f.Name, g.funcs[f]), tags)
 	head := "export function " + g.funcs[f] + "("
 	tail := "): " + g.newType(f.Result) + " {"
 	if f.Host != nil {

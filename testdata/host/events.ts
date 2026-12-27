@@ -7,7 +7,7 @@ export interface EventBusHost {
   count(first: bigint, rest: ArrayLike<bigint>): Promise<bigint>;
 }
 
-/** Publish checks an event, then sends it. */
+/** publish checks an event, then sends it. */
 export async function publish(host: EventBusHost, bus: string, detail: string): Promise<string> {
   if (utf8Encoder.encode(detail).length > 16) {
     throw new Error("the detail is too large");
@@ -15,7 +15,7 @@ export async function publish(host: EventBusHost, bus: string, detail: string): 
   return host.putEvent(bus, detail);
 }
 
-/** Route picks the host call by a flag. */
+/** route picks the host call by a flag. */
 export async function route(host: EventBusHost, drop: boolean, detail: string): Promise<string> {
   if (drop) {
     return "dropped";
@@ -23,7 +23,7 @@ export async function route(host: EventBusHost, drop: boolean, detail: string): 
   return host.putEvent("default", detail);
 }
 
-/** Relay reaches the host through a function declared before it. */
+/** relay reaches the host through a function declared before it. */
 export async function relay(host: EventBusHost, drop: boolean, detail: string): Promise<string> {
   if (detail === "") {
     throw new Error(drop ? "nothing to drop" : "nothing to relay");
@@ -39,7 +39,7 @@ export function name(detail: string): string {
 }
 
 /**
- * Sum calls the host with arguments that can fail.
+ * sum calls the host with arguments that can fail.
  *
  * @param a int64, -(2^63) to 2^63 - 1
  * @param b int64, -(2^63) to 2^63 - 1

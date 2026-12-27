@@ -49,7 +49,7 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 	bodies := make([]*body, len(file.Functions))
 	for i, f := range file.Functions {
 		bodies[i] = g.newBody(f)
-		comment(&decls, "", f.Doc)
+		comment(&decls, "", emit.Doc(f.Doc, f.Name, g.funcs[f]))
 		decls.WriteString(bodies[i].signature(false) + ";\n")
 		if i+1 < len(file.Functions) {
 			decls.WriteString("\n")
@@ -148,10 +148,10 @@ func newGenerator(file *ir.File) *generator {
 }
 
 func (g *generator) message(out *strings.Builder, m *ir.Message) {
-	comment(out, "", m.Doc)
+	comment(out, "", emit.Doc(m.Doc, m.Name, g.types[m]))
 	fmt.Fprintf(out, "struct %s {\n", g.types[m])
 	for _, f := range m.Fields {
-		comment(out, "  ", f.Doc)
+		comment(out, "  ", emit.Doc(f.Doc, f.Name, g.fields[f]))
 		initial := ""
 		switch {
 		case f.Type.Kind == ir.Bool:
