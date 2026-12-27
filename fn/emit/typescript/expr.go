@@ -408,6 +408,13 @@ func regex(pattern string) string {
 			out.WriteString(`\n`)
 		case r == '\t':
 			out.WriteString(`\t`)
+		// Linters reject these as numeric escapes.
+		case r == '\v':
+			out.WriteString(`\v`)
+		case r == '\f':
+			out.WriteString(`\f`)
+		case r == '\r':
+			out.WriteString(`\r`)
 		case unicode.IsPrint(r):
 			out.WriteRune(r)
 		default:
