@@ -1,4 +1,4 @@
-// Package load reads a .proto file and type-checks the CEL of its functions.
+// Package load reads .proto or .poly files and type-checks their CEL.
 package load
 
 import (
@@ -28,7 +28,7 @@ import (
 
 const optionsFile = "polymorph/v1/function.proto"
 
-// Problem is an error at a position of a .proto file.
+// Problem is an error at a position of a source file.
 type Problem struct {
 	File         string
 	Line, Column int
@@ -79,6 +79,10 @@ type Function struct {
 	Peers map[string]*Function
 	// Problem returns an error at this function.
 	Problem func(at Position, message string) Problem
+
+	// methods are the host methods its CEL can name.
+	methods []*ir.HostMethod
+	owner   map[*ir.HostMethod]*ir.HostService
 }
 
 // Position is a place in a CEL source; the zero value is the function.
@@ -117,6 +121,12 @@ func Load(paths ...string) (*File, error) {
 		return nil, err
 	}
 	path := paths[0]
+	switch poly := countExt(names, polyExt); {
+	case poly == len(names):
+		return loadPoly(filepath.Dir(path), names)
+	case poly > 0:
+		return nil, errors.New("files compiled together must all be .poly or all .proto")
+	}
 	roots := []string{filepath.Dir(path), "."}
 	resolver := protocompile.ResolverFunc(func(p string) (protocompile.SearchResult, error) {
 		if data, err := protofiles.Files.Open(p); err == nil {
@@ -204,6 +214,16 @@ func baseNames(paths []string) ([]string, error) {
 }
 
 var version = regexp.MustCompile(`^v[0-9]+[a-z0-9]*$`)
+
+func countExt(names []string, ext string) int {
+	n := 0
+	for _, name := range names {
+		if filepath.Ext(name) == ext {
+			n++
+		}
+	}
+	return n
+}
 
 // packageSegment is the last segment that is not a version.
 func packageSegment(pkg string) string {
@@ -542,6 +562,13 @@ func (l *loader) env(fn *Function) (*cel.Env, error) {
 	for _, m := range l.messages {
 		p.messages[m.FullName] = m
 	}
+	if fn.Host != nil {
+		fn.methods = fn.Host.Methods
+	}
+	return newEnv(p, fn)
+}
+
+func newEnv(p *provider, fn *Function, extra ...cel.EnvOption) (*cel.Env, error) {
 	opts := append([]cel.EnvOption{cel.CustomTypeProvider(p)}, baseOptions()...)
 	for _, param := range fn.Params {
 		opts = append(opts, cel.Variable(param.Name, CELType(param.Type)))
@@ -549,16 +576,14 @@ func (l *loader) env(fn *Function) (*cel.Env, error) {
 	for _, peer := range fn.Peers {
 		opts = append(opts, peer.Declare())
 	}
-	if fn.Host != nil {
-		for _, m := range fn.Host.Methods {
-			args := make([]*cel.Type, len(m.Params))
-			for i, p := range m.Params {
-				args[i] = CELType(p.Type)
-			}
-			opts = append(opts, cel.Function(m.Name, cel.Overload("host_"+m.Name, args, CELType(m.Result))))
+	for _, m := range fn.methods {
+		args := make([]*cel.Type, len(m.Params))
+		for i, p := range m.Params {
+			args[i] = CELType(p.Type)
 		}
+		opts = append(opts, cel.Function(m.Name, cel.Overload("host_"+m.Name, args, CELType(m.Result))))
 	}
-	return cel.NewEnv(opts...)
+	return cel.NewEnv(append(opts, extra...)...)
 }
 
 var narrowed = map[protoreflect.Kind]map[protoreflect.EnumNumber]ir.Kind{
