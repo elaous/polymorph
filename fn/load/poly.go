@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"unicode"
 	"unicode/utf8"
 
@@ -19,6 +20,45 @@ import (
 )
 
 const polyExt = ".poly"
+
+var reserved = words("as break const continue else false for function if import in let loop",
+	"namespace null package return true var void while")
+
+var unreadable = words("in true false null")
+
+func words(lists ...string) map[string]bool {
+	out := map[string]bool{}
+	for _, list := range lists {
+		for _, word := range strings.Fields(list) {
+			out[word] = true
+		}
+	}
+	return out
+}
+
+// plain is how names compare: no language keeps them apart otherwise.
+func plain(name string) string {
+	return strings.ToLower(strings.ReplaceAll(name, "_", ""))
+}
+
+// globals are the names CEL calls without a receiver.
+var globals = sync.OnceValue(func() map[string]bool {
+	out := words("has reduce")
+	env, err := cel.NewEnv(baseOptions()...)
+	if err != nil {
+		panic(err)
+	}
+	for name, function := range env.Functions() {
+		for _, overload := range function.OverloadDecls() {
+			if !overload.IsMemberFunction() {
+				out[name] = true
+			}
+		}
+	}
+	return out
+})
+
+func called(name string) bool { return globals()[name] }
 
 type polyFile struct {
 	name string
@@ -98,6 +138,9 @@ func loadPoly(dir string, names []string) (*File, error) {
 	}
 	for _, fn := range functions {
 		p.file.Functions = append(p.file.Functions, fn.Function)
+	}
+	if len(p.file.Problems) == 0 {
+		p.collisions(functions)
 	}
 	if len(functions) == 0 && len(p.file.Problems) == 0 {
 		p.loader.add(Problem{File: inputs[0].name, Message: "the files declare no function"})
@@ -267,10 +310,13 @@ func (p *polyLoader) record(s *polyStruct) *ir.Message {
 	m := &ir.Message{FullName: p.file.Package + "." + s.decl.Name, Name: s.decl.Name, Doc: s.decl.Doc}
 	seen := map[string]bool{}
 	for _, f := range s.decl.Fields {
-		if seen[f.Name] {
+		if seen[plain(f.Name)] {
 			p.fail(s.file.name, f.Pos, "%s: field %s is declared twice", s.decl.Name, f.Name)
 		}
-		seen[f.Name] = true
+		seen[plain(f.Name)] = true
+		if unreadable[f.Name] {
+			p.fail(s.file.name, f.Pos, "%s: a field cannot be named %s, CEL cannot read it", s.decl.Name, f.Name)
+		}
 		t, ok := p.typeOf(s.file, f.Type)
 		if !ok {
 			continue
@@ -318,6 +364,9 @@ func (p *polyLoader) signature(f *polyFile, s *syntax.Signature) (params []Param
 			p.fail(f.name, param.Pos, "%s: parameter %s is declared twice", s.Name, param.Name)
 		}
 		seen[param.Name] = true
+		if reserved[param.Name] {
+			p.fail(f.name, param.Pos, "%s: %s is a CEL reserved word", s.Name, param.Name)
+		}
 		t, found := p.typeOf(f, param.Type)
 		ok = ok && found
 		params = append(params, Param{param.Name, t})
@@ -368,12 +417,13 @@ func (p *polyLoader) declarations(inputs []*polyFile) []*polyFunction {
 				continue
 			}
 			host := &ir.HostService{Service: h.Name}
+			members := map[string]string{}
 			for _, m := range h.Methods {
-				if !claim(names, f, m.Pos, m.Name) {
+				if !claim(names, f, m.Pos, m.Name) || !claim(members, f, m.Pos, plain(m.Name)) {
 					continue
 				}
-				if builtin(m.Name) {
-					p.fail(f.name, m.Pos, "%s: a host method cannot take the name of a CEL function or macro", m.Name)
+				if reserved[m.Name] || called(m.Name) {
+					p.fail(f.name, m.Pos, "%s: a host method cannot take the name of a CEL function, macro or reserved word", m.Name)
 					continue
 				}
 				params, result, ok := p.signature(f, m)
@@ -395,8 +445,8 @@ func (p *polyLoader) declarations(inputs []*polyFile) []*polyFunction {
 			if !claim(names, f, decl.Pos, decl.Name) {
 				continue
 			}
-			if builtin(decl.Name) {
-				p.fail(f.name, decl.Pos, "%s: a function cannot take the name of a CEL function or macro", decl.Name)
+			if reserved[decl.Name] || called(decl.Name) {
+				p.fail(f.name, decl.Pos, "%s: a function cannot take the name of a CEL function, macro or reserved word", decl.Name)
 				continue
 			}
 			if decl.Private {
@@ -601,5 +651,31 @@ func (p *polyLoader) reach(functions []*polyFunction) {
 		case len(hosts) == 1:
 			fn.Host = hosts[0]
 		}
+	}
+}
+
+// collisions rejects public names that some language cannot keep apart.
+func (p *polyLoader) collisions(functions []*polyFunction) {
+	taken := map[string]string{}
+	claim := func(file string, at syntax.Pos, kind, name string) {
+		if first, ok := taken[plain(name)]; ok {
+			p.fail(file, at, "%s %s: the same name as %s once case and _ are ignored", kind, name, first)
+			return
+		}
+		taken[plain(name)] = kind + " " + name
+	}
+	for _, m := range p.file.Messages {
+		s := p.structs[m.Name]
+		claim(s.file.name, s.decl.Pos, "struct", m.Name)
+	}
+	for _, f := range p.opened {
+		for _, h := range f.tree.Hosts {
+			if slices.ContainsFunc(p.file.Hosts, func(host *ir.HostService) bool { return host.Service == h.Name }) {
+				claim(f.name, h.Pos, "host interface", h.Name+"Host")
+			}
+		}
+	}
+	for _, fn := range functions {
+		claim(fn.file.name, fn.decl.Pos, "function", fn.Name)
 	}
 }

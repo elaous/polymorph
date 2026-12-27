@@ -8,7 +8,7 @@ from typing import TypeVar
 
 
 def moving_average(values: Sequence[float], width: int) -> list[float]:
-    """MovingAverage returns the mean of each run of width consecutive values.
+    """moving_average returns the mean of each run of width consecutive values.
 
     width: int64, -2**63 to 2**63 - 1.
     """

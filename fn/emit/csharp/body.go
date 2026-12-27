@@ -81,7 +81,7 @@ func (c *class) function(out *strings.Builder, f *ir.Function) {
 	}
 	b.stmts(f.Body)
 
-	summary(out, "    ", f.Doc)
+	summary(out, "    ", emit.Doc(f.Doc, f.Name, c.methods[f]))
 	head := "public static " + c.typeName(f.Result, repArray) + " " + c.methods[f]
 	signature(out, "    ", head, params, "")
 	out.WriteString("    {\n" + b.out.String() + "    }\n")

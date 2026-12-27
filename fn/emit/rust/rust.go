@@ -218,7 +218,7 @@ func hasFloat(t ir.Type) bool {
 
 func (g *generator) message(out *strings.Builder, m *ir.Message) {
 	out.WriteString("\n")
-	docComment(out, m.Doc, "")
+	docComment(out, emit.Doc(m.Doc, m.Name, g.types[m]), "")
 	derives := []string{"Clone", "Debug", "Default", "PartialEq"}
 	if !hasFloat(ir.RecordOf(m)) {
 		derives = append(derives, "Eq")
@@ -230,7 +230,7 @@ func (g *generator) message(out *strings.Builder, m *ir.Message) {
 	}
 	fmt.Fprintf(out, "pub struct %s {\n", g.types[m])
 	for _, f := range m.Fields {
-		docComment(out, f.Doc, pad(tab))
+		docComment(out, emit.Doc(f.Doc, f.Name, g.fields[f]), pad(tab))
 		fmt.Fprintf(out, "    pub %s: %s,\n", g.fields[f], g.typeName(f.Type))
 	}
 	out.WriteString("}\n")

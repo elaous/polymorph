@@ -35,7 +35,7 @@ pub struct Line {
     pub quantity: u32,
 }
 
-/// Total returns the price of the order in cents.
+/// total returns the price of the order in cents.
 /// Quantities are widened before they are multiplied.
 pub fn total(lines: &[Line], _limit: i64, _featured: &Item) -> Result<i64, Error> {
     let mut sum = 0_i64;

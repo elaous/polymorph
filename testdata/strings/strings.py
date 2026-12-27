@@ -28,12 +28,12 @@ class User:
 
 
 def greeting(a: str, b: str) -> str:
-    """Greeting joins text in order."""
+    """greeting joins text in order."""
     return "<" + a + ", " + b + ">\n"
 
 
 def join_all(prefix: str, items: Sequence[str]) -> str:
-    """JoinAll appends every item to a prefix."""
+    """join_all appends every item to a prefix."""
     joined = prefix
     for item in items:
         joined += item + "😀"
@@ -53,24 +53,24 @@ def contains(a: str, b: str) -> bool:
 
 
 def lacks(a: str, b: str) -> bool:
-    """Lacks negates tests whose operator form differs by language."""
+    """lacks negates tests whose operator form differs by language."""
     return (
         b not in a and not a.startswith("é") and not a.endswith("\n") or (b + b in a) == ("" in b)
     )
 
 
 def decoded(x: Sequence[bytes], y: bytes) -> bool:
-    """Decoded reports the first operand that is not UTF-8."""
+    """decoded reports the first operand that is not UTF-8."""
     return _decode(_at(x, 0)).find(_decode(y)) >= 0
 
 
 def fields(text: str) -> list[str]:
-    """Fields splits on every comma."""
+    """fields splits on every comma."""
     return text.split(",")
 
 
 def overlapping(text: str) -> list[str]:
-    """Overlapping splits on a separator that can overlap itself."""
+    """overlapping splits on a separator that can overlap itself."""
     parts = text.split("--")
     return ["[" + part + "]" for part in parts]
 
@@ -80,7 +80,7 @@ def emoji_parts(text: str) -> int:
 
 
 def first(text: str) -> str:
-    """First needs no check: a split has at least one part."""
+    """first needs no check: a split has at least one part."""
     return text.split(":")[0]
 
 
@@ -106,7 +106,7 @@ def nth(text: str, index: int) -> str:
 
 
 def longest(text: str) -> int:
-    """Longest is the size of the longest line."""
+    """longest is the size of the longest line."""
     lines = text.split("\n")
     most = 0
     for line in lines:
@@ -125,7 +125,7 @@ def any_label(text: str) -> bool:
 
 
 def cleaned(text: str) -> list[str]:
-    """Cleaned drops the empty parts and the space around the others."""
+    """cleaned drops the empty parts and the space around the others."""
     parts = text.split(",")
     out: list[str] = []
     for part in parts:
@@ -140,7 +140,7 @@ def strip(text: str) -> str:
 
 
 def folded(text: str) -> str:
-    """Folded calls have constant operands."""
+    """folded calls have constant operands."""
     return "xy"
 
 
@@ -157,7 +157,7 @@ def counts(text: str) -> bool:
 
 
 def negated(text: str) -> bool:
-    """Negated classes match newlines and characters outside the BMP."""
+    """negated classes match newlines and characters outside the BMP."""
     return _TEXT_PATTERN3.fullmatch(text) is not None
 
 
@@ -170,7 +170,7 @@ def punctuation(text: str) -> bool:
 
 
 def punctuation_class(text: str) -> bool:
-    """PunctuationClass repeats members that some engines read as set operators."""
+    """punctuation_class repeats members that some engines read as set operators."""
     return _TEXT_PATTERN6.fullmatch(text) is not None
 
 

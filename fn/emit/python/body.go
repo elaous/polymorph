@@ -68,7 +68,7 @@ func (g *generator) function(f *ir.Function) string {
 	if len(signature) > lineWidth {
 		signature = fmt.Sprintf("def %s(\n    %s,\n) -> %s:", name, strings.Join(params, ",\n    "), result)
 	}
-	return signature + "\n" + docstring(f.Doc, ranges(names, types)) + strings.Join(b.lines, "\n") + "\n"
+	return signature + "\n" + docstring(emit.Doc(f.Doc, f.Name, name), ranges(names, types)) + strings.Join(b.lines, "\n") + "\n"
 }
 
 // fresh takes a name free here; siblings may reuse it for one type.

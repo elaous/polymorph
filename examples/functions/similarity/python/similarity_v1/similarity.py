@@ -7,7 +7,7 @@ from collections.abc import Sequence
 
 
 def dot(a: Sequence[float], b: Sequence[float]) -> float:
-    """Dot returns the dot product of a and b."""
+    """dot returns the dot product of a and b."""
     if len(a) != len(b):
         raise ValueError("a and b must have the same length")
     acc = 0.0
@@ -17,7 +17,7 @@ def dot(a: Sequence[float], b: Sequence[float]) -> float:
 
 
 def cosine(a: Sequence[float], b: Sequence[float]) -> float:
-    """Cosine returns the cosine similarity of a and b, or 0 if either is all zeros."""
+    """cosine returns the cosine similarity of a and b, or 0 if either is all zeros."""
     if len(a) != len(b):
         raise ValueError("a and b must have the same length")
     s = 0.0

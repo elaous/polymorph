@@ -137,7 +137,7 @@ func (g *generator) message(m *ir.Message) string {
 	for _, f := range m.Fields {
 		names, types = append(names, g.fields[f]), append(types, f.Type)
 	}
-	doc := docstring(m.Doc, ranges(names, types))
+	doc := docstring(emit.Doc(m.Doc, m.Name, g.types[m]), ranges(names, types))
 	out.WriteString(doc)
 	if doc != "" && len(m.Fields) > 0 {
 		out.WriteString("\n")
@@ -151,7 +151,7 @@ func (g *generator) message(m *ir.Message) string {
 	}
 	for i, f := range m.Fields {
 		if f.Doc != "" {
-			for _, line := range strings.Split(f.Doc, "\n") {
+			for _, line := range strings.Split(emit.Doc(f.Doc, f.Name, g.fields[f]), "\n") {
 				out.WriteString(strings.TrimRight("    # "+line, " ") + "\n")
 			}
 		}
@@ -188,7 +188,7 @@ func (g *generator) host(h *ir.HostService) string {
 			signature = head + "\n        " + strings.Join(params, ",\n        ") + ",\n    " + tail
 		}
 		out.WriteString("\n" + signature + "\n")
-		if doc := docstring(m.Doc, nil); doc != "" {
+		if doc := docstring(emit.Doc(m.Doc, m.Name, g.methods[m]), nil); doc != "" {
 			out.WriteString(strings.ReplaceAll("    "+strings.TrimSuffix(doc, "\n"), "\n    ", "\n        ") + "\n")
 		}
 		out.WriteString("        ...\n")

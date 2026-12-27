@@ -23,7 +23,7 @@ pub struct Line {
     pub quantity: u32,
 }
 
-/// Total returns the price of the order in cents.
+/// total returns the price of the order in cents.
 pub fn total(lines: &[Line]) -> Result<i64, Error> {
     let mut sum = 0_i64;
     for l in lines {
@@ -36,7 +36,7 @@ pub fn total(lines: &[Line]) -> Result<i64, Error> {
     Ok(sum)
 }
 
-/// ItemCount returns the number of units in the order.
+/// item_count returns the number of units in the order.
 pub fn item_count(lines: &[Line]) -> Result<i64, Error> {
     let mut sum = 0_i64;
     for l in lines {
@@ -47,7 +47,7 @@ pub fn item_count(lines: &[Line]) -> Result<i64, Error> {
     Ok(sum)
 }
 
-/// Names returns the names of the lines that cost at least min_cents.
+/// names returns the names of the lines that cost at least min_cents.
 pub fn names(lines: &[Line], min_cents: i64) -> Result<Vec<String>, Error> {
     let mut out = Vec::new();
     for l in lines {

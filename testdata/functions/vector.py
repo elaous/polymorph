@@ -8,7 +8,7 @@ from typing import TypeVar
 
 
 def dot(a: Sequence[float], b: Sequence[float]) -> float:
-    """Dot returns the dot product of a and b."""
+    """dot returns the dot product of a and b."""
     if len(a) != len(b):
         raise ValueError("a and b must have the same length")
     acc = 0.0
@@ -26,7 +26,7 @@ def loose_dot(a: Sequence[float], b: Sequence[float]) -> float:
 
 
 def mean(a: Sequence[float], b: Sequence[float]) -> float:
-    """Mean returns the arithmetic mean of a."""
+    """mean returns the arithmetic mean of a."""
     if len(a) == 0:
         raise ValueError("a must not be empty")
     sum_ = 0.0
@@ -36,7 +36,7 @@ def mean(a: Sequence[float], b: Sequence[float]) -> float:
 
 
 def variance(a: Sequence[float], b: Sequence[float]) -> float:
-    """Variance returns the sample variance of a."""
+    """variance returns the sample variance of a."""
     if len(a) <= 1:
         raise ValueError("a needs two values")
     sum_ = 0.0
@@ -67,7 +67,7 @@ def clamp(x: float, low: float, high: float, values: Sequence[float]) -> float:
 
 
 def arg_max(a: Sequence[float], b: Sequence[float]) -> int:
-    """ArgMax returns the first position of the largest value, or 0."""
+    """arg_max returns the first position of the largest value, or 0."""
     best = 0
     for i, a_i in enumerate(a):
         if a_i > _at(a, best):

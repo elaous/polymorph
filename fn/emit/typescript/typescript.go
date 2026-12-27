@@ -139,10 +139,10 @@ func newGenerator(file *ir.File, taken map[string]bool) *generator {
 
 func (g *generator) message(out *strings.Builder, m *ir.Message) {
 	out.WriteString("\n")
-	docComment(out, "", m.Doc, nil)
+	docComment(out, "", emit.Doc(m.Doc, m.Name, g.types[m]), nil)
 	fmt.Fprintf(out, "export interface %s {\n", g.types[m])
 	for _, f := range m.Fields {
-		doc := f.Doc
+		doc := emit.Doc(f.Doc, f.Name, g.fields[f])
 		if note := rangeNote(f.Type); note != "" {
 			doc = strings.TrimPrefix(doc+"\n"+note+".", "\n")
 		}
@@ -190,7 +190,7 @@ func (g *generator) host(out *strings.Builder, h *ir.HostService) {
 		for _, p := range m.Params {
 			params = append(params, names.Unique(camel(p.Name, false))+": "+g.typeName(p.Type))
 		}
-		docComment(out, "  ", m.Doc, nil)
+		docComment(out, "  ", emit.Doc(m.Doc, m.Name, g.methods[m]), nil)
 		head := "  " + g.methods[m] + "("
 		tail := "): Promise<" + g.newType(m.Result) + ">;"
 		signature := head + strings.Join(params, ", ") + tail

@@ -108,10 +108,10 @@ func rawString(s string) string {
 
 func (g *generator) message(out *strings.Builder, m *ir.Message) {
 	out.WriteString("\n")
-	comment(out, m.Doc)
+	comment(out, emit.Doc(m.Doc, m.Name, g.types[m]))
 	fmt.Fprintf(out, "type %s struct {\n", g.types[m])
 	for _, f := range m.Fields {
-		comment(out, f.Doc)
+		comment(out, emit.Doc(f.Doc, f.Name, g.fields[f]))
 		name := g.typeName(f.Type)
 		if f.Optional {
 			name = "*" + name
@@ -132,7 +132,7 @@ func (g *generator) host(out *strings.Builder, h *ir.HostService) {
 		for _, p := range m.Params {
 			params = append(params, names.Unique(camel(p.Name, false))+" "+g.typeName(p.Type))
 		}
-		comment(out, m.Doc)
+		comment(out, emit.Doc(m.Doc, m.Name, g.methods[m]))
 		fmt.Fprintf(out, "%s(%s) (%s, error)\n", g.methods[m], strings.Join(params, ", "), g.typeName(m.Result))
 	}
 	out.WriteString("}\n")

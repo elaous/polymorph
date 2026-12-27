@@ -22,7 +22,7 @@ export interface Line {
 }
 
 /**
- * Total returns the price of the order in cents.
+ * total returns the price of the order in cents.
  * Quantities are widened before they are multiplied.
  *
  * @param limit int64, -(2^63) to 2^63 - 1

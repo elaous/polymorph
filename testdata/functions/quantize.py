@@ -8,7 +8,7 @@ from collections.abc import Sequence
 
 
 def scale(v: Sequence[float]) -> float:
-    """Scale returns the quantization step of v.
+    """scale returns the quantization step of v.
 
     v: float32 items.
     """
@@ -22,7 +22,7 @@ def scale(v: Sequence[float]) -> float:
 
 
 def dequantize(q: Sequence[int], scale: float) -> list[float]:
-    """Dequantize undoes the quantization of q.
+    """dequantize undoes the quantization of q.
 
     q: int8 items, -2**7 to 2**7 - 1.
     scale: float32.
@@ -31,7 +31,7 @@ def dequantize(q: Sequence[int], scale: float) -> list[float]:
 
 
 def dot(a: Sequence[int], b: Sequence[int]) -> int:
-    """Dot returns the dot product of a and b.
+    """dot returns the dot product of a and b.
 
     a, b: int8 items, -2**7 to 2**7 - 1.
     """
@@ -44,7 +44,7 @@ def dot(a: Sequence[int], b: Sequence[int]) -> int:
 
 
 def norm(a: Sequence[int]) -> float:
-    """Norm returns the Euclidean length of a.
+    """norm returns the Euclidean length of a.
 
     a: int8 items, -2**7 to 2**7 - 1.
     """
@@ -55,7 +55,7 @@ def norm(a: Sequence[int]) -> float:
 
 
 def cosine(a: Sequence[int], b: Sequence[int]) -> float:
-    """Cosine returns the cosine similarity of a and b.
+    """cosine returns the cosine similarity of a and b.
 
     a, b: int8 items, -2**7 to 2**7 - 1.
     """

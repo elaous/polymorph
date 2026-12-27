@@ -13,7 +13,7 @@ _PART_PATTERN = re.compile(r"[a-c]*")
 
 
 def topic(region: str, name: str) -> str:
-    """Topic returns a checked topic path."""
+    """topic returns a checked topic path."""
     if _REGION_PATTERN.fullmatch(region) is None:
         raise ValueError("invalid region: " + region)
     if name.endswith(".fifo"):
@@ -22,7 +22,7 @@ def topic(region: str, name: str) -> str:
 
 
 def path(region: str, kind: str, name: str) -> str:
-    """Path joins the parts of a topic."""
+    """path joins the parts of a topic."""
     if len(name) == 0 or len(name) > 12:
         raise ValueError(
             "the name is empty" if len(name) == 0 else "the name is too long: " + name
@@ -37,7 +37,7 @@ def is_name(text: str) -> bool:
 
 
 def is_path(text: str) -> bool:
-    """IsPath calls a function that cannot fail as the last operand."""
+    """is_path calls a function that cannot fail as the last operand."""
     return text.startswith("/") and is_name(text)
 
 
@@ -50,7 +50,7 @@ def third(items: Sequence[str]) -> str:
 
 
 def third_part(items: Sequence[str], index: int) -> str:
-    """ThirdPart fails in the argument, the requirement or the callee.
+    """third_part fails in the argument, the requirement or the callee.
 
     index: int64, -2**63 to 2**63 - 1.
     """
@@ -79,14 +79,14 @@ def shadowed(
     regexp_pattern: str,
     re_: str,
 ) -> str:
-    """Shadowed has parameters named like what its body calls."""
+    """shadowed has parameters named like what its body calls."""
     if _REGEXP_PATTERN.fullmatch(regexp) is None or re_ not in strings:
         raise ValueError(regexp_pattern + path1)
     return path(path1.strip("/"), strings, regexp)
 
 
 def checked(region: str, kind: str, name: str) -> str:
-    """Checked uses a constant message and one that can hold any text."""
+    """checked uses a constant message and one that can hold any text."""
     if region == "a":
         raise ValueError("constant message")
     parts = kind.split(",")
@@ -97,7 +97,7 @@ def checked(region: str, kind: str, name: str) -> str:
 
 
 def total(n: int, step: int) -> int:
-    """Total adds step n times.
+    """total adds step n times.
 
     n, step: int64, -2**63 to 2**63 - 1.
     """

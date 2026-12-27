@@ -15,7 +15,7 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-/// Dot returns the dot product of a and b.
+/// dot returns the dot product of a and b.
 pub fn dot(a: &[f64], b: &[f64]) -> Result<f64, Error> {
     if a.len() != b.len() {
         return Err(Error::RequirementFailed(
@@ -29,7 +29,7 @@ pub fn dot(a: &[f64], b: &[f64]) -> Result<f64, Error> {
     Ok(acc)
 }
 
-/// Cosine returns the cosine similarity of a and b, or 0 if either is all zeros.
+/// cosine returns the cosine similarity of a and b, or 0 if either is all zeros.
 pub fn cosine(a: &[f64], b: &[f64]) -> Result<f64, Error> {
     if a.len() != b.len() {
         return Err(Error::RequirementFailed(

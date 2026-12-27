@@ -4,7 +4,7 @@ from __future__ import annotations
 
 
 def adler32(data: bytes) -> int:
-    """Adler32 returns the Adler-32 checksum of data, as used by zlib."""
+    """adler32 returns the Adler-32 checksum of data, as used by zlib."""
     low = 1
     for data_i in data:
         low = _remainder(_int64(low + data_i), 65521)

@@ -58,6 +58,8 @@ message DotResponse { double value = 1; }
   parameter. It MUST be rejected on a parameter, a single result, `bytes` and messages.
 - The type of the body MUST equal the type of the response.
 - Leading comments on the method become the documentation comment of the generated function.
+- A documentation comment whose first word is the source name of what it documents takes the generated name instead,
+  such as `dot` for `Dot` in Python.
 
 ## Messages
 

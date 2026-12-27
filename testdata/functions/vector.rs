@@ -26,7 +26,7 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-/// Dot returns the dot product of a and b.
+/// dot returns the dot product of a and b.
 pub fn dot(a: &[f64], b: &[f64]) -> Result<f64, Error> {
     if a.len() != b.len() {
         return Err(Error::RequirementFailed(
@@ -49,7 +49,7 @@ pub fn loose_dot(a: &[f64], b: &[f64]) -> Result<f64, Error> {
     Ok(acc)
 }
 
-/// Mean returns the arithmetic mean of a.
+/// mean returns the arithmetic mean of a.
 pub fn mean(a: &[f64], _b: &[f64]) -> Result<f64, Error> {
     if a.is_empty() {
         return Err(Error::RequirementFailed("a must not be empty"));
@@ -61,7 +61,7 @@ pub fn mean(a: &[f64], _b: &[f64]) -> Result<f64, Error> {
     Ok(sum / a.len() as f64)
 }
 
-/// Variance returns the sample variance of a.
+/// variance returns the sample variance of a.
 pub fn variance(a: &[f64], _b: &[f64]) -> Result<f64, Error> {
     if a.len() <= 1 {
         return Err(Error::RequirementFailed("a needs two values"));
@@ -100,7 +100,7 @@ pub fn clamp(x: f64, low: f64, high: f64, _values: &[f64]) -> Result<f64, Error>
     Ok(x)
 }
 
-/// ArgMax returns the first position of the largest value, or 0.
+/// arg_max returns the first position of the largest value, or 0.
 pub fn arg_max(a: &[f64], _b: &[f64]) -> Result<i64, Error> {
     let mut best = 0_i64;
     for (i, &x) in a.iter().enumerate() {
