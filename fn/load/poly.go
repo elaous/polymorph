@@ -376,23 +376,36 @@ func (p *polyLoader) signature(f *polyFile, s *syntax.Signature) (params []Param
 }
 
 // className names the C# class of the functions, as an identifier.
-func (p *polyLoader) className() string {
+func (p *polyLoader) className(inputs []*polyFile) string {
 	name := strings.Map(func(r rune) rune {
 		if r < utf8.RuneSelf && (unicode.IsLetter(r) || unicode.IsDigit(r)) {
 			return r
 		}
 		return '_'
 	}, p.file.Name)
-	plain := strings.ReplaceAll(name, "_", "")
-	if plain == "" {
+	bare := plain(name)
+	if bare == "" {
 		return "functions"
 	}
-	for taken := range p.structs {
-		if strings.EqualFold(taken, plain) {
-			return name + "_functions"
-		}
+	if p.declared(inputs, bare) {
+		return name + "_functions"
 	}
 	return name
+}
+
+// declared reports a public name that a C# class cannot share.
+func (p *polyLoader) declared(inputs []*polyFile, name string) bool {
+	for taken := range p.structs {
+		if strings.EqualFold(taken, name) {
+			return true
+		}
+	}
+	for _, f := range inputs {
+		if slices.ContainsFunc(f.tree.Functions, func(fn *syntax.Function) bool { return strings.EqualFold(plain(fn.Name), name) }) {
+			return true
+		}
+	}
+	return false
 }
 
 // declarations reads all signatures, so that bodies can call ahead.
@@ -408,7 +421,7 @@ func (p *polyLoader) declarations(inputs []*polyFile) []*polyFunction {
 		taken[name] = f.name
 		return true
 	}
-	service := p.className()
+	service := p.className(inputs)
 	for _, f := range inputs {
 		var methods []*ir.HostMethod
 		owner := map[*ir.HostMethod]*ir.HostService{}

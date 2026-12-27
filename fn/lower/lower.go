@@ -543,6 +543,14 @@ func (l *lowerer) call(e ast.Expr, env *scope) ir.Expr {
 	args := call.Args()
 	if call.IsMemberFunction() {
 		args = append([]ast.Expr{call.Target()}, args...)
+	} else {
+		// A declared name hides the method of the same name.
+		if _, ok := l.host[name]; ok {
+			l.fail("the host method %s can only be the whole result of a body", name)
+		}
+		if l.peers[name] != nil {
+			l.fail("the function %s can only be the whole result of a body", name)
+		}
 	}
 	operand := func(i int) ir.Expr {
 		x := l.lower(args[i], env)
@@ -623,12 +631,6 @@ func (l *lowerer) call(e ast.Expr, env *scope) ir.Expr {
 	}
 	if name == operators.In {
 		l.fail("operator in is not supported")
-	}
-	if _, ok := l.host[name]; ok {
-		l.fail("the host method %s can only be the whole result of a body", name)
-	}
-	if l.peers[name] != nil {
-		l.fail("the function %s can only be the whole result of a body", name)
 	}
 	l.fail("function %s is not supported", name)
 	return nil

@@ -140,7 +140,7 @@ func Doc(doc, source, name string) string {
 	if !ok || source == "" {
 		return doc
 	}
-	if r, _ := utf8.DecodeRuneInString(rest); r == '_' || unicode.IsLetter(r) || unicode.IsDigit(r) {
+	if r, _ := utf8.DecodeRuneInString(rest); r == '_' || r == '-' || unicode.IsLetter(r) || unicode.IsDigit(r) {
 		return doc
 	}
 	return name + rest

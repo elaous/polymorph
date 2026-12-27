@@ -280,3 +280,31 @@ function caller(s: string) -> string { split(s) }
 		t.Fatal(err)
 	}
 }
+
+func TestPolyNamedCallsHideMethods(t *testing.T) {
+	const strip = "function strip(a: string, b: string) -> string { \"mine\" }\n"
+	for source, want := range map[string]string{
+		strip + "function use(s: string) -> string { strip(s, \" \") + \"!\" }\n":                           "the function strip can only be the whole result",
+		"function contains(a: string) -> bool { true }\nfunction use(s: string) -> bool { !contains(s) }\n": "the function contains can only be the whole result",
+		"host H { function replace(a: string, b: string, c: string) -> string }\n" +
+			"function use(s: string) -> string { replace(s, \"a\", \"b\") + \"!\" }\n": "the host method replace can only be the whole result",
+	} {
+		_, err := one(t, source)
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%q: got %v, want %q", source, err, want)
+		}
+	}
+	if _, err := one(t, strip+"function use(s: string) -> string { s.strip(\" \") + \"!\" }\n"); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestPolyClassAvoidsAFunction(t *testing.T) {
+	f, err := one(t, "function t() -> int8 { int8(1) }\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := f.Functions[0].Service; got != "t_functions" {
+		t.Errorf("class %q", got)
+	}
+}
