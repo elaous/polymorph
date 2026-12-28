@@ -53,13 +53,13 @@ The rules below hold for both unless they name one.
 
 ## Structs
 
-`has(m.field)` says whether an `optional` field is set, and reading an unset one gives its zero value. `has` on
+An optional field is `name?: type` in `.poly` and `optional` in `.proto`. `has(m.field)` says whether one is set, and reading an unset one gives its zero value. `has` on
 any other field MUST be rejected.
 
-`Path{prefix: p, all: true}` builds a struct. Every field that is not `optional` MUST be
-listed; an `optional` field left out stays unset. Field values fail in the order written.
+`Path{prefix: p, all: true}` builds a struct. Every field that is not optional MUST be
+listed; an optional field left out stays unset. Field values fail in the order written.
 
-| Language | An `optional` field | Unset |
+| Language | An optional field | Unset |
 | --- | --- | --- |
 | Go | `*T` | `nil` |
 | Python | `T \| None` | `None` |
@@ -103,14 +103,16 @@ function publish(bus: string, detail: string) -> string {
 ```
 
 - The methods of a host form one interface, `<Name>Host`. A function that calls one takes it as its first argument.
-  Only functions of the same file can call them, and a function MUST NOT reach two hosts.
+  Only functions of the same file, or of the same service in a `.proto` file, can call them, and a function MUST NOT
+  reach two hosts.
 - A host call MUST be the whole result of a body, or of a branch of `?:`, `&&`, `||` or `cel.bind`. It cannot
   appear in a `require`, a `let`, an argument or a larger expression.
 - Arguments are evaluated left to right, after every `require`.
 - Go passes a `context.Context` first to the function and to the host method, and both return an `error`.
   TypeScript functions that call the host are `async` and host methods return a `Promise`. Python calls are
   synchronous. A failure of the host reaches the caller unchanged.
-- A host method MUST NOT take the name of a CEL function or macro, such as `size`.
+- A host method MUST NOT take the name of a CEL function or macro, such as `size`. In a `.poly` file this covers only
+  names that CEL calls without a receiver.
 - A file still needs at least one function.
 - Host results are used as they come back: Python and TypeScript do not check their declared widths.
 - Only the Go, Python and TypeScript backends support host methods; the others reject the file.
@@ -219,7 +221,7 @@ Functions beyond operators, sizes and conversions are one kind of IR node, a cal
   `math.least` and `math.greatest` take every width. `least` and `greatest` also take one list.
 - `==` and `!=` take numbers, `bool`, `string` and `bytes`; ordering excludes `bool`. Comparing lists or
   messages, `in`, list and map literals and `exists_one` MUST be rejected. [`has`](#structs) takes an
-  `optional` field.
+  optional field.
 
 Any other function that CEL knows MUST be reported as unsupported at compile time, naming it. It MUST NOT
 reach an emitter.
@@ -325,6 +327,7 @@ message DotResponse { double value = 1; }
 - Leading comments on the method become the documentation comment of the generated function.
 - A documentation comment whose first word is the source name of what it documents takes the generated name instead,
   such as `dot` for `Dot` in Python.
+- A body can only build messages that the signatures of the file reach.
 
 ### Host methods
 
@@ -472,7 +475,7 @@ A language adds one file, `fn/conformance/<language>.go`, which imports its emit
 `Runner`. The runner returns the files of a driver, its build commands and its run command.
 
 The driver reads one case per line from standard input and writes one line per case, in order. A case is the
-index of the function in `ir.File.Functions` followed by the tokens of its arguments, separated by single
+index of the function among the public functions of `ir.File.Functions` followed by the tokens of its arguments, separated by single
 spaces:
 
 | Type | Tokens |

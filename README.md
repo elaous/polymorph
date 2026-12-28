@@ -261,6 +261,7 @@ function summarize(lines: list<Line>) -> Summary {
 - The last expression is the result.
 - `private function` stays out of the public API, and `host Name { ... }` declares what the caller implements.
 
+The example builds a struct, so it compiles to Go, Python and TypeScript only.
 [docs/syntax.md](docs/syntax.md) has the full rules.
 
 ## Types
@@ -336,7 +337,6 @@ Inside a full vector search the ratio is about 1.00. The other languages are not
 
 - A function returns one value: a scalar, a list or a struct.
 - A function can call others of its file, only as its whole result.
-- The `compile` command takes one file at a time; `compile.Files` takes several of one package.
 - No maps, enums, oneofs, `google.protobuf` types or recursive structs.
 - Only part of CEL: see [expressions](docs/functions.md#expressions).
 - Rust, C++ and C# lack string operations, computed `require` messages, host methods, calls between functions,

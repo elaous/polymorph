@@ -43,8 +43,8 @@ The package maps as the protobuf package does today. The file name is the unit n
 - Several files of one directory and one package compile together, as `.proto` files do today: one output per
   language, named after the last segment of the package that is not a version. Function and struct names MUST be unique
   across them, and they MUST all be `.poly` or all `.proto`.
-- There is no `service`. In C#, where a function needs a class, the class takes the output's name. If a struct has that
-  name, the class is `<Name>Functions`.
+- There is no `service`. In C#, where a function needs a class, the class takes the output's name. If a struct or a function
+  has that name, ignoring case and `_`, the class is `<Name>Functions`.
 - An import brings in the structs of the other file, by their bare names, not its functions. Two structs with one name
   and import cycles MUST be rejected.
 - Every struct of the files compiled together is written to the output, used or not. An imported one that is not
