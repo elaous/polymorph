@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 
 def label(region: str, name: str) -> str:
     """label returns a checked label."""
@@ -41,3 +43,27 @@ def _len(text: str) -> str:
 
 def _math(text: str) -> str:
     return text + "!"
+
+
+def to_int32(value: float) -> int:
+    """to_int32 shares its name with a generated helper."""
+    return _truncate(value)
+
+
+def _truncate(value: float) -> int:
+    return _float_to_int32(value)
+
+
+def _delete(text: str) -> str:
+    return text
+
+
+def delete1(text: str) -> str:
+    """delete1 keeps its name beside a reserved one."""
+    return _delete(text)
+
+
+def _float_to_int32(value: float) -> int:
+    if math.isfinite(value) and -(2**31) <= int(value) < 2**31:
+        return int(value)
+    raise ValueError("value out of range for conversion")

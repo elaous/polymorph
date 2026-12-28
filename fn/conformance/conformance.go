@@ -35,6 +35,7 @@ type Runner interface {
 	Language() string
 	// Tools are the commands that must be on the path.
 	Tools() []string
+	// Program lists the public functions of f, in order.
 	Program(f *ir.File, generated map[string]string) (Program, error)
 }
 
@@ -80,7 +81,7 @@ func Check(path string, runner Runner, seed uint64, dir string) (*Result, error)
 			index = append(index, i)
 		}
 	}
-	program, err := runner.Program(&public, generated)
+	program, err := runner.Program(file, generated)
 	if err != nil {
 		return nil, err
 	}

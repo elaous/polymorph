@@ -4,8 +4,13 @@ package privatev1
 
 import (
 	"errors"
+	"math"
 	"strings"
 	"unicode/utf8"
+)
+
+var (
+	errConversion = errors.New("value out of range for conversion")
 )
 
 // Label returns a checked label.
@@ -50,4 +55,29 @@ func len1(text string) string {
 
 func math1(text string) string {
 	return text + "!"
+}
+
+// ToInt32 shares its name with a generated helper.
+func ToInt32(value float64) (int32, error) {
+	return truncate(value)
+}
+
+func truncate(value float64) (int32, error) {
+	return toInt32(value)
+}
+
+func delete1(text string) string {
+	return text
+}
+
+// Delete1 keeps its name beside a reserved one.
+func Delete1(text string) string {
+	return delete1(text)
+}
+
+func toInt32(v float64) (int32, error) {
+	if t := math.Trunc(v); t >= -1<<31 && t < 1<<31 {
+		return int32(t), nil
+	}
+	return 0, errConversion
 }

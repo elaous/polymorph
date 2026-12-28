@@ -56,6 +56,9 @@ func (pythonRunner) Program(f *ir.File, generated map[string]string) (Program, e
 		strings.ReplaceAll(python.ModulePath(f), "/", "."))
 	for i, name := range python.FunctionNames(f) {
 		fn := f.Functions[i]
+		if fn.Private {
+			continue
+		}
 		var params strings.Builder
 		for _, p := range fn.Params {
 			params.WriteString(describe(p.Type) + ", ")

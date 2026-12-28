@@ -44,10 +44,41 @@ function math(text: string): string {
   return text + "!";
 }
 
+/** toInt321 shares its name with a generated helper. */
+export function toInt321(value: number): number {
+  return truncate(value);
+}
+
+function truncate(value: number): number {
+  return toInt32(value);
+}
+
+function delete2(text: string): string {
+  return text;
+}
+
+/** delete1 keeps its name beside a reserved one. */
+export function delete1(text: string): string {
+  return delete2(text);
+}
+
 function countCodePoints(text: string): number {
   let count = 0;
   for (const _ of text) {
     count++;
   }
   return count;
+}
+
+/** Integer results must never be -0. */
+function dropNegativeZero(value: number): number {
+  return value + 0;
+}
+
+function toInt32(value: number): number {
+  const truncated = Math.trunc(value);
+  if (!(truncated >= -2147483648 && truncated <= 2147483647)) {
+    throw new RangeError("value out of range for conversion");
+  }
+  return dropNegativeZero(truncated);
 }
