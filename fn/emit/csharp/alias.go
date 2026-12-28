@@ -60,7 +60,7 @@ func extends(stmts []ir.Stmt, a, d *ir.Var) bool {
 				return false
 			}
 		case *ir.If:
-			if reads(s.Cond, a) || !extends(s.Then, a, d) || !extends(s.Else, a, d) {
+			if readsContent(s.Cond, a) || !extends(s.Then, a, d) || !extends(s.Else, a, d) {
 				return false
 			}
 		default:
@@ -80,9 +80,26 @@ func startsFrom(e ir.Expr, a *ir.Var) bool {
 		return false
 	}
 	if c, ok := head.(*ir.Cond); ok {
-		return !reads(c.If, a) && startsFrom(c.Then, a) && startsFrom(c.Else, a)
+		return !readsContent(c.If, a) && startsFrom(c.Then, a) && startsFrom(c.Else, a)
 	}
 	return isRef(head, a) || !reads(head, a)
+}
+
+// readsContent reports whether e needs more of a than its size.
+func readsContent(e ir.Expr, a *ir.Var) bool {
+	switch n := e.(type) {
+	case *ir.Ref:
+		return n.Var == a
+	case *ir.Len:
+		if isRef(n.X, a) {
+			return false
+		}
+	case *ir.RuneCount:
+		if isRef(n.X, a) {
+			return false
+		}
+	}
+	return slices.ContainsFunc(ir.Operands(e), func(o ir.Expr) bool { return readsContent(o, a) })
 }
 
 func writes(s ir.Stmt, v *ir.Var) bool {
