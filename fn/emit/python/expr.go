@@ -111,6 +111,8 @@ func (b *body) print(e ir.Expr) (string, int) {
 			items[i] = b.expr(x)
 		}
 		return "[" + strings.Join(items, ", ") + "]", precAtom
+	case *ir.MapValue:
+		return "{" + strings.Join(b.entries(e), ", ") + "}", precAtom
 	case *ir.Len:
 		return b.call("len", e.X)
 	case *ir.RuneCount:
@@ -220,6 +222,16 @@ func (b *body) print(e ir.Expr) (string, int) {
 		return "list(" + b.each(b.expr(e.X), e.X) + ")", precAtom
 	}
 	panic(fmt.Sprintf("python: expression %T", e))
+}
+
+// entries prints each key before its value, as evaluated.
+func (b *body) entries(m *ir.MapValue) []string {
+	out := make([]string, len(m.Keys))
+	for i, k := range m.Keys {
+		key := b.expr(k)
+		out[i] = key + ": " + b.expr(m.Values[i])
+	}
+	return out
 }
 
 func (b *body) has(e *ir.HasKey, operator string) string {

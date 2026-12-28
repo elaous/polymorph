@@ -12,7 +12,9 @@ import (
 type helper struct {
 	imports []string
 	needs   []string
-	source  string
+	// typeVars are declared once, before their first user.
+	typeVars []string
+	source   string
 }
 
 func raise(k ir.FailKind) string {
@@ -24,10 +26,7 @@ func definition(signature string, lines ...string) string {
 }
 
 var helpers = map[string]helper{
-	"_at": {imports: []string{"Sequence", "TypeVar"}, source: `_T = TypeVar("_T")
-
-
-` + definition("_at(items: Sequence[_T], index: int) -> _T",
+	"_at": {imports: []string{"Sequence", "TypeVar"}, typeVars: []string{"_T"}, source: definition("_at(items: Sequence[_T], index: int) -> _T",
 		"if not 0 <= index < len(items):",
 		"    "+raise(ir.IndexOutOfRange),
 		"return items[index]")},
@@ -37,11 +36,12 @@ var helpers = map[string]helper{
 	"_bytes": {imports: []string{"operator"}, source: definition("_bytes(data: bytes) -> bytes",
 		`"""Copy anything but bytes, so that its items are int."""`,
 		"return data if type(data) is bytes else bytes(map(operator.index, data))")},
-	"_lookup": {imports: []string{"Mapping", "TypeVar"}, source: `_K = TypeVar("_K")
-_V = TypeVar("_V")
-
-
-` + definition("_lookup(entries: Mapping[_K, _V], key: _K) -> _V",
+	"_insert": {imports: []string{"TypeVar"}, typeVars: []string{"_K", "_V"}, source: definition(
+		"_insert(entries: dict[_K, _V], key: _K, value: _V) -> None",
+		"if key in entries:",
+		"    "+raise(ir.DuplicateKey),
+		"entries[key] = value")},
+	"_lookup": {imports: []string{"Mapping", "TypeVar"}, typeVars: []string{"_K", "_V"}, source: definition("_lookup(entries: Mapping[_K, _V], key: _K) -> _V",
 		"if key not in entries:",
 		"    "+raise(ir.KeyNotFound),
 		"return entries[key]")},
@@ -165,8 +165,19 @@ func (g *generator) helperSource() []string {
 	}
 	slices.Sort(names)
 	out := make([]string, len(names))
+	declared := map[string]bool{}
 	for i, name := range names {
-		out[i] = g.helpers[name].source
+		var vars string
+		for _, v := range g.helpers[name].typeVars {
+			if !declared[v] {
+				declared[v] = true
+				vars += v + ` = TypeVar("` + v + `")` + "\n"
+			}
+		}
+		if vars != "" {
+			vars += "\n\n"
+		}
+		out[i] = vars + g.helpers[name].source
 	}
 	return out
 }

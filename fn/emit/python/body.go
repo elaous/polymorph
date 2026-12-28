@@ -245,10 +245,12 @@ func (b *body) stmt(s ir.Stmt) {
 		}
 		value := b.expr(s.Value)
 		name := b.declare(s.Var)
-		if l, ok := s.Value.(*ir.ListValue); ok && len(l.Items) == 0 {
+		if empty(s.Value) {
 			name += ": " + b.typeName(s.Var.Type, false)
 		}
-		b.set(name+" = ", value)
+		if !b.exploded(name+" = ", s.Value) {
+			b.set(name+" = ", value)
+		}
 	case *ir.LetResults:
 		value := b.expr(s.Value)
 		names := make([]string, len(s.Vars))
@@ -274,6 +276,8 @@ func (b *body) stmt(s ir.Stmt) {
 		b.line("%s: %s = []", b.declare(s.Var), t)
 	case *ir.Append:
 		b.line("%s.append(%s)", b.vars[s.Var], b.expr(s.Value))
+	case *ir.Insert:
+		b.insert(s)
 	case *ir.Break:
 		b.line("break")
 	case *ir.Return:
@@ -311,7 +315,7 @@ func exception(k ir.FailKind) string {
 		return "ZeroDivisionError"
 	case ir.IndexOutOfRange:
 		return "IndexError"
-	case ir.KeyNotFound:
+	case ir.KeyNotFound, ir.DuplicateKey:
 		return "LookupError"
 	}
 	return "ValueError"
@@ -348,7 +352,7 @@ func (b *body) assign(v *ir.Var, value ir.Expr) {
 			return
 		}
 	}
-	b.set(name+" = ", b.expr(value))
+	b.put(name+" = ", value)
 }
 
 func (b *body) ifStmt(keyword string, s *ir.If) {
@@ -372,7 +376,64 @@ func (b *body) ret(value ir.Expr) {
 		b.ret(c.Else)
 		return
 	}
-	b.set("return ", b.expr(value))
+	b.put("return ", value)
+}
+
+func empty(e ir.Expr) bool {
+	switch e := e.(type) {
+	case *ir.ListValue:
+		return len(e.Items) == 0
+	case *ir.MapValue:
+		return len(e.Keys) == 0
+	}
+	return false
+}
+
+func (b *body) fits(line string) bool { return len(line)+4*b.indent <= lineWidth }
+
+// put writes prefix and the value of e.
+func (b *body) put(prefix string, e ir.Expr) {
+	if !b.exploded(prefix, e) {
+		b.set(prefix, b.expr(e))
+	}
+}
+
+// exploded writes a long dict literal, one entry per line.
+func (b *body) exploded(prefix string, e ir.Expr) bool {
+	m, ok := e.(*ir.MapValue)
+	if !ok || len(m.Keys) == 0 || b.fits(prefix+b.expr(m)) {
+		return false
+	}
+	b.line("%s{", prefix)
+	b.indent++
+	for _, entry := range b.entries(m) {
+		b.line("%s,", entry)
+	}
+	b.indent--
+	b.line("}")
+	return true
+}
+
+// insert calls a helper, which runs after key and value.
+func (b *body) insert(s *ir.Insert) {
+	open := b.helper("_insert") + "("
+	args := []string{b.vars[s.Var], b.expr(s.Key), b.expr(s.Value)}
+	joined := strings.Join(args, ", ")
+	if b.fits(open + joined + ")") {
+		b.line("%s%s)", open, joined)
+		return
+	}
+	b.line("%s", open)
+	b.indent++
+	if b.fits(joined) {
+		b.line("%s", joined)
+	} else {
+		for _, a := range args {
+			b.line("%s,", a)
+		}
+	}
+	b.indent--
+	b.line(")")
 }
 
 // set writes a statement, in parentheses when it is too long.
