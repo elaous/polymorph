@@ -344,6 +344,133 @@ pub fn searched(items: &[String]) -> String {
     acc
 }
 
+#[must_use]
+pub fn bound_choice(items: &[String]) -> String {
+    let mut acc = "".to_string();
+    for x in items {
+        let a = [acc.as_str(), x].concat();
+        acc = if x.is_empty() {
+            a.clone()
+        } else {
+            [a.as_str(), ";"].concat()
+        };
+    }
+    acc
+}
+
+#[must_use]
+pub fn nested_choice(items: &[String]) -> String {
+    let mut acc = "".to_string();
+    for x in items {
+        let mut t = acc.clone();
+        for y in items {
+            t.push_str(y);
+        }
+        acc = if x.is_empty() {
+            t.clone()
+        } else {
+            [t.as_str(), ";"].concat()
+        };
+    }
+    acc
+}
+
+pub fn failing_choice(parts: &[Vec<u8>]) -> Result<String, Error> {
+    let mut acc = "".to_string();
+    for x in parts {
+        let text = String::from_utf8(x.clone()).map_err(|_| Error::InvalidUtf8)?;
+        let a = [acc.as_str(), &text].concat();
+        let result = if x.is_empty() {
+            a.clone()
+        } else {
+            let text1 = String::from_utf8(x.clone()).map_err(|_| Error::InvalidUtf8)?;
+            [a.as_str(), &text1].concat()
+        };
+        acc = result.clone();
+    }
+    Ok(acc)
+}
+
+#[must_use]
+pub fn guarded(items: &[String]) -> String {
+    let mut acc = "".to_string();
+    for _ in items {
+        if !acc.starts_with('#') {
+            let mut inner = acc.clone();
+            for y in items {
+                inner.push_str(y);
+            }
+            acc = inner.clone();
+        }
+    }
+    acc
+}
+
+#[must_use]
+pub fn limited(items: &[String]) -> String {
+    let mut acc = "".to_string();
+    for _ in items {
+        let n = acc.chars().count();
+        let mut inner = acc.clone();
+        for y in items {
+            inner.push_str(y);
+            inner.push_str(if n > 9 { "!" } else { "" });
+        }
+        acc = inner.clone();
+    }
+    acc
+}
+
+#[must_use]
+pub fn either(items: &[String]) -> String {
+    let mut acc = "".to_string();
+    for _ in items {
+        if acc.chars().count() > 9 {
+            let mut a = acc.clone();
+            for y in items {
+                a.push_str(y);
+            }
+            acc = a.clone();
+        } else {
+            let mut b = acc.clone();
+            for z in items {
+                b.push_str(z);
+                b.push(';');
+            }
+            acc = b.clone();
+        }
+    }
+    acc
+}
+
+#[must_use]
+pub fn half_bound(items: &[String]) -> String {
+    let mut acc = "".to_string();
+    for x in items {
+        let a = [acc.as_str(), x].concat();
+        acc = if x.is_empty() {
+            [acc.as_str(), "q"].concat()
+        } else {
+            [a.as_str(), ";"].concat()
+        };
+    }
+    acc
+}
+
+#[must_use]
+pub fn read_choice(items: &[String]) -> String {
+    let mut acc = "".to_string();
+    for x in items {
+        let a = [acc.as_str(), x].concat();
+        acc = if acc.chars().count() > 3 {
+            a.clone()
+        } else {
+            [a.as_str(), ";"].concat()
+        };
+    }
+    acc
+}
+
 fn item_at<T>(items: &[T], index: i64) -> Result<&T, Error> {
     usize::try_from(index)
         .ok()

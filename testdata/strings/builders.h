@@ -75,6 +75,23 @@ namespace builders::v1 {
 
 [[nodiscard]] std::string Searched(std::span<const std::string> items);
 
+[[nodiscard]] std::string BoundChoice(std::span<const std::string> items);
+
+[[nodiscard]] std::string NestedChoice(std::span<const std::string> items);
+
+[[nodiscard]] std::string FailingChoice(
+    std::span<const std::vector<std::uint8_t>> parts);
+
+[[nodiscard]] std::string Guarded(std::span<const std::string> items);
+
+[[nodiscard]] std::string Limited(std::span<const std::string> items);
+
+[[nodiscard]] std::string Either(std::span<const std::string> items);
+
+[[nodiscard]] std::string HalfBound(std::span<const std::string> items);
+
+[[nodiscard]] std::string ReadChoice(std::span<const std::string> items);
+
 }  // namespace builders::v1
 
 #endif  // BUILDERS_V1_BUILDERS_H_

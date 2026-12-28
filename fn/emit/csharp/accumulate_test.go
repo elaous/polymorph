@@ -21,38 +21,61 @@ func TestAccumulatorShapesGrowInPlace(t *testing.T) {
 		"nestedBound": `reduce(xs, x, acc, '', cel.bind(y, x, y == '' ? acc : reduce(xs, z, in2, acc, in2 + z)))`,
 		"nestedBytes": `reduce(bs, x, acc, b'', reduce(bs, y, inner, acc, inner + x + y))`,
 		"keptBranch":  `reduce(xs, x, acc, '', x == '' ? (bs[0] == b'' ? acc : acc) : acc + x)`,
+		"boundCond":   `reduce(xs, x, acc, '', cel.bind(a, acc + x, x == '' ? a : a + ';'))`,
+		"nestedCond":  `reduce(xs, x, acc, '', cel.bind(t, reduce(xs, y, inner, acc, inner + y), x == '' ? t : t + ';'))`,
+		"failingBind": `reduce(bs, x, acc, '', cel.bind(a, acc + string(x), x == b'' ? a : a + string(x)))`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			result := "string"
 			if name == "nestedBytes" {
 				result = "bytes"
 			}
-			source := "package a.v1\nfunction f(xs: list<string>, bs: list<bytes>) -> " +
-				result + " {\n  " + body + "\n}\n"
-			path := filepath.Join(t.TempDir(), "a.poly")
-			if err := os.WriteFile(path, []byte(source), 0o644); err != nil {
-				t.Fatal(err)
-			}
-			loaded, err := load.Load(path)
-			if err != nil {
-				t.Fatal(err)
-			}
-			file, err := lower.File(loaded)
-			if err != nil {
-				t.Fatal(err)
-			}
-			files, err := Emitter{}.Emit(file)
-			if err != nil {
-				t.Fatal(err)
-			}
-			for _, code := range files {
-				grows := strings.Contains(code, ".Append(") || strings.Contains(code, ".Write(")
-				copies := strings.Contains(code, "acc + ") || strings.Contains(code, "acc : ") ||
-					strings.Contains(code, "= acc;") || strings.Contains(code, "Concat(")
-				if !grows || copies {
-					t.Errorf("accumulator is copied:\n%s", code)
-				}
+			code := emitted(t, result, body)
+			grows := strings.Contains(code, ".Append(") || strings.Contains(code, ".Write(")
+			copies := strings.Contains(code, "acc + ") || strings.Contains(code, "acc : ") ||
+				strings.Contains(code, "= acc;") || strings.Contains(code, "Concat(")
+			if !grows || copies {
+				t.Errorf("accumulator is copied:\n%s", code)
 			}
 		})
 	}
+}
+
+// An inner loop needs a builder when the outer loop reads.
+func TestInnerLoopGrowsWhenOuterReads(t *testing.T) {
+	for name, body := range map[string]string{
+		"startsWith": `reduce(xs, x, acc, '', acc.startsWith('#') ? acc : reduce(xs, y, inner, acc, inner + y))`,
+		"sized":      `reduce(xs, x, acc, '', cel.bind(n, size(acc), reduce(xs, y, inner, acc, inner + y + (n > 9 ? '!' : ''))))`,
+		"siblings":   `reduce(xs, x, acc, '', size(acc) > 9 ? reduce(xs, y, a, acc, a + y) : reduce(xs, z, b, acc, b + z))`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			code := emitted(t, "string", body)
+			if strings.Contains(code, "acc += ") || !strings.Contains(code, ".Append(") {
+				t.Errorf("accumulator is copied:\n%s", code)
+			}
+		})
+	}
+}
+
+func emitted(t *testing.T, result, body string) string {
+	t.Helper()
+	source := "package a.v1\nfunction f(xs: list<string>, bs: list<bytes>) -> " +
+		result + " {\n  " + body + "\n}\n"
+	path := filepath.Join(t.TempDir(), "a.poly")
+	if err := os.WriteFile(path, []byte(source), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := load.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, err := lower.File(loaded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, err := Emitter{}.Emit(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return files["A.cs"]
 }

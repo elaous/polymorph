@@ -5,6 +5,7 @@ package buildersv1
 import (
 	"bytes"
 	"errors"
+	"strings"
 	"unicode/utf8"
 )
 
@@ -331,6 +332,135 @@ func Searched(items []string) string {
 			result = x
 		}
 		acc += result
+	}
+	return acc
+}
+
+func BoundChoice(items []string) string {
+	acc := ""
+	for _, x := range items {
+		a := acc + x
+		if x == "" {
+			acc = a
+		} else {
+			acc = a + ";"
+		}
+	}
+	return acc
+}
+
+func NestedChoice(items []string) string {
+	acc := ""
+	for _, x := range items {
+		t := acc
+		for _, y := range items {
+			t += y
+		}
+		if x == "" {
+			acc = t
+		} else {
+			acc = t + ";"
+		}
+	}
+	return acc
+}
+
+func FailingChoice(parts [][]byte) (string, error) {
+	acc := ""
+	for _, x := range parts {
+		text, err := decode(x)
+		if err != nil {
+			return "", err
+		}
+		a := acc + text
+		var result string
+		if bytes.Equal(x, []byte("")) {
+			result = a
+		} else {
+			text1, err := decode(x)
+			if err != nil {
+				return "", err
+			}
+			result = a + text1
+		}
+		acc = result
+	}
+	return acc, nil
+}
+
+func Guarded(items []string) string {
+	acc := ""
+	for range items {
+		if !strings.HasPrefix(acc, "#") {
+			inner := acc
+			for _, y := range items {
+				inner += y
+			}
+			acc = inner
+		}
+	}
+	return acc
+}
+
+func Limited(items []string) string {
+	acc := ""
+	for range items {
+		n := utf8.RuneCountInString(acc)
+		inner := acc
+		for _, y := range items {
+			result := ""
+			if n > 9 {
+				result = "!"
+			}
+			inner += y + result
+		}
+		acc = inner
+	}
+	return acc
+}
+
+func Either(items []string) string {
+	acc := ""
+	for range items {
+		if utf8.RuneCountInString(acc) > 9 {
+			a := acc
+			for _, y := range items {
+				a += y
+			}
+			acc = a
+		} else {
+			b := acc
+			for _, z := range items {
+				b += z + ";"
+			}
+			acc = b
+		}
+	}
+	return acc
+}
+
+func HalfBound(items []string) string {
+	acc := ""
+	for _, x := range items {
+		a := acc + x
+		if x == "" {
+			acc += "q"
+		} else {
+			acc = a + ";"
+		}
+	}
+	return acc
+}
+
+func ReadChoice(items []string) string {
+	acc := ""
+	for _, x := range items {
+		a := acc + x
+		if utf8.RuneCountInString(acc) > 3 {
+			acc = a
+		} else {
+			acc = a + ";"
+		}
 	}
 	return acc
 }

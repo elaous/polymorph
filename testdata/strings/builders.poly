@@ -103,3 +103,35 @@ function forked(items: list<string>) -> string {
 function searched(items: list<string>) -> string {
   reduce(items, x, acc, '', acc + (items.exists(y, y == x + x) ? x : ''))
 }
+
+function bound_choice(items: list<string>) -> string {
+  reduce(items, x, acc, '', cel.bind(a, acc + x, x == '' ? a : a + ';'))
+}
+
+function nested_choice(items: list<string>) -> string {
+  reduce(items, x, acc, '', cel.bind(t, reduce(items, y, inner, acc, inner + y), x == '' ? t : t + ';'))
+}
+
+function failing_choice(parts: list<bytes>) -> string {
+  reduce(parts, x, acc, '', cel.bind(a, acc + string(x), x == b'' ? a : a + string(x)))
+}
+
+function guarded(items: list<string>) -> string {
+  reduce(items, x, acc, '', acc.startsWith('#') ? acc : reduce(items, y, inner, acc, inner + y))
+}
+
+function limited(items: list<string>) -> string {
+  reduce(items, x, acc, '', cel.bind(n, size(acc), reduce(items, y, inner, acc, inner + y + (n > 9 ? '!' : ''))))
+}
+
+function either(items: list<string>) -> string {
+  reduce(items, x, acc, '', size(acc) > 9 ? reduce(items, y, a, acc, a + y) : reduce(items, z, b, acc, b + z + ';'))
+}
+
+function half_bound(items: list<string>) -> string {
+  reduce(items, x, acc, '', cel.bind(a, acc + x, x == '' ? acc + 'q' : a + ';'))
+}
+
+function read_choice(items: list<string>) -> string {
+  reduce(items, x, acc, '', cel.bind(a, acc + x, size(acc) > 3 ? a : a + ';'))
+}

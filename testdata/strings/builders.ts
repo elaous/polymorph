@@ -281,6 +281,107 @@ export function searched(items: readonly string[]): string {
   return acc;
 }
 
+export function boundChoice(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    const a = acc + x;
+    acc = x === "" ? a : a + ";";
+  }
+  return acc;
+}
+
+export function nestedChoice(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    let t = acc;
+    for (const y of items) {
+      t += y;
+    }
+    acc = x === "" ? t : t + ";";
+  }
+  return acc;
+}
+
+export function failingChoice(parts: readonly Uint8Array[]): string {
+  let acc = "";
+  for (const x of parts) {
+    const a = acc + decodeUtf8(x);
+    let result: string;
+    if (equalBytes(x, new Uint8Array(0))) {
+      result = a;
+    } else {
+      result = a + decodeUtf8(x);
+    }
+    acc = result;
+  }
+  return acc;
+}
+
+export function guarded(items: readonly string[]): string {
+  let acc = "";
+  for (const _ of items) {
+    if (!acc.startsWith("#")) {
+      let inner = acc;
+      for (const y of items) {
+        inner += y;
+      }
+      acc = inner;
+    }
+  }
+  return acc;
+}
+
+export function limited(items: readonly string[]): string {
+  let acc = "";
+  for (const _ of items) {
+    const n = countCodePoints(acc);
+    let inner = acc;
+    for (const y of items) {
+      inner += y + (n > 9 ? "!" : "");
+    }
+    acc = inner;
+  }
+  return acc;
+}
+
+export function either(items: readonly string[]): string {
+  let acc = "";
+  for (const _ of items) {
+    if (countCodePoints(acc) > 9) {
+      let a = acc;
+      for (const y of items) {
+        a += y;
+      }
+      acc = a;
+    } else {
+      let b = acc;
+      for (const z of items) {
+        b += z + ";";
+      }
+      acc = b;
+    }
+  }
+  return acc;
+}
+
+export function halfBound(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    const a = acc + x;
+    acc = x === "" ? acc + "q" : a + ";";
+  }
+  return acc;
+}
+
+export function readChoice(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    const a = acc + x;
+    acc = countCodePoints(acc) > 3 ? a : a + ";";
+  }
+  return acc;
+}
+
 const utf8Decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 const utf8Encoder = new TextEncoder();

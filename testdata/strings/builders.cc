@@ -392,4 +392,107 @@ std::string Searched(std::span<const std::string> items) {
   return acc;
 }
 
+std::string BoundChoice(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    std::string a = StrCat({acc, x});
+    acc = x == "" ? a : StrCat({a, ";"});
+  }
+  return acc;
+}
+
+std::string NestedChoice(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    std::string t = acc;
+    for (const std::string& y : items) {
+      t += y;
+    }
+    acc = x == "" ? t : StrCat({t, ";"});
+  }
+  return acc;
+}
+
+std::string FailingChoice(std::span<const std::vector<std::uint8_t>> parts) {
+  std::string acc = "";
+  for (const std::vector<std::uint8_t>& x : parts) {
+    std::string a = StrCat({acc, DecodeUtf8(x)});
+    std::string result;
+    if (std::ranges::equal(x, std::vector<std::uint8_t>{})) {
+      result = a;
+    } else {
+      result = StrCat({a, DecodeUtf8(x)});
+    }
+    acc = result;
+  }
+  return acc;
+}
+
+std::string Guarded(std::span<const std::string> items) {
+  std::string acc = "";
+  for ([[maybe_unused]] const auto& item : items) {
+    if (!acc.starts_with("#")) {
+      std::string inner = acc;
+      for (const std::string& y : items) {
+        inner += y;
+      }
+      acc = inner;
+    }
+  }
+  return acc;
+}
+
+std::string Limited(std::span<const std::string> items) {
+  std::string acc = "";
+  for ([[maybe_unused]] const auto& item : items) {
+    const std::size_t n = CodePointCount(acc);
+    std::string inner = acc;
+    for (const std::string& y : items) {
+      inner += y;
+      inner += n > 9 ? "!" : "";
+    }
+    acc = inner;
+  }
+  return acc;
+}
+
+std::string Either(std::span<const std::string> items) {
+  std::string acc = "";
+  for ([[maybe_unused]] const auto& item : items) {
+    if (CodePointCount(acc) > 9) {
+      std::string a = acc;
+      for (const std::string& y : items) {
+        a += y;
+      }
+      acc = a;
+    } else {
+      std::string b = acc;
+      for (const std::string& z : items) {
+        b += z;
+        b += ";";
+      }
+      acc = b;
+    }
+  }
+  return acc;
+}
+
+std::string HalfBound(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    std::string a = StrCat({acc, x});
+    acc = x == "" ? StrCat({acc, "q"}) : StrCat({a, ";"});
+  }
+  return acc;
+}
+
+std::string ReadChoice(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    std::string a = StrCat({acc, x});
+    acc = CodePointCount(acc) > 3 ? a : StrCat({a, ";"});
+  }
+  return acc;
+}
+
 }  // namespace builders::v1

@@ -57,24 +57,49 @@ func merge(stmts []ir.Stmt, i int, u *ir.Var) ([]ir.Stmt, bool) {
 	for j > i && !mentions(stmts[j], u) {
 		j--
 	}
-	last, ok := stmts[j].(*ir.Assign)
-	if !ok || j == i || last.Var == u || last.Var.Type.Kind != u.Type.Kind {
-		return nil, false
-	}
-	d := last.Var
-	head, parts := chain(last.Value)
-	if !isRef(head, u) || slices.ContainsFunc(parts, func(p ir.Expr) bool { return reads(p, u) || reads(p, d) }) {
+	d := receiver(stmts[j])
+	if j == i || d == nil || d == u || d.Type.Kind != u.Type.Kind || !handsOver(stmts[j], u, d) {
 		return nil, false
 	}
 	if ok, _ := seeds(stmts[i:j], u, d, false); !ok || breaks(stmts[i:j]) {
 		return nil, false
 	}
 	out := slices.Clone(stmts[:i])
-	out = append(out, renamed(stmts[i:j], u, d)...)
-	if len(parts) > 0 {
-		out = append(out, &ir.Assign{Var: d, Value: joined(&ir.Ref{Var: d}, parts)})
-	}
+	out = append(out, renamed(stmts[i:j+1], u, d)...)
 	return append(out, stmts[j+1:]...), true
+}
+
+// receiver is the local that s, or its first branch, assigns last.
+func receiver(s ir.Stmt) *ir.Var {
+	switch s := s.(type) {
+	case *ir.Assign:
+		return s.Var
+	case *ir.If:
+		for i := len(s.Then) - 1; i >= 0; i-- {
+			if d := receiver(s.Then[i]); d != nil {
+				return d
+			}
+		}
+	}
+	return nil
+}
+
+// handsOver reports whether every path of s moves u into d.
+func handsOver(s ir.Stmt, u, d *ir.Var) bool {
+	switch s := s.(type) {
+	case *ir.Assign:
+		return s.Var == d && rooted(s.Value, u) && !reads(s.Value, d)
+	case *ir.If:
+		if reads(s.Cond, d) {
+			return false
+		}
+		return !slices.ContainsFunc([][]ir.Stmt{s.Then, s.Else}, func(block []ir.Stmt) bool {
+			i := slices.IndexFunc(block, func(s ir.Stmt) bool { return mentions(s, d) })
+			return i < 0 || !handsOver(block[i], u, d) ||
+				slices.ContainsFunc(block[i+1:], func(s ir.Stmt) bool { return mentions(s, u) })
+		})
+	}
+	return false
 }
 
 // seeds reports whether d is read only before u is first written.

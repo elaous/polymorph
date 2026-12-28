@@ -242,6 +242,90 @@ def searched(items: Sequence[str]) -> str:
     return acc
 
 
+def bound_choice(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        a = acc + x
+        acc = a if x == "" else a + ";"
+    return acc
+
+
+def nested_choice(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        t = acc
+        for y in items:
+            t += y
+        acc = t if x == "" else t + ";"
+    return acc
+
+
+def failing_choice(parts: Sequence[bytes]) -> str:
+    acc = ""
+    for x in map(_bytes, parts):
+        a = acc + _decode(x)
+        if x == b"":
+            result = a
+        else:
+            result = a + _decode(x)
+        acc = result
+    return acc
+
+
+def guarded(items: Sequence[str]) -> str:
+    acc = ""
+    for _ in items:
+        if not acc.startswith("#"):
+            inner = acc
+            for y in items:
+                inner += y
+            acc = inner
+    return acc
+
+
+def limited(items: Sequence[str]) -> str:
+    acc = ""
+    for _ in items:
+        n = len(acc)
+        inner = acc
+        for y in items:
+            inner += y + ("!" if n > 9 else "")
+        acc = inner
+    return acc
+
+
+def either(items: Sequence[str]) -> str:
+    acc = ""
+    for _ in items:
+        if len(acc) > 9:
+            a = acc
+            for y in items:
+                a += y
+            acc = a
+        else:
+            b = acc
+            for z in items:
+                b += z + ";"
+            acc = b
+    return acc
+
+
+def half_bound(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        a = acc + x
+        acc = acc + "q" if x == "" else a + ";"
+    return acc
+
+
+def read_choice(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        a = acc + x
+        acc = a if len(acc) > 3 else a + ";"
+    return acc
+
+
 _T = TypeVar("_T")
 
 

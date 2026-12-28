@@ -1,6 +1,7 @@
 package csharp
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/elaous/polymorph/fn/emit"
@@ -18,7 +19,7 @@ func (b *body) loop(s ir.Stmt, write func()) {
 	}
 }
 
-// grown decides each outer accumulator at its outermost loop.
+// grown lists the outer locals that loop only appends to.
 func (b *body) grown(loop ir.Stmt) []*ir.Var {
 	local := map[*ir.Var]bool{}
 	var assigned []*ir.Var
@@ -32,10 +33,9 @@ func (b *body) grown(loop ir.Stmt) []*ir.Var {
 	}, func(ir.Expr) {})
 	var out []*ir.Var
 	for _, v := range assigned {
-		if local[v] || b.decided[v] {
+		if local[v] || b.builders[v] != "" || slices.Contains(out, v) {
 			continue
 		}
-		b.decided[v] = true
 		if onlyAppended(loop, v) {
 			out = append(out, v)
 		}

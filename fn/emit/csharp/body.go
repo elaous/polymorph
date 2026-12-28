@@ -20,7 +20,6 @@ type body struct {
 	// host and token name the parameters of a method that calls a host.
 	host, token string
 	builders    map[*ir.Var]string
-	decided     map[*ir.Var]bool
 }
 
 // C# rejects a name declared after a nested block used it.
@@ -77,7 +76,7 @@ func (c *class) function(out *strings.Builder, f *ir.Function) {
 	code := accumulate(f.Body)
 	b := &body{
 		class: c, fn: f, depth: 2, scopes: []*scope{newScope()}, vars: map[*ir.Var]string{},
-		reads: emit.Reads(code), builders: map[*ir.Var]string{}, decided: map[*ir.Var]bool{},
+		reads: emit.Reads(code), builders: map[*ir.Var]string{},
 	}
 	b.plan(f, code)
 	// Async methods cannot take spans.
