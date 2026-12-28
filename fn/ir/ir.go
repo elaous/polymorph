@@ -47,6 +47,8 @@ type Function struct {
 	Doc           string
 	Params        []*Var
 	Result        Type
+	// Private keeps the function out of the public API.
+	Private bool
 	// Every path ends in Return or Fail.
 	Body []Stmt
 	// Host is set when Body reaches a host method.

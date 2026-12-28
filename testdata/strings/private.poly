@@ -1,0 +1,34 @@
+package private.v1
+
+// label returns a checked label.
+function label(region: string, name: string) -> string {
+  name == '' ? region : join_parts(region, name)
+}
+
+// join_parts picks the form of a checked name.
+private function join_parts(region: string, name: string) -> string {
+  require size(name) <= 8, 'the name is too long: ' + name
+  region.startsWith('a') ? add_int(region, name) : divide(name)
+}
+
+private function add_int(region: string, name: string) -> string {
+  let joined = region + ':' + name
+  joined
+}
+
+private function divide(name: string) -> string {
+  '?' + name
+}
+
+// host names its parameters as generated code does.
+function host(errors: string, ctx: string) -> string {
+  ctx == '' ? len(errors) : math(ctx)
+}
+
+private function len(text: string) -> string {
+  text + '.'
+}
+
+private function math(text: string) -> string {
+  text + '!'
+}

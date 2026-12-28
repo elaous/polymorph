@@ -91,6 +91,18 @@ func bounds(k ir.Kind, value string) string {
 	return fmt.Sprintf("0 <= %s < 2**%d", value, k.Bits())
 }
 
+// helperNames lists every name a helper can take.
+func helperNames() []string {
+	names := []string{"_T"}
+	for name := range helpers {
+		names = append(names, name)
+	}
+	for k := ir.Int8; k <= ir.Uint64; k++ {
+		names = append(names, "_"+k.String(), "_to_"+k.String(), "_float_to_"+k.String())
+	}
+	return names
+}
+
 // integerHelper builds _int8, _to_int8 or _float_to_int8 and the like.
 func integerHelper(name string) (helper, bool) {
 	for k := ir.Int8; k <= ir.Uint64; k++ {

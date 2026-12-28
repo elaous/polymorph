@@ -68,8 +68,10 @@ type File struct {
 
 type Function struct {
 	Service, Name, Doc string
-	Params             []Param
-	Result             ir.Type
+	// Private keeps the function out of the public API.
+	Private bool
+	Params  []Param
+	Result  ir.Type
 	// Statements are in the order they run.
 	Statements []Statement
 	Body       *cel.Ast

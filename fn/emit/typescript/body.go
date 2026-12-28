@@ -45,10 +45,14 @@ func (g *generator) function(out *strings.Builder, f *ir.Function) {
 
 	out.WriteString("\n")
 	docComment(out, "", emit.Doc(f.Doc, f.Name, g.funcs[f]), tags)
-	head := "export function " + g.funcs[f] + "("
+	keyword := "export "
+	if f.Private {
+		keyword = ""
+	}
+	head := keyword + "function " + g.funcs[f] + "("
 	tail := "): " + g.newType(f.Result) + " {"
 	if f.Host != nil {
-		head = "export async function " + g.funcs[f] + "("
+		head = keyword + "async function " + g.funcs[f] + "("
 		tail = "): Promise<" + g.newType(f.Result) + "> {"
 	}
 	signature := head + strings.Join(params, ", ") + tail

@@ -37,10 +37,32 @@ func File(f *load.File) (*ir.File, error) {
 		}
 		out.Functions = append(out.Functions, p.function(fn))
 	}
+	if len(problems) == 0 {
+		problems = uncalled(f, out)
+	}
 	if len(problems) > 0 {
 		return nil, problems
 	}
 	return out, nil
+}
+
+// uncalled rejects private functions, which targets would warn about.
+func uncalled(f *load.File, out *ir.File) load.Problems {
+	called := map[*ir.Function]bool{}
+	for _, fn := range out.Functions {
+		ir.Walk(fn.Body, func(ir.Stmt) {}, func(e ir.Expr) {
+			if c, ok := e.(*ir.FuncCall); ok {
+				called[c.Func] = true
+			}
+		})
+	}
+	var problems load.Problems
+	for i, fn := range out.Functions {
+		if fn.Private && !called[fn] {
+			problems = append(problems, f.Functions[i].Problem(load.Position{}, "a private function that nothing calls"))
+		}
+	}
+	return problems
 }
 
 type program struct {
@@ -54,7 +76,7 @@ type program struct {
 func (p *program) function(fn *load.Function) *ir.Function {
 	out := p.functions[fn]
 	if out == nil {
-		out = &ir.Function{Service: fn.Service, Name: fn.Name, Doc: fn.Doc, Result: fn.Result}
+		out = &ir.Function{Service: fn.Service, Name: fn.Name, Doc: fn.Doc, Result: fn.Result, Private: fn.Private}
 		for _, param := range fn.Params {
 			out.Params = append(out.Params, &ir.Var{Name: param.Name, Type: param.Type})
 		}
