@@ -85,6 +85,22 @@ func (b *body) signature(definition bool) string {
 
 // noexcept reports whether nothing in the function throws or allocates.
 func (b *body) noexcept() bool {
+	if quiet, ok := b.quiet[b.fn]; ok {
+		return quiet
+	}
+	b.quiet[b.fn] = b.inspect()
+	return b.quiet[b.fn]
+}
+
+// calls reports whether calling f may throw.
+func (b *body) calls(f *ir.Function) bool {
+	if quiet, ok := b.quiet[f]; ok {
+		return !quiet
+	}
+	return !b.newBody(f).noexcept()
+}
+
+func (b *body) inspect() bool {
 	if b.fn.Fails || allocates(b.fn.Result) {
 		return false
 	}
@@ -111,7 +127,7 @@ func (b *body) noexcept() bool {
 		case *ir.Clone:
 			safe = false
 		case *ir.FuncCall:
-			safe = safe && b.newBody(e.Func).noexcept() && !slices.ContainsFunc(e.Args, b.builds)
+			safe = safe && !b.calls(e.Func) && !slices.ContainsFunc(e.Args, b.builds)
 		}
 	})
 	return safe

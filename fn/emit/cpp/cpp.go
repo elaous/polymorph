@@ -24,6 +24,8 @@ type generator struct {
 	types    map[*ir.Message]string
 	fields   map[*ir.Field]string
 	funcs    map[*ir.Function]string
+	// quiet memoizes noexcept.
+	quiet map[*ir.Function]bool
 	// renamed maps each helper name to the one this file can use.
 	renamed map[string]string
 	// patterns names the constant of each regular expression.
@@ -201,7 +203,7 @@ func newGenerator(file *ir.File) *generator {
 	g := &generator{
 		file: file, includes: map[string]bool{}, helpers: map[string]bool{},
 		types: map[*ir.Message]string{}, fields: map[*ir.Field]string{}, funcs: map[*ir.Function]string{},
-		renamed: map[string]string{}, patterns: map[string]string{},
+		renamed: map[string]string{}, patterns: map[string]string{}, quiet: map[*ir.Function]bool{},
 	}
 	g.declareNames()
 	g.declarePatterns()
