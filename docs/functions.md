@@ -79,8 +79,9 @@ In Python only the optional fields after the last required one have a default.
 A body can call another function of the same file, or of the same service in a `.proto` file, by its name:
 `name == '' ? '' : path(region, name)`.
 
-- A call MUST be the whole result of a body, or of a branch of `?:`, `&&`, `||` or `cel.bind`. It cannot appear in a
-  `require`, a `let`, an argument or a larger expression.
+- A call MUST be the whole result of a body, or of a branch of `?:`, `&&`, `||` or `cel.bind`, or the whole value of
+  a `let`. It cannot appear in a `require`, an argument or a larger expression.
+- A `let` MUST NOT call a function that reaches a host method.
 - Arguments are evaluated left to right. The `require` entries of the callee run, and its failure reaches the caller
   unchanged.
 - Direct and indirect recursion MUST be rejected, even in a branch that never runs.

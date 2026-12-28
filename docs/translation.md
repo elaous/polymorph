@@ -945,7 +945,8 @@ private static string Join(string region, string name)
 
 - A private function is unexported in Go, `_name` in Python, not exported in TypeScript, a non-`pub` `fn` in Rust, in an
   anonymous namespace in the C++ `.cc` file and `private static` in C#.
-- A call MUST be the whole result, or a whole branch of `?:`, `&&`, `||` or `cel.bind`. Recursion is rejected.
+- A call MUST be the whole result, a whole branch of `?:`, `&&`, `||` or `cel.bind`, or the whole value of a `let`.
+  Recursion is rejected.
 
 ## Constants
 
@@ -2491,7 +2492,8 @@ The same for every target, before any output:
 | `math.ceil`, `upperAscii`, `string(int64)` | `function math.ceil is not supported` |
 | non-literal `split` separator, unanchored pattern | `the separator of split must be a non-empty string literal`, `the pattern of matches must start with ^` |
 | recursion | `recursion is not supported: f calls f` |
-| `g(a) + 1` | `the function g can only be the whole result of a body` |
+| `g(a) + 1` | `the function g can only be the whole result of a body or a let` |
+| `let x = g(a)`, where `g` reaches a host | `a let cannot call g: it reaches a host method` |
 | private function never called; unused `let` | `a private function that nothing calls`; `x is not used` |
 | `a / b > 0 \|\| b == 0`; `a.all(x, 10 / x > 0)` | `the left side of \|\| can fail ...`; `the predicate of all() can fail ...` |
 | constant `1 / 0` | `constant expression always fails: division by zero` |

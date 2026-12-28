@@ -116,6 +116,11 @@ func callees(fn *load.Function) []*load.Function {
 			visit(c)
 		}
 	}
+	for _, s := range fn.Statements {
+		if s.Name != "" {
+			visit(s.AST.NativeRep().Expr())
+		}
+	}
 	if fn.Body != nil {
 		visit(fn.Body.NativeRep().Expr())
 	}
@@ -392,7 +397,7 @@ func (l *lowerer) tail(e ast.Expr, env *scope) {
 			return
 		}
 		if peer := l.peers[call.FunctionName()]; peer != nil && !call.IsMemberFunction() {
-			l.emit(&ir.Return{Value: &ir.FuncCall{Func: l.program.function(peer), Args: l.arguments(args, env)}})
+			l.emit(&ir.Return{Value: l.funcCall(peer, args, env)})
 			return
 		}
 		switch call.FunctionName() {
@@ -699,7 +704,7 @@ func (l *lowerer) call(e ast.Expr, env *scope) ir.Expr {
 			l.fail("the host method %s can only be the whole result of a body", name)
 		}
 		if l.peers[name] != nil {
-			l.fail("the function %s can only be the whole result of a body", name)
+			l.fail("the function %s can only be the whole result of a body or a let", name)
 		}
 	}
 	operand := func(i int) ir.Expr {
@@ -1431,10 +1436,33 @@ func hasList(e ast.Expr) bool {
 
 // let evaluates its value where it stands, even if nothing needs it.
 func (l *lowerer) let(name string, env *scope) *scope {
-	l.at = l.ast.Expr().ID()
-	stmts, x := l.captured(l.ast.Expr(), env)
+	e := l.ast.Expr()
+	l.at = e.ID()
+	if peer := l.peerCall(e); peer != nil {
+		call := l.funcCall(peer, e.AsCall().Args(), env)
+		if l.at = e.ID(); call.Func.Host != nil {
+			l.fail("a let cannot call %s: it reaches a host method", call.Func.Name)
+		}
+		return l.named(name, call, env)
+	}
+	stmts, x := l.captured(e, env)
 	l.emit(stmts...)
 	return l.named(name, x, env)
+}
+
+// peerCall returns the function of the service that e calls.
+func (l *lowerer) peerCall(e ast.Expr) *load.Function {
+	if e.Kind() != ast.CallKind || e.AsCall().IsMemberFunction() {
+		return nil
+	}
+	if _, host := l.host[e.AsCall().FunctionName()]; host {
+		return nil
+	}
+	return l.peers[e.AsCall().FunctionName()]
+}
+
+func (l *lowerer) funcCall(peer *load.Function, args []ast.Expr, env *scope) *ir.FuncCall {
+	return &ir.FuncCall{Func: l.program.function(peer), Args: l.arguments(args, env)}
 }
 
 func unusedLet(fn *load.Function) *load.Statement {
