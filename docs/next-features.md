@@ -1,6 +1,7 @@
 # Next language features
 
-Status: proposal. Nothing here is built. It extends [syntax.md](syntax.md) and [functions.md](functions.md).
+Status: proposal. Nothing here is built. It extends [syntax.md](syntax.md) and [functions.md](functions.md). The owner's
+decisions are in [section 14](#14-decisions).
 
 | # | Feature | Source | Decision |
 | --- | --- | --- | --- |
@@ -10,7 +11,7 @@ Status: proposal. Nothing here is built. It extends [syntax.md](syntax.md) and [
 | 4 | Set values and type | `set([x, y])`, `set<T>` | a function; `list(s)` gives the sorted items |
 | 5 | Struct values | `Point{x: x, y: y}` | exists today; no anonymous structs |
 | 6 | Several named results | `-> (low: T, high: T)`, `(low: a, high: b)` | read with `let (low, high) = f(x)` |
-| 7 | Constants | `const max_items: int32 = 100` | also `private const` |
+| 7 | Constants | `const MAX_ITEMS = 100` | the type MAY be written; also `private const` |
 | 8 | Reserved words | `match`, `yield`, `mut` and others | first, because it can break files |
 
 **The type always comes from the signature, never from a prefix.** `<int32>[x, y]` would repeat the result type, is not
@@ -25,7 +26,8 @@ functions depend on it: they need calls in those targets.
 
 ```ebnf
 decl      = struct | host | [ "private" ] ( function | const ) ;
-const     = "const" name ":" SCALAR "=" X NL ;
+const     = "const" CONSTANT [ ":" SCALAR ] "=" X NL ;
+CONSTANT  = upper { upper | digit } { "_" ( upper | digit ) { upper | digit } } ;   (* upper is A-Z *)
 signature = "function" name "(" [ param { "," param } [ "," ] ] ")" "->" result ;   (* a host method keeps "->" type *)
 result    = type | "stream" "<" type ">" | "(" param "," param { "," param } [ "," ] ")" ;
 type      = "list" "<" type ">" | "map" "<" type "," type ">" | "set" "<" type ">" | UPPER | SCALAR ;
@@ -85,8 +87,8 @@ Every target MUST show the same items, then the same failure:
 
 ### Iterating again, lifetimes, cleanup
 
-- **Iterate once.** Portable callers MUST NOT rely on a second pass. In Go and C# it starts again with equal items, in Python and
-  TypeScript it is empty, in Rust it does not compile, in C++ it is not allowed. The documentation comment SHOULD say so.
+- **A stream is iterated once.** Callers MUST NOT iterate it again. If they do, Go and C# start again with equal items, Python
+  and TypeScript give nothing, Rust does not compile and C++ does not allow it. The documentation comment SHOULD say so.
 - **Inputs are borrowed until the stream is dropped.** The caller MUST NOT change them in between. Rust enforces this.
   Go, Python, TypeScript and C# keep the memory alive but cannot stop a change.
 - **C++ can dangle.** `for (auto x : Shares(9, std::vector<std::int64_t>{3}))` frees the vector before the loop runs
@@ -256,30 +258,33 @@ function price(prices: map<string, int64>, name: string) -> int64 {
 - **A missing key fails** with `key not found`. A lookup guarded by `k in m` cannot fail.
 - **A duplicate key fails** with `duplicate key`, after the second entry's value is computed. Equal constant keys are a compile
   error. Last-one-wins would lose data silently.
-- Returning a parameter gives a copy, in sorted order where the type has one.
+- Returning a parameter gives a copy.
 - **Building one from a list** needs a macro such as `a.toMap(x, key, value)`, later.
 
 ### Order
 
 **Generated code MUST visit keys in ascending order: integers by value, strings by code point.** Without it, `reduce` and the
-reported failure would differ between languages, and even between two runs in Go. This holds for polymorph's own loops, not for every returned container: a Go `map` and a Python `set` have no order. The
-documentation MUST say so.
+reported failure would differ between languages, and even between two runs in Go. This holds for polymorph's own loops only.
 
-| | Parameter | Result | Order inside | Order of the result |
-| --- | --- | --- | --- | --- |
-| Go | `map[K]V` | `map[K]V` | sort the keys | **none** |
-| Python | `Mapping[K, V]` | `dict[K, V]` | `sorted(m)` | sorted: filled in order |
-| TypeScript | `ReadonlyMap<K, V>` | `Map<K, V>` | sort with `compareStrings` | sorted: filled in order |
-| Rust | `&BTreeMap<K, V>` | `BTreeMap<K, V>` | built in | sorted |
-| C++ | `const std::map<K, V, std::less<>>&` | the same type by value | built in | sorted |
-| C# | `IReadOnlyDictionary<K, V>` | `SortedDictionary<K, V>` | sort with `CompareCodePoints` | sorted |
+**A returned map or set has no guaranteed order**, in any language. Some result types happen to iterate in order; callers
+MUST NOT rely on it, and the documentation comment MUST say so. A caller that needs an order gets a list, such as `list(s)`.
+
+| | Parameter | Result | Order inside |
+| --- | --- | --- | --- |
+| Go | `map[K]V` | `map[K]V` | sort the keys |
+| Python | `Mapping[K, V]` | `dict[K, V]` | `sorted(m)` |
+| TypeScript | `ReadonlyMap<K, V>` | `Map<K, V>` | sort with `compareStrings` |
+| Rust | `&BTreeMap<K, V>` | `BTreeMap<K, V>` | built in |
+| C++ | `const std::map<K, V, std::less<>>&` | the same type by value | built in |
+| C# | `IReadOnlyDictionary<K, V>` | `SortedDictionary<K, V>` | sort with `CompareCodePoints` |
 
 - **UTF-16 is the trap.** U+FF5E sorts before U+1F600 by code point and by UTF-8 byte, but after it with JavaScript's default
   `sort()`, which compares UTF-16 units, as C#'s ordinal order does.
   Both backends have a code point comparer for `<`; it MUST be used here and given to `SortedDictionary`.
 - TypeScript MUST NOT use a plain object: it moves integer-like keys to the front.
 - `all` and `exists` MAY skip the sort, since their predicate cannot fail. So MAY a loop with one possible order.
-- Go sorts with `slices.Sort`, which 1.21 has. `slices.Sorted(maps.Keys(m))` needs 1.23.
+- Go sorts with `slices.Sort`, which 1.21 has. `slices.Sorted(maps.Keys(m))` needs 1.23, so only a file with a stream
+  could use it.
 
 | | `{"x": x, "y": y}` | `prices[name]`, unguarded |
 | --- | --- | --- |
@@ -290,7 +295,7 @@ documentation MUST say so.
 | C++ | `return {{"x", x}, {"y", y}};` | `prices.find(name)`, then a test for `end()` |
 | C# | `new SortedDictionary<string, int>(CodePoints) { { "x", x }, { "y", y } }` | `if (!prices.TryGetValue(name, out var price))` |
 
-- Constant keys are written in sorted order when no value can fail; else values go to locals first, in source order.
+- Literal keys are written in sorted order when no value can fail; else values go to locals first, in source order.
 - Keys that could be equal are inserted one by one with a check: `_, found := out[k]`, `insert(...).is_some()`,
   `emplace(...).second`, `TryAdd`.
 - Python MUST NOT raise `KeyError`: its text gets quotes, `'key not found'`.
@@ -377,30 +382,82 @@ binds several variables. Calls inside larger expressions stay rejected, and so d
 ## 7. Constants
 
 ```
-// max_items is the largest order.
-const max_items: int32 = 100
-private const minute: int64 = 60 * 1000
+// MAX_ITEMS is the largest order.
+const MAX_ITEMS: int64 = 100
+const RETRIES = 3
+private const MINUTE: int64 = 60 * 1000
 ```
 
 - Types: numbers, `bool` and `string`. Not `bytes`, lists, maps or structs: Go has no constant of those.
+- A name is `UPPER_SNAKE_CASE`; any other style MUST be rejected. Each generator applies its language's style.
 - The value is CEL over literals and constants declared **above** it. `cel-go` evaluates it once, at compile time; a
   failure is a compile error at its position. A string is `&str` in Rust and `std::string_view` in C++.
-- A single number literal takes the declared type if it fits: `const max_items: int32 = 100`. Everything else keeps
-  today's rule: `int32(60) * int32(60)`. An integer literal is not a float: write `1.0`.
 - NaN, infinities and `-0.0` MUST be rejected. Go has no such constants: its `const zero float64 = -0.0` is `+0` (confirmed).
-- A parameter, `let` or loop name MUST NOT repeat a constant's name. An unused `private const` MUST be rejected.
+- Constants join the public name check of [syntax.md, section 6](syntax.md#6-names): `MAX_ITEMS` and a function
+  `max_items` MUST be rejected. A loop name MUST NOT repeat a constant's name. A private constant and a local can meet
+  in a generated name (`maxItems` in Go); the local gets a number. An unused `private const` MUST be rejected.
 - An import does not bring in constants, as with functions. A file MAY hold constants and no function.
 - In the IR, `Const` gets an optional name. Folding and bounds see the value; an emitter prints the name.
 
+### The type
+
+**A written type wins.** A single number literal takes it if it fits: `const MASK: uint32 = 255`. Any other value MUST
+already have that type, as today: `int32(60) * int32(60)`. An integer literal is not a float: write `1.0`.
+
+**Without a written type:**
+
+| Value | Type |
+| --- | --- |
+| an integer expression with no conversion and no constant in it | the first of `int8`, `int16`, `int32`, `int64` that holds the result; else `uint64` |
+| any other expression with an integer result, such as `int64(5)` or `OTHER * OTHER` | the type the expression has |
+| a float | `float64`; `float32` needs `: float32` or `float32(...)` |
+| `bool`, `string` | the same |
+
+- `0`, `100` and `-128` are `int8`; `128` is `int16`; `60 * 1000` is `int32`.
+- The value decides, not the `u` suffix: `5u` is `int8`. Only a result above the `int64` maximum is unsigned, and CEL
+  needs the suffix to write one: `18446744073709551615u`.
+- The expression is evaluated first, in CEL's `int` or `uint`, and narrowed after. An overflow there is a compile error.
+
+### What a narrow type means in a body
+
+polymorph does not widen ([functions.md](functions.md#numbers)), and an integer literal in a body is `int64`. With
+`const LIMIT = 100`, which is `int8`:
+
+| Expression | Result |
+| --- | --- |
+| `x + LIMIT`, `x` is `int32` | compile error; write `x + int32(LIMIT)` |
+| `size(a) <= LIMIT`, `lists.range(LIMIT)`, `LIMIT + 1` | compile error; write `int64(LIMIT)`, or `int8(1)` |
+| `x + LIMIT`, `x` is `int8` | compiles; fails with an overflow when `x` is above 27 |
+| `LIMIT * int8(2)`, `LIMIT * LIMIT` | always fails, so it is a compile error |
+| `int32(LIMIT) * int32(LIMIT)` | `int32` 10000 |
+
+- A constant that meets `size`, an index or an `int64` value SHOULD be declared `int64`.
+- A conversion of a named constant that cannot fail SHOULD keep the name in generated code, not become a plain literal:
+  `int64(MaxItems)` in Go, `BigInt(MAX_ITEMS)` in TypeScript, `i64::from(MAX_ITEMS)` in Rust. A conversion that cannot
+  hold the value is a compile error.
+
+**Without a written type, a new value can change the public type.**
+
+| Change | Effect |
+| --- | --- |
+| `127` to `128`, `int8` to `int16` | Go, Rust, C++ and C# declare another type, and callers can stop compiling. In `.poly`, `x + LIMIT` with `x` of `int8` no longer compiles; `int32(LIMIT)` still does |
+| `2147483647` to `2147483648`, `int32` to `int64` | also TypeScript changes, from `number` to `bigint`; `int32(LIMIT)` no longer compiles |
+
+A public constant SHOULD therefore declare its type.
+
+### Generated code
+
+`const MAX_ITEMS = 100`, so `int8`:
+
 | Source | Go | Python | TypeScript | Rust | C++ | C# |
 | --- | --- | --- | --- | --- | --- | --- |
-| `const` | `const MaxItems int32 = 100` | `MAX_ITEMS: Final[int] = 100` | `export const MAX_ITEMS = 100;` | `pub const MAX_ITEMS: i32 = 100;` | `inline constexpr std::int32_t kMaxItems = 100;` | `public const int MaxItems = 100;` |
-| `private const` | `const maxItems int32 = 100` | `_MAX_ITEMS: Final[int]` | not exported | no `pub` | `constexpr`, anonymous namespace, `.cc` | `private const` |
+| `const` | `const MaxItems int8 = 100` | `MAX_ITEMS: Final[int] = 100` | `export const MAX_ITEMS = 100;` | `pub const MAX_ITEMS: i8 = 100;` | `inline constexpr std::int8_t kMaxItems = 100;` | `public const sbyte MaxItems = 100;` |
+| `private const` | `const maxItems int8 = 100` | `_MAX_ITEMS: Final[int] = 100` | `const MAX_ITEMS = 100;` | `const MAX_ITEMS: i8 = 100;` | `constexpr`, anonymous namespace, `.cc` | `private const sbyte MaxItems = 100;` |
 
 ## 8. Reserved words
 
 `match`, `switch`, `case`, `yield`, `await`, `try`, `catch`, `throw`, `defer`, `guard` and `mut` MUST be rejected in `.poly`
-as the name of a parameter, `let`, function, host method, constant, named result or loop variable. Fields stay free.
+as the name of a parameter, `let`, function, host method, named result or loop variable. Fields stay free.
 
 - They form a second list beside `reserved` in `fn/load/poly.go`: these are not CEL words. `.proto` files keep accepting them.
 - `set` and `list` SHOULD be rejected as function names in the same step (section 4).
@@ -410,13 +467,14 @@ as the name of a parameter, `let`, function, host method, constant, named result
 
 | | Target today | Needed here | Fallback |
 | --- | --- | --- | --- |
-| Go | 1.21 | 1.23 for a file with a stream (`iter`, `range` over a function) | none; other files stay on 1.21 |
+| Go | 1.21 | 1.26 or newer for a file with a stream | none; other files stay on 1.21 |
 | Rust | edition 2021 | the same | adapters instead of `gen` |
 | C++ | C++20 | the same | own `Stream<T>` instead of `std::generator` |
 
 Python 3.9, TypeScript 5 (ES2022) and .NET 8 are enough as they are. TypeScript output MUST NOT use iterator helpers such as
 `.map()`, which are newer. The targets are in [functions.md](functions.md#output); the 1.24 in `go.mod` is for the compiler itself.
-With `go 1.21` in the user's `go.mod`, `range` over a stream does not compile, and Go 1.21 has no `iter` package.
+A file with a stream needs `iter` and `range` over a function; polymorph supports them from Go 1.26, and the
+documentation MUST say that the user's `go.mod` needs `go 1.26` or newer.
 
 ## 10. Protobuf input
 
@@ -445,9 +503,14 @@ Protobuf can already say:
 - **Laziness:** for each case with a failure after `n` items there MUST be one that takes `n`, and it MUST answer `stop`. An
   eager backend fails it.
 - **After the end or a failure** the driver MUST ask once more and get the end. Go is excepted: its loop cannot.
-- **Maps and sets:** the count, then the entries in iteration order, so a wrong order fails. The driver sorts only Go maps and sets and Python
-  sets. Key cases MUST include U+FF5E with U+1F600, negative integers and the limits of each type.
-- **Named results** use the encoding of a struct. **Constants** are printed once. C++ streams SHOULD also run under AddressSanitizer.
+- **Maps and sets:** the count, then the entries. A result has no guaranteed order, so every driver MUST sort them by key
+  before writing. The order inside is tested by functions whose value or failure depends on it, such as a `reduce` that
+  concatenates keys. Key cases MUST include U+FF5E with U+1F600, negative integers and the limits of each type.
+- **Named results** use the encoding of a struct. C++ streams SHOULD also run under AddressSanitizer.
+- **Constants** are printed once. Cases MUST include both sides of each type limit (`127`, `128`, `-128`, `-129` and so
+  on), a value above the `int64` maximum, `5u`, a float, and a function that overflows `int8` with a constant.
+- **Compile errors** (tests of `fn/load` and `fn/lower`): a constant mixed with another width, `LIMIT * LIMIT` past the
+  type, a name in another style, and a name that collides with a function.
 
 ## 12. Order of work
 
@@ -455,20 +518,21 @@ One pull request each. Every step MUST pass the checks in `CONTRIBUTING.md`, add
 `syntax.md` and `functions.md`. No existing golden file changes in any step.
 
 1. **Reserved words**, with `set` and `list` as function names. Only `fn/load`.
-2. **Constants.** Parser, loader, name on `ir.Const`, six emitters, collisions.
+2. **Constants.** Parser, loader, type inference, name on `ir.Const` and through conversions, six emitters, collisions.
 3. **List values.** `ir.ListValue`, type of empty lists, six emitters. Then **`+` on lists**, on its own.
 4. **Feature gate.** `ir.File.Restricted` is all or nothing. Each feature SHOULD be a named entry that a backend supports
    or not, so a step can ship for some languages.
 5. **Calls in `let`**, single result. Needs calls in Rust, C++ and C#, or the gate.
 6. **Named results:** the signature and the result, without `let (...)`. Then, in its own pull request, `let (...)`.
 7. **Streams, front end:** parser, loader, the split of `Fails` into call and items, `ir.Yield`, the reference and the driver
-   protocol. Only a `map`/`filter` chain or a list value. Go first, as the model.
+   protocol. Only a `map`/`filter` chain or a list value. Go first, as the model. The Go driver's `go.mod` says `go 1.21`,
+   and CI takes its Go version from `go.mod` (1.24): both MUST move to 1.26 or newer for stream files.
 8. **Streams in Python and TypeScript**, then **C#**, then **C++** with `Stream<T>`, then **Rust**.
 9. **Stream parts:** `+`, `?:` and calls, with `ir.YieldAll` for a call.
 10. **Maps:** types, parameters, lookup, `in` and `size`; then literals; then loops in sorted order.
 11. **Sets.**
 
-Steps 10 and 11 need only step 3 and MAY move before the streams. In step 7, `Function.Body` keeps what runs at the
+Maps and sets (steps 10 and 11) MUST NOT be built before the streams. In step 7, `Function.Body` keeps what runs at the
 call, and a new `Function.Items` holds the statements that yield. A `Fail` inside `Items` ends the stream.
 
 ## 13. What was checked
@@ -480,20 +544,23 @@ The forms above come from hand-written files that compiled and ran. The `shares`
 - **Python** 3.9 and 3.13 with `mypy --strict`. **TypeScript**: `tsc --strict` 5.0.4 and 6.0.3, ES2022, Node 22.
 - **C++**: g++ 13.3 and clang++ 18.1, `-std=c++20` with the warnings of the conformance tests; streams with AddressSanitizer in g++.
 
-**Not checked:** MSVC; `std::generator`; clang++ with AddressSanitizer (its runtime is not installed here); the speed of any
+**Not checked:** Go with `go 1.26` in `go.mod`; MSVC; `std::generator`; clang++ with AddressSanitizer (its runtime is not installed here); the speed of any
 stream or map; in the reference, the replacement for maps, and streams with `+`, `?:` or calls.
 
-## 14. Open questions
+## 14. Decisions
 
-1. Do `require` and `let` run at the call, not at the first item? Suggested: yes; errors show early.
-2. Is "iterate once" enough, although Go and C# allow more? Suggested: yes.
-3. Do C++ streams borrow lists (with a deleted overload) and copy strings, structs and maps? Suggested: yes.
-4. May a file with a stream need Go 1.23? Suggested: yes; Go 1.21 and 1.22 no longer get fixes.
-5. Are several Rust results a tuple, or a struct as in C++? Suggested: a tuple; a declared struct gives names.
-6. Does `let (...)` bind by name? Suggested: yes, with `result: name` to rename.
-7. May `const max_items: int32 = 100` omit `int32(...)`? Suggested: yes, for a single literal only.
-8. Are constants `snake_case` in the source? Suggested: yes, as all values; each language gets its own style.
-9. Does a duplicate map key fail? Suggested: yes; in a set, equal items merge.
-10. May a returned Go map and Python set have no order? Suggested: yes, documented; return a list for order.
-11. Is a set looped over with `list(s)`? Suggested: yes.
-12. Do maps come before streams? Suggested: no, unless a user needs them; either order works after step 3.
+Taken by the owner on 2026-12-28.
+
+1. `require` and `let` run at the call.
+2. A stream is iterated once.
+3. C++ streams borrow lists and copy strings, structs and maps.
+4. A file with a stream needs Go 1.26 or newer.
+5. Rust returns several results as a tuple.
+6. `let (...)` binds by name.
+7. A constant's type MAY be omitted. An integer constant then has the smallest type that holds its value, signed if a
+   signed type can.
+8. Constants are `UPPER_SNAKE_CASE` in the source; each language applies its own style.
+9. A duplicate map key fails; equal set items merge.
+10. A returned map or set has no guaranteed order.
+11. A set is looped over with `list(s)`.
+12. Maps are not built before streams.
