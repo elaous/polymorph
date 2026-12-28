@@ -141,4 +141,27 @@ std::vector<std::uint8_t> CopyOf(std::span<const std::uint8_t> a) {
   return {a.begin(), a.end()};
 }
 
+std::int64_t Nested(std::span<const std::int64_t> l, std::int64_t a,
+                    std::int64_t b) {
+  const std::int64_t t = CheckedDiv(a, b);
+  const std::int64_t p = t > 0 ? 1 : 2;
+  std::int64_t result;
+  if (a > 1) {
+    result = CheckedRem(a, b);
+  } else {
+    result = 4;
+  }
+  const bool q = result > 3;
+  std::vector<std::int64_t> out;
+  out.reserve(l.size());
+  for (std::int64_t x : l) {
+    out.push_back(CheckedDiv(x, b));
+  }
+  const std::size_t s = out.size();
+  if (q) {
+    return p;
+  }
+  return static_cast<std::int64_t>(s);
+}
+
 }  // namespace lets::v1

@@ -105,6 +105,35 @@ export function copyOf(a: ArrayLike<number>): number[] {
   return Array.from(a);
 }
 
+/**
+ * A let holds temporaries that run and fail where it stands.
+ *
+ * @param l int64 values, -(2^63) to 2^63 - 1
+ * @param a int64, -(2^63) to 2^63 - 1
+ * @param b int64, -(2^63) to 2^63 - 1
+ */
+export function nested(l: ArrayLike<bigint>, a: bigint, b: bigint): bigint {
+  const t = divideInt64(a, b);
+  const p = t > 0n ? 1n : 2n;
+  let result: bigint;
+  if (a > 1n) {
+    result = remainderInt64(a, b);
+  } else {
+    result = 4n;
+  }
+  const q = result > 3n;
+  const out: bigint[] = [];
+  for (let i = 0; i < l.length; i++) {
+    const x = l[i]!;
+    out.push(divideInt64(x, b));
+  }
+  const s = out.length;
+  if (q) {
+    return p;
+  }
+  return BigInt(s);
+}
+
 function checkInt32(value: number): number {
   if (value < -2147483648 || value > 2147483647) {
     throw new RangeError("integer overflow");

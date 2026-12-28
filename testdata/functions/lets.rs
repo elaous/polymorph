@@ -98,6 +98,23 @@ pub fn copy_of(a: &[u8]) -> Vec<u8> {
     a.to_vec()
 }
 
+/// A let holds temporaries that run and fail where it stands.
+pub fn nested(l: &[i64], a: i64, b: i64) -> Result<i64, Error> {
+    let t = div_i64(a, b)?;
+    let p = if t > 0 { 1_i64 } else { 2_i64 };
+    let result = if a > 1 { rem_i64(a, b)? } else { 4_i64 };
+    let q = result > 3;
+    let mut out = Vec::with_capacity(l.len());
+    for &x in l {
+        out.push(div_i64(x, b)?);
+    }
+    let s = out.len();
+    if q {
+        return Ok(p);
+    }
+    Ok(s as i64)
+}
+
 fn div_i64(a: i64, b: i64) -> Result<i64, Error> {
     if b == 0 {
         return Err(Error::DivisionByZero);

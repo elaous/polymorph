@@ -108,6 +108,37 @@ public static class Lets
         return a.ToArray();
     }
 
+    /// <summary>
+    /// A let holds temporaries that run and fail where it stands.
+    /// </summary>
+    public static long Nested(ReadOnlySpan<long> l, long a, long b)
+    {
+        var t = Divide(a, b);
+        var p = t > 0 ? 1L : 2L;
+        long result;
+        if (a > 1)
+        {
+            result = Remainder(a, b);
+        }
+        else
+        {
+            result = 4;
+        }
+        var q = result > 3;
+        var results = new long[l.Length];
+        for (var i = 0; i < l.Length; i++)
+        {
+            var x = l[i];
+            results[i] = Divide(x, b);
+        }
+        var s = results.Length;
+        if (q)
+        {
+            return p;
+        }
+        return s;
+    }
+
     private static T Add<T>(T x, T y)
         where T : IBinaryInteger<T>
     {

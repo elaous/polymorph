@@ -201,10 +201,9 @@ func (p *program) define(fn *load.Function) (failed *rejection) {
 		l.ast = s.AST.NativeRep()
 		if s.Name != "" {
 			l.label = "let " + s.Name
+			before := len(l.out)
 			env = l.let(s.Name, env)
-			if v, ok := env.value.(*ir.Ref); ok {
-				lets = append(lets, namedLet{s.Name, v.Var, l.ast, l.label})
-			}
+			lets = append(lets, namedLet{s.Name, declarations(l.out[before:]), l.ast, l.label})
 			continue
 		}
 		requires++
@@ -1252,26 +1251,34 @@ func unusedLet(fn *load.Function) *load.Statement {
 }
 
 type namedLet struct {
-	name  string
-	v     *ir.Var
-	ast   *ast.AST
-	label string
+	name string
+	// locals are what lowering the let declared.
+	locals []*ir.Var
+	ast    *ast.AST
+	label  string
 }
 
-// checkRead rejects a let whose every use was folded away but must still run.
-func (l *lowerer) checkRead(body []ir.Stmt, lets []namedLet) {
-	declared := map[*ir.Var]bool{}
+func declarations(body []ir.Stmt) []*ir.Var {
+	var out []*ir.Var
 	ir.Walk(body, func(s ir.Stmt) {
 		switch s := s.(type) {
 		case *ir.Let:
-			declared[s.Var] = true
+			out = append(out, s.Var)
 		case *ir.NewList:
-			declared[s.Var] = true
+			out = append(out, s.Var)
 		}
 	}, func(ir.Expr) {})
-	used := consumed(body)
+	return out
+}
+
+// checkRead rejects a let that must still run, but whose uses folded away.
+func (l *lowerer) checkRead(body []ir.Stmt, lets []namedLet) {
+	declared, used := map[*ir.Var]bool{}, consumed(body)
+	for _, v := range declarations(body) {
+		declared[v] = true
+	}
 	for _, let := range lets {
-		if declared[let.v] && !used[let.v] {
+		if slices.ContainsFunc(let.locals, func(v *ir.Var) bool { return declared[v] && !used[v] }) {
 			l.ast, l.label, l.at = let.ast, let.label, let.ast.Expr().ID()
 			l.fail("%s can fail, and nothing reads it once constants are folded", let.name)
 		}

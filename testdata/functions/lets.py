@@ -73,6 +73,26 @@ def copy_of(a: Sequence[int]) -> list[int]:
     return list(a)
 
 
+def nested(l: Sequence[int], a: int, b: int) -> int:
+    """A let holds temporaries that run and fail where it stands.
+
+    l: int64 items, -2**63 to 2**63 - 1.
+    a, b: int64, -2**63 to 2**63 - 1.
+    """
+    t = _int64(_quotient(a, b))
+    p = 1 if t > 0 else 2
+    if a > 1:
+        result = _remainder(a, b, -(2**63))
+    else:
+        result = 4
+    q = result > 3
+    out = [_int64(_quotient(x, b)) for x in l]
+    s = len(out)
+    if q:
+        return p
+    return s
+
+
 _T = TypeVar("_T")
 
 

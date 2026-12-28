@@ -25,6 +25,10 @@ std::int64_t CountAbove(std::span<const std::int64_t> a, std::int64_t floor);
 
 std::vector<std::uint8_t> CopyOf(std::span<const std::uint8_t> a);
 
+// A let holds temporaries that run and fail where it stands.
+std::int64_t Nested(std::span<const std::int64_t> l, std::int64_t a,
+                    std::int64_t b);
+
 }  // namespace lets::v1
 
 #endif  // LETS_V1_LETS_H_

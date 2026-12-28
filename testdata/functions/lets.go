@@ -116,6 +116,41 @@ func CopyOf(a []uint8) []uint8 {
 	return slices.Clone(a)
 }
 
+// A let holds temporaries that run and fail where it stands.
+func Nested(l []int64, a, b int64) (int64, error) {
+	t, err := divInt(a, b)
+	if err != nil {
+		return 0, err
+	}
+	p := int64(2)
+	if t > 0 {
+		p = 1
+	}
+	var result int64
+	if a > 1 {
+		result, err = remInt(a, b)
+		if err != nil {
+			return 0, err
+		}
+	} else {
+		result = 4
+	}
+	q := result > 3
+	out := make([]int64, len(l))
+	for i, x := range l {
+		quotient, err := divInt(x, b)
+		if err != nil {
+			return 0, err
+		}
+		out[i] = quotient
+	}
+	s := len(out)
+	if q {
+		return p, nil
+	}
+	return int64(s), nil
+}
+
 type signed interface {
 	~int8 | ~int16 | ~int32 | ~int64
 }
