@@ -106,6 +106,10 @@ func renamedExpr(e ir.Expr, u, v *ir.Var) ir.Expr {
 		c := *e
 		c.Keys, c.Values = all(e.Keys), all(e.Values)
 		return &c
+	case *ir.SortedKeys:
+		c := *e
+		c.X = x(e.X)
+		return &c
 	case *ir.NewRecord:
 		c := *e
 		c.Fields = all(e.Fields)
