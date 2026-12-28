@@ -43,3 +43,95 @@ function delimited(head: bytes, parts: list<bytes>) -> bytes {
 function blocks(head: bytes, parts: list<bytes>) -> list<bytes> {
   parts.map(q, reduce(parts, p, acc, q, p != head ? acc + p : acc))
 }
+
+function capped(items: list<string>) -> string {
+  reduce(items, x, acc, '', size(acc) < 5 ? acc + x : acc)
+}
+
+function bounded(parts: list<bytes>) -> bytes {
+  reduce(parts, p, acc, b'', size(acc) < 5 ? acc + p : acc)
+}
+
+function marked(items: list<string>) -> string {
+  reduce(items, x, acc, '', reduce(items, y, inner, acc, inner + y + (size(acc) > 3 ? '!' : '?')))
+}
+
+function seeded(items: list<string>) -> string {
+  reduce(items, x, acc, '', reduce(items, y, inner, acc + ',', inner + y) + ';')
+}
+
+function bound(items: list<string>) -> string {
+  reduce(items, x, acc, '', cel.bind(y, x + x, y == '' ? acc : acc + y))
+}
+
+function suffixed(items: list<string>) -> string {
+  reduce(items, x, acc, '', (x == '' ? acc : acc + x) + ';')
+}
+
+function failing_part(parts: list<bytes>) -> string {
+  reduce(parts, x, acc, '', acc + string(x) + (x == b'' ? 'a' : string(x)))
+}
+
+function failing_then(parts: list<bytes>) -> string {
+  reduce(parts, x, acc, '', (x == b'' ? acc : acc + string(x)) + ';')
+}
+
+function nested_bound(items: list<string>) -> string {
+  reduce(items, x, acc, '', cel.bind(y, x, y == '' ? acc : reduce(items, z, inner, acc, inner + z)))
+}
+
+function nested_bytes(parts: list<bytes>) -> bytes {
+  reduce(parts, x, acc, b'', reduce(parts, y, inner, acc, inner + x + y))
+}
+
+function kept_branch(items: list<string>) -> string {
+  reduce(items, x, acc, '', x == '' ? (items[0] == 'a' ? acc : acc) : acc + x)
+}
+
+function repeated(items: list<string>) -> string {
+  reduce(items, x, acc, '', cel.bind(z, acc, acc + x + z))
+}
+
+function prepended(items: list<string>) -> string {
+  reduce(items, x, acc, '', cel.bind(z, acc + x, acc + z))
+}
+
+function forked(items: list<string>) -> string {
+  reduce(items, x, acc, '', cel.bind(z, acc + x, x == '' ? acc + '1' : z + '2'))
+}
+
+function searched(items: list<string>) -> string {
+  reduce(items, x, acc, '', acc + (items.exists(y, y == x + x) ? x : ''))
+}
+
+function bound_choice(items: list<string>) -> string {
+  reduce(items, x, acc, '', cel.bind(a, acc + x, x == '' ? a : a + ';'))
+}
+
+function nested_choice(items: list<string>) -> string {
+  reduce(items, x, acc, '', cel.bind(t, reduce(items, y, inner, acc, inner + y), x == '' ? t : t + ';'))
+}
+
+function failing_choice(parts: list<bytes>) -> string {
+  reduce(parts, x, acc, '', cel.bind(a, acc + string(x), x == b'' ? a : a + string(x)))
+}
+
+function guarded(items: list<string>) -> string {
+  reduce(items, x, acc, '', acc.startsWith('#') ? acc : reduce(items, y, inner, acc, inner + y))
+}
+
+function limited(items: list<string>) -> string {
+  reduce(items, x, acc, '', cel.bind(n, size(acc), reduce(items, y, inner, acc, inner + y + (n > 9 ? '!' : ''))))
+}
+
+function either(items: list<string>) -> string {
+  reduce(items, x, acc, '', size(acc) > 9 ? reduce(items, y, a, acc, a + y) : reduce(items, z, b, acc, b + z + ';'))
+}
+
+function half_bound(items: list<string>) -> string {
+  reduce(items, x, acc, '', cel.bind(a, acc + x, x == '' ? acc + 'q' : a + ';'))
+}
+
+function read_choice(items: list<string>) -> string {
+  reduce(items, x, acc, '', cel.bind(a, acc + x, size(acc) > 3 ? a : a + ';'))
+}

@@ -108,6 +108,282 @@ export function blocks(head: Uint8Array, parts: readonly Uint8Array[]): Uint8Arr
   return out;
 }
 
+export function capped(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    if (countCodePoints(acc) < 5) {
+      acc += x;
+    }
+  }
+  return acc;
+}
+
+export function bounded(parts: readonly Uint8Array[]): Uint8Array {
+  let acc: Uint8Array = new Uint8Array(0);
+  for (const p of parts) {
+    if (acc.length < 5) {
+      acc = concatBytes(acc, p);
+    }
+  }
+  return acc;
+}
+
+export function marked(items: readonly string[]): string {
+  let acc = "";
+  for (const _ of items) {
+    let inner = acc;
+    for (const y of items) {
+      inner += y + (countCodePoints(acc) > 3 ? "!" : "?");
+    }
+    acc = inner;
+  }
+  return acc;
+}
+
+export function seeded(items: readonly string[]): string {
+  let acc = "";
+  for (const _ of items) {
+    let inner = acc + ",";
+    for (const y of items) {
+      inner += y;
+    }
+    acc = inner + ";";
+  }
+  return acc;
+}
+
+export function bound(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    const y = x + x;
+    acc = y === "" ? acc : acc + y;
+  }
+  return acc;
+}
+
+export function suffixed(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    acc = (x === "" ? acc : acc + x) + ";";
+  }
+  return acc;
+}
+
+export function failingPart(parts: readonly Uint8Array[]): string {
+  let acc = "";
+  for (const x of parts) {
+    const left = acc + decodeUtf8(x);
+    let result: string;
+    if (equalBytes(x, new Uint8Array(0))) {
+      result = "a";
+    } else {
+      result = decodeUtf8(x);
+    }
+    acc = left + result;
+  }
+  return acc;
+}
+
+export function failingThen(parts: readonly Uint8Array[]): string {
+  let acc = "";
+  for (const x of parts) {
+    let result: string;
+    if (equalBytes(x, new Uint8Array(0))) {
+      result = acc;
+    } else {
+      result = acc + decodeUtf8(x);
+    }
+    acc = result + ";";
+  }
+  return acc;
+}
+
+export function nestedBound(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    let result: string;
+    if (x === "") {
+      result = acc;
+    } else {
+      let inner = acc;
+      for (const z of items) {
+        inner += z;
+      }
+      result = inner;
+    }
+    acc = result;
+  }
+  return acc;
+}
+
+export function nestedBytes(parts: readonly Uint8Array[]): Uint8Array {
+  let acc: Uint8Array = new Uint8Array(0);
+  for (const x of parts) {
+    let inner: Uint8Array = acc;
+    for (const y of parts) {
+      inner = concatBytes(concatBytes(inner, x), y);
+    }
+    acc = inner;
+  }
+  return acc;
+}
+
+export function keptBranch(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    if (x === "") {
+      void (itemAt(items, 0n) === "a");
+    } else {
+      acc += x;
+    }
+  }
+  return acc;
+}
+
+export function repeated(items: readonly string[]): string {
+  let z = "";
+  for (const x of items) {
+    z += x + z;
+  }
+  return z;
+}
+
+export function prepended(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    const z = acc + x;
+    acc += z;
+  }
+  return acc;
+}
+
+export function forked(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    const z = acc + x;
+    acc = x === "" ? acc + "1" : z + "2";
+  }
+  return acc;
+}
+
+export function searched(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    let found = false;
+    for (const y of items) {
+      if (y === x + x) {
+        found = true;
+        break;
+      }
+    }
+    acc += found ? x : "";
+  }
+  return acc;
+}
+
+export function boundChoice(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    const a = acc + x;
+    acc = x === "" ? a : a + ";";
+  }
+  return acc;
+}
+
+export function nestedChoice(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    let t = acc;
+    for (const y of items) {
+      t += y;
+    }
+    acc = x === "" ? t : t + ";";
+  }
+  return acc;
+}
+
+export function failingChoice(parts: readonly Uint8Array[]): string {
+  let acc = "";
+  for (const x of parts) {
+    const a = acc + decodeUtf8(x);
+    let result: string;
+    if (equalBytes(x, new Uint8Array(0))) {
+      result = a;
+    } else {
+      result = a + decodeUtf8(x);
+    }
+    acc = result;
+  }
+  return acc;
+}
+
+export function guarded(items: readonly string[]): string {
+  let acc = "";
+  for (const _ of items) {
+    if (!acc.startsWith("#")) {
+      let inner = acc;
+      for (const y of items) {
+        inner += y;
+      }
+      acc = inner;
+    }
+  }
+  return acc;
+}
+
+export function limited(items: readonly string[]): string {
+  let acc = "";
+  for (const _ of items) {
+    const n = countCodePoints(acc);
+    let inner = acc;
+    for (const y of items) {
+      inner += y + (n > 9 ? "!" : "");
+    }
+    acc = inner;
+  }
+  return acc;
+}
+
+export function either(items: readonly string[]): string {
+  let acc = "";
+  for (const _ of items) {
+    if (countCodePoints(acc) > 9) {
+      let a = acc;
+      for (const y of items) {
+        a += y;
+      }
+      acc = a;
+    } else {
+      let b = acc;
+      for (const z of items) {
+        b += z + ";";
+      }
+      acc = b;
+    }
+  }
+  return acc;
+}
+
+export function halfBound(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    const a = acc + x;
+    acc = x === "" ? acc + "q" : a + ";";
+  }
+  return acc;
+}
+
+export function readChoice(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    const a = acc + x;
+    acc = countCodePoints(acc) > 3 ? a : a + ";";
+  }
+  return acc;
+}
+
+const utf8Decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+
 const utf8Encoder = new TextEncoder();
 
 function concatBytes(a: Uint8Array, b: Uint8Array): Uint8Array {
@@ -125,6 +401,14 @@ function countCodePoints(text: string): number {
   return count;
 }
 
+function decodeUtf8(data: Uint8Array): string {
+  try {
+    return utf8Decoder.decode(data);
+  } catch {
+    throw new Error("invalid UTF-8");
+  }
+}
+
 function equalBytes(a: Uint8Array, b: Uint8Array): boolean {
   if (a.length !== b.length) {
     return false;
@@ -135,4 +419,11 @@ function equalBytes(a: Uint8Array, b: Uint8Array): boolean {
     }
   }
   return true;
+}
+
+function itemAt<T>(items: ArrayLike<T>, index: bigint): T {
+  if (index < 0n || index >= BigInt(items.length)) {
+    throw new RangeError("index out of range");
+  }
+  return items[Number(index)]!;
 }

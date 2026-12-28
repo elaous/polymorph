@@ -18,6 +18,8 @@ type Emitter struct{}
 
 type generator struct {
 	file *ir.File
+	// requirement is set when the file declares RequirementError.
+	requirement bool
 	// includes collects the standard headers of the file being written.
 	includes map[string]bool
 	helpers  map[string]bool
@@ -53,7 +55,7 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 
 	g.includes = map[string]bool{}
 	var decls strings.Builder
-	if UsesRequirementError(file) {
+	if g.requirement {
 		g.include("stdexcept", "string")
 		decls.WriteString(strings.ReplaceAll(requirementError, "RequirementError", g.renamed["RequirementError"]) + "\n")
 	}
@@ -232,7 +234,7 @@ func multipliesFloats(body []ir.Stmt) bool {
 
 func newGenerator(file *ir.File) *generator {
 	g := &generator{
-		file: file, includes: map[string]bool{}, helpers: map[string]bool{},
+		file: file, requirement: UsesRequirementError(file), includes: map[string]bool{}, helpers: map[string]bool{},
 		types: map[*ir.Message]string{}, fields: map[*ir.Field]string{}, funcs: map[*ir.Function]string{},
 		renamed: map[string]string{}, patterns: map[string]string{}, quiet: map[*ir.Function]bool{},
 		hosts: map[*ir.HostService]string{}, methods: map[*ir.HostMethod]string{},
