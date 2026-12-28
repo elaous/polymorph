@@ -157,7 +157,7 @@ func (c *class) patternSource(out *strings.Builder) {
 			c.usings["System.Text.RegularExpressions"] = true
 			fmt.Fprintf(out, "    [GeneratedRegex(%s, %s.CultureInvariant)]\n",
 				quote(`\A`+source+`\z`), c.framework("RegexOptions"))
-			fmt.Fprintf(out, "    private static partial Regex %s();\n", name)
+			fmt.Fprintf(out, "    private static partial %s %s();\n", c.framework("Regex"), name)
 			continue
 		}
 		c.usings["System"] = true

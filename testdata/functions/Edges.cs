@@ -3,6 +3,7 @@
 #nullable enable
 
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.Numerics;
 using System.Text;
@@ -126,13 +127,16 @@ public static class X
         ReadOnlySpan<bool> flags)
     {
         var acc = b;
+        var accBuffer = new ArrayBufferWriter<byte>();
+        accBuffer.Write(acc);
         foreach (var q in ps)
         {
             if (q.Func > 0)
             {
-                acc = Concat(acc, q.Err);
+                accBuffer.Write(q.Err);
             }
         }
+        acc = accBuffer.WrittenSpan;
         return DecodeUtf8(acc);
     }
 

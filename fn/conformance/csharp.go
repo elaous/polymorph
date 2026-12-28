@@ -124,7 +124,7 @@ func csharpCalls(f *ir.File) string {
 	message := func(s string) {
 		if !messages[s] {
 			messages[s] = true
-			list = append(list, strconv.QuoteToASCII(s))
+			list = append(list, csharp.Quote(s))
 		}
 	}
 	for k := ir.Overflow; k <= ir.InvalidUTF8; k++ {

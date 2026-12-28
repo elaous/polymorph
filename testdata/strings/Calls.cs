@@ -4,6 +4,7 @@
 
 using System;
 using System.Numerics;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace Calls.V1;
@@ -75,10 +76,12 @@ public static partial class Topics
             if (item == "b")
             {
                 var all = "has b:";
+                var allBuilder = new StringBuilder(all);
                 foreach (var item1 in items)
                 {
-                    all += " " + item1;
+                    allBuilder.Append(" ").Append(item1);
                 }
+                all = allBuilder.ToString();
                 throw new ArgumentException(all);
             }
         }

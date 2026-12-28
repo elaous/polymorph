@@ -137,7 +137,7 @@ func (g *generator) host(out *strings.Builder, h *ir.HostService) {
 		for _, p := range m.Params {
 			params = append(params, g.typeName(p.Type, repArray)+" "+escape(names.Unique(camel(p.Name))))
 		}
-		params = append(params, "CancellationToken cancellationToken")
+		params = append(params, g.framework("CancellationToken")+" cancellationToken")
 		summary(out, "    ", emit.Doc(m.Doc, m.Name, g.hostMethods[m]))
 		signature(out, "    ", "Task<"+g.typeName(m.Result, repArray)+"> "+g.hostMethods[m], params, ";")
 	}
@@ -272,7 +272,7 @@ var keywords = words(`abstract as base bool break byte case catch char checked c
 var frameworkNames = strings.Fields(`System Math MathF Encoding Utf8 List ReadOnlySpan Task CancellationToken IReadOnlyList
 	Func Regex RegexOptions GeneratedRegex Rune StringComparison ArgumentException ArgumentOutOfRangeException ArithmeticException DecoderFallbackException
 	DivideByZeroException IndexOutOfRangeException InvalidOperationException OverflowException
-	IBinaryInteger IMinMaxValue INumber`)
+	IBinaryInteger IMinMaxValue INumber StringBuilder ArrayBufferWriter`)
 
 func words(s string) map[string]bool {
 	set := map[string]bool{}
@@ -385,6 +385,8 @@ func (g *generator) segment(name string) bool {
 // namespaceOf lists the types that System does not hold itself.
 var namespaceOf = map[string]string{
 	"Encoding": "Text", "Rune": "Text", "Utf8": "Text.Unicode", "RegexOptions": "Text.RegularExpressions",
+	"StringBuilder": "Text", "ArrayBufferWriter": "Buffers",
+	"Regex": "Text.RegularExpressions", "CancellationToken": "Threading",
 }
 
 func qualified(name string) string {
