@@ -348,7 +348,7 @@ Inside a full vector search the ratio is about 1.00. The other languages are not
 - A function returns one scalar, list, map or struct, two or more named results, or a [stream](docs/functions.md#streams).
 - A function can call others of its file, only as its whole result or the whole value of a `let`. `let (name, ...)`
   reads named results.
-- [Maps](docs/functions.md#maps) cannot yet be written as literals or looped over.
+- [Maps](docs/functions.md#maps) cannot yet be looped over.
 - No enums, oneofs, `google.protobuf` types or recursive structs.
 - Only part of CEL: see [expressions](docs/functions.md#expressions).
 - A package name that C++ or Python cannot use is [rejected](docs/functions.md#names-that-clash).

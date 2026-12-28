@@ -6,7 +6,8 @@ import "github.com/elaous/polymorph/fn/ir"
 func FailsItself(f *ir.Function) bool {
 	found := false
 	ir.Walk(f.All(), func(s ir.Stmt) {
-		if _, ok := s.(*ir.Fail); ok {
+		switch s.(type) {
+		case *ir.Fail, *ir.Insert:
 			found = true
 		}
 	}, func(e ir.Expr) {

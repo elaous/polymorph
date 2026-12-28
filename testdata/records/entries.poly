@@ -47,3 +47,11 @@ function blobs(a: bytes, b: bytes) -> map<int32, bytes> {
 function each(a: list<string>) -> list<int64> {
   a.map(x, size({x: 1, "a": 2}))
 }
+
+function narrow(k: int8) -> map<int8, uint64> {
+  {k: 1u, int8(2): 2u}
+}
+
+function unsigned(k: uint64, v: uint8) -> map<uint64, uint8> {
+  {k: v, 7u: uint8(1)}
+}

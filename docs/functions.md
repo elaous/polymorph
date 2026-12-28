@@ -136,6 +136,8 @@ can have. One named result MUST be rejected.
 
 `map<K, V>` is a parameter, result or struct field. Keys are strings or integers; values are what a list can hold.
 
+- `{"x": x, "y": y}` builds a map. Entries are computed in the order written. A repeated key fails with
+  `duplicate key`, after its value is computed; two equal literal or constant keys are a compile error.
 - `m[k]` reads a value and fails with `key not found`. `k in m` tests for a key, and `size(m)` counts them.
 - A lookup cannot fail, and does not make its function fallible, after `require k in m`, on the right of
   `k in m && ...` and `!(k in m) || ...`, and on the matching side of `?:`. `m` and `k` MUST be a name, a field or,

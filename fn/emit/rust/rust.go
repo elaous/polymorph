@@ -284,15 +284,6 @@ func buildsMap(body []ir.Stmt) bool {
 	return found
 }
 
-func inserts(body []ir.Stmt) bool {
-	found := false
-	ir.Walk(body, func(s ir.Stmt) {
-		_, ok := s.(*ir.Insert)
-		found = found || ok
-	}, func(ir.Expr) {})
-	return found
-}
-
 func namer(f *ir.Function, funcs map[*ir.Function]string) *emit.Namer {
 	reserved := slices.Clone(taken)
 	if f.Stream {
@@ -425,7 +416,7 @@ func (g *generator) message(out *strings.Builder, m *ir.Message) {
 func (g *generator) host(out *strings.Builder, h *ir.HostService) {
 	out.WriteString("\n/// What the caller of this module implements.\n")
 	fmt.Fprintf(out, "pub trait %s {\n    /// Why a call failed.\n", g.hosts[h])
-	failing := slices.ContainsFunc(g.file.Functions, func(f *ir.Function) bool { return f.Host == h && (emit.FailsItself(f) || inserts(f.All())) })
+	failing := slices.ContainsFunc(g.file.Functions, func(f *ir.Function) bool { return f.Host == h && emit.FailsItself(f) })
 	if failing {
 		out.WriteString("    type Error: From<Error>;\n")
 	} else {

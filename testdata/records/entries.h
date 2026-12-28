@@ -53,6 +53,14 @@ inline constexpr std::string_view kFirst = "a";
 
 [[nodiscard]] std::vector<std::int64_t> Each(std::span<const std::string> a);
 
+// The returned map has no guaranteed order.
+[[nodiscard]] std::map<std::int8_t, std::uint64_t, std::less<>> Narrow(
+    std::int8_t k);
+
+// The returned map has no guaranteed order.
+[[nodiscard]] std::map<std::uint64_t, std::uint8_t, std::less<>> Unsigned(
+    std::uint64_t k, std::uint8_t v);
+
 }  // namespace entries::v1
 
 #endif  // ENTRIES_V1_ENTRIES_H_

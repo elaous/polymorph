@@ -121,6 +121,31 @@ export function each(a: readonly string[]): bigint[] {
   return out;
 }
 
+/**
+ * The returned map has no guaranteed order.
+ *
+ * @param k int8, -128 to 127
+ */
+export function narrow(k: number): Map<number, bigint> {
+  const entries = new Map<number, bigint>();
+  insertUnique(entries, k, 1n);
+  insertUnique(entries, 2, 2n);
+  return entries;
+}
+
+/**
+ * The returned map has no guaranteed order.
+ *
+ * @param k uint64, 0 to 2^64 - 1
+ * @param v uint8, 0 to 255
+ */
+export function unsigned(k: bigint, v: number): Map<bigint, number> {
+  const entries = new Map<bigint, number>();
+  insertUnique(entries, k, v);
+  insertUnique(entries, 7n, 1);
+  return entries;
+}
+
 function checkInt64(value: bigint): bigint {
   if (value < -(1n << 63n) || value > (1n << 63n) - 1n) {
     throw new RangeError("integer overflow");

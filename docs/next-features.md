@@ -1,6 +1,6 @@
 # Next language features
 
-Status: proposal. Only list values (section 2), constants (section 7), reserved words (section 8), the feature gate, calls in `let`, named results, streams and map types (parameters, lookup, `in`, `size`) are built. It extends [syntax.md](syntax.md) and [functions.md](functions.md). The owner's
+Status: proposal. Only list values (section 2), constants (section 7), reserved words (section 8), the feature gate, calls in `let`, named results, streams, map types (parameters, lookup, `in`, `size`) and map literals are built. It extends [syntax.md](syntax.md) and [functions.md](functions.md). The owner's
 decisions are in [section 14](#14-decisions).
 
 | # | Feature | Source | Decision |
@@ -295,7 +295,7 @@ MUST NOT rely on it, and the documentation comment MUST say so. A caller that ne
 | C++ | `return {{"x", x}, {"y", y}};` | `prices.find(name)`, then a test for `end()` |
 | C# | `new SortedDictionary<string, int>(CodePoints) { { "x", x }, { "y", y } }` | `if (!prices.TryGetValue(name, out var price))` |
 
-- Literal keys are written in sorted order when no value can fail; else values go to locals first, in source order.
+- Literal keys are written in source order. Values that can fail go to locals first.
 - Keys that could be equal are inserted one by one with a check: `_, found := out[k]`, `insert(...).is_some()`,
   `emplace(...).second`, `TryAdd`.
 - Python MUST NOT raise `KeyError`: its text gets quotes, `'key not found'`.

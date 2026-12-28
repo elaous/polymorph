@@ -168,6 +168,30 @@ pub fn each(a: &[String]) -> Result<Vec<i64>, Error> {
     Ok(out)
 }
 
+/// The returned map has no guaranteed order.
+pub fn narrow(k: i8) -> Result<BTreeMap<i8, u64>, Error> {
+    let mut entries = BTreeMap::new();
+    if entries.insert(k, 1_u64).is_some() {
+        return Err(Error::DuplicateKey);
+    }
+    if entries.insert(2_i8, 2_u64).is_some() {
+        return Err(Error::DuplicateKey);
+    }
+    Ok(entries)
+}
+
+/// The returned map has no guaranteed order.
+pub fn unsigned(k: u64, v: u8) -> Result<BTreeMap<u64, u8>, Error> {
+    let mut entries = BTreeMap::new();
+    if entries.insert(k, v).is_some() {
+        return Err(Error::DuplicateKey);
+    }
+    if entries.insert(7_u64, 1_u8).is_some() {
+        return Err(Error::DuplicateKey);
+    }
+    Ok(entries)
+}
+
 fn div_i64(a: i64, b: i64) -> Result<i64, Error> {
     if b == 0 {
         return Err(Error::DivisionByZero);

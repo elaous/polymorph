@@ -130,6 +130,32 @@ def each(a: Sequence[str]) -> list[int]:
     return out
 
 
+def narrow(k: int) -> dict[int, int]:
+    """The returned map has no guaranteed order.
+
+    k: int8, -2**7 to 2**7 - 1.
+    """
+    k = operator.index(k)
+    entries: dict[int, int] = {}
+    _insert(entries, k, 1)
+    _insert(entries, 2, 2)
+    return entries
+
+
+def unsigned(k: int, v: int) -> dict[int, int]:
+    """The returned map has no guaranteed order.
+
+    k: uint64, 0 to 2**64 - 1.
+    v: uint8, 0 to 2**8 - 1.
+    """
+    k = operator.index(k)
+    v = operator.index(v)
+    entries: dict[int, int] = {}
+    _insert(entries, k, v)
+    _insert(entries, 7, 1)
+    return entries
+
+
 _T = TypeVar("_T")
 
 

@@ -2490,7 +2490,7 @@ The same for every target, before any output:
 | a stream call that is not a part of a stream body | `a stream call can only be a part of the body of a stream function` |
 | `enum`, `public`, `async` declarations | `expected struct, host, function or const, found "enum"` |
 | `/* */` | `expected struct, host, function or const, found "/"` |
-| `{"a": 1}` | `map literals are not supported` |
+| `{"a": 1, "a": 2}`; `size({})` | `a map literal repeats a key`; `the type of this empty map cannot be told` |
 | `[1, 2.0]`; `[?x]`; `[[1]]` | `the elements of a list must have one type, found ...`; `unsupported syntax '?'`; `a list of lists is not supported yet` |
 | `size([])` | `the type of this empty list cannot be told` |
 | `x in a`, `a.exists_one(...)` | `in needs a map, not list(int64)`, `function exists_one is not supported` |

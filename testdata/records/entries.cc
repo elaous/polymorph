@@ -194,4 +194,27 @@ std::vector<std::int64_t> Each(std::span<const std::string> a) {
   return out;
 }
 
+std::map<std::int8_t, std::uint64_t, std::less<>> Narrow(std::int8_t k) {
+  std::map<std::int8_t, std::uint64_t, std::less<>> entries;
+  if (!entries.emplace(k, 1u).second) {
+    throw std::invalid_argument("duplicate key");
+  }
+  if (!entries.emplace(2, 2u).second) {
+    throw std::invalid_argument("duplicate key");
+  }
+  return entries;
+}
+
+std::map<std::uint64_t, std::uint8_t, std::less<>> Unsigned(std::uint64_t k,
+                                                            std::uint8_t v) {
+  std::map<std::uint64_t, std::uint8_t, std::less<>> entries;
+  if (!entries.emplace(k, v).second) {
+    throw std::invalid_argument("duplicate key");
+  }
+  if (!entries.emplace(7u, 1).second) {
+    throw std::invalid_argument("duplicate key");
+  }
+  return entries;
+}
+
 }  // namespace entries::v1

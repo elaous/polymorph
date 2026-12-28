@@ -202,6 +202,34 @@ func Each(a []string) ([]int64, error) {
 	return out, nil
 }
 
+// The returned map has no guaranteed order.
+func Narrow(k int8) (map[int8]uint64, error) {
+	entries := map[int8]uint64{}
+	if _, found := entries[k]; found {
+		return nil, errDuplicate
+	}
+	entries[k] = 1
+	if _, found := entries[2]; found {
+		return nil, errDuplicate
+	}
+	entries[2] = 2
+	return entries, nil
+}
+
+// The returned map has no guaranteed order.
+func Unsigned(k uint64, v uint8) (map[uint64]uint8, error) {
+	entries := map[uint64]uint8{}
+	if _, found := entries[k]; found {
+		return nil, errDuplicate
+	}
+	entries[k] = v
+	if _, found := entries[7]; found {
+		return nil, errDuplicate
+	}
+	entries[7] = 1
+	return entries, nil
+}
+
 type signed interface {
 	~int8 | ~int16 | ~int32 | ~int64
 }

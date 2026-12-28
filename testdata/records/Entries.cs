@@ -179,6 +179,40 @@ public static class Entries
         return results;
     }
 
+    /// <summary>
+    /// The returned map has no guaranteed order.
+    /// </summary>
+    public static SortedDictionary<sbyte, ulong> Narrow(sbyte k)
+    {
+        var entries = new SortedDictionary<sbyte, ulong>();
+        if (!entries.TryAdd(k, 1ul))
+        {
+            throw new ArgumentException("duplicate key");
+        }
+        if (!entries.TryAdd((sbyte)2, 2ul))
+        {
+            throw new ArgumentException("duplicate key");
+        }
+        return entries;
+    }
+
+    /// <summary>
+    /// The returned map has no guaranteed order.
+    /// </summary>
+    public static SortedDictionary<ulong, byte> Unsigned(ulong k, byte v)
+    {
+        var entries = new SortedDictionary<ulong, byte>();
+        if (!entries.TryAdd(k, v))
+        {
+            throw new ArgumentException("duplicate key");
+        }
+        if (!entries.TryAdd(7ul, (byte)1))
+        {
+            throw new ArgumentException("duplicate key");
+        }
+        return entries;
+    }
+
     private static T Add<T>(T x, T y)
         where T : IBinaryInteger<T>
     {
