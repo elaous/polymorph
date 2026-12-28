@@ -78,6 +78,8 @@ inline constexpr std::int64_t kEof = -1;
 
 inline constexpr std::int64_t kNull = 0;
 
+inline constexpr double kBelow = -1e-300;
+
 [[nodiscard]] Limits GetLimits();
 
 [[nodiscard]] std::string GetGreeting();
@@ -110,6 +112,8 @@ inline constexpr std::int64_t kNull = 0;
 [[nodiscard]] std::int32_t Search(std::string_view s) noexcept;
 
 [[nodiscard]] std::int64_t Pick(std::span<const std::int64_t> values);
+
+[[nodiscard]] float Underflow() noexcept;
 
 }  // namespace limits::v1
 

@@ -82,3 +82,13 @@ function twice(a: list<int64>) -> list<int64> {
 }
 
 function odd(s: string) -> list<string> { ["a\u0000\U0001F600", s + "\U0001F600", "\u0000"] }
+
+const LIM = 123456789
+
+function long(p0abcdefg0: int64, p11: int64) -> list<int64> {
+  [LIM, 12345678901, 12345678901, p0abcdefg0 / p11, size([p0abcdefg0])]
+}
+
+function started(a: list<int64>) -> list<int64> { reduce(a, v, s, [], [v]) }
+
+function seeded(a: list<int64>) -> list<int64> { reduce(a, v, s, [size(a)], [v, v]) }

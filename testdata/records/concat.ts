@@ -156,6 +156,11 @@ export function per(a: readonly Item[]): bigint {
   return n;
 }
 
+/** @param join int64 values, -(2^63) to 2^63 - 1 */
+export function shadowing(join: ArrayLike<bigint>): bigint[] {
+  return [...Array.from(join), ...Array.from(join)];
+}
+
 function checkInt32(value: number): number {
   if (value < -2147483648 || value > 2147483647) {
     throw new RangeError("integer overflow");
