@@ -1,11 +1,12 @@
 import dataclasses
 import struct
 import sys
+import types
 
 from functions import functions
 
 FORMATS = {"float32": ">f", "float64": ">d"}
-FAILURES = (ValueError, OverflowError, ZeroDivisionError, IndexError)
+FAILURES = (ValueError, OverflowError, ZeroDivisionError, IndexError, LookupError)
 
 
 def decode(kind, tokens):
@@ -16,6 +17,14 @@ def decode(kind, tokens):
         cls, fields = kind
         return cls(*[decode(field, tokens) for field in fields])
     token = next(tokens)
+    if isinstance(kind, dict) and "map" in kind:
+        key, item = kind["map"]
+        entries = {}
+        for _ in range(int(token)):
+            name = decode(key, tokens)
+            entries[name] = decode(item, tokens)
+        # A proxy cannot be changed and is never a valid result.
+        return types.MappingProxyType(entries)
     if isinstance(kind, dict):
         return None if token == "0" else decode(kind["optional"], tokens)
     if kind == "bool":
@@ -48,6 +57,15 @@ def encode(kind, value, out):
         names = getattr(cls, "_fields", None) or [f.name for f in dataclasses.fields(value)]
         for field, name in zip(fields, names):
             encode(field, getattr(value, name), out)
+    elif isinstance(kind, dict) and "map" in kind:
+        # Records hold the decoded proxies.
+        if type(value) is not types.MappingProxyType:
+            expect(value, dict)
+        key, item = kind["map"]
+        out.append(str(len(value)))
+        for name in sorted(value):
+            encode(key, name, out)
+            encode(item, value[name], out)
     elif isinstance(kind, dict):
         out.append("0" if value is None else "1")
         if value is not None:
@@ -118,6 +136,8 @@ def main():
         out = ["ok"]
         if isinstance(result, list):
             expect(value, list)
+        elif isinstance(result, dict) and "map" in result:
+            expect(value, dict)
         encode(result, value, out)
         print(" ".join(out))
 

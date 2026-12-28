@@ -37,6 +37,14 @@ var helpers = map[string]helper{
 	"_bytes": {imports: []string{"operator"}, source: definition("_bytes(data: bytes) -> bytes",
 		`"""Copy anything but bytes, so that its items are int."""`,
 		"return data if type(data) is bytes else bytes(map(operator.index, data))")},
+	"_lookup": {imports: []string{"Mapping", "TypeVar"}, source: `_K = TypeVar("_K")
+_V = TypeVar("_V")
+
+
+` + definition("_lookup(entries: Mapping[_K, _V], key: _K) -> _V",
+		"if key not in entries:",
+		"    "+raise(ir.KeyNotFound),
+		"return entries[key]")},
 	"_range_size": {source: definition("_range_size(size: int) -> int",
 		fmt.Sprintf("if not 0 <= size <= %d:", ir.MaxRange),
 		"    "+raise(ir.RangeOutOfBounds),
@@ -96,7 +104,7 @@ func bounds(k ir.Kind, value string) string {
 
 // helperNames lists every name a helper can take.
 func helperNames() []string {
-	names := []string{"_T"}
+	names := []string{"_K", "_T", "_V"}
 	for name := range helpers {
 		names = append(names, name)
 	}

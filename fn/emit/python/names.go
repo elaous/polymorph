@@ -16,13 +16,13 @@ var keywords = set(`False None True and as assert async await break class contin
 var reserved = set(`abs all any bin bool bytearray bytes chr complex dict dir divmod enumerate eval exec
 	filter float format hash hex id input int isinstance iter len list map max memoryview min next object
 	oct open ord pow print range repr reversed round set slice sorted str sum super tuple type vars zip
-	ArithmeticError Exception IndexError OverflowError UnicodeDecodeError ValueError ZeroDivisionError
-	ctypes math operator re dataclass Iterator Sequence TypeVar Protocol Final NamedTuple`)
+	ArithmeticError Exception IndexError LookupError OverflowError UnicodeDecodeError ValueError ZeroDivisionError
+	ctypes math operator re dataclass Iterator Mapping Sequence TypeVar Protocol Final NamedTuple`)
 
-var fieldReserved = set(`bool bytes float int list str dataclass Sequence`)
+var fieldReserved = set(`bool bytes dict float int list str dataclass Mapping Sequence`)
 
 // A NamedTuple field cannot replace a tuple method.
-var tupleReserved = set(`bool bytes float int list str dataclass Sequence count index`)
+var tupleReserved = set(`bool bytes dict float int list str dataclass Mapping Sequence count index`)
 
 func set(words string) map[string]bool {
 	out := map[string]bool{}

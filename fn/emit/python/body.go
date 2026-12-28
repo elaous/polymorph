@@ -311,6 +311,8 @@ func exception(k ir.FailKind) string {
 		return "ZeroDivisionError"
 	case ir.IndexOutOfRange:
 		return "IndexError"
+	case ir.KeyNotFound:
+		return "LookupError"
 	}
 	return "ValueError"
 }

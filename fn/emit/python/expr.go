@@ -127,6 +127,17 @@ func (b *body) print(e ir.Expr) (string, int) {
 	case *ir.CheckedAt:
 		s, _ := b.call(b.helper("_at"), e.X, e.Index)
 		return b.element(s, e.X), precAtom
+	case *ir.HasKey:
+		return b.has(e, "in"), precCompare
+	case *ir.Lookup:
+		var value string
+		if e.Checked {
+			value, _ = b.call(b.helper("_lookup"), e.X, e.Key)
+		} else {
+			x := b.operand(e.X, precAtom)
+			value = x + "[" + b.expr(e.Key) + "]"
+		}
+		return b.converted(value, e.Type()), precAtom
 	case *ir.IndexToInt64:
 		return b.print(e.X)
 	case *ir.Count:
@@ -139,6 +150,8 @@ func (b *body) print(e ir.Expr) (string, int) {
 	case *ir.Unary:
 		if e.Op == ir.Not {
 			switch inner := e.X.(type) {
+			case *ir.HasKey:
+				return b.has(inner, "not in"), precCompare
 			case *ir.Has:
 				return b.operand(inner.X, precAtom) + "." + b.fields[inner.Field] + " is None", precCompare
 			case *ir.Unary:
@@ -201,9 +214,27 @@ func (b *body) print(e ir.Expr) (string, int) {
 		if e.Type().Kind == ir.Bytes {
 			return b.call("bytes", e.X)
 		}
+		if e.Type().Kind == ir.Map {
+			return b.copied(e.X), precAtom
+		}
 		return "list(" + b.each(b.expr(e.X), e.X) + ")", precAtom
 	}
 	panic(fmt.Sprintf("python: expression %T", e))
+}
+
+func (b *body) has(e *ir.HasKey, operator string) string {
+	key := b.operand(e.Key, precAdd)
+	return key + " " + operator + " " + b.operand(e.X, precAdd)
+}
+
+// copied is a new dict, its NumPy scalars narrowed.
+func (b *body) copied(x ir.Expr) string {
+	t := x.Type()
+	if b.converter(*t.Key) == "" && b.converter(*t.Elem) == "" {
+		return "dict(" + b.expr(x) + ")"
+	}
+	source := b.operand(x, precAtom)
+	return "{" + b.converted("k", *t.Key) + ": " + b.converted("v", *t.Elem) + " for k, v in " + source + ".items()}"
 }
 
 func (b *body) convert(e *ir.Convert) (string, int) {
