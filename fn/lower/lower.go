@@ -41,7 +41,8 @@ func File(f *load.File) (*ir.File, error) {
 			kind    ir.Kind
 			feature ir.Feature
 		}{{ir.Map, ir.Maps}, {ir.Set, ir.Sets}} {
-			if uses(fn, f.kind) && !slices.Contains(out.Features, f.feature) {
+			used := uses(fn, f.kind) || builds(out.Functions[len(out.Functions)-1], f.kind)
+			if used && !slices.Contains(out.Features, f.feature) {
 				out.Features = append(out.Features, f.feature)
 			}
 		}
@@ -56,6 +57,14 @@ func File(f *load.File) (*ir.File, error) {
 		return nil, problems
 	}
 	return out, nil
+}
+
+// builds reports a kind that only the body holds.
+func builds(fn *ir.Function, kind ir.Kind) (found bool) {
+	ir.Walk(fn.All(), func(ir.Stmt) {}, func(e ir.Expr) {
+		found = found || e.Type().Kind == kind
+	})
+	return found
 }
 
 // uncalled rejects private functions, which targets would warn about.

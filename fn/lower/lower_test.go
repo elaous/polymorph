@@ -804,6 +804,7 @@ func TestRejectedSets(t *testing.T) {
 		{"function f(s: set<int64>) -> bool { \"a\" in s }", "found no matching overload"},
 		{"function f(a: list<int64>) -> int64 { size(list(a)) }", "found no matching overload"},
 		{"struct Set { n: int64 }\nfunction f(a: Set, s: set<int64>) -> int64 { a.n + size(s) }", "type Set clashes"},
+		{"struct BTreeSet { n: int64 }\nfunction f(a: BTreeSet) -> int64 { a.n + size(set([1])) }", "BTreeSet clashes"},
 	} {
 		path := filepath.Join(t.TempDir(), "t.poly")
 		if err := os.WriteFile(path, []byte("package t.v1\n\n"+c.source+"\n"), 0o600); err != nil {
@@ -816,5 +817,20 @@ func TestRejectedSets(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: got %v, want %q", c.source, err, c.want)
 		}
+	}
+}
+
+func TestInternalMap(t *testing.T) {
+	const source = "struct BTreeMap { n: int64 }\nfunction f(a: BTreeMap) -> int64 { a.n + size({\"a\": 1}) }"
+	path := filepath.Join(t.TempDir(), "t.poly")
+	if err := os.WriteFile(path, []byte("package t.v1\n\n"+source+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := load.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := lower.File(loaded); err == nil || !strings.Contains(err.Error(), "BTreeMap clashes") {
+		t.Errorf("got %v", err)
 	}
 }
