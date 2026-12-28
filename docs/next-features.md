@@ -314,7 +314,7 @@ MUST NOT rely on it, and the documentation comment MUST say so. A caller that ne
 | --- | --- | --- | --- | --- |
 | Go | `map[T]struct{}` | same | `out := make(map[T]struct{}, 2)`, then one assignment each | keys, then `slices.Sort` |
 | Python | `collections.abc.Set[T]` | `set[T]` | `{x, y}` | `sorted(s)` |
-| TypeScript | `ReadonlySet<T>` | `Set<T>` | `new Set([x, y].sort(...))` | spread, then sort |
+| TypeScript | `ReadonlySet<T>` | `Set<T>` | `new Set([x, y])` | spread, then sort |
 | Rust | `&BTreeSet<T>` | `BTreeSet<T>` | `BTreeSet::from([x, y])` | `iter().cloned().collect()` |
 | C++ | `const std::set<T>&` | `std::set<T>` | `{x, y}` | copy to a vector |
 | C# | `IReadOnlySet<T>` | `SortedSet<T>` | `[x, y]`, or with the comparer for strings | copy to an array |
