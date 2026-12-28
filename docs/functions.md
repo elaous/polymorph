@@ -111,13 +111,18 @@ function publish(bus: string, detail: string) -> string {
   appear in a `require`, a `let`, an argument or a larger expression.
 - Arguments are evaluated left to right, after every `require`.
 - Go passes a `context.Context` first to the function and to the host method, and both return an `error`.
-  TypeScript functions that call the host are `async` and host methods return a `Promise`. Python calls are
-  synchronous. A failure of the host reaches the caller unchanged.
+  TypeScript, Rust and C# functions that call the host are asynchronous, as their cloud SDKs are. Python and C++
+  calls are synchronous. A failure of the host reaches the caller unchanged.
 - A host method MUST NOT take the name of a CEL function or macro, such as `size`. In a `.poly` file this covers only
   names that CEL calls without a receiver.
 - A file still needs at least one function.
 - Host results are used as they come back: Python and TypeScript do not check their declared widths.
-- Only the Go, Python and TypeScript backends support host methods; the others reject the file.
+- A Rust host is a trait whose methods return a `Future`. Its `Error` type is the caller's; it MUST implement
+  `From` for the module's `Error` when a function can fail on its own.
+- A C# host is an interface `I<Name>Host`. Methods and the functions that call them end in `Async` and take a
+  `CancellationToken`. They take lists as arrays, since an async method cannot take a span. Another function MUST NOT
+  take the name the suffix gives, such as `send_async` beside a `send` that calls a host.
+- A C++ host is an abstract class passed by reference.
 - The reference evaluator cannot run them, so `testdata/host/` is tested with a fake host in each language
   instead of by conformance.
 
@@ -509,8 +514,8 @@ problem is reported with its position. Nothing is written either when two output
 
 ## Conformance
 
-`fn/conformance` compiles each file of `testdata/functions/` for each language, and of `testdata/strings/` and
-`testdata/records/` for Go, Python and TypeScript. A `.poly` file with a `.proto` twin is left to the test that
+`fn/conformance` compiles each file of `testdata/functions/`, `testdata/strings/` and `testdata/records/` for each
+language. A `.poly` file with a `.proto` twin is left to the test that
 compares their output. It runs every function on fixed edge cases and seeded random inputs, and compares the
 value, or the failure message, with `cel-go`.
 In a function that uses `lists.range`, generated integers between 4097 and 2147483647 are made smaller: the
@@ -548,8 +553,8 @@ reconsidered. The measured times are 1.00 to 1.06 times handwritten Go.
 
 In the suggested order. The numbers are stable: a finished item is struck through, not removed.
 
-1. ~~**Calls between functions.**~~ Done, with host methods, string operations and `message_cel`, for Go, Python and
-   TypeScript. Rust, C++ and C# have all but host methods.
+1. ~~**Calls between functions.**~~ Done, with host methods, string operations and `message_cel`, for all
+   six targets.
 2. ~~**Several results and message construction.**~~ Done, with `optional` fields, for all six targets.
 3. **Function catalog.** More strings, bytes, math and rounding first; see [catalog.md](catalog.md).
 4. **Unrolled integer sums.** The optimizer takes four elements per step in a fold that only adds.

@@ -246,12 +246,6 @@ func (p *program) define(fn *load.Function) (failed *rejection) {
 }
 
 // restrict records a feature that some backends lack.
-func (l *lowerer) restrict(feature string) {
-	if !slices.Contains(l.program.file.Restricted, feature) {
-		l.program.file.Restricted = append(l.program.file.Restricted, feature)
-	}
-}
-
 // failure builds new statements at each call: a Var is declared once.
 func (l *lowerer) failure(r load.Statement, env *scope, label string) func() []ir.Stmt {
 	if r.MessageAST == nil {

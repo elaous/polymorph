@@ -17,6 +17,8 @@ type body struct {
 	vars   map[*ir.Var]string
 	reps   map[*ir.Var]rep
 	reads  map[*ir.Var]bool
+	// host and token name the parameters of a method that calls a host.
+	host, token string
 }
 
 // C# rejects a name declared after a nested block used it.
@@ -75,9 +77,25 @@ func (c *class) function(out *strings.Builder, f *ir.Function) {
 		reads: emit.Reads(f.Body),
 	}
 	b.plan(f)
+	// Async methods cannot take spans.
+	passing := repSpan
+	if f.Host != nil {
+		passing = repArray
+	}
 	var params []string
 	for _, p := range f.Params {
-		params = append(params, c.typeName(p.Type, repSpan)+" "+b.declare(p))
+		params = append(params, c.typeName(p.Type, passing)+" "+b.declare(p))
+	}
+	if f.Host != nil {
+		b.host, b.token = b.unique("host"), b.unique("cancellationToken")
+		c.usings["System.Threading"] = true
+		c.usings["System.Threading.Tasks"] = true
+		params = append([]string{c.hosts[f.Host] + " " + b.host}, params...)
+		token := "CancellationToken " + b.token
+		if !f.Private {
+			token += " = default"
+		}
+		params = append(params, token)
 	}
 	b.stmts(f.Body)
 
@@ -86,7 +104,11 @@ func (c *class) function(out *strings.Builder, f *ir.Function) {
 	if f.Private {
 		access = "private"
 	}
-	head := access + " static " + c.typeName(f.Result, repArray) + " " + c.methods[f]
+	result := c.typeName(f.Result, repArray)
+	if f.Host != nil {
+		result = "async Task<" + result + ">"
+	}
+	head := access + " static " + result + " " + c.methods[f]
 	signature(out, "    ", head, params, "")
 	out.WriteString("    {\n" + b.out.String() + "    }\n")
 }
@@ -97,6 +119,9 @@ func (b *body) plan(f *ir.Function) {
 	for _, p := range f.Params {
 		if isSequence(p.Type) {
 			b.reps[p] = repSpan
+			if f.Host != nil {
+				b.reps[p] = repArray
+			}
 		}
 	}
 	var lists func(stmts []ir.Stmt)

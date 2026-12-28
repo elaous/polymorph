@@ -24,6 +24,8 @@ type generator struct {
 	types    map[*ir.Message]string
 	fields   map[*ir.Field]string
 	funcs    map[*ir.Function]string
+	hosts    map[*ir.HostService]string
+	methods  map[*ir.HostMethod]string
 	// quiet memoizes noexcept.
 	quiet map[*ir.Function]bool
 	// renamed maps each helper name to the one this file can use.
@@ -34,9 +36,6 @@ type generator struct {
 
 // Emit writes <package path>/<source>.h and .cc.
 func (Emitter) Emit(file *ir.File) (map[string]string, error) {
-	if err := emit.RejectRestricted(file); err != nil {
-		return nil, err
-	}
 	g := newGenerator(file)
 	if ns := namespaces(file.Package); ns != nil && cLibrary[ns[0]] {
 		return nil, fmt.Errorf("package %s: namespace %s clashes with a C library name; rename the package",
@@ -57,6 +56,9 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 	}
 	for _, m := range file.Messages {
 		g.message(&decls, m)
+	}
+	for _, h := range file.Hosts {
+		g.host(&decls, h)
 	}
 	var bodies []*body
 	for _, f := range file.Functions {
@@ -204,6 +206,7 @@ func newGenerator(file *ir.File) *generator {
 		file: file, includes: map[string]bool{}, helpers: map[string]bool{},
 		types: map[*ir.Message]string{}, fields: map[*ir.Field]string{}, funcs: map[*ir.Function]string{},
 		renamed: map[string]string{}, patterns: map[string]string{}, quiet: map[*ir.Function]bool{},
+		hosts: map[*ir.HostService]string{}, methods: map[*ir.HostMethod]string{},
 	}
 	g.declareNames()
 	g.declarePatterns()
@@ -227,6 +230,27 @@ func (g *generator) message(out *strings.Builder, m *ir.Message) {
 			initial = " = 0"
 		}
 		fmt.Fprintf(out, "  %s %s%s;\n", kind, g.fields[f], initial)
+	}
+	out.WriteString("};\n\n")
+}
+
+func (g *generator) host(out *strings.Builder, h *ir.HostService) {
+	name := g.hosts[h]
+	comment(out, "", "What the caller of this library implements.")
+	fmt.Fprintf(out, "class %s {\n public:\n  virtual ~%s() = default;\n", name, name)
+	for _, m := range h.Methods {
+		names := g.namer()
+		var params []string
+		for _, p := range m.Params {
+			t := g.view(p.Type)
+			if p.Type.Kind == ir.Record {
+				t = "const " + t + "&"
+			}
+			params = append(params, t+" "+names.Unique(snake(p.Name)))
+		}
+		comment(out, "  ", emit.Doc(m.Doc, m.Name, g.methods[m]))
+		head := "  virtual " + g.owned(m.Result) + " " + g.methods[m] + "("
+		out.WriteString(parameters(head, params, ") = 0") + ";\n")
 	}
 	out.WriteString("};\n\n")
 }
@@ -368,6 +392,18 @@ func (g *generator) declareNames() {
 	}
 	for _, name := range helperNames {
 		g.renamed[name] = top.Unique(name)
+	}
+	for _, h := range g.file.Hosts {
+		g.hosts[h] = top.Unique(pascal(h.Service) + "Host")
+		// A method named like a type would hide it.
+		reserved := slices.Concat(keywords, []string{g.hosts[h]})
+		for _, m := range g.file.Messages {
+			reserved = append(reserved, g.types[m])
+		}
+		methods := emit.NewNamer(reserved...)
+		for _, m := range h.Methods {
+			g.methods[m] = methods.Unique(pascal(m.Name))
+		}
 	}
 }
 

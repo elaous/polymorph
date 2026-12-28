@@ -16,13 +16,15 @@ func init() { emit.Register("csharp", Emitter{}) }
 type Emitter struct{}
 
 type generator struct {
-	file      *ir.File
-	namespace string
-	types     map[*ir.Message]string
-	fields    map[*ir.Field]string
-	classes   map[string]string
-	methods   map[*ir.Function]string
-	usings    map[string]bool
+	file        *ir.File
+	namespace   string
+	types       map[*ir.Message]string
+	fields      map[*ir.Field]string
+	hosts       map[*ir.HostService]string
+	hostMethods map[*ir.HostMethod]string
+	classes     map[string]string
+	methods     map[*ir.Function]string
+	usings      map[string]bool
 }
 
 // class is the static class of one service.
@@ -39,7 +41,7 @@ type class struct {
 
 // Emit writes one file, <Source>.cs.
 func (Emitter) Emit(file *ir.File) (map[string]string, error) {
-	if err := emit.RejectRestricted(file); err != nil {
+	if err := asyncClash(file); err != nil {
 		return nil, err
 	}
 	g := newGenerator(file)
@@ -52,6 +54,9 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 		if !slices.Contains(services, f.Service) {
 			services = append(services, f.Service)
 		}
+	}
+	for _, h := range file.Hosts {
+		g.host(&types, h)
 	}
 	for _, s := range services {
 		g.service(&classes, s)
@@ -83,6 +88,23 @@ func optionalText(m *ir.Message) bool {
 	return slices.ContainsFunc(m.Fields, func(f *ir.Field) bool { return f.Optional && f.Type.Kind == ir.String })
 }
 
+// asyncClash finds a method that the Async suffix would rename.
+func asyncClash(file *ir.File) error {
+	taken := map[[2]string]string{}
+	for _, f := range file.Functions {
+		if f.Host == nil {
+			taken[[2]string{f.Service, pascal(f.Name)}] = f.Name
+		}
+	}
+	for _, f := range file.Functions {
+		name := pascal(f.Name) + "Async"
+		if other := taken[[2]string{f.Service, name}]; f.Host != nil && other != "" {
+			return fmt.Errorf("functions %s and %s are both %s in C#; rename one", f.Name, other, name)
+		}
+	}
+	return nil
+}
+
 func baseName(file *ir.File) string {
 	return file.Base()
 }
@@ -104,6 +126,28 @@ func (g *generator) message(out *strings.Builder, m *ir.Message) {
 		fields = append(fields, kind+" "+name)
 	}
 	signature(out, "", "public readonly record struct "+g.types[m], fields, ";")
+}
+
+func (g *generator) host(out *strings.Builder, h *ir.HostService) {
+	g.usings["System.Threading"] = true
+	g.usings["System.Threading.Tasks"] = true
+	out.WriteString("\n")
+	summary(out, "", "What the caller of this code implements.")
+	fmt.Fprintf(out, "public interface %s\n{\n", g.hosts[h])
+	for i, m := range h.Methods {
+		if i > 0 {
+			out.WriteString("\n")
+		}
+		names := emit.NewNamer("cancellationToken")
+		var params []string
+		for _, p := range m.Params {
+			params = append(params, g.typeName(p.Type, repArray)+" "+escape(names.Unique(camel(p.Name))))
+		}
+		params = append(params, "CancellationToken cancellationToken")
+		summary(out, "    ", emit.Doc(m.Doc, m.Name, g.hostMethods[m]))
+		signature(out, "    ", "Task<"+g.typeName(m.Result, repArray)+"> "+g.hostMethods[m], params, ";")
+	}
+	out.WriteString("}\n")
 }
 
 func (g *generator) service(out *strings.Builder, service string) {
@@ -231,7 +275,7 @@ var keywords = words(`abstract as base bool break byte case catch char checked c
 	ushort using virtual void volatile while`)
 
 // Framework names that generated code writes unqualified.
-var frameworkNames = strings.Fields(`System Math MathF Encoding Utf8 List ReadOnlySpan IReadOnlyList
+var frameworkNames = strings.Fields(`System Math MathF Encoding Utf8 List ReadOnlySpan Task CancellationToken IReadOnlyList
 	Func Regex RegexOptions GeneratedRegex Rune StringComparison ArgumentException ArgumentOutOfRangeException ArithmeticException DecoderFallbackException
 	DivideByZeroException IndexOutOfRangeException InvalidOperationException OverflowException
 	IBinaryInteger IMinMaxValue INumber`)
@@ -284,6 +328,7 @@ func identifier(s, prefix string) string {
 func newGenerator(file *ir.File) *generator {
 	g := &generator{
 		file: file, types: map[*ir.Message]string{}, fields: map[*ir.Field]string{},
+		hosts: map[*ir.HostService]string{}, hostMethods: map[*ir.HostMethod]string{},
 		classes: map[string]string{}, methods: map[*ir.Function]string{}, usings: map[string]bool{},
 	}
 	pkg := file.Package
@@ -305,13 +350,24 @@ func newGenerator(file *ir.File) *generator {
 			g.fields[f] = fields.Unique(pascal(f.Name))
 		}
 	}
+	for _, h := range file.Hosts {
+		g.hosts[h] = top.Unique("I" + pascal(h.Service) + "Host")
+		methods := emit.NewNamer(g.hosts[h])
+		for _, m := range h.Methods {
+			g.hostMethods[m] = methods.Unique(pascal(m.Name) + "Async")
+		}
+	}
 	members := map[string]*emit.Namer{}
 	for _, f := range file.Functions {
 		if members[f.Service] == nil {
 			g.classes[f.Service] = top.Unique(pascal(f.Service))
 			members[f.Service] = emit.NewNamer(g.classes[f.Service])
 		}
-		g.methods[f] = members[f.Service].Unique(pascal(f.Name))
+		name := pascal(f.Name)
+		if f.Host != nil {
+			name += "Async"
+		}
+		g.methods[f] = members[f.Service].Unique(name)
 	}
 	return g
 }

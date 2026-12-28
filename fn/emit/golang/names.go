@@ -97,7 +97,7 @@ func (g *generator) declareNames() {
 		g.patterns[p.Source] = top.Unique(camel(p.Subject, false) + "Pattern")
 		g.packages = []string{"regexp"}
 	}
-	if len(g.file.Restricted) > 0 || usesText(g.file) {
+	if usesText(g.file) {
 		g.packages = append(g.packages, "strings")
 	}
 	for _, h := range g.file.Hosts {
