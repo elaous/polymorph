@@ -17,6 +17,7 @@ var exceptions = map[ir.FailKind]string{
 	ir.IndexOutOfRange: "std::out_of_range", ir.RangeOutOfBounds: "std::out_of_range",
 	ir.ConversionOutOfRange: "std::out_of_range", ir.NaNComparison: "std::domain_error",
 	ir.EmptyList: "std::invalid_argument", ir.InvalidUTF8: "std::invalid_argument",
+	ir.KeyNotFound: "std::out_of_range",
 }
 
 func (g *generator) throw(kind ir.FailKind, message string) string {
@@ -33,7 +34,7 @@ type helper struct {
 }
 
 var throws = map[string]ir.FailKind{
-	"overflow": ir.Overflow, "divide": ir.DivisionByZero, "modulus": ir.ModulusByZero, "index": ir.IndexOutOfRange,
+	"overflow": ir.Overflow, "divide": ir.DivisionByZero, "modulus": ir.ModulusByZero, "index": ir.IndexOutOfRange, "key": ir.KeyNotFound,
 	"range": ir.RangeOutOfBounds, "conversion": ir.ConversionOutOfRange, "nan": ir.NaNComparison, "utf8": ir.InvalidUTF8,
 }
 
@@ -160,6 +161,20 @@ decltype(auto) CheckedAt(const Items& items, std::int64_t index) {
     !index
   }
   return items[static_cast<std::size_t>(index)];
+}
+`},
+	// A reference parameter for the key trips GCC -Wdangling-reference.
+	"find": {name: "CheckedFind", includes: []string{"map", "string", "string_view", "type_traits"},
+		source: `template <typename K, typename V>
+const V& CheckedFind(
+    const std::map<K, V, std::less<>>& items,
+    std::conditional_t<std::is_same_v<K, std::string>, std::string_view, K>
+        key) {
+  const auto found = items.find(key);
+  if (found == items.end()) {
+    !key
+  }
+  return found->second;
 }
 `},
 	"rangeSize": {name: "CheckedRangeSize", includes: []string{"cstddef", "cstdint", "limits"}, source: `std::size_t CheckedRangeSize(std::int64_t size) {

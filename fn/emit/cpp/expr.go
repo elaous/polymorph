@@ -156,6 +156,8 @@ func hint(e ir.Expr) string {
 	switch e := e.(type) {
 	case *ir.CheckedAt:
 		return "item"
+	case *ir.Lookup:
+		return "entry"
 	case *ir.Binary:
 		if h, ok := map[ir.BinaryOp]string{
 			ir.Add: "sum", ir.Sub: "difference", ir.Mul: "product", ir.Div: "quotient", ir.Rem: "remainder",
@@ -330,7 +332,7 @@ func (b *body) print(e ir.Expr) (string, int) {
 	case *ir.Has:
 		return b.member(e.X, e.Field) + ".has_value()", precAtom
 	case *ir.Len:
-		return b.operand(e.X, precAtom) + ".size()", precAtom
+		return b.dot(e.X) + "size()", precAtom
 	case *ir.RuneCount:
 		return b.helper("codePoints") + "(" + b.expr(e.X) + ")", precAtom
 	case *ir.At:
@@ -341,6 +343,18 @@ func (b *body) print(e ir.Expr) (string, int) {
 		b.ordered(e.X, e.Index)
 		x := b.expr(e.X)
 		return b.helper("at") + "(" + x + ", " + b.expr(e.Index) + ")", precAtom
+	case *ir.HasKey:
+		b.ordered(e.X, e.Key)
+		x := b.dot(e.X)
+		return x + "contains(" + b.expr(e.Key) + ")", precAtom
+	case *ir.Lookup:
+		b.ordered(e.X, e.Key)
+		if e.Checked {
+			x := b.expr(e.X)
+			return b.helper("find") + "(" + x + ", " + b.expr(e.Key) + ")", precAtom
+		}
+		x := b.dot(e.X)
+		return x + "find(" + b.expr(e.Key) + ")->second", precAtom
 	case *ir.IndexToInt64:
 		return b.cast(e.Type(), b.expr(e.X)), precAtom
 	case *ir.Count:
@@ -404,7 +418,7 @@ func (b *body) argument(e ir.Expr) string {
 	switch {
 	case boolList(e.Type()) && !b.isViewVar(e):
 		return b.helper("boolArray") + "(" + b.copied(e) + ")"
-	case e.Type().Kind == ir.Record || !allocates(e.Type()):
+	case e.Type().Kind == ir.Record || e.Type().Kind == ir.Map || !allocates(e.Type()):
 		return b.expr(e)
 	}
 	// Branches of a conditional need one type.
@@ -543,9 +557,9 @@ func (b *body) emptiness(e *ir.Binary) (string, bool) {
 	}
 	switch e.Op {
 	case ir.Eq:
-		return b.operand(size.X, precAtom) + ".empty()", true
+		return b.dot(size.X) + "empty()", true
 	case ir.Ne, ir.Gt:
-		return "!" + b.operand(size.X, precAtom) + ".empty()", true
+		return "!" + b.dot(size.X) + "empty()", true
 	}
 	return "", false
 }
@@ -659,9 +673,14 @@ func (b *body) call(c *ir.Call) string {
 	return name + "(" + x + ", " + b.typed(c.Args[1]) + ")"
 }
 
-func (b *body) member(x ir.Expr, f *ir.Field) string {
+// dot prints x up to the name of a member.
+func (b *body) dot(x ir.Expr) string {
 	if r, ok := x.(*ir.Ref); ok && b.reprs[r.Var] == asPointer {
-		return b.vars[r.Var] + "->" + b.fields[f]
+		return b.vars[r.Var] + "->"
 	}
-	return b.operand(x, precAtom) + "." + b.fields[f]
+	return b.operand(x, precAtom) + "."
+}
+
+func (b *body) member(x ir.Expr, f *ir.Field) string {
+	return b.dot(x) + b.fields[f]
 }

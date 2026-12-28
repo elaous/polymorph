@@ -58,7 +58,7 @@ func (g *generator) newStream(f *ir.Function, held map[*ir.Var]bool) *body {
 		b.params = append(b.params, name)
 		b.rooted[p] = true
 		switch p.Type.Kind {
-		case ir.Record:
+		case ir.Record, ir.Map:
 			// A stream copies what it could outlive.
 			if !f.Stream {
 				b.reprs[p] = asRef
@@ -108,7 +108,7 @@ func (b *body) parameters(definition bool) []string {
 		switch {
 		case b.reprs[p] == byValue && (allocates(p.Type) || b.fn.Stream && p.Type.Kind == ir.Record):
 			t = b.owned(p.Type)
-		case p.Type.Kind == ir.Record:
+		case p.Type.Kind == ir.Record || p.Type.Kind == ir.Map:
 			t = "const " + t + "&"
 		}
 		name := b.params[i]
@@ -191,7 +191,7 @@ func (b *body) builds(e ir.Expr) bool {
 
 func allocates(t ir.Type) bool {
 	switch t.Kind {
-	case ir.String, ir.Bytes, ir.List, ir.Record:
+	case ir.String, ir.Bytes, ir.List, ir.Record, ir.Map:
 		return true
 	}
 	return false
@@ -252,6 +252,8 @@ func (b *body) borrows(e ir.Expr) bool {
 	case *ir.At:
 		return b.borrows(e.X)
 	case *ir.CheckedAt:
+		return b.borrows(e.X)
+	case *ir.Lookup:
 		return b.borrows(e.X)
 	case *ir.Cond:
 		return b.borrows(e.Then) && b.borrows(e.Else)
@@ -399,7 +401,7 @@ func (b *body) declaredRepr(v *ir.Var) repr {
 	if !allocates(v.Type) || !b.rooted[v] {
 		return byValue
 	}
-	if v.Type.Kind != ir.Record {
+	if v.Type.Kind != ir.Record && v.Type.Kind != ir.Map {
 		return asView
 	}
 	if b.reassigned[v] {
