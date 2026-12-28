@@ -91,6 +91,13 @@ for (const [name, rows] of Object.entries(cases)) {
   });
 }
 
+test('a function name on the next line', () => {
+  const { tokens, depth } = tokenize(grammar, 'function // c\n  total(a: int64) -> int64 {\n  a\n}');
+  expect(tokens, [1], [['function', 'storage.type.function']]);
+  expect(tokens, [2], [['total', 'entity.name.function'], ['a', 'variable.parameter']]);
+  assert.strictEqual(depth, 1);
+});
+
 function polyFiles(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const full = path.join(dir, entry.name);

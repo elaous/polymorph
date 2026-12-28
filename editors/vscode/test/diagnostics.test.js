@@ -52,6 +52,13 @@ test('a path with shell characters is passed as one argument', async () => {
   assert.strictEqual(problems[0].file, '$(touch pwned); & x.poly');
 });
 
+test('a file name containing ".poly: " is not split', async () => {
+  const name = 'x.poly: y.poly';
+  const positioned = await run(name, 'package a.v1\nfunction f() -> int64 { y }\n');
+  assert.deepStrictEqual(positioned.map((p) => [p.file, p.line]), [[name, 2]]);
+  assert.deepStrictEqual(await run(name, 'package a.v1\nstruct S { a: int64 }\n'), []);
+});
+
 test('a missing binary rejects', async () => {
   await assert.rejects(check(path.join(dir, 'none'), write('c.poly', ''), dir), { code: 'ENOENT' });
 });

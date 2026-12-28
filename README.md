@@ -20,8 +20,12 @@ A function can also call methods that the caller implements, such as a cloud SDK
 You need Go 1.24 or newer.
 
 ```sh
-go install github.com/elaous/polymorph/cmd/polymorph@latest
+git clone https://github.com/elaous/polymorph.git
+cd polymorph
+go install ./cmd/polymorph
 ```
+
+The `v0.1.0` release cannot read `.poly` files, so `go install ...@latest` MUST NOT be used for them.
 
 This puts `polymorph` in `$(go env GOPATH)/bin`, which needs to be on your `PATH`.
 

@@ -94,6 +94,37 @@ test('shows errors on save and clears them on close', { skip }, async (t) => {
   assert.strictEqual(shown.size, 0);
 });
 
+test('checks an importer again when the imported file is saved', { skip }, async (t) => {
+  const { cli, file, document } = fixture(t);
+  const lib = path.join(path.dirname(file), 'lib.poly');
+  fs.writeFileSync(lib, 'package a.v1\n');
+  const broken = `#!/bin/sh\ncase "$6" in *lib.poly) exit 0;; esac\necho 'polymorph: lib.poly:1:1: boom' >&2\nexit 1\n`;
+  fs.writeFileSync(cli, broken);
+  const imported = { languageId: 'poly', uri: { scheme: 'file', fsPath: lib } };
+  const { vscode, shown, handlers } = stub(true, { path: cli, validateOnSave: true });
+  activate(vscode);
+  await handlers.save(document);
+  assert.strictEqual(shown.get(lib).length, 1);
+  fs.writeFileSync(cli, '#!/bin/sh\nexit 0\n');
+  await handlers.save(imported);
+  assert.strictEqual(shown.size, 0);
+});
+
+test('does not give the CLI an upper-case extension', { skip }, async (t) => {
+  const { cli, marker, document } = fixture(t);
+  document.uri.fsPath = document.uri.fsPath.replace(/poly$/, 'POLY');
+  const { vscode, warnings, handlers } = stub(true, { path: cli, validateOnSave: true });
+  activate(vscode);
+  await handlers.save(document);
+  assert.strictEqual(fs.existsSync(marker), false);
+  assert.strictEqual(warnings.length, 1);
+});
+
+test('workspace settings cannot choose the binary', () => {
+  const manifest = require('../package.json');
+  assert.strictEqual(manifest.contributes.configuration.properties['polymorph.path'].scope, 'machine');
+});
+
 test('warns once when the binary is missing', async (t) => {
   const { document } = fixture(t);
   const { vscode, warnings, handlers } = stub(true, { path: 'no-such-polymorph', validateOnSave: true });

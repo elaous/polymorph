@@ -5,19 +5,25 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const located = /^(.+?\.poly)(?::(\d+):(\d+))?: (.*)$/;
+const positioned = /^(.+?\.poly):(\d+):(\d+): (.*)$/;
+const unpositioned = /^(.+?\.poly): (.*)$/;
 const structsOnly = 'the files declare no function';
 
-function parseOutput(stderr) {
+function parseLine(line, name) {
+  const found = positioned.exec(line);
+  if (found) return { file: found[1], line: Number(found[2]), column: Number(found[3]), message: found[4] };
+  if (name && line.startsWith(`${name}: `)) return { file: name, line: 1, column: 1, message: line.slice(name.length + 2) };
+  const other = unpositioned.exec(line);
+  return other ? { file: other[1], line: 1, column: 1, message: other[2] } : undefined;
+}
+
+function parseOutput(stderr, name) {
   const problems = [];
   const text = stderr.replace(/^polymorph: /, '').trimEnd();
   for (const line of text ? text.split(/\r?\n/) : []) {
-    const found = located.exec(line);
-    if (found) {
-      const [, file, row, column, message] = found;
-      if (message !== structsOnly) {
-        problems.push({ file, line: Number(row || 1), column: Number(column || 1), message });
-      }
+    const problem = parseLine(line, name);
+    if (problem) {
+      if (problem.message !== structsOnly) problems.push(problem);
     } else if (problems.length) {
       problems[problems.length - 1].message += `\n${line}`;
     } else {
@@ -63,7 +69,7 @@ async function check(binary, file, cwd, signal) {
         },
       );
     });
-    return parseOutput(stderr);
+    return parseOutput(stderr, path.basename(file));
   } finally {
     await fs.promises.rm(out, { recursive: true, force: true });
   }

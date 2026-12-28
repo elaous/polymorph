@@ -18,8 +18,7 @@
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": "limited",
-      "description": "Highlighting and snippets work. The polymorph CLI is run only in trusted workspaces.",
-      "restrictedConfigurations": ["polymorph.path"]
+      "description": "Highlighting and snippets work. The polymorph CLI is run only in trusted workspaces."
     },
     "virtualWorkspaces": {
       "supported": "limited",
@@ -45,7 +44,7 @@
         "polymorph.path": {
           "type": "string",
           "default": "polymorph",
-          "scope": "machine-overridable",
+          "scope": "machine",
           "markdownDescription": "The `polymorph` CLI: a name looked up on `PATH`, or an absolute path."
         },
         "polymorph.validateOnSave": {
@@ -59,9 +58,10 @@
   },
   "scripts": {
     "test": "node --test test/*.test.js",
-    "package": "npx --yes @vscode/vsce@3.6.0 package --no-dependencies"
+    "package": "vsce package --no-dependencies --baseContentUrl https://github.com/elaous/polymorph/blob/HEAD/editors/vscode"
   },
   "devDependencies": {
+    "@vscode/vsce": "3.6.0",
     "vscode-oniguruma": "2.0.1",
     "vscode-textmate": "9.2.0"
   }

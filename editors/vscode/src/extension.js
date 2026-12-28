@@ -14,7 +14,7 @@ function activate(context) {
 
   function publish() {
     const merged = new Map();
-    for (const byFile of results.values()) {
+    for (const { byFile } of results.values()) {
       for (const [file, diagnostics] of byFile) {
         const all = merged.get(file) || [];
         const seen = new Set(all.map(key));
@@ -38,6 +38,7 @@ function activate(context) {
     if (!vscode.workspace.isTrusted || !config.get('validateOnSave')) return forget(source);
 
     const command = config.get('path') || 'polymorph';
+    if (!source.endsWith('.poly')) return unavailable(source, 'the CLI reads only a lower-case .poly extension');
     const binary = findBinary(command);
     if (!binary) return unavailable(source, `"${command}" was not found`);
 
@@ -49,7 +50,7 @@ function activate(context) {
     try {
       const problems = await check(binary, source, cwd, controller.signal);
       if (running.get(source) !== controller) return;
-      results.set(source, diagnosticsByFile(problems, source, cwd));
+      results.set(source, { document, byFile: diagnosticsByFile(problems, source, cwd) });
       publish();
     } catch (error) {
       if (running.get(source) === controller) unavailable(source, error.message);
@@ -83,13 +84,19 @@ function activate(context) {
     return byFile;
   }
 
+  function saved(document) {
+    const file = document.uri.fsPath;
+    const importers = [...results].filter(([source, { byFile }]) => source !== file && byFile.has(file));
+    return Promise.all([document, ...importers.map(([, result]) => result.document)].map(validate));
+  }
+
   const validateAll = () => vscode.workspace.textDocuments.forEach(validate);
 
   context.subscriptions.push(
     collection,
     log,
     vscode.workspace.onDidOpenTextDocument(validate),
-    vscode.workspace.onDidSaveTextDocument(validate),
+    vscode.workspace.onDidSaveTextDocument(saved),
     vscode.workspace.onDidCloseTextDocument((document) => forget(document.uri.fsPath)),
     vscode.workspace.onDidGrantWorkspaceTrust(validateAll),
     vscode.workspace.onDidChangeConfiguration((event) => {
