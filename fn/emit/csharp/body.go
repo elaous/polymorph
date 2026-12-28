@@ -94,7 +94,7 @@ func (c *class) function(out *strings.Builder, f *ir.Function) {
 		c.usings["System.Threading"] = true
 		c.usings["System.Threading.Tasks"] = true
 		params = append([]string{c.hosts[f.Host] + " " + b.host}, params...)
-		token := "CancellationToken " + b.token
+		token := c.framework("CancellationToken") + " " + b.token
 		if !f.Private {
 			token += " = default"
 		}

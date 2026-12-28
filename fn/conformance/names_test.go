@@ -11,6 +11,8 @@ import (
 
 	"github.com/elaous/polymorph/fn/emit"
 	"github.com/elaous/polymorph/fn/ir"
+	"github.com/elaous/polymorph/fn/load"
+	"github.com/elaous/polymorph/fn/lower"
 )
 
 // halve is a minimal file of one package.
@@ -124,5 +126,52 @@ func TestPythonRejectsEveryStandardModule(t *testing.T) {
 		if _, err := python.Emit(halve(name)); err == nil {
 			t.Errorf("package %s is accepted", name)
 		}
+	}
+}
+
+func TestCSharpPackagesThatHideFrameworkTypesCompile(t *testing.T) {
+	requireTools(t, "dotnet")
+	csharp, ok := emit.Lookup("csharp")
+	if !ok {
+		t.Fatal("no csharp emitter")
+	}
+	for name, source := range map[string]string{
+		"regex": `package regex.v1
+function x(a: string) -> bool { a.matches("^x*$") }`,
+		"cancellation_token": `package cancellation_token.v1
+host Echo { function echo(a: string) -> string }
+function x(a: string) -> string { echo(a) }`,
+		"string_builder": `package string_builder.v1
+function x(a: list<string>) -> string { reduce(a, s, acc, '', acc + s) }`,
+		"array_buffer_writer": `package array_buffer_writer.v1
+function x(a: list<bytes>) -> bytes { reduce(a, s, acc, b'', acc + s) }`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			path := filepath.Join(dir, "a.poly")
+			if err := os.WriteFile(path, []byte(source+"\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			loaded, err := load.Load(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			file, err := lower.File(loaded)
+			if err != nil {
+				t.Fatal(err)
+			}
+			files, err := csharp.Emit(file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			files["a.csproj"] = strings.Replace(csharpProject, "Exe", "Library", 1)
+			files["NuGet.config"] = "<configuration><packageSources><clear /></packageSources></configuration>\n"
+			for file, content := range files {
+				if err := os.WriteFile(filepath.Join(dir, file), []byte(content), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			output(t, dir, "dotnet", "build", "-warnaserror", "-nodeReuse:false", "-p:UseSharedCompilation=false")
+		})
 	}
 }
