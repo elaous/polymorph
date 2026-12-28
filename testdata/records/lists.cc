@@ -298,4 +298,27 @@ std::vector<std::string> Odd(std::string_view s) {
           StrCat({s, "😀"}), std::string("\000", 1)};
 }
 
+std::vector<std::int64_t> Long(std::int64_t p0abcdefg0, std::int64_t p11) {
+  std::vector<std::int64_t> items = std::vector<std::int64_t>{p0abcdefg0};
+  return std::vector<std::int64_t>{kLim, 12345678901, 12345678901,
+          CheckedDiv(p0abcdefg0, p11), static_cast<std::int64_t>(items.size())};
+}
+
+std::vector<std::int64_t> Started(std::span<const std::int64_t> a) {
+  std::vector<std::int64_t> s = std::vector<std::int64_t>{};
+  for (std::int64_t v : a) {
+    s = std::vector<std::int64_t>{v};
+  }
+  return s;
+}
+
+std::vector<std::int64_t> Seeded(std::span<const std::int64_t> a) {
+  std::vector<std::int64_t> s =
+      std::vector<std::int64_t>{static_cast<std::int64_t>(a.size())};
+  for (std::int64_t v : a) {
+    s = std::vector<std::int64_t>{v, v};
+  }
+  return s;
+}
+
 }  // namespace lists::v1

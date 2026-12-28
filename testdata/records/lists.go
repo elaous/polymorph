@@ -19,6 +19,8 @@ var (
 
 const Limit int32 = 7
 
+const Lim int64 = 123456789
+
 type Point struct {
 	X    int32
 	Name string
@@ -226,6 +228,31 @@ func Twice(a []int64) ([]int64, error) {
 
 func Odd(s string) []string {
 	return []string{"a\x00😀", s + "😀", "\x00"}
+}
+
+func Long(p0abcdefg0, p11 int64) ([]int64, error) {
+	items := []int64{p0abcdefg0}
+	quotient, err := divInt(p0abcdefg0, p11)
+	if err != nil {
+		return nil, err
+	}
+	return []int64{Lim, 12345678901, 12345678901, quotient, int64(len(items))}, nil
+}
+
+func Started(a []int64) []int64 {
+	s := []int64{}
+	for _, v := range a {
+		s = []int64{v}
+	}
+	return s
+}
+
+func Seeded(a []int64) []int64 {
+	s := []int64{int64(len(a))}
+	for _, v := range a {
+		s = []int64{v, v}
+	}
+	return s
 }
 
 type integer interface{ signed | unsigned }

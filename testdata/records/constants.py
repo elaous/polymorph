@@ -38,6 +38,7 @@ JSON: Final[int] = 7
 EOF: Final[int] = -1
 NULL: Final[int] = 0
 _LIMIT: Final[int] = 10
+BELOW: Final[float] = -1e-300
 
 _S_PATTERN = re.compile(r"a*")
 
@@ -186,6 +187,10 @@ def pick(values: Sequence[int]) -> int:
     left = operator.index(_at(values, LEN))
     out = [_int64(v * MATH) for v in map(operator.index, values) if v < MAX_ITEMS]
     return _int64(left + len(out))
+
+
+def underflow() -> float:
+    return -0.0
 
 
 _T = TypeVar("_T")
