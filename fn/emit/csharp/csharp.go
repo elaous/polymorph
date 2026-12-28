@@ -160,7 +160,7 @@ func (g *generator) service(out *strings.Builder, service string) {
 	c.helperSource(&body)
 	modifiers := "public static"
 	// The Regex source generator completes the class.
-	if slices.ContainsFunc(c.used, func(s string) bool { return exact(emit.Atoms(s)) }) {
+	if slices.ContainsFunc(c.used, func(s string) bool { return exact(s) }) {
 		modifiers += " partial"
 	}
 	fmt.Fprintf(out, "\n%s class %s\n{\n%s}\n", modifiers, c.name, body.String())
@@ -354,11 +354,30 @@ func newGenerator(file *ir.File) *generator {
 
 // framework qualifies a System type that the file's names would hide.
 func (g *generator) framework(name string) string {
-	g.usings["System"] = true
-	if slices.Contains(strings.Split(g.namespace, "."), name) {
-		return "global::System." + name
+	if namespaceOf[name] == "" {
+		g.usings["System"] = true
+	}
+	if g.segment(name) {
+		return qualified(name)
 	}
 	return name
+}
+
+// segment reports whether the namespace hides name.
+func (g *generator) segment(name string) bool {
+	return slices.Contains(strings.Split(g.namespace, "."), name)
+}
+
+// namespaceOf lists the types that System does not hold itself.
+var namespaceOf = map[string]string{
+	"Encoding": "Text", "Rune": "Text", "Utf8": "Text.Unicode", "RegexOptions": "Text.RegularExpressions",
+}
+
+func qualified(name string) string {
+	if ns := namespaceOf[name]; ns != "" {
+		return "global::System." + ns + "." + name
+	}
+	return "global::System." + name
 }
 
 // Names are the qualified C# names of a file's declarations.
