@@ -41,6 +41,13 @@ namespace builders::v1 {
     std::span<const std::uint8_t> head,
     std::span<const std::vector<std::uint8_t>> parts);
 
+[[nodiscard]] std::string Capped(std::span<const std::string> items);
+
+[[nodiscard]] std::vector<std::uint8_t> Bounded(
+    std::span<const std::vector<std::uint8_t>> parts);
+
+[[nodiscard]] std::string Marked(std::span<const std::string> items);
+
 }  // namespace builders::v1
 
 #endif  // BUILDERS_V1_BUILDERS_H_

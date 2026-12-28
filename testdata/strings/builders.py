@@ -101,6 +101,32 @@ def blocks(head: bytes, parts: Sequence[bytes]) -> list[bytes]:
     return out
 
 
+def capped(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        if len(acc) < 5:
+            acc += x
+    return acc
+
+
+def bounded(parts: Sequence[bytes]) -> bytes:
+    acc = b""
+    for p in map(_bytes, parts):
+        if len(acc) < 5:
+            acc = acc + p
+    return acc
+
+
+def marked(items: Sequence[str]) -> str:
+    acc = ""
+    for _ in items:
+        inner = acc
+        for y in items:
+            inner += y + ("!" if len(acc) > 3 else "?")
+        acc = inner
+    return acc
+
+
 def _bytes(data: bytes) -> bytes:
     """Copy anything but bytes, so that its items are int."""
     return data if type(data) is bytes else bytes(map(operator.index, data))
