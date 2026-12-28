@@ -5,74 +5,144 @@ may still change. The function catalog, packages and modules, automatic optimiza
 built yet: see [To do](#to-do).
 
 A portable function is declared once and compiled to readable, dependency-free source in Go, Python,
-TypeScript, Rust, C++ and C#. Protobuf declares the types and signatures. CEL is the body.
+TypeScript, Rust, C++ and C#. A `.poly` file declares the types and signatures. CEL is the body.
 
-```proto
-syntax = "proto3";
-package vector.v1;
+```
+package vector.v1
 
-import "polymorph/v1/function.proto";
-
-service Vector {
-  // Dot returns the dot product of a and b.
-  rpc Dot(DotRequest) returns (DotResponse) {
-    option (polymorph.v1.function) = {
-      require: { cel: "size(a) == size(b)", message: "a and b must have the same length" }
-      body: "reduce(lists.range(size(a)), i, acc, 0.0, acc + a[i] * b[i])"
-    };
-  }
+// dot returns the dot product of a and b.
+function dot(a: list<float64>, b: list<float64>) -> float64 {
+  require size(a) == size(b), "a and b must have the same length"
+  reduce(lists.range(size(a)), i, acc, 0.0, acc + a[i] * b[i])
 }
-
-message DotRequest {
-  repeated double a = 1;
-  repeated double b = 2;
-}
-message DotResponse { double value = 1; }
 ```
 
-## Why protobuf and CEL
+## Source files
 
-- Both are used unmodified. Functions are a custom method option and new operations are CEL macros, so
-  `buf` and `protoc` accept the files, and there is no grammar to maintain.
+A function is declared in a `.poly` file, whose syntax is described in [syntax.md](syntax.md), or in a `.proto`
+file, described in [Protobuf input](#protobuf-input). Both generate the same code, apart from the differences listed
+in [syntax.md, section 7](syntax.md#7-effect-on-what-exists). Files compiled together MUST all be of one kind.
+
+The rules below hold for both unless they name one.
+
+## Why CEL, and why its own syntax
+
 - CEL is typed, has no side effects and always terminates. `cel-go` supplies the parser, the type checker
   and an evaluator, and that evaluator defines the correct result of every function.
-- Generated code MUST NOT depend on a protobuf or CEL runtime. Protobuf is the schema here, not the
-  in-memory format: its generated classes box, wrap or copy lists in several languages.
+- `cel-go` is used unmodified: new operations are CEL macros.
+- `.poly` declares signatures without the request and response wrappers, field numbers and quoted bodies that
+  Protobuf needs. Its grammar covers declarations only; every expression is CEL.
+- Generated code MUST NOT depend on a protobuf or CEL runtime. Protobuf's generated classes box, wrap or copy lists
+  in several languages, so a `.proto` file is read as a schema only.
 
 ## Declarations
 
-- Every `rpc` with the `(polymorph.v1.function)` option is a function. Streaming methods MUST be rejected.
-- The fields of the request message are the parameters, in declaration order. The response message MUST
-  have exactly one field; the function returns that field's value directly.
-- `require` is repeated. Each entry is a boolean CEL expression and a message, checked in order before
-  the body.
-- Types in this version: the numbers under "Numbers", `bool`, `string`, `bytes`, `repeated` of those, and messages
-  made of those (read by field, singly or in a list). Everything else MUST be rejected with its position.
-- Messages MUST be proto3. Maps, enums, oneofs, `optional` fields, `sint`, `fixed` and `sfixed` integers,
-  recursive messages and `google.protobuf` types MUST be rejected.
-- The type of the body MUST equal the type of the response field. A body cannot construct a message yet.
-- Leading comments on the method become the documentation comment of the generated function.
+- `function name(a: type) -> type { ... }` declares a function. It has one result; several values are a struct.
+- `require condition, message` is checked in order before the body. A message that is not a literal is evaluated only
+  when its `require` is false, and one that can fail MUST be rejected. Without a message, the failure shows the source
+  of the condition.
+- `let name = expression` names a value, evaluated where it is written.
+- `private function` is left out of the public API. One that nothing calls MUST be rejected.
+- Types in this version: the numbers under "Numbers", `bool`, `string`, `bytes`, `list` of those, and structs made of
+  those (read by field, singly or in a list). Everything else MUST be rejected with its position.
+- `name?: type` marks a struct field that MAY be absent. It MUST be a number, `bool` or `string`.
+- The type of the body MUST equal the result type.
+- The `//` lines directly above a declaration become the documentation comment of the generated code.
+- A documentation comment whose first word is the source name of what it documents takes the generated name instead,
+  such as `Dot` for `dot` in Go.
+
+## Structs
+
+An optional field is `name?: type` in `.poly` and `optional` in `.proto`. `has(m.field)` says whether one is set, and reading an unset one gives its zero value. `has` on
+any other field MUST be rejected.
+
+`Path{prefix: p, all: true}` builds a struct. Every field that is not optional MUST be
+listed; an optional field left out stays unset. Field values fail in the order written.
+
+| Language | An optional field | Unset |
+| --- | --- | --- |
+| Go | `*T` | `nil` |
+| Python | `T \| None` | `None` |
+| TypeScript | `name?: T \| undefined` | `undefined` |
+| Rust | `Option<T>` | `None` |
+| C++ | `std::optional<T>` | `std::nullopt` |
+| C# | `T?` | `null` |
+
+
+In Python only the optional fields after the last required one have a default.
+
+## Calls between functions
+
+A body can call another function of the same file, or of the same service in a `.proto` file, by its name:
+`name == '' ? '' : path(region, name)`.
+
+- A call MUST be the whole result of a body, or of a branch of `?:`, `&&`, `||` or `cel.bind`. It cannot appear in a
+  `require`, a `let`, an argument or a larger expression.
+- Arguments are evaluated left to right. The `require` entries of the callee run, and its failure reaches the caller
+  unchanged.
+- Direct and indirect recursion MUST be rejected, even in a branch that never runs.
+- A function that reaches a host method through a call takes the host too, and in Go the context. In TypeScript it is
+  `async`.
+- A function MUST NOT take the name of a CEL function or macro, such as `size`. In a `.poly` file this covers only
+  names that CEL calls without a receiver, so `split` is free there.
+- A private function is a non-`pub` `fn` in Rust, sits in an anonymous namespace in the C++ `.cc` file and is
+  `private static` in C#.
+## Host methods
+
+A `host` block lists what the caller of the generated code implements, for example with a cloud SDK. A host method
+has no body, and its parameters and result follow the rules of a function's.
+
+```
+host EventBus {
+  function put_event(bus: string, detail: string) -> string
+}
+
+function publish(bus: string, detail: string) -> string {
+  require size(bytes(detail)) <= 262144, "the detail is too large"
+  put_event(bus, detail)
+}
+```
+
+- The methods of a host form one interface, `<Name>Host`. A function that calls one takes it as its first argument.
+  Only functions of the same file, or of the same service in a `.proto` file, can call them, and a function MUST NOT
+  reach two hosts.
+- A host call MUST be the whole result of a body, or of a branch of `?:`, `&&`, `||` or `cel.bind`. It cannot
+  appear in a `require`, a `let`, an argument or a larger expression.
+- Arguments are evaluated left to right, after every `require`.
+- Go passes a `context.Context` first to the function and to the host method, and both return an `error`.
+  TypeScript, Rust and C# functions that call the host are asynchronous, as their cloud SDKs are. Python and C++
+  calls are synchronous. A failure of the host reaches the caller unchanged.
+- A host method MUST NOT take the name of a CEL function or macro, such as `size`. In a `.poly` file this covers only
+  names that CEL calls without a receiver.
+- A file still needs at least one function.
+- Host results are used as they come back: Python and TypeScript do not check their declared widths.
+- A Rust host is a trait whose methods return a `Future`. Its `Error` type is the caller's; it MUST implement
+  `From` for the module's `Error` when a function can fail on its own.
+- A C# host is an interface `I<Name>Host`. Methods and the functions that call them end in `Async` and take a
+  `CancellationToken`. They take lists as arrays, since an async method cannot take a span. Another function MUST NOT
+  take the name the suffix gives, such as `send_async` beside a `send` that calls a host.
+- A C++ host is an abstract class passed by reference.
+- The reference evaluator cannot run them, so `testdata/host/` is tested with a fake host in each language
+  instead of by conformance.
 
 ## Numbers
 
 Every number has an exact width. Each language uses its closest type; where it has none, the generated
 code keeps the declared range and precision.
 
-| Type | Protobuf field | Go | Rust | C++ | C# | Python | TypeScript |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `int8` | `int32` + `INT8` | `int8` | `i8` | `std::int8_t` | `sbyte` | `int` | `number` |
-| `int16` | `int32` + `INT16` | `int16` | `i16` | `std::int16_t` | `short` | `int` | `number` |
-| `int32` | `int32` | `int32` | `i32` | `std::int32_t` | `int` | `int` | `number` |
-| `int64` | `int64` | `int64` | `i64` | `std::int64_t` | `long` | `int` | `bigint` |
-| `uint8` | `uint32` + `UINT8` | `uint8` | `u8` | `std::uint8_t` | `byte` | `int` | `number` |
-| `uint16` | `uint32` + `UINT16` | `uint16` | `u16` | `std::uint16_t` | `ushort` | `int` | `number` |
-| `uint32` | `uint32` | `uint32` | `u32` | `std::uint32_t` | `uint` | `int` | `number` |
-| `uint64` | `uint64` | `uint64` | `u64` | `std::uint64_t` | `ulong` | `int` | `bigint` |
-| `float32` | `float` | `float32` | `f32` | `float` | `float` | `float` | `number` |
-| `float64` | `double` | `float64` | `f64` | `double` | `double` | `float` | `number` |
+| Type | Go | Rust | C++ | C# | Python | TypeScript |
+| --- | --- | --- | --- | --- | --- | --- |
+| `int8` | `int8` | `i8` | `std::int8_t` | `sbyte` | `int` | `number` |
+| `int16` | `int16` | `i16` | `std::int16_t` | `short` | `int` | `number` |
+| `int32` | `int32` | `i32` | `std::int32_t` | `int` | `int` | `number` |
+| `int64` | `int64` | `i64` | `std::int64_t` | `long` | `int` | `bigint` |
+| `uint8` | `uint8` | `u8` | `std::uint8_t` | `byte` | `int` | `number` |
+| `uint16` | `uint16` | `u16` | `std::uint16_t` | `ushort` | `int` | `number` |
+| `uint32` | `uint32` | `u32` | `std::uint32_t` | `uint` | `int` | `number` |
+| `uint64` | `uint64` | `u64` | `std::uint64_t` | `ulong` | `int` | `bigint` |
+| `float32` | `float32` | `f32` | `float` | `float` | `float` | `number` |
+| `float64` | `float64` | `f64` | `double` | `double` | `float` | `number` |
 
-- Protobuf has no 8 or 16 bit integers. The field option `(polymorph.v1.type)` narrows an `int32` or
-  `uint32` field: `uint32 level = 1 [(polymorph.v1.type) = UINT8]`. On any other field it MUST be rejected.
 - `int64`, `uint64` and `float64` are CEL's own `int`, `uint` and `double`. The others are CEL types that
   polymorph adds, with an overload of each operator, so `cel-go` still checks and evaluates them.
 - Both operands of an operator MUST have the same type and the result has that type. There is no implicit
@@ -89,6 +159,11 @@ code keeps the declared range and precision.
   work, and lists of 64-bit integers are `ArrayLike<bigint>`.
 - A value passed from Python or TypeScript outside its declared range is a caller error that generated code
   does not check; the documentation comment states the range.
+- Python output MUST convert every number it reads from the caller: integers with `operator.index`, floats with
+  `float`, and anything typed `bytes` that is not `bytes` to a `bytes` of its items. NumPy scalars would otherwise
+  wrap or round. A list is converted item by item as it is read, so it is not copied. A float given where an
+  integer is declared raises `TypeError`. Values handed on unread, such as a returned record, and host results are
+  not converted.
 - `float16` is not included: Go, Python and stable Rust have no such type. It is reserved for GPU output,
   where it is a storage format.
 
@@ -110,13 +185,57 @@ code keeps the declared range and precision.
   buffer that the caller supplies is an optimization and comes with the tuning section.
 
 - Concatenation and ordering follow `cel-go`. A bytes or list result is a new buffer; buffers nested in it
-  MAY be shared with the arguments. String concatenation is not supported yet.
+  MAY be shared with the arguments.
+
+### String operations
+
+| CEL | Result |
+| --- | --- |
+| `a + b` | the concatenation |
+| `s.startsWith(t)`, `s.endsWith(t)`, `s.contains(t)` | `bool`; true for an empty `t` |
+| `s.split(sep)` | the list of parts, at least one; `''.split(',')` is one empty part |
+| `s.strip(cutset)` | `s` without the leading and trailing code points that are in `cutset` |
+| `s.rstrip(cutset)` | the same, at the end only |
+| `s.lowerAscii()` | `s` with `A` to `Z` lowered and every other code point kept |
+| `s.replace(old, new)` | `s` with every `old` replaced by `new`, left to right |
+| `s.matches(pattern)` | `bool` |
+
+- `sep`, `cutset`, `pattern` and `old` MUST be non-empty string literals, and `new` a literal. `split` and `replace`
+  have no limit argument.
+- `s.split(sep)[0]` is a proven index.
+- `strip` and `rstrip` are additions of polymorph; the others are `cel-go`'s, `split`, `replace` and
+`lowerAscii` from `ext.Strings`.
+
+A pattern MUST start with `^` and end with `$`, so it tests the whole string. Between them it takes only what
+RE2, Python and ECMAScript read alike:
+
+- literal characters, and ASCII punctuation escaped with `\`;
+- classes such as `[a-z_-]` and `[^/]`. In a class, `[`, `]` and `\` MUST be escaped, and `-` too unless it is first
+  or last. A negated class matches a newline;
+- `*`, `+`, `?`, `{m}`, `{m,}` and `{m,n}` after a character or class, with counts up to 1000.
+
+Groups, `|`, an unescaped `.`, `\d` and similar classes, lazy quantifiers and everything else MUST be rejected.
+Python, JavaScript and .NET backtrack: a pattern SHOULD NOT put quantifiers side by side on overlapping classes, as in
+`^a*a*a*b$`, when the text is untrusted and long.
+
+No target needs a package at run time:
+
+- Rust and C++ have no regular expression that fits, so the output carries a matcher for this grammar. It takes time
+  linear in the text for each atom.
+- C# uses `[GeneratedRegex]`, which makes the class `partial`. A pattern with a set that
+  holds surrogates or code points above U+FFFF, such as `^[^/]*$`, uses the same matcher instead, because `Regex`
+  counts UTF-16 units. So does a pattern that names a code point above U+FFFF.
+- A computed `require` message changes the failure types: Rust holds `Cow<'static, str>` in
+  `Error::RequirementFailed`, which then is not `Copy`; C++ throws `RequirementError`, an `std::invalid_argument`
+  whose `message()` keeps the text after a NUL, where `what()` stops.
+- In a C++ file that declares `RequirementError`, every failed `require` throws it. A constant message with a NUL
+  also makes a file declare it.
 
 ## Expressions
 
 Supported: literals, parameters, field access, indexing, `size`, arithmetic, comparisons, `&&`, `||`, `!`,
-`?:`, the conversions above, `math.sqrt`, `math.abs`, `math.least`, `math.greatest`, `lists.range(n)`, `cel.bind`, the
-`all`, `exists`, `filter` and `map` macros, and
+`?:`, the conversions above, the [string operations](#string-operations), `math.sqrt`, `math.abs`, `math.least`,
+`math.greatest`, `lists.range(n)`, `cel.bind`, the `all`, `exists`, `filter` and `map` macros, and
 `reduce(list, item, acc, initial, step)`, a left fold.
 
 Functions beyond operators, sizes and conversions are one kind of IR node, a call that names the function. The
@@ -125,7 +244,8 @@ Functions beyond operators, sizes and conversions are one kind of IR node, a cal
 - `math.sqrt` takes a float, `int64` or `uint64`; other integers MUST be converted first. `math.abs`,
   `math.least` and `math.greatest` take every width. `least` and `greatest` also take one list.
 - `==` and `!=` take numbers, `bool`, `string` and `bytes`; ordering excludes `bool`. Comparing lists or
-  messages, `in`, list and map literals, `has` and `exists_one` MUST be rejected.
+  messages, `in`, list and map literals and `exists_one` MUST be rejected. [`has`](#structs) takes an
+  optional field.
 
 Any other function that CEL knows MUST be reported as unsupported at compile time, naming it. It MUST NOT
 reach an emitter.
@@ -138,7 +258,7 @@ The reference is `cel-go`. Every backend MUST give the same value, or fail where
   are failures. Integer division truncates toward zero and the remainder takes the sign of the dividend.
 - Floats are IEEE 754. Folds run left to right. Division by zero gives an infinity or NaN. A backend
   MUST NOT reorder or fuse floating-point operations (Go needs an explicit `float64(x*y)` conversion, C++
-  needs `-ffp-contract=off`), so results are equal bit for bit, NaN payloads aside.
+  guards itself, see [C++ floating point](#c-floating-point)), so results are equal bit for bit, NaN payloads aside.
 - `&&` and `||` stop at the first operand that decides. CEL also absorbs an error in the *left* operand
   when the right one decides; generated code does not, and the compiler MUST reject a left operand that can
   fail. It MUST NOT silently differ.
@@ -182,13 +302,130 @@ Conformance does not accept these. A test file MUST NOT depend on them.
 - Failures use the language's own convention: an `error` result in Go, an exception in Python, TypeScript,
   C++ and C#, a `Result` in Rust. A function that cannot fail MUST NOT have a failure in its signature.
 
+## C++ floating point
+
+A generated `.cc` file that computes with floats:
+
+- MUST stop the build with `#error` when `__FAST_MATH__`, `__ASSOCIATIVE_MATH__` or `__RECIPROCAL_MATH__` is
+  defined, or `__FINITE_MATH_ONLY__` is not zero;
+- MUST turn off fused multiply-add where it multiplies floats: `#pragma GCC optimize("fp-contract=off")` for GCC,
+  which ignores the standard pragma, and `#pragma STDC FP_CONTRACT OFF` for Clang.
+
+These are not guarded, and the build MUST NOT use them:
+
+- Clang `-ffp-contract=fast` and `-funsafe-math-optimizations`, which override the pragma and define no macro;
+- Clang `-fassociative-math` and `-freciprocal-math`, which define no macro;
+- x87 arithmetic (`-m32` without SSE, `-mfpmath=387`), which keeps extra precision;
+- `-fno-signed-zeros`, and flush-to-zero set at run time, such as by linking with `-ffast-math`;
+- a changed rounding mode.
+
+## Names that clash
+
+A name that a target cannot use MUST be rejected for that target; nothing is renamed to avoid it, so a public name
+never changes without an error.
+
+- C++: the first segment of a package is a global namespace. It MUST NOT be a name that the C, POSIX or glibc
+  headers declare, such as `log`, `system`, `abs`, `exit` or `div`, or the macros `linux` and `unix`. Names with
+  `_` are not checked. A C++ keyword gets a trailing `_` as before.
+- Python: the top-level module, `math` for `package math` and `math_v1` for `package math.v1`, MUST NOT be a
+  standard library module of Python 3.9 to 3.14, which also covers the modules that generated code imports.
+
+## Protobuf input
+
+A `.proto` file declares the same functions with Protobuf. `buf` and `protoc` accept it: functions are a custom
+method option.
+
+```proto
+syntax = "proto3";
+package vector.v1;
+
+import "polymorph/v1/function.proto";
+
+service Vector {
+  // Dot returns the dot product of a and b.
+  rpc Dot(DotRequest) returns (DotResponse) {
+    option (polymorph.v1.function) = {
+      require: { cel: "size(a) == size(b)", message: "a and b must have the same length" }
+      body: "reduce(lists.range(size(a)), i, acc, 0.0, acc + a[i] * b[i])"
+    };
+  }
+}
+
+message DotRequest {
+  repeated double a = 1;
+  repeated double b = 2;
+}
+message DotResponse { double value = 1; }
+```
+
+### Declarations
+
+- Every `rpc` with the `(polymorph.v1.function)` option is a function. Streaming methods MUST be rejected.
+- The fields of the request message are the parameters, in declaration order.
+- A response with one field returns that field's value directly. A response with more fields returns the response
+  message, which the body [builds](#structs). A response without fields MUST be rejected.
+- `require` is repeated. Each entry is a boolean CEL expression and a message, checked in order before
+  the body.
+- `message_cel` replaces `message` with a CEL string expression over the parameters, such as
+  `"'invalid name: ' + name"`. It is evaluated only when its `require` is false. A message that can fail MUST be
+  rejected, and so MUST an entry with both. An entry with neither reports the source of its expression.
+- Types in this version: the numbers under "Numbers", `bool`, `string`, `bytes`, `repeated` of those, and messages
+  made of those (read by field, singly or in a list). Everything else MUST be rejected with its position.
+- Messages MUST be proto3. Maps, enums, oneofs, `sint`, `fixed` and `sfixed` integers, recursive messages and
+  `google.protobuf` types MUST be rejected.
+- `optional` is taken on a scalar field of a message used as a value, such as a configuration passed as one
+  parameter. It MUST be rejected on a parameter, a single result, `bytes` and messages.
+- The type of the body MUST equal the type of the response.
+- Leading comments on the method become the documentation comment of the generated function.
+- A documentation comment whose first word is the source name of what it documents takes the generated name instead,
+  such as `dot` for `Dot` in Python.
+- A body can only build messages that the signatures of the file reach.
+
+### Host methods
+
+An `rpc` with the `(polymorph.v1.host) = {}` option is a host method. The host methods of a service form one
+interface, `<Service>Host`.
+
+```proto
+service EventBus {
+  rpc PutEvent(Event) returns (EventId) { option (polymorph.v1.host) = {}; }
+
+  rpc Publish(Event) returns (EventId) {
+    option (polymorph.v1.function) = {
+      require: { cel: "size(bytes(detail)) <= 262144", message: "the detail is too large" }
+      body: "PutEvent(bus, detail)"
+    };
+  }
+}
+```
+
+### Number fields
+
+| Type | Protobuf field |
+| --- | --- |
+| `int8` | `int32` + `INT8` |
+| `int16` | `int32` + `INT16` |
+| `int32` | `int32` |
+| `int64` | `int64` |
+| `uint8` | `uint32` + `UINT8` |
+| `uint16` | `uint32` + `UINT16` |
+| `uint32` | `uint32` |
+| `uint64` | `uint64` |
+| `float32` | `float` |
+| `float64` | `double` |
+
+Protobuf has no 8 or 16 bit integers. The field option `(polymorph.v1.type)` narrows an `int32` or
+`uint32` field: `uint32 level = 1 [(polymorph.v1.type) = UINT8]`. On any other field it MUST be rejected.
+
 ## Pipeline
 
 ```
-.proto --protocompile--> descriptors --cel-go--> checked AST --lower--> IR --emit--> source
+.poly  --fn/syntax----> tree -----------.
+                                         >--cel-go--> checked AST --lower--> IR --emit--> source
+.proto --protocompile--> descriptors ---' 
 ```
 
-- `fn/load` reads the file and builds one typed CEL environment for each function.
+- `fn/load` reads the files and builds one typed CEL environment for each function. `fn/syntax` parses `.poly` files.
 - `fn/ir` is the typed tree all backends share. `fn/lower` builds it: it turns comprehensions into explicit loops with an
   accumulator (`reduce`, `filter`, `map`, `all`, `exists`), so no backend has to recognise CEL shapes.
   A loop over `lists.range(n)` is a counting loop and allocates nothing. A `map` or `filter` that feeds
@@ -236,8 +473,15 @@ Conformance does not accept these. A test file MUST NOT depend on them.
 - Every list or bytes value that `At` reads at a `ForRange` variable starting at 0 has exactly as many elements as
   the loop has steps, so a backend MAY iterate over it directly. Lowering MUST keep this true.
 - `Clone` marks a list or bytes value that would otherwise alias an argument.
-- `Call` names a function: `math.sqrt`, `math.abs`, `math.least` or `math.greatest`. A backend renders it
-  from a table by name.
+- `Has` tests an `optional` field. A `Select` of one reads the zero value when unset. `NewRecord.Fields` follows
+  `Message.Fields`, with nil for a field left unset.
+- `Call` names a function: `math.sqrt`, `math.abs`, `math.least`, `math.greatest` or a string operation. A backend
+  renders it from a table by name. The second argument of `split`, `strip` and `matches` is a constant; a pattern
+  comes without its anchors, normalized to escapes that every engine accepts.
+- `Fail.Text`, when set, is the message. Neither it nor the statements before it fail.
+- `FuncCall` is the value of a `Return`, or its lazy right operand when the callee cannot fail. The callee can come
+  later in the file. `Function.Host` is also set when only a callee needs the host.
+- `File.Restricted` names the features in use that a backend may lack. Such a backend MUST reject the file.
 
 ## Output
 
@@ -248,7 +492,9 @@ Generated code is meant to be read and reviewed like handwritten code. It MUST:
   --strict`; `-Wall -Wextra -Werror`; `dotnet build -warnaserror`; `python -m py_compile`);
 - use loops rather than chains that allocate intermediate lists, and take inputs without copying
   (`&[f64]`, `std::span<const double>`, `ReadOnlySpan<double>`, `ArrayLike<number>`, `Sequence[float]`);
-- carry a generated-code marker on the first line, and only the helpers the file uses.
+- carry a generated-code marker on the first line, and only the helpers the file uses;
+- mark results that a caller SHOULD NOT drop (`[[nodiscard]]` in C++, `#[must_use]` in Rust), except where the call
+  has effects through a host, and enable nullable analysis in C#.
 
 Index values stay `number` in TypeScript.
 Python writes one package directory, `vector_v1` for `vector.v1`: nested ones can be shadowed by the standard
@@ -258,16 +504,21 @@ Targets: Go 1.21, Python 3.9, TypeScript 5 (ES2022), Rust 2021, C++20 and .NET 8
 ## Command
 
 ```sh
-polymorph compile --lang go,python,typescript,rust,cpp,csharp --out gen vector.proto
+polymorph compile --lang go,python,typescript,rust,cpp,csharp --out gen vector.poly
 ```
 
-It writes `gen/<language>/...`. Nothing is written when any function has a problem, and every
+It writes `gen/<language>/...`. Several files of one directory and one package compile together into one output
+per language, named after the last segment of the package that is not a version: `vector` for `vector.v1`.
+Function and struct names MUST be unique across them, and `.proto` files MUST import each other by file name
+alone. Nothing is written when any function has a problem, and every
 problem is reported with its position. Nothing is written either when two outputs would have the same path.
 
 ## Conformance
 
-`fn/conformance` compiles each file of `testdata/functions/` for each language, runs every function on
-fixed edge cases and seeded random inputs, and compares the value, or the failure message, with `cel-go`.
+`fn/conformance` compiles each file of `testdata/functions/`, `testdata/strings/` and `testdata/records/` for each
+language. A `.poly` file with a `.proto` twin is left to the test that
+compares their output. It runs every function on fixed edge cases and seeded random inputs, and compares the
+value, or the failure message, with `cel-go`.
 In a function that uses `lists.range`, generated integers between 4097 and 2147483647 are made smaller: the
 reference would run out of memory. Values cross the
 process boundary as text that keeps every bit (the hexadecimal bits of a double, decimal integers). A language
@@ -278,7 +529,7 @@ A language adds one file, `fn/conformance/<language>.go`, which imports its emit
 `Runner`. The runner returns the files of a driver, its build commands and its run command.
 
 The driver reads one case per line from standard input and writes one line per case, in order. A case is the
-index of the function in `ir.File.Functions` followed by the tokens of its arguments, separated by single
+index of the function among the public functions of `ir.File.Functions` followed by the tokens of its arguments, separated by single
 spaces:
 
 | Type | Tokens |
@@ -288,7 +539,7 @@ spaces:
 | `float32`, `float64` | 8 or 16 hex digits, the IEEE 754 bits |
 | `string` | `s` and the hex of its UTF-8 bytes |
 | list, `bytes` | the element count, then each element (bytes as `uint8`) |
-| message | each field in declaration order |
+| message | each field in declaration order; an `optional` one is `0`, or `1` and its value |
 
 The answer is `ok` and the tokens of the result, or `fail s<hex of the failure message>`. A failed `require`
 MUST answer with its message.
@@ -303,9 +554,10 @@ reconsidered. The measured times are 1.00 to 1.06 times handwritten Go.
 
 In the suggested order. The numbers are stable: a finished item is struck through, not removed.
 
-1. **Calls between functions.** A body can call another function of the same file.
-2. **Several results and message construction.** A response may have more than one field.
-3. **Function catalog.** Strings, bytes, math and rounding first; see [catalog.md](catalog.md).
+1. ~~**Calls between functions.**~~ Done, with host methods, string operations and `message_cel`, for all
+   six targets.
+2. ~~**Several results and message construction.**~~ Done, with `optional` fields, for all six targets.
+3. **Function catalog.** More strings, bytes, math and rounding first; see [catalog.md](catalog.md).
 4. **Unrolled integer sums.** The optimizer takes four elements per step in a fold that only adds.
    - It MUST apply only to integer sums whose overflow check was proven unnecessary. With a check, a reordered
      partial sum could fail where the original does not.
@@ -314,6 +566,7 @@ In the suggested order. The numbers are stable: a finished item is struck throug
      about 7% faster than the generated loop in Go.
 5. **Speed of the other languages.** Only Go has been timed.
 6. **Tuning section.** Choices such as unrolling or a caller-supplied buffer, kept apart from the body.
-7. **Packages and modules.** Several input files, and messages shared between them.
+7. **Packages and modules.** Several files of one package compile together. Modules that call across packages
+   are not built.
 8. **GPU output.** WGSL for functions that run in parallel, with `float16` as a storage format.
 9. **MSVC.** The C++ output has only been built with g++ and clang++.

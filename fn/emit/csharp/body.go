@@ -17,6 +17,10 @@ type body struct {
 	vars   map[*ir.Var]string
 	reps   map[*ir.Var]rep
 	reads  map[*ir.Var]bool
+	// host and token name the parameters of a method that calls a host.
+	host, token string
+	builders    map[*ir.Var]string
+	decided     map[*ir.Var]bool
 }
 
 // C# rejects a name declared after a nested block used it.
@@ -72,17 +76,41 @@ func (b *body) declare(v *ir.Var) string {
 func (c *class) function(out *strings.Builder, f *ir.Function) {
 	b := &body{
 		class: c, fn: f, depth: 2, scopes: []*scope{newScope()}, vars: map[*ir.Var]string{},
-		reads: emit.Reads(f.Body),
+		reads: emit.Reads(f.Body), builders: map[*ir.Var]string{}, decided: map[*ir.Var]bool{},
 	}
 	b.plan(f)
+	// Async methods cannot take spans.
+	passing := repSpan
+	if f.Host != nil {
+		passing = repArray
+	}
 	var params []string
 	for _, p := range f.Params {
-		params = append(params, c.typeName(p.Type, repSpan)+" "+b.declare(p))
+		params = append(params, c.typeName(p.Type, passing)+" "+b.declare(p))
+	}
+	if f.Host != nil {
+		b.host, b.token = b.unique("host"), b.unique("cancellationToken")
+		c.usings["System.Threading"] = true
+		c.usings["System.Threading.Tasks"] = true
+		params = append([]string{c.hosts[f.Host] + " " + b.host}, params...)
+		token := c.framework("CancellationToken") + " " + b.token
+		if !f.Private {
+			token += " = default"
+		}
+		params = append(params, token)
 	}
 	b.stmts(f.Body)
 
-	summary(out, "    ", f.Doc)
-	head := "public static " + c.typeName(f.Result, repArray) + " " + c.methods[f]
+	summary(out, "    ", emit.Doc(f.Doc, f.Name, c.methods[f]))
+	access := "public"
+	if f.Private {
+		access = "private"
+	}
+	result := c.typeName(f.Result, repArray)
+	if f.Host != nil {
+		result = "async Task<" + result + ">"
+	}
+	head := access + " static " + result + " " + c.methods[f]
 	signature(out, "    ", head, params, "")
 	out.WriteString("    {\n" + b.out.String() + "    }\n")
 }
@@ -93,6 +121,9 @@ func (b *body) plan(f *ir.Function) {
 	for _, p := range f.Params {
 		if isSequence(p.Type) {
 			b.reps[p] = repSpan
+			if f.Host != nil {
+				b.reps[p] = repArray
+			}
 		}
 	}
 	var lists func(stmts []ir.Stmt)
@@ -186,9 +217,9 @@ func (b *body) stmt(s ir.Stmt) {
 	case *ir.If:
 		b.ifStmt("if", s)
 	case *ir.ForEach:
-		b.forEach(s)
+		b.loop(s, func() { b.forEach(s) })
 	case *ir.ForRange:
-		b.forRange(s)
+		b.loop(s, func() { b.forRange(s) })
 	case *ir.NewList:
 		b.newList(s)
 	case *ir.Append:
@@ -204,8 +235,19 @@ func (b *body) stmt(s ir.Stmt) {
 	case *ir.Return:
 		b.line("return %s;", b.value(s.Value, sequenceRep(b.fn.Result)))
 	case *ir.Fail:
+		if s.Text != nil {
+			b.line("throw new %s(%s);", b.framework(exceptions[s.Kind]), b.expr(s.Text))
+			return
+		}
 		b.line("throw %s;", b.exception(s.Kind, s.Message))
 	}
+}
+
+func parameterRep(t ir.Type) rep {
+	if isSequence(t) {
+		return repSpan
+	}
+	return repNone
 }
 
 func sequenceRep(t ir.Type) rep {
@@ -247,11 +289,22 @@ var compound = map[ir.BinaryOp]string{ir.Add: "+=", ir.Sub: "-=", ir.Mul: "*="}
 
 func (b *body) assign(s *ir.Assign) {
 	name := b.vars[s.Var]
-	if c, ok := s.Value.(*ir.Cond); ok && c.Then == c.Else {
-		if r, ok := c.Then.(*ir.Ref); ok && r.Var == s.Var {
-			b.line("_ = %s;", b.expr(c.If))
-			return
+	parts, ok := emit.Appended(s.Value, s.Var)
+	if ok && b.builders[s.Var] != "" {
+		b.append(s.Var, parts)
+		return
+	}
+	if ok && s.Var.Type.Kind == ir.String {
+		out := make([]string, len(parts))
+		for i, part := range parts {
+			out[i] = b.operand(part, precAdd)
 		}
+		b.line("%s += %s;", name, strings.Join(out, " + "))
+		return
+	}
+	if c := unchanged(s); c != nil {
+		b.line("_ = %s;", b.expr(c))
+		return
 	}
 	if e, ok := s.Value.(*ir.Binary); ok && !e.Checked {
 		r, self := e.X.(*ir.Ref)

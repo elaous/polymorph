@@ -17,7 +17,7 @@ var reserved = set(`abs all any bin bool bytearray bytes chr complex dict dir di
 	filter float format hash hex id input int isinstance iter len list map max memoryview min next object
 	oct open ord pow print range repr reversed round set slice sorted str sum super tuple type vars zip
 	ArithmeticError Exception IndexError OverflowError UnicodeDecodeError ValueError ZeroDivisionError
-	ctypes math dataclass Sequence TypeVar`)
+	ctypes math operator re dataclass Sequence TypeVar Protocol`)
 
 var fieldReserved = set(`bool bytes float int list str dataclass Sequence`)
 
@@ -83,12 +83,30 @@ func (g *generator) declareNames() {
 	for _, f := range g.file.Functions {
 		count[snake(f.Name)]++
 	}
+	// Private functions share the underscore names of the helpers.
+	for _, name := range helperNames() {
+		top.Unique(name)
+	}
 	for _, f := range g.file.Functions {
 		name := snake(f.Name)
 		if count[name] > 1 {
 			name = snake(f.Service) + "_" + name
 		}
+		if f.Private {
+			g.funcs[f] = top.Unique("_" + snake(f.Name))
+			continue
+		}
 		g.funcs[f] = top.Unique(escape(name, keywords, reserved))
+	}
+	for _, p := range emit.Patterns(g.file) {
+		g.patterns[p.Source] = top.Unique("_" + strings.ToUpper(snake(p.Subject)) + "_PATTERN")
+	}
+	for _, h := range g.file.Hosts {
+		g.hosts[h] = top.Unique(escape(pascal(h.Service)+"Host", keywords, reserved))
+		methods := emit.NewNamer()
+		for _, m := range h.Methods {
+			g.methods[m] = methods.Unique(escape(snake(m.Name), keywords, fieldReserved))
+		}
 	}
 }
 

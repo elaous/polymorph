@@ -1,0 +1,118 @@
+syntax = "proto3";
+
+package calls.v1;
+
+import "polymorph/v1/function.proto";
+
+// Callers come before their callees, whose failures they pass on.
+service Topics {
+  // Topic returns a checked topic path.
+  rpc Topic(TopicRequest) returns (Text) {
+    option (polymorph.v1.function) = {
+      require: {
+        cel: "region.matches('^[a-z]{2}-[a-z]+-[0-9]$')"
+        message_cel: "'invalid region: ' + region"
+      }
+      body: "name.endsWith('.fifo') ? Path(region, 'fifo', name.split('.')[0]) : Path(region, 'standard', name)"
+    };
+  }
+
+  // Path joins the parts of a topic.
+  rpc Path(PathRequest) returns (Text) {
+    option (polymorph.v1.function) = {
+      require: {
+        cel: "size(name) > 0 && size(name) <= 12"
+        message_cel: "size(name) == 0 ? 'the name is empty' : 'the name is too long: ' + name"
+      }
+      require: { cel: "!name.contains(':')", message: "the name has a colon" }
+      body: "region + ':' + kind + ':' + name"
+    };
+  }
+
+  rpc IsName(One) returns (Flag) {
+    option (polymorph.v1.function) = { body: "text.matches('^[a-z0-9/-]+$')" };
+  }
+
+  // IsPath calls a function that cannot fail as the last operand.
+  rpc IsPath(One) returns (Flag) {
+    option (polymorph.v1.function) = { body: "text.startsWith('/') && IsName(text)" };
+  }
+
+  rpc IsEither(One) returns (Flag) {
+    option (polymorph.v1.function) = { body: "text == '' || IsPath(text)" };
+  }
+
+  rpc Third(Items) returns (Text) {
+    option (polymorph.v1.function) = { body: "items[2]" };
+  }
+
+  // ThirdPart fails in the argument, the requirement or the callee.
+  rpc ThirdPart(PartRequest) returns (Text) {
+    option (polymorph.v1.function) = {
+      require: { cel: "items.all(item, item != 'b')", message_cel: "reduce(items, item, all, 'has b:', all + ' ' + item)" }
+      body: "cel.bind(picked, items[index].split('-'), Third(picked))"
+    };
+  }
+
+  rpc OrThird(PartRequest) returns (Text) {
+    option (polymorph.v1.function) = { body: "index < 0 ? '' : Third(items.map(item, item.strip(' ')))" };
+  }
+
+  // Shadowed has parameters named like what its body calls.
+  rpc Shadowed(Names) returns (Text) {
+    option (polymorph.v1.function) = {
+      require: { cel: "regexp.matches('^[a-z/]*$') && strings.contains(re)", message_cel: "regexp_pattern + path" }
+      body: "Path(path.strip('/'), strings, regexp)"
+    };
+  }
+
+  // Checked uses a constant message and one that can hold any text.
+  rpc Checked(PathRequest) returns (Text) {
+    option (polymorph.v1.function) = {
+      require: { cel: "region != 'a'", message_cel: "'constant ' + 'message'" }
+      require: { cel: "kind.split(',').all(part, part.matches('^[a-c]*$'))", message_cel: "name" }
+      body: "kind"
+    };
+  }
+}
+
+service Numbers {
+  // Total adds step n times.
+  rpc Total(Terms) returns (Count) {
+    option (polymorph.v1.function) = { body: "reduce(lists.range(n), i, acc, 0, acc + step)" };
+  }
+
+  rpc Average(Terms) returns (Count) {
+    option (polymorph.v1.function) = { body: "Total(100 / n, step + 1)" };
+  }
+}
+
+message TopicRequest {
+  string region = 1;
+  string name = 2;
+}
+message PathRequest {
+  string region = 1;
+  string kind = 2;
+  string name = 3;
+}
+message Names {
+  string path = 1;
+  string strings = 2;
+  string regexp = 3;
+  string regexp_pattern = 4;
+  string re = 5;
+}
+message One { string text = 1; }
+message Items { repeated string items = 1; }
+message PartRequest {
+  repeated string items = 1;
+  int64 index = 2;
+}
+message Terms {
+  int64 n = 1;
+  int64 step = 2;
+}
+message Text { string value = 1; }
+message Flag { bool value = 1; }
+message Count { int64 value = 1; }

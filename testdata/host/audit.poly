@@ -1,0 +1,17 @@
+package audit.v1
+
+host AuditLog {
+  // Writes one entry and returns its id.
+  function write(entry: string) -> string
+}
+
+// record writes a checked entry.
+function record(user: string, action: string) -> string {
+  require user != '', 'no user'
+  send(user + ' ' + action)
+}
+
+// send reaches the host for its callers.
+private function send(entry: string) -> string {
+  write(entry)
+}

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import operator
 from collections.abc import Sequence
 from typing import TypeVar
 
@@ -34,26 +35,31 @@ def encode(s: str, t: str, list_: Sequence[str]) -> bytes:
 
 def decode(a: bytes, b: bytes, parts: Sequence[bytes], i: int) -> str:
     """i: int64, -2**63 to 2**63 - 1."""
+    a = _bytes(a)
     return _decode(a)
 
 
 def decode_both(a: bytes, b: bytes, parts: Sequence[bytes], i: int) -> list[str]:
     """i: int64, -2**63 to 2**63 - 1."""
-    return [_decode(p) for p in parts]
+    return [_decode(p) for p in map(_bytes, parts)]
 
 
 def count(a: bytes, b: bytes, parts: Sequence[bytes], i: int) -> int:
     """i: int64, -2**63 to 2**63 - 1."""
+    a = _bytes(a)
     return len(a) + len(a)
 
 
 def at(a: bytes, b: bytes, parts: Sequence[bytes], i: int) -> int:
     """i: int64, -2**63 to 2**63 - 1."""
+    a = _bytes(a)
+    i = operator.index(i)
     return _at(a, i)
 
 
 def checksum(a: bytes, b: bytes, parts: Sequence[bytes], i: int) -> int:
     """i: int64, -2**63 to 2**63 - 1."""
+    a = _bytes(a)
     acc = 0
     for a_i in a:
         acc = _uint32(_uint32(acc * 31) % 65521 + a_i)
@@ -62,6 +68,8 @@ def checksum(a: bytes, b: bytes, parts: Sequence[bytes], i: int) -> int:
 
 def compare(a: bytes, b: bytes, parts: Sequence[bytes], i: int) -> int:
     """i: int64, -2**63 to 2**63 - 1."""
+    a = _bytes(a)
+    b = _bytes(b)
     if a < b:
         return -1
     if a > b:
@@ -73,29 +81,34 @@ def compare(a: bytes, b: bytes, parts: Sequence[bytes], i: int) -> int:
 
 def join(a: bytes, b: bytes, parts: Sequence[bytes], i: int) -> bytes:
     """i: int64, -2**63 to 2**63 - 1."""
+    a = _bytes(a)
     acc = a
-    for p in parts:
+    for p in map(_bytes, parts):
         acc = acc + p
     return bytes(acc)
 
 
 def echo(a: bytes, b: bytes, parts: Sequence[bytes], i: int) -> bytes:
     """i: int64, -2**63 to 2**63 - 1."""
+    a = _bytes(a)
     return bytes(a)
 
 
 def either(a: bytes, b: bytes, parts: Sequence[bytes], i: int) -> bytes:
     """i: int64, -2**63 to 2**63 - 1."""
+    a = _bytes(a)
+    b = _bytes(b)
+    i = operator.index(i)
     if i == 0:
         return bytes(a)
     if i == 1:
-        return bytes(_at(parts, 0))
+        return bytes(_bytes(_at(parts, 0)))
     return bytes(b)
 
 
 def non_empty(a: bytes, b: bytes, parts: Sequence[bytes], i: int) -> list[bytes]:
     """i: int64, -2**63 to 2**63 - 1."""
-    return [bytes(p) for p in parts if len(p) > 0]
+    return [bytes(p) for p in map(_bytes, parts) if len(p) > 0]
 
 
 def literals(a: bytes, b: bytes, parts: Sequence[bytes], i: int) -> bytes:
@@ -114,6 +127,11 @@ def _at(items: Sequence[_T], index: int) -> _T:
     if not 0 <= index < len(items):
         raise IndexError("index out of range")
     return items[index]
+
+
+def _bytes(data: bytes) -> bytes:
+    """Copy anything but bytes, so that its items are int."""
+    return data if type(data) is bytes else bytes(map(operator.index, data))
 
 
 def _decode(data: bytes) -> str:

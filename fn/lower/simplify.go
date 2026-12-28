@@ -3,7 +3,11 @@ package lower
 import (
 	"slices"
 
+	"cel.dev/cel-go/common/types"
+	"cel.dev/cel-go/common/types/ref"
+	"cel.dev/cel-go/common/types/traits"
 	"github.com/elaous/polymorph/fn/ir"
+	"github.com/elaous/polymorph/fn/load"
 )
 
 // simplify never removes what could run and fail.
@@ -16,8 +20,50 @@ func (l *lowerer) simplify(body []ir.Stmt) []ir.Stmt {
 		}
 		body = without(body, dead)
 	}
+	body = join(body)
 	trim(body)
 	return body
+}
+
+// join declares a local where its first mention assigns it.
+func join(stmts []ir.Stmt) []ir.Stmt {
+	for i := 0; i < len(stmts); i++ {
+		switch s := stmts[i].(type) {
+		case *ir.If:
+			s.Then, s.Else = join(s.Then), join(s.Else)
+		case *ir.ForEach:
+			s.Body = join(s.Body)
+		case *ir.ForRange:
+			s.Body = join(s.Body)
+		case *ir.Let:
+			if s.Value != nil {
+				continue
+			}
+			next := i + 1 + slices.IndexFunc(stmts[i+1:], func(x ir.Stmt) bool { return mentions(x, s.Var) })
+			if next <= i {
+				continue
+			}
+			if a, ok := stmts[next].(*ir.Assign); ok && a.Var == s.Var {
+				stmts[next] = &ir.Let{Var: s.Var, Value: a.Value}
+				stmts = slices.Delete(stmts, i, i+1)
+				i--
+			}
+		}
+	}
+	return stmts
+}
+
+func mentions(s ir.Stmt, v *ir.Var) bool {
+	found := false
+	ir.Walk([]ir.Stmt{s}, func(x ir.Stmt) {
+		target, _ := written(x)
+		found = found || target == v
+	}, func(e ir.Expr) {
+		if r, ok := e.(*ir.Ref); ok && r.Var == v {
+			found = true
+		}
+	})
+	return found
 }
 
 func (l *lowerer) prune(stmts []ir.Stmt) []ir.Stmt {
@@ -44,6 +90,10 @@ func (l *lowerer) prune(stmts []ir.Stmt) []ir.Stmt {
 			s.Value = fold(s.Value)
 		case *ir.Return:
 			s.Value = fold(s.Value)
+		case *ir.Fail:
+			if s.Text != nil {
+				s.Text = fold(s.Text)
+			}
 		case *ir.If:
 			s.Cond = fold(s.Cond)
 			s.Then, s.Else = l.prune(s.Then), l.prune(s.Else)
@@ -103,10 +153,11 @@ func fold(e ir.Expr) ir.Expr {
 		if c, ok := e.X.(*ir.Const); ok && e.Op == ir.Not {
 			return boolConst(!c.Value.(bool))
 		}
+		return evaluate(e)
 	case *ir.Binary:
 		e.X, e.Y = fold(e.X), fold(e.Y)
 		if e.Op != ir.And && e.Op != ir.Or {
-			return e
+			return evaluate(e)
 		}
 		// The value that leaves the other operand in charge.
 		neutral := e.Op == ir.And
@@ -124,6 +175,14 @@ func fold(e ir.Expr) ir.Expr {
 				return e.Y
 			}
 		}
+	case *ir.FuncCall:
+		for i := range e.Args {
+			e.Args[i] = fold(e.Args[i])
+		}
+	case *ir.HostCall:
+		for i := range e.Args {
+			e.Args[i] = fold(e.Args[i])
+		}
 	case *ir.Cond:
 		e.If, e.Then, e.Else = fold(e.If), fold(e.Then), fold(e.Else)
 		if c, ok := e.If.(*ir.Const); ok {
@@ -134,18 +193,57 @@ func fold(e ir.Expr) ir.Expr {
 		}
 	case *ir.Select:
 		e.X = fold(e.X)
+	case *ir.Has:
+		e.X = fold(e.X)
+	case *ir.NewRecord:
+		for i, f := range e.Fields {
+			if f != nil {
+				e.Fields[i] = fold(f)
+			}
+		}
 	case *ir.CheckedAt:
 		e.X, e.Index = fold(e.X), fold(e.Index)
 	case *ir.Count:
 		e.X = fold(e.X)
 	case *ir.Convert:
 		e.X = fold(e.X)
+		return evaluate(e)
 	case *ir.Call:
 		for i, a := range e.Args {
 			e.Args[i] = fold(a)
 		}
 	}
 	return e
+}
+
+// evaluate computes an operation whose operands folding made constant.
+// One that would fail stays, to fail when run.
+func evaluate(e ir.Expr) ir.Expr {
+	var v ref.Val
+	switch x := e.(type) {
+	case *ir.Unary:
+		if a, ok := constant(x.X); ok && x.Op == ir.Neg {
+			v = a.(traits.Negater).Negate()
+		}
+	case *ir.Binary:
+		a, first := constant(x.X)
+		b, second := constant(x.Y)
+		switch {
+		case !first || !second:
+		case x.Op.Comparison():
+			return boolConst(holds(x.Op, a, b))
+		default:
+			v = apply(x.Op, a, b)
+		}
+	case *ir.Convert:
+		if a, ok := constant(x.X); ok {
+			v = load.Convert(x.To, a)
+		}
+	}
+	if v == nil || types.IsError(v) {
+		return e
+	}
+	return &ir.Const{T: e.Type(), Value: load.GoValue(v)}
 }
 
 func terminates(s ir.Stmt) bool {
@@ -210,37 +308,55 @@ func reads(body []ir.Stmt, v *ir.Var) bool {
 
 // unread lists locals that only feed themselves and cannot fail.
 func unread(body []ir.Stmt) map[*ir.Var]bool {
-	declared, kept := map[*ir.Var]bool{}, map[*ir.Var]bool{}
+	declared, fallible := map[*ir.Var]bool{}, map[*ir.Var]bool{}
 	ir.Walk(body, func(s ir.Stmt) {
-		var target *ir.Var
-		var value ir.Expr
-		switch s := s.(type) {
-		case *ir.Let:
-			target, value = s.Var, s.Value
+		target, value := written(s)
+		switch s.(type) {
+		case *ir.Let, *ir.NewList:
 			declared[target] = true
-		case *ir.NewList:
-			target = s.Var
-			declared[target] = true
-		case *ir.Assign:
-			target, value = s.Var, s.Value
-		case *ir.Append:
-			target, value = s.Var, s.Value
 		}
 		if value != nil && canFail(nil, value) {
-			kept[target] = true
+			fallible[target] = true
 		}
+	}, func(ir.Expr) {})
+	used := consumed(body)
+	for v := range declared {
+		if used[v] || fallible[v] {
+			delete(declared, v)
+		}
+	}
+	return declared
+}
+
+// written returns the local a statement writes, and the value written.
+func written(s ir.Stmt) (*ir.Var, ir.Expr) {
+	switch s := s.(type) {
+	case *ir.Let:
+		return s.Var, s.Value
+	case *ir.NewList:
+		return s.Var, nil
+	case *ir.Assign:
+		return s.Var, s.Value
+	case *ir.Append:
+		return s.Var, s.Value
+	}
+	return nil, nil
+}
+
+// consumed lists the locals read by something other than their own writes.
+func consumed(body []ir.Stmt) map[*ir.Var]bool {
+	used := map[*ir.Var]bool{}
+	ir.Walk(body, func(s ir.Stmt) {
+		target, _ := written(s)
 		for _, e := range ir.Exprs(s) {
 			ir.Walk([]ir.Stmt{&ir.Return{Value: e}}, func(ir.Stmt) {}, func(e ir.Expr) {
 				if r, ok := e.(*ir.Ref); ok && r.Var != target {
-					kept[r.Var] = true
+					used[r.Var] = true
 				}
 			})
 		}
 	}, func(ir.Expr) {})
-	for v := range kept {
-		delete(declared, v)
-	}
-	return declared
+	return used
 }
 
 func without(stmts []ir.Stmt, dead map[*ir.Var]bool) []ir.Stmt {

@@ -30,6 +30,32 @@ var helpers = map[string]helper{
   }
   return count;
 }`},
+	"stripCodePoints": {source: `/** Removes the code points of cutset from both ends of text. */
+function stripCodePoints(text: string, cutset: string): string {
+  const points = [...text];
+  let start = 0;
+  let end = points.length;
+  while (start < end && cutset.includes(points[start]!)) {
+    start++;
+  }
+  while (end > start && cutset.includes(points[end - 1]!)) {
+    end--;
+  }
+  return points.slice(start, end).join("");
+}`},
+	"stripEndCodePoints": {source: `/** Removes the code points of cutset from the end of text. */
+function stripEndCodePoints(text: string, cutset: string): string {
+  const points = [...text];
+  let end = points.length;
+  while (end > 0 && cutset.includes(points[end - 1]!)) {
+    end--;
+  }
+  return points.slice(0, end).join("");
+}`},
+	"lowerAscii": {source: `/** Lowers A to Z alone. */
+function lowerAscii(text: string): string {
+  return text.replace(/[A-Z]/g, (c) => c.toLowerCase());
+}`},
 	"compareStrings": {source: `/** Orders by code point, unlike the < operator. */
 function compareStrings(a: string, b: string): number {
   const length = Math.min(a.length, b.length);
@@ -46,7 +72,7 @@ function compareStrings(a: string, b: string): number {
   const length = Math.min(a.length, b.length);
   for (let i = 0; i < length; i++) {
     if (a[i] !== b[i]) {
-      return a[i] - b[i];
+      return a[i]! - b[i]!;
     }
   }
   return a.length - b.length;
@@ -72,7 +98,7 @@ function compareStrings(a: string, b: string): number {
   if (index < 0n || index >= BigInt(items.length)) {
     throw new RangeError("index out of range");
   }
-  return items[Number(index)];
+  return items[Number(index)]!;
 }`},
 	"checkRange": {source: `function checkRange(size: bigint): number {
   if (size < 0n || size > 2147483647n) {

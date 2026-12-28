@@ -27,32 +27,36 @@ struct Line {
 
 // Total returns the price of the order in cents.
 // Quantities are widened before they are multiplied.
-std::int64_t Total(std::span<const Line> lines, std::int64_t limit,
-                   const Item& featured);
+[[nodiscard]] std::int64_t Total(std::span<const Line> lines,
+                                 std::int64_t limit, const Item& featured);
 
-std::vector<std::string> Names(std::span<const Line> lines, std::int64_t limit,
-                               const Item& featured);
+[[nodiscard]] std::vector<std::string> Names(std::span<const Line> lines,
+                                             std::int64_t limit,
+                                             const Item& featured);
 
-std::vector<Line> Expensive(std::span<const Line> lines, std::int64_t limit,
+[[nodiscard]] std::vector<Line> Expensive(std::span<const Line> lines,
+                                          std::int64_t limit,
+                                          const Item& featured);
+
+[[nodiscard]] Line First(std::span<const Line> lines, std::int64_t limit,
+                         const Item& featured);
+
+[[nodiscard]] Item Featured(std::span<const Line> lines, std::int64_t limit,
                             const Item& featured);
 
-Line First(std::span<const Line> lines, std::int64_t limit,
-           const Item& featured);
+[[nodiscard]] std::vector<std::string> Tags(std::span<const Line> lines,
+                                            std::int64_t limit,
+                                            const Item& featured);
 
-Item Featured(std::span<const Line> lines, std::int64_t limit,
-              const Item& featured);
+[[nodiscard]] std::int64_t Tagged(std::span<const Line> lines,
+                                  std::int64_t limit, const Item& featured);
 
-std::vector<std::string> Tags(std::span<const Line> lines, std::int64_t limit,
-                              const Item& featured);
+[[nodiscard]] float Weight(std::span<const Line> lines, std::int64_t limit,
+                           const Item& featured) noexcept;
 
-std::int64_t Tagged(std::span<const Line> lines, std::int64_t limit,
-                    const Item& featured);
-
-float Weight(std::span<const Line> lines, std::int64_t limit,
-             const Item& featured) noexcept;
-
-std::vector<std::uint8_t> Levels(std::span<const Line> lines,
-                                 std::int64_t limit, const Item& featured);
+[[nodiscard]] std::vector<std::uint8_t> Levels(std::span<const Line> lines,
+                                               std::int64_t limit,
+                                               const Item& featured);
 
 }  // namespace shop::v1
 

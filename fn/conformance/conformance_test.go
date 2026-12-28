@@ -4,18 +4,31 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"testing"
+
+	"github.com/elaous/polymorph/fn/internal/testfiles"
 )
 
 const seed = 1
 
 func TestConformance(t *testing.T) {
-	files, err := filepath.Glob("../../testdata/functions/*.proto")
+	files, err := testfiles.Glob("../../testdata/functions/*")
 	if err != nil || len(files) == 0 {
 		t.Fatal("no test files", err)
 	}
+	strings, err := testfiles.Glob("../../testdata/strings/*")
+	if err != nil || len(strings) == 0 {
+		t.Fatal("no string test files", err)
+	}
+	records, err := testfiles.Glob("../../testdata/records/*")
+	if err != nil || len(records) == 0 {
+		t.Fatal("no record test files", err)
+	}
+	checked := slices.Concat(strings, records)
 	for _, runner := range Runners() {
 		t.Run(runner.Language(), func(t *testing.T) {
+			files := slices.Concat(files, strings, records)
 			for _, tool := range runner.Tools() {
 				if _, err := exec.LookPath(tool); err != nil {
 					if os.Getenv("POLYMORPH_REQUIRE_TOOLCHAINS") == "1" {
@@ -40,6 +53,9 @@ func TestConformance(t *testing.T) {
 					}
 					for name, n := range result.Succeeded {
 						t.Logf("%s: %d cases succeed", name, n)
+						if n == 0 && slices.Contains(checked, file) {
+							t.Errorf("%s: every case fails", name)
+						}
 					}
 				})
 			}

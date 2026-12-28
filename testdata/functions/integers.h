@@ -9,39 +9,45 @@
 
 namespace integers::v1 {
 
-std::int64_t Total(std::span<const std::int64_t> values, std::int64_t x);
-
-std::int64_t SafeDivide(std::int64_t x, std::int64_t y);
-
-bool Divides(std::int64_t x, std::int64_t y);
-
-bool Small(std::int64_t x, std::int64_t y);
-
-std::int64_t Halve(std::int64_t x, std::int64_t y);
-
-std::int64_t Proven(std::span<const std::int64_t> values, std::int64_t x);
-
-std::vector<std::int64_t> Ratios(std::span<const std::int64_t> values,
+[[nodiscard]] std::int64_t Total(std::span<const std::int64_t> values,
                                  std::int64_t x);
 
-bool AllRatios(std::span<const std::int64_t> values, std::int64_t x);
+[[nodiscard]] std::int64_t SafeDivide(std::int64_t x, std::int64_t y);
 
-std::int64_t Quotients(std::span<const std::int64_t> values, std::int64_t x);
+[[nodiscard]] bool Divides(std::int64_t x, std::int64_t y);
 
-std::int64_t Pick(std::span<const std::int64_t> values, std::int64_t x);
+[[nodiscard]] bool Small(std::int64_t x, std::int64_t y);
 
-std::int64_t Ends(std::span<const std::int64_t> values, std::int64_t x);
+[[nodiscard]] std::int64_t Halve(std::int64_t x, std::int64_t y);
+
+[[nodiscard]] std::int64_t Proven(std::span<const std::int64_t> values,
+                                  std::int64_t x);
+
+[[nodiscard]] std::vector<std::int64_t> Ratios(
+    std::span<const std::int64_t> values, std::int64_t x);
+
+[[nodiscard]] bool AllRatios(std::span<const std::int64_t> values,
+                             std::int64_t x);
+
+[[nodiscard]] std::int64_t Quotients(std::span<const std::int64_t> values,
+                                     std::int64_t x);
+
+[[nodiscard]] std::int64_t Pick(std::span<const std::int64_t> values,
+                                std::int64_t x);
+
+[[nodiscard]] std::int64_t Ends(std::span<const std::int64_t> values,
+                                std::int64_t x);
 
 // Upto lists the integers below x.
-std::vector<std::int64_t> Upto(std::int64_t x);
+[[nodiscard]] std::vector<std::int64_t> Upto(std::int64_t x);
 
-std::vector<std::int64_t> Squares(std::int64_t x);
+[[nodiscard]] std::vector<std::int64_t> Squares(std::int64_t x);
 
-std::int64_t RangeSize(std::int64_t x, std::int64_t y);
+[[nodiscard]] std::int64_t RangeSize(std::int64_t x, std::int64_t y);
 
-double Root(std::int64_t x, std::int64_t y);
+[[nodiscard]] double Root(std::int64_t x, std::int64_t y);
 
-std::int32_t Wide(std::uint8_t a, std::uint8_t b) noexcept;
+[[nodiscard]] std::int32_t Wide(std::uint8_t a, std::uint8_t b) noexcept;
 
 }  // namespace integers::v1
 

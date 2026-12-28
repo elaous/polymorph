@@ -11,6 +11,8 @@ message Require {
   string cel = 1;
   // The failure message when the expression is false.
   string message = 2;
+  // A CEL string expression over the parameters that gives the message instead.
+  string message_cel = 3;
 }
 
 message Function {
@@ -18,6 +20,9 @@ message Function {
   // The CEL expression whose value the function returns.
   string body = 2;
 }
+
+// An rpc that the caller of the generated code implements. It has no body.
+message Host {}
 
 // The width of a narrowed integer field.
 enum Type {
@@ -30,6 +35,7 @@ enum Type {
 
 extend google.protobuf.MethodOptions {
   Function function = 50100;
+  Host host = 50102;
 }
 
 extend google.protobuf.FieldOptions {

@@ -79,7 +79,7 @@ export function checksum(
 ): number {
   let acc = 0;
   for (let i1 = 0; i1 < a.length; i1++) {
-    acc = checkUint32(checkUint32(acc * 31) % 65521 + a[i1]);
+    acc = checkUint32(checkUint32(acc * 31) % 65521 + a[i1]!);
   }
   return acc;
 }
@@ -188,7 +188,7 @@ function compareBytes(a: Uint8Array, b: Uint8Array): number {
   const length = Math.min(a.length, b.length);
   for (let i = 0; i < length; i++) {
     if (a[i] !== b[i]) {
-      return a[i] - b[i];
+      return a[i]! - b[i]!;
     }
   }
   return a.length - b.length;
@@ -246,5 +246,5 @@ function itemAt<T>(items: ArrayLike<T>, index: bigint): T {
   if (index < 0n || index >= BigInt(items.length)) {
     throw new RangeError("index out of range");
   }
-  return items[Number(index)];
+  return items[Number(index)]!;
 }

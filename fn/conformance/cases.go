@@ -46,9 +46,19 @@ func bounded(t ir.Type, v any) any {
 	return v
 }
 
+// reached calls visit for each expression of fn and the functions it calls.
+func reached(fn *ir.Function, visit func(ir.Expr)) {
+	ir.Walk(fn.Body, func(ir.Stmt) {}, func(e ir.Expr) {
+		visit(e)
+		if c, ok := e.(*ir.FuncCall); ok {
+			reached(c.Func, visit)
+		}
+	})
+}
+
 func ranges(fn *ir.Function) bool {
 	found := false
-	ir.Walk(fn.Body, func(ir.Stmt) {}, func(e ir.Expr) {
+	reached(fn, func(e ir.Expr) {
 		if _, ok := e.(*ir.Count); ok {
 			found = true
 		}
@@ -105,6 +115,12 @@ func Cases(file *ir.File, seed uint64) []Case {
 				return g.random(t)
 			})
 		}
+		if g.texts = textsOf(fn); g.texts != nil {
+			for range randomCases {
+				g.length = g.r.IntN(5)
+				add(func(_ int, t ir.Type) any { return g.random(t) })
+			}
+		}
 		if len(fn.Params) == 0 {
 			add(nil)
 		}
@@ -116,6 +132,8 @@ type generator struct {
 	r *rand.Rand
 	// length is the common length of the lists of a case.
 	length int
+	// texts, when set, makes the random strings.
+	texts *texts
 }
 
 func floats(values ...float64) []any {
@@ -183,6 +201,11 @@ func (g *generator) edges(t ir.Type) []any {
 			fields[i] = e
 			out = append(out, fields)
 		}
+		if f.Optional {
+			fields := g.small(t).([]any)
+			fields[i] = nil
+			out = append(out, fields)
+		}
 	}
 	if len(out) == 0 {
 		out = []any{[]any{}}
@@ -225,7 +248,9 @@ func (g *generator) small(t ir.Type) any {
 	}
 	out := make([]any, len(t.Message.Fields))
 	for i, f := range t.Message.Fields {
-		out[i] = g.small(f.Type)
+		if !f.Optional || g.r.IntN(3) > 0 {
+			out[i] = g.small(f.Type)
+		}
 	}
 	return out
 }
@@ -238,9 +263,14 @@ func (g *generator) random(t ir.Type) any {
 	case ir.Record:
 		out := make([]any, len(t.Message.Fields))
 		for i, f := range t.Message.Fields {
-			out[i] = g.random(f.Type)
+			if !f.Optional || g.r.IntN(3) > 0 {
+				out[i] = g.random(f.Type)
+			}
 		}
 		return out
+	}
+	if k == ir.String && g.texts != nil {
+		return g.texts.random(g.r)
 	}
 	switch p := g.r.IntN(20); {
 	case p < 12:

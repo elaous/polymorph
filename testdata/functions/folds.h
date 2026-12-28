@@ -8,74 +8,78 @@
 
 namespace folds::v1 {
 
-std::int64_t Energy(std::span<const std::int8_t> narrow,
-                    std::span<const std::uint8_t> levels,
-                    std::span<const std::int64_t> wide,
-                    std::span<const double> values, std::int64_t n, double x,
-                    double y) noexcept;
+[[nodiscard]] std::int64_t Energy(std::span<const std::int8_t> narrow,
+                                  std::span<const std::uint8_t> levels,
+                                  std::span<const std::int64_t> wide,
+                                  std::span<const double> values,
+                                  std::int64_t n, double x, double y) noexcept;
 
-std::int64_t Balance(std::span<const std::int8_t> narrow,
-                     std::span<const std::uint8_t> levels,
-                     std::span<const std::int64_t> wide,
-                     std::span<const double> values, std::int64_t n, double x,
-                     double y) noexcept;
+[[nodiscard]] std::int64_t Balance(std::span<const std::int8_t> narrow,
+                                   std::span<const std::uint8_t> levels,
+                                   std::span<const std::int64_t> wide,
+                                   std::span<const double> values,
+                                   std::int64_t n, double x, double y) noexcept;
 
-std::int64_t Nested(std::span<const std::int8_t> narrow,
-                    std::span<const std::uint8_t> levels,
-                    std::span<const std::int64_t> wide,
-                    std::span<const double> values, std::int64_t n, double x,
-                    double y) noexcept;
+[[nodiscard]] std::int64_t Nested(std::span<const std::int8_t> narrow,
+                                  std::span<const std::uint8_t> levels,
+                                  std::span<const std::int64_t> wide,
+                                  std::span<const double> values,
+                                  std::int64_t n, double x, double y) noexcept;
 
-std::int64_t NearLimit(std::span<const std::int8_t> narrow,
-                       std::span<const std::uint8_t> levels,
-                       std::span<const std::int64_t> wide,
-                       std::span<const double> values, std::int64_t n, double x,
-                       double y) noexcept;
+[[nodiscard]] std::int64_t NearLimit(std::span<const std::int8_t> narrow,
+                                     std::span<const std::uint8_t> levels,
+                                     std::span<const std::int64_t> wide,
+                                     std::span<const double> values,
+                                     std::int64_t n, double x,
+                                     double y) noexcept;
 
-std::uint64_t Total(std::span<const std::int8_t> narrow,
-                    std::span<const std::uint8_t> levels,
-                    std::span<const std::int64_t> wide,
-                    std::span<const double> values, std::int64_t n, double x,
-                    double y) noexcept;
+[[nodiscard]] std::uint64_t Total(std::span<const std::int8_t> narrow,
+                                  std::span<const std::uint8_t> levels,
+                                  std::span<const std::int64_t> wide,
+                                  std::span<const double> values,
+                                  std::int64_t n, double x, double y) noexcept;
 
-std::int32_t Steps(std::span<const std::int8_t> narrow,
-                   std::span<const std::uint8_t> levels,
-                   std::span<const std::int64_t> wide,
-                   std::span<const double> values, std::int64_t n, double x,
-                   double y);
+[[nodiscard]] std::int32_t Steps(std::span<const std::int8_t> narrow,
+                                 std::span<const std::uint8_t> levels,
+                                 std::span<const std::int64_t> wide,
+                                 std::span<const double> values, std::int64_t n,
+                                 double x, double y);
 
-std::int64_t IndexThenSum(std::span<const std::int8_t> narrow,
+[[nodiscard]] std::int64_t IndexThenSum(std::span<const std::int8_t> narrow,
+                                        std::span<const std::uint8_t> levels,
+                                        std::span<const std::int64_t> wide,
+                                        std::span<const double> values,
+                                        std::int64_t n, double x, double y);
+
+[[nodiscard]] std::int64_t SumOfQuotients(std::span<const std::int8_t> narrow,
+                                          std::span<const std::uint8_t> levels,
+                                          std::span<const std::int64_t> wide,
+                                          std::span<const double> values,
+                                          std::int64_t n, double x, double y);
+
+[[nodiscard]] std::int64_t Halves(std::span<const std::int8_t> narrow,
+                                  std::span<const std::uint8_t> levels,
+                                  std::span<const std::int64_t> wide,
+                                  std::span<const double> values,
+                                  std::int64_t n, double x, double y);
+
+[[nodiscard]] double Peak(std::span<const std::int8_t> narrow,
                           std::span<const std::uint8_t> levels,
                           std::span<const std::int64_t> wide,
                           std::span<const double> values, std::int64_t n,
                           double x, double y);
 
-std::int64_t SumOfQuotients(std::span<const std::int8_t> narrow,
-                            std::span<const std::uint8_t> levels,
-                            std::span<const std::int64_t> wide,
-                            std::span<const double> values, std::int64_t n,
-                            double x, double y);
+[[nodiscard]] bool Any(std::span<const std::int8_t> narrow,
+                       std::span<const std::uint8_t> levels,
+                       std::span<const std::int64_t> wide,
+                       std::span<const double> values, std::int64_t n, double x,
+                       double y) noexcept;
 
-std::int64_t Halves(std::span<const std::int8_t> narrow,
-                    std::span<const std::uint8_t> levels,
-                    std::span<const std::int64_t> wide,
-                    std::span<const double> values, std::int64_t n, double x,
-                    double y);
-
-double Peak(std::span<const std::int8_t> narrow,
-            std::span<const std::uint8_t> levels,
-            std::span<const std::int64_t> wide, std::span<const double> values,
-            std::int64_t n, double x, double y);
-
-bool Any(std::span<const std::int8_t> narrow,
-         std::span<const std::uint8_t> levels,
-         std::span<const std::int64_t> wide, std::span<const double> values,
-         std::int64_t n, double x, double y) noexcept;
-
-bool None(std::span<const std::int8_t> narrow,
-          std::span<const std::uint8_t> levels,
-          std::span<const std::int64_t> wide, std::span<const double> values,
-          std::int64_t n, double x, double y);
+[[nodiscard]] bool None(std::span<const std::int8_t> narrow,
+                        std::span<const std::uint8_t> levels,
+                        std::span<const std::int64_t> wide,
+                        std::span<const double> values, std::int64_t n,
+                        double x, double y);
 
 }  // namespace folds::v1
 

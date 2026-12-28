@@ -20,11 +20,13 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
+#[must_use]
 pub fn length(s: &str, _t: &str, _list: &[String]) -> i64 {
     s.chars().count() as i64 + s.chars().count() as i64
 }
 
 #[allow(clippy::double_comparisons)]
+#[must_use]
 pub fn order(s: &str, t: &str, _list: &[String]) -> i64 {
     if s < t {
         return -1;
@@ -38,6 +40,7 @@ pub fn order(s: &str, t: &str, _list: &[String]) -> i64 {
     2
 }
 
+#[must_use]
 pub fn longest(s: &str, _t: &str, list: &[String]) -> String {
     let mut best = s;
     for w in list {
@@ -48,6 +51,7 @@ pub fn longest(s: &str, _t: &str, list: &[String]) -> String {
     best.to_string()
 }
 
+#[must_use]
 pub fn encode(s: &str, t: &str, _list: &[String]) -> Vec<u8> {
     [s.as_bytes(), b"-", t.as_bytes()].concat()
 }
@@ -64,6 +68,7 @@ pub fn decode_both(_a: &[u8], _b: &[u8], parts: &[Vec<u8>], _i: i64) -> Result<V
     Ok(out)
 }
 
+#[must_use]
 pub fn count(a: &[u8], _b: &[u8], _parts: &[Vec<u8>], _i: i64) -> i64 {
     a.len() as i64 + a.len() as i64
 }
@@ -84,6 +89,7 @@ pub fn checksum(a: &[u8], _b: &[u8], _parts: &[Vec<u8>], _i: i64) -> Result<u32,
 }
 
 #[allow(clippy::double_comparisons)]
+#[must_use]
 pub fn compare(a: &[u8], b: &[u8], _parts: &[Vec<u8>], _i: i64) -> i64 {
     if a < b {
         return -1;
@@ -97,6 +103,7 @@ pub fn compare(a: &[u8], b: &[u8], _parts: &[Vec<u8>], _i: i64) -> i64 {
     2
 }
 
+#[must_use]
 pub fn join(a: &[u8], _b: &[u8], parts: &[Vec<u8>], _i: i64) -> Vec<u8> {
     let mut acc = a.to_vec();
     for p in parts {
@@ -105,6 +112,7 @@ pub fn join(a: &[u8], _b: &[u8], parts: &[Vec<u8>], _i: i64) -> Vec<u8> {
     acc
 }
 
+#[must_use]
 pub fn echo(a: &[u8], _b: &[u8], _parts: &[Vec<u8>], _i: i64) -> Vec<u8> {
     a.to_vec()
 }
@@ -119,6 +127,7 @@ pub fn either(a: &[u8], b: &[u8], parts: &[Vec<u8>], i: i64) -> Result<Vec<u8>, 
     Ok(b.to_vec())
 }
 
+#[must_use]
 pub fn non_empty(_a: &[u8], _b: &[u8], parts: &[Vec<u8>], _i: i64) -> Vec<Vec<u8>> {
     let mut out = Vec::new();
     for p in parts {
@@ -129,10 +138,12 @@ pub fn non_empty(_a: &[u8], _b: &[u8], parts: &[Vec<u8>], _i: i64) -> Vec<Vec<u8
     out
 }
 
+#[must_use]
 pub fn literals(_a: &[u8], _b: &[u8], _parts: &[Vec<u8>], _i: i64) -> Vec<u8> {
     b"\xff\0\xc3\xa9\xe6\x97\xa5".to_vec()
 }
 
+#[must_use]
 pub fn quote(s: &str, t: &str, _list: &[String]) -> bool {
     s == "\"é\\n𝔘" || t.is_empty()
 }

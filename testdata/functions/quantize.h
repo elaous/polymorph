@@ -10,20 +10,22 @@
 namespace quantize::v1 {
 
 // Scale returns the quantization step of v.
-float Scale(std::span<const float> v) noexcept;
+[[nodiscard]] float Scale(std::span<const float> v) noexcept;
 
 // Dequantize undoes the quantization of q.
-std::vector<float> Dequantize(std::span<const std::int8_t> q, float scale);
+[[nodiscard]] std::vector<float> Dequantize(std::span<const std::int8_t> q,
+                                            float scale);
 
 // Dot returns the dot product of a and b.
-std::int64_t Dot(std::span<const std::int8_t> a,
-                 std::span<const std::int8_t> b);
+[[nodiscard]] std::int64_t Dot(std::span<const std::int8_t> a,
+                               std::span<const std::int8_t> b);
 
 // Norm returns the Euclidean length of a.
-float Norm(std::span<const std::int8_t> a) noexcept;
+[[nodiscard]] float Norm(std::span<const std::int8_t> a) noexcept;
 
 // Cosine returns the cosine similarity of a and b.
-float Cosine(std::span<const std::int8_t> a, std::span<const std::int8_t> b);
+[[nodiscard]] float Cosine(std::span<const std::int8_t> a,
+                           std::span<const std::int8_t> b);
 
 }  // namespace quantize::v1
 

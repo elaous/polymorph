@@ -8,6 +8,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/elaous/polymorph/fn/emit"
 	"github.com/elaous/polymorph/fn/ir"
 )
 
@@ -163,14 +164,36 @@ func (b *body) print(e ir.Expr) (string, int) {
 	case *ir.Ref:
 		return b.vars[e.Var], precAtom
 	case *ir.Select:
-		return b.operand(e.X, precAtom) + "." + b.fields[e.Field], precAtom
+		field := b.operand(e.X, precAtom) + "." + b.fields[e.Field]
+		if e.Field.Optional {
+			return "(" + field + " ?? " + zero(e.Field.Type.Kind) + ")", precAtom
+		}
+		return field, precAtom
+	case *ir.Has:
+		return b.operand(e.X, precAtom) + "." + b.fields[e.Field] + " != null", precEquality
+	case *ir.NewRecord:
+		var fields []string
+		for i, f := range e.Message.Fields {
+			if e.Fields[i] == nil {
+				continue
+			}
+			value, name := b.expr(e.Fields[i]), b.fields[f]
+			if value != name {
+				name += ": " + value
+			}
+			fields = append(fields, name)
+		}
+		if len(fields) == 0 {
+			return "{}", precAtom
+		}
+		return "{ " + strings.Join(fields, ", ") + " }", precAtom
 	case *ir.Len:
 		return b.operand(e.X, precAtom) + ".length", precAtom
 	case *ir.RuneCount:
 		return b.apply("countCodePoints", e.X)
 	case *ir.At:
 		x := b.operand(e.X, precAtom)
-		return x + "[" + b.expr(e.Index) + "]", precAtom
+		return x + "[" + b.expr(e.Index) + "]!", precAtom
 	case *ir.CheckedAt:
 		return b.apply("itemAt", e.X, e.Index)
 	case *ir.IndexToInt64:
@@ -192,6 +215,21 @@ func (b *body) print(e ir.Expr) (string, int) {
 		return cond + " ? " + then + " : " + b.expr(e.Else), precCond
 	case *ir.Call:
 		return b.library(e)
+	case *ir.HostCall:
+		args := make([]string, len(e.Args))
+		for i, a := range e.Args {
+			args[i] = b.expr(a)
+		}
+		return b.host + "." + b.methods[e.Method] + "(" + strings.Join(args, ", ") + ")", precAtom
+	case *ir.FuncCall:
+		var args []string
+		if e.Func.Host != nil {
+			args = append(args, b.host)
+		}
+		for _, a := range e.Args {
+			args = append(args, b.expr(a))
+		}
+		return b.funcs[e.Func] + "(" + strings.Join(args, ", ") + ")", precAtom
 	case *ir.Clone:
 		switch {
 		case e.Type().Kind == ir.Bytes:
@@ -247,6 +285,9 @@ func (b *body) convert(e *ir.Convert) (string, int) {
 
 func (b *body) unary(e *ir.Unary) (string, int) {
 	if e.Op == ir.Not {
+		if has, ok := e.X.(*ir.Has); ok {
+			return b.operand(has.X, precAtom) + "." + b.fields[has.Field] + " == null", precEquality
+		}
 		x := b.operand(e.X, precUnary)
 		if rest, negated := strings.CutPrefix(x, "!"); negated {
 			return rest, precUnary
@@ -314,6 +355,8 @@ func (b *body) binary(e *ir.Binary) (string, int) {
 			return "!" + s, precUnary
 		}
 		return b.ordering("compareBytes", e)
+	case k == ir.String && e.Op == ir.Add:
+		return b.infix(e)
 	case k == ir.String && e.Op != ir.Eq && e.Op != ir.Ne:
 		return b.ordering("compareStrings", e)
 	case e.Op.Comparison() || e.Op == ir.And || e.Op == ir.Or:
@@ -354,9 +397,72 @@ func (b *body) ordering(helper string, e *ir.Binary) (string, int) {
 	return s + " " + op.text + " 0", op.prec
 }
 
+// regex prints a pattern as a literal.
+func regex(pattern string) string {
+	var out strings.Builder
+	for _, r := range pattern {
+		switch {
+		case r == '/':
+			out.WriteString(`\/`)
+		case r == '\n':
+			out.WriteString(`\n`)
+		case r == '\t':
+			out.WriteString(`\t`)
+		// Linters reject these as numeric escapes.
+		case r == '\v':
+			out.WriteString(`\v`)
+		case r == '\f':
+			out.WriteString(`\f`)
+		case r == '\r':
+			out.WriteString(`\r`)
+		case unicode.IsPrint(r):
+			out.WriteRune(r)
+		default:
+			fmt.Fprintf(&out, `\u{%x}`, r)
+		}
+	}
+	return "/^" + out.String() + "$/u"
+}
+
+// zero is what an unset optional field reads as.
+func zero(k ir.Kind) string {
+	switch {
+	case k == ir.Bool:
+		return "false"
+	case k == ir.String:
+		return `""`
+	case big(k):
+		return "0n"
+	}
+	return "0"
+}
+
+var stringMethods = map[string]string{
+	ir.StartsWith: "startsWith", ir.EndsWith: "endsWith", ir.Contains: "includes", ir.Split: "split",
+}
+
 func (b *body) library(c *ir.Call) (string, int) {
 	k := c.T.Kind
 	switch c.Func {
+	case ir.StartsWith, ir.EndsWith, ir.Contains, ir.Split:
+		x := b.operand(c.Args[0], precAtom)
+		return x + "." + stringMethods[c.Func] + "(" + b.expr(c.Args[1]) + ")", precAtom
+	case ir.Strip:
+		return b.apply("stripCodePoints", c.Args...)
+	case ir.Replace:
+		// replaceAll reads "$" in its replacement as a pattern.
+		x := b.operand(c.Args[0], precAtom)
+		old, fresh := b.expr(c.Args[1]), b.expr(c.Args[2])
+		if strings.Contains(c.Args[2].(*ir.Const).Value.(string), "$") {
+			return x + ".split(" + old + ").join(" + fresh + ")", precAtom
+		}
+		return x + ".replaceAll(" + old + ", " + fresh + ")", precAtom
+	case ir.Rstrip:
+		return b.apply("stripEndCodePoints", c.Args...)
+	case ir.LowerASCII:
+		return b.apply("lowerAscii", c.Args...)
+	case ir.Matches:
+		return regex(emit.PatternOf(c)) + ".test(" + b.expr(c.Args[0]) + ")", precAtom
 	case ir.Sqrt:
 		s, p := b.apply("Math.sqrt", c.Args...)
 		if k == ir.Float32 {
