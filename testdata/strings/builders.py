@@ -326,6 +326,17 @@ def read_choice(items: Sequence[str]) -> str:
     return acc
 
 
+def nested_list(a: Sequence[str], b: Sequence[str]) -> str:
+    acc = ""
+    for _ in a:
+        inner = acc
+        for y in b:
+            items = [y, inner]
+            inner += _at(items, 0)
+        acc = inner
+    return acc
+
+
 _T = TypeVar("_T")
 
 

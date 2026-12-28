@@ -92,6 +92,9 @@ namespace builders::v1 {
 
 [[nodiscard]] std::string ReadChoice(std::span<const std::string> items);
 
+[[nodiscard]] std::string NestedList(std::span<const std::string> a,
+                                     std::span<const std::string> b);
+
 }  // namespace builders::v1
 
 #endif  // BUILDERS_V1_BUILDERS_H_

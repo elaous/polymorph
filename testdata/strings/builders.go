@@ -465,6 +465,23 @@ func ReadChoice(items []string) string {
 	return acc
 }
 
+func NestedList(a, b []string) (string, error) {
+	acc := ""
+	for range a {
+		inner := acc
+		for _, y := range b {
+			items := []string{y, inner}
+			item, err := at(items, 0)
+			if err != nil {
+				return "", err
+			}
+			inner += item
+		}
+		acc = inner
+	}
+	return acc, nil
+}
+
 func at[T any](s []T, i int64) (T, error) {
 	if i < 0 || i >= int64(len(s)) {
 		var zero T

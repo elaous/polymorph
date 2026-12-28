@@ -382,6 +382,19 @@ export function readChoice(items: readonly string[]): string {
   return acc;
 }
 
+export function nestedList(a: readonly string[], b: readonly string[]): string {
+  let acc = "";
+  for (const _ of a) {
+    let inner = acc;
+    for (const y of b) {
+      const items: string[] = [y, inner];
+      inner += itemAt(items, 0n);
+    }
+    acc = inner;
+  }
+  return acc;
+}
+
 const utf8Decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 const utf8Encoder = new TextEncoder();

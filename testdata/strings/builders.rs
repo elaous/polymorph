@@ -471,6 +471,20 @@ pub fn read_choice(items: &[String]) -> String {
     acc
 }
 
+#[allow(clippy::useless_vec)]
+pub fn nested_list(a: &[String], b: &[String]) -> Result<String, Error> {
+    let mut acc = "".to_string();
+    for _ in a {
+        let mut inner = acc.clone();
+        for y in b {
+            let items = vec![y.clone(), inner.clone()];
+            inner.push_str(item_at(&items, 0)?);
+        }
+        acc = inner.clone();
+    }
+    Ok(acc)
+}
+
 fn item_at<T>(items: &[T], index: i64) -> Result<&T, Error> {
     usize::try_from(index)
         .ok()

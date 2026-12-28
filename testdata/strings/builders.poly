@@ -135,3 +135,7 @@ function half_bound(items: list<string>) -> string {
 function read_choice(items: list<string>) -> string {
   reduce(items, x, acc, '', cel.bind(a, acc + x, size(acc) > 3 ? a : a + ';'))
 }
+
+function nested_list(a: list<string>, b: list<string>) -> string {
+  reduce(a, x, acc, "", reduce(b, y, inner, acc, inner + [y, inner][0]))
+}

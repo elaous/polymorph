@@ -495,4 +495,18 @@ std::string ReadChoice(std::span<const std::string> items) {
   return acc;
 }
 
+std::string NestedList(std::span<const std::string> a,
+                       std::span<const std::string> b) {
+  std::string acc = "";
+  for ([[maybe_unused]] const auto& item : a) {
+    std::string inner = acc;
+    for (const std::string& y : b) {
+      std::vector<std::string> items = std::vector<std::string>{y, inner};
+      inner += CheckedAt(items, 0);
+    }
+    acc = inner;
+  }
+  return acc;
+}
+
 }  // namespace builders::v1
