@@ -1,0 +1,13 @@
+package branches.v1
+
+function kept_first(items: list<string>) -> string {
+  reduce(items, x, acc, '', cel.bind(y, x + x, y == '' ? acc : acc + y))
+}
+
+function kept_last(items: list<string>) -> string {
+  reduce(items, x, acc, '', cel.bind(y, x + x, y != '' ? acc + y : acc))
+}
+
+function kept_chained(items: list<string>) -> string {
+  reduce(items, x, acc, '', cel.bind(y, x + x, y == 'aa' ? acc + 'a' : (y == '' ? acc : acc + y)))
+}
