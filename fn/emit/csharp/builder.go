@@ -7,7 +7,6 @@ import (
 	"github.com/elaous/polymorph/fn/ir"
 )
 
-// loop collects what a loop only appends to in a growable buffer.
 func (b *body) loop(s ir.Stmt, write func()) {
 	grown := b.grown(s)
 	for _, v := range grown {
@@ -44,7 +43,6 @@ func (b *body) grown(loop ir.Stmt) []*ir.Var {
 	return out
 }
 
-// onlyAppended reports whether loop appends to v and never reads it.
 func onlyAppended(loop ir.Stmt, v *ir.Var) bool {
 	appends, own, reads, other := 0, 0, 0, false
 	ir.Walk([]ir.Stmt{loop}, func(s ir.Stmt) {
@@ -67,7 +65,6 @@ func onlyAppended(loop ir.Stmt, v *ir.Var) bool {
 	return appends > 0 && reads == own && !other
 }
 
-// unchanged returns the condition of an assignment that keeps its variable.
 func unchanged(a *ir.Assign) ir.Expr {
 	if c, ok := a.Value.(*ir.Cond); ok && c.Then == c.Else {
 		if r, ok := c.Then.(*ir.Ref); ok && r.Var == a.Var {
@@ -109,7 +106,6 @@ func (b *body) finishBuilder(v *ir.Var) {
 	}
 }
 
-// append writes parts to the builder of v.
 func (b *body) append(v *ir.Var, parts []ir.Expr) {
 	builder := b.builders[v]
 	if v.Type.Kind == ir.Bytes {

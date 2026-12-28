@@ -126,3 +126,39 @@ pub fn blocks(head: &[u8], parts: &[Vec<u8>]) -> Vec<Vec<u8>> {
     }
     out
 }
+
+#[must_use]
+pub fn capped(items: &[String]) -> String {
+    let mut acc = "".to_string();
+    for x in items {
+        if acc.chars().count() < 5 {
+            acc.push_str(x);
+        }
+    }
+    acc
+}
+
+#[must_use]
+pub fn bounded(parts: &[Vec<u8>]) -> Vec<u8> {
+    let mut acc = b"".to_vec();
+    for p in parts {
+        if acc.len() < 5 {
+            acc.extend_from_slice(p);
+        }
+    }
+    acc
+}
+
+#[must_use]
+pub fn marked(items: &[String]) -> String {
+    let mut acc = "".to_string();
+    for _ in items {
+        let mut inner = acc.clone();
+        for y in items {
+            inner.push_str(y);
+            inner.push_str(if acc.chars().count() > 3 { "!" } else { "?" });
+        }
+        acc = inner.clone();
+    }
+    acc
+}
