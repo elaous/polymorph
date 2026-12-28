@@ -197,6 +197,8 @@ func (b *body) print(e ir.Expr) (string, int) {
 			items[i] = b.expr(x)
 		}
 		return "[" + strings.Join(items, ", ") + "]", precAtom
+	case *ir.MapValue:
+		return b.mapValue(e), precAtom
 	case *ir.HasKey:
 		// CEL evaluates the key first.
 		if canFail(e.Key) && canFail(e.X) {
@@ -268,6 +270,23 @@ func (b *body) print(e ir.Expr) (string, int) {
 		return b.apply("Array.from", e.X)
 	}
 	panic(fmt.Sprintf("typescript: expression %T", e))
+}
+
+func (b *body) mapValue(e *ir.MapValue) string {
+	entries := make([]string, len(e.Keys))
+	for i, k := range e.Keys {
+		key := b.expr(k)
+		entries[i] = "[" + key + ", " + b.expr(e.Values[i]) + "]"
+	}
+	if len(entries) == 0 {
+		return "new " + b.newType(e.T) + "()"
+	}
+	name := "Map"
+	// Inference from the first entry can be too narrow.
+	if k := e.T.Elem.Kind; k == ir.Record || k == ir.Bytes {
+		name = b.newType(e.T)
+	}
+	return "new " + name + "([" + strings.Join(entries, ", ") + "])"
 }
 
 func canFail(e ir.Expr) bool { return ir.CanFail([]ir.Stmt{&ir.Return{Value: e}}) }

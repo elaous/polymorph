@@ -107,6 +107,12 @@ function compareStrings(a: string, b: string): number {
   }
   return value;
 }`},
+	"insertUnique": {source: `function insertUnique<K, V>(entries: Map<K, V>, key: K, value: V): void {
+  if (entries.has(key)) {
+    throw new Error("duplicate key");
+  }
+  entries.set(key, value);
+}`},
 	"hasKey": {source: `function hasKey<K>(key: K, entries: ReadonlyMap<K, unknown>): boolean {
   return entries.has(key);
 }`},
