@@ -65,7 +65,7 @@ var csharpReaders = map[ir.Kind]string{
 
 // computes reports whether fn may fail with a computed message.
 func computes(fn *ir.Function) bool {
-	return emit.ComputesMessage(fn.Body) || slices.ContainsFunc(emit.Calls(fn.Body), computes)
+	return emit.ComputesMessage(fn.All()) || slices.ContainsFunc(emit.Calls(fn.All()), computes)
 }
 
 // csharpCalls decodes, calls and encodes each function with static types.
@@ -137,7 +137,7 @@ func csharpCalls(f *ir.File) string {
 	public := 0
 	var computed []string
 	for i, fn := range f.Functions {
-		ir.Walk(fn.Body, func(s ir.Stmt) {
+		ir.Walk(fn.All(), func(s ir.Stmt) {
 			if fail, ok := s.(*ir.Fail); ok {
 				message(fail.Message)
 			}
@@ -155,8 +155,15 @@ func csharpCalls(f *ir.File) string {
 			fmt.Fprintf(&out, "                var a%d = %s;\n", j, read(p.Type))
 			args = append(args, "a"+strconv.Itoa(j))
 		}
+		if fn.Stream {
+			fmt.Fprintf(&out, "                var most = ReadInt32();\n")
+		}
 		fmt.Fprintf(&out, "                var result = %s(%s);\n", names.Functions[i], strings.Join(args, ", "))
-		fmt.Fprintf(&out, "                %s\n                break;\n            }\n", write(fn.Result, "result", 0))
+		answer := write(fn.Result, "result", 0)
+		if fn.Stream {
+			answer = "WriteStream(result, most, x0 => { " + write(*fn.Result.Elem, "x0", 1) + " });"
+		}
+		fmt.Fprintf(&out, "                %s\n                break;\n            }\n", answer)
 	}
 	out.WriteString("        }\n    }\n\n")
 	fmt.Fprintf(&out, "    private static readonly HashSet<string> Messages = [%s];\n", strings.Join(list, ", "))

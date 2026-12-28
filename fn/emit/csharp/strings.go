@@ -96,7 +96,7 @@ func (c *class) declarePatterns(taken *emit.Namer) {
 		if f.Service != c.service {
 			continue
 		}
-		ir.Walk(f.Body, func(ir.Stmt) {}, func(e ir.Expr) {
+		ir.Walk(f.All(), func(ir.Stmt) {}, func(e ir.Expr) {
 			call, ok := e.(*ir.Call)
 			if !ok || call.Func != ir.Matches || c.patterns[emit.PatternOf(call)] != "" {
 				return

@@ -12,7 +12,7 @@ import (
 	"github.com/elaous/polymorph/fn/ir"
 )
 
-func init() { emit.Register("csharp", Emitter{}) }
+func init() { emit.Register("csharp", Emitter{}, ir.Streams) }
 
 type Emitter struct{}
 
@@ -339,7 +339,7 @@ var objectMembers = []string{"Equals", "Finalize", "GetHashCode", "GetType", "Me
 
 // Framework names that generated code writes unqualified.
 var frameworkNames = strings.Fields(`System Math MathF Encoding Utf8 List ReadOnlySpan Task CancellationToken IReadOnlyList
-	Func Regex RegexOptions GeneratedRegex Rune StringComparison ArgumentException ArgumentOutOfRangeException ArithmeticException DecoderFallbackException
+	IEnumerable ReadOnlyMemory Func Regex RegexOptions GeneratedRegex Rune StringComparison ArgumentException ArgumentOutOfRangeException ArithmeticException DecoderFallbackException
 	DivideByZeroException IndexOutOfRangeException InvalidOperationException OverflowException
 	IBinaryInteger IMinMaxValue INumber StringBuilder ArrayBufferWriter`)
 
@@ -469,7 +469,7 @@ func (g *generator) segment(name string) bool {
 
 // namespaceOf lists the types that System does not hold itself.
 var namespaceOf = map[string]string{
-	"Encoding": "Text", "Rune": "Text", "Utf8": "Text.Unicode", "RegexOptions": "Text.RegularExpressions",
+	"Encoding": "Text", "IEnumerable": "Collections.Generic", "Rune": "Text", "Utf8": "Text.Unicode", "RegexOptions": "Text.RegularExpressions",
 	"StringBuilder": "Text", "ArrayBufferWriter": "Buffers",
 	"Regex": "Text.RegularExpressions", "CancellationToken": "Threading",
 }

@@ -56,6 +56,42 @@ internal static partial class Driver
         }
     }
 
+    private static string status = "ok";
+
+    private static void WriteStream<T>(IEnumerable<T> items, int most, Action<T> write)
+    {
+        status = "stream";
+        var start = Answer.Length;
+        var count = 0;
+        var end = " stop";
+        using var item = items.GetEnumerator();
+        while (count != most)
+        {
+            try
+            {
+                if (!item.MoveNext())
+                {
+                    end = " end";
+                }
+            }
+            catch (Exception e) when (Messages.Contains(e.Message))
+            {
+                end = " fail s" + Hex(e.Message);
+            }
+            if (end != " stop")
+            {
+                if (item.MoveNext())
+                {
+                    throw new InvalidOperationException("the stream went on after it ended");
+                }
+                break;
+            }
+            write(item.Current);
+            count++;
+        }
+        Answer.Insert(start, " " + count.ToString(CultureInfo.InvariantCulture)).Append(end);
+    }
+
     private static string Hex(string value) => Convert.ToHexString(Encoding.UTF8.GetBytes(value)).ToLowerInvariant();
 
     private static void Main()
@@ -66,12 +102,13 @@ internal static partial class Driver
             tokens = line.Split(' ');
             position = 0;
             Answer.Clear();
+            status = "ok";
             var function = -1;
             try
             {
                 function = ReadInt32();
                 Call(function);
-                output.Write("ok" + Answer + "\n");
+                output.Write(status + Answer + "\n");
             }
             // A message outside the contract crashes the driver.
             catch (Exception e) when (Messages.Contains(e.Message)

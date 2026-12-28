@@ -133,8 +133,8 @@ can have. One named result MUST be rejected.
 
 ## Streams
 
-`-> stream<T>` gives the items of a list one at a time. Go, Python and TypeScript translate
-it so far; the other languages reject the file. `T` follows the rules of a list element, and `stream` MUST NOT appear anywhere else.
+`-> stream<T>` gives the items of a list one at a time. Go, Python, TypeScript and C#
+translate it so far; the other languages reject the file. `T` follows the rules of a list element, and `stream` MUST NOT appear anywhere else.
 
 ```
 function shares(total: int64, parts: list<int64>) -> stream<int64> {
@@ -158,8 +158,10 @@ function shares(total: int64, parts: list<int64>) -> stream<int64> {
 | Go | `iter.Seq[T]`, or `iter.Seq2[T, error]` | the step gives a zero value and the error | the loop ends |
 | Python | `Iterator[T]` | `next` raises | `StopIteration` |
 | TypeScript | `Generator<T, void, undefined>` | `next()` throws | `done: true` |
+| C# | `IEnumerable<T>` | `MoveNext()` throws | `false` |
 
-Where the call can fail, Go has a second result `error`, and Python and TypeScript raise. The user's `go.mod` needs
+Where the call can fail, Go has a second result `error`, and the others raise. A C# stream takes a list or `bytes`
+parameter as `ReadOnlyMemory<T>`, which an array converts to. The user's `go.mod` needs
 `go 1.26` or newer.
 
 ## Host methods

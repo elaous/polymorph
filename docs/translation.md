@@ -2489,7 +2489,7 @@ The same for every target, before any output:
 | `stream<T>` other than as a function's result | `only a function's result can be a stream` |
 | a stream body that is `?:`, `+` or a list name | `the body of a stream function is a list value or a map or filter chain` |
 | a call to a stream function | `calling a stream function is not supported yet` |
-| a stream file compiled to Rust, C++ or C# | `rust: streams is not supported yet` |
+| a stream file compiled to Rust or C++ | `rust: streams is not supported yet` |
 | `enum`, `public`, `async` declarations | `expected struct, host, function or const, found "enum"` |
 | `/* */` | `expected struct, host, function or const, found "/"` |
 | `{"a": 1}` | `map literals are not supported` |

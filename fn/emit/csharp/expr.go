@@ -270,6 +270,9 @@ func (b *body) print(e ir.Expr) (string, int) {
 	case *ir.Const:
 		return b.constant(e, false)
 	case *ir.Ref:
+		if b.memory[e.Var] {
+			return b.vars[e.Var] + ".Span", precAtom
+		}
 		return b.vars[e.Var], precAtom
 	case *ir.Select:
 		field := b.operand(e.X, precAtom) + "." + b.fields[e.Field]
