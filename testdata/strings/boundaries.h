@@ -21,29 +21,29 @@ class RequirementError : public std::invalid_argument {
   std::string message_;
 };
 
-bool SpansSurrogates(std::string_view a);
+[[nodiscard]] bool SpansSurrogates(std::string_view a);
 
-bool WholeBmp(std::string_view a);
+[[nodiscard]] bool WholeBmp(std::string_view a);
 
-bool NoAstral(std::string_view a);
+[[nodiscard]] bool NoAstral(std::string_view a);
 
-bool BelowSurrogates(std::string_view a);
+[[nodiscard]] bool BelowSurrogates(std::string_view a);
 
 // SpansAstral tests a code point of two UTF-16 units.
-bool SpansAstral(std::int64_t n);
+[[nodiscard]] bool SpansAstral(std::int64_t n);
 
 // BmpAstral tests a code point of two UTF-16 units.
-bool BmpAstral(std::int64_t n);
+[[nodiscard]] bool BmpAstral(std::int64_t n);
 
 // WithoutAstral tests a code point of two UTF-16 units.
-bool WithoutAstral(std::int64_t n);
+[[nodiscard]] bool WithoutAstral(std::int64_t n);
 
 // BelowAstral tests a code point of two UTF-16 units.
-bool BelowAstral(std::int64_t n);
+[[nodiscard]] bool BelowAstral(std::int64_t n);
 
-std::int64_t Positive(std::int64_t n);
+[[nodiscard]] std::int64_t Positive(std::int64_t n);
 
-std::int64_t Named(std::int64_t n, std::string_view s);
+[[nodiscard]] std::int64_t Named(std::int64_t n, std::string_view s);
 
 }  // namespace boundaries::v1
 

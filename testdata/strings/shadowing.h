@@ -11,17 +11,17 @@
 
 namespace shadowing::v1 {
 
-bool RegexOptions(std::string_view a);
+[[nodiscard]] bool RegexOptions(std::string_view a);
 
-std::string StringComparison(std::string_view a);
+[[nodiscard]] std::string StringComparison(std::string_view a);
 
-bool Rune(std::string_view a) noexcept;
+[[nodiscard]] bool Rune(std::string_view a) noexcept;
 
-std::vector<std::uint8_t> Encoding(std::string_view a);
+[[nodiscard]] std::vector<std::uint8_t> Encoding(std::string_view a);
 
-std::string Utf8(std::span<const std::uint8_t> b);
+[[nodiscard]] std::string Utf8(std::span<const std::uint8_t> b);
 
-std::int64_t Math(std::int64_t a, std::int64_t b) noexcept;
+[[nodiscard]] std::int64_t Math(std::int64_t a, std::int64_t b) noexcept;
 
 }  // namespace shadowing::v1
 
