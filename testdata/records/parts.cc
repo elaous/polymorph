@@ -466,6 +466,14 @@ Stream<std::int64_t> BranchInList(std::span<const std::int64_t> a,
   }
 }
 
+Stream<std::int64_t> Ignored(std::span<const std::int64_t> a, std::int64_t k) {
+  for (std::int64_t x : a) {
+    if (k > 0) {
+      co_yield x;
+    }
+  }
+}
+
 namespace {
 
 Stream<std::int64_t> InnerItems(std::span<const std::int64_t> values,

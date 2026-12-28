@@ -435,6 +435,10 @@ pub fn branch_in_list(a: &[i64], x: i64) -> impl Iterator<Item = Result<i64, Err
     until_error(part.chain(part1).chain(part2))
 }
 
+pub fn ignored(a: &[i64], k: i64) -> impl Iterator<Item = i64> + '_ {
+    a.iter().filter(move |_| k > 0).copied()
+}
+
 fn div_i64(a: i64, b: i64) -> Result<i64, Error> {
     if b == 0 {
         return Err(Error::DivisionByZero);
