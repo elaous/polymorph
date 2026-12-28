@@ -1,0 +1,125 @@
+package limits.v1
+
+// MAX_ITEMS is the largest order.
+const MAX_ITEMS = 100
+const RETRIES: int32 = 3
+private const MINUTE = 60 * 1000
+const HOUR = 60 * MINUTE
+const INT64_LOW = -9223372036854775808
+const INT64_HIGH = 9223372036854775807
+const BIG = 18446744073709551615u
+const SMALL_U = 5u
+const NEG: int8 = -5
+const SMALL: int8 = 100
+const RATIO: float32 = 0.1
+const WHOLE = float32(int32(16777216) + int32(1))
+const PI = 3.14159265358979
+const HALF = 0.5
+const ZERO = 0
+const ON = true
+const GREETING = "hi "
+const ODD = "a\u0000b\U0001F600"
+const WIDE = int32(60) * int32(60)
+const TEXT = "x"
+const TEXT_PATTERN = "^a+$"
+const ERR = "err"
+const LEN = 3
+const MATH = 2
+const STRING = "s"
+const JSON = 7
+const EOF = -1
+const NULL = 0
+private const LIMIT = 10
+
+struct Limits {
+  items: int64
+  retries: int32
+  greeting: string
+  odd: string
+  ratio: float32
+  tag: string
+  big: uint64
+}
+
+function get_limits() -> Limits {
+  Limits{
+    items: MAX_ITEMS, retries: RETRIES, greeting: GREETING, odd: ODD,
+    ratio: RATIO, tag: TEXT_PATTERN, big: BIG
+  }
+}
+
+function get_greeting() -> string { GREETING }
+
+function get_odd() -> string { ODD }
+
+function get_widths(which: int32) -> int64 {
+  which == int32(ZERO) ? INT64_LOW
+    : which == int32(1) ? INT64_HIGH
+    : which == int32(2) ? HOUR
+    : which == int32(3) ? int64(NEG) + int64(SMALL)
+    : which == RETRIES ? int64(WIDE)
+    : which == int32(LEN) + int32(1) ? int64(RETRIES)
+    : MATH + JSON + EOF + NULL + LEN
+}
+
+function arithmetic(a: int64, b: int32) -> int64 {
+  require a < MAX_ITEMS * 1000 && a > -MAX_ITEMS, GREETING + "a is out of range"
+  require b != int32(ZERO), ERR
+  let limit = LIMIT
+  let max_items = MAX_ITEMS
+  a + MAX_ITEMS + HOUR + int64(int32(MAX_ITEMS) / b) + limit + max_items + MAX_ITEMS % 7
+}
+
+function divide_by_zero(a: int64) -> int64 { a > ZERO ? a / ZERO : a / MATH }
+
+function overflow(a: int8) -> int8 { a + SMALL }
+
+function unsigned(a: uint64) -> uint64 { a + uint64(SMALL_U) }
+
+function top(a: uint64) -> bool { a == BIG }
+
+function floats(x: float32, y: float64) -> float64 {
+  float64(x + RATIO) + float64(x * WHOLE) + y * PI + float64(RATIO) + float64(WHOLE) + -HALF + y / HALF
+}
+
+function texts(s: string) -> string {
+  require s.matches("^a*$") || !ON || s != ODD, ERR
+  let greeting = GREETING
+  let odd = ODD
+  greeting + odd + (s.startsWith(TEXT) ? TEXT : ODD) + s.replace("x", "yy")
+    + (ON ? GREETING : STRING) + TEXT + TEXT
+}
+
+function trimmed(s: string) -> string {
+  ODD.lowerAscii() + s + GREETING
+}
+
+function split_up(s: string) -> list<string> {
+  require s.contains(ODD), "nothing to split"
+  s.split(",")
+}
+
+function each(values: list<string>) -> list<string> {
+  values.map(v, v == TEXT ? ODD : GREETING)
+}
+
+function search(s: string) -> int32 {
+  s.contains(TEXT) ? int32(1)
+    : s.endsWith(ODD) ? int32(2)
+    : s == GREETING ? RETRIES
+    : s < TEXT ? int32(4)
+    : s >= ODD ? int32(5)
+    : size(s) > int64(LEN) ? int32(6)
+    : int32(7)
+}
+
+function pick(values: list<int64>) -> int64 {
+  require size(values) > LEN, "too few"
+  values[LEN] + size(values.filter(v, v < MAX_ITEMS).map(v, v * MATH))
+}
+
+const BELOW = -1e-300
+
+function underflow() -> float32 {
+  float32(BELOW)
+}

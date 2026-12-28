@@ -1,6 +1,7 @@
 package load_test
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -407,5 +408,57 @@ func TestPolyReservedWords(t *testing.T) {
 	}
 	if _, err := one(t, "struct S { match: int8 }\nfunction g(set: S, list: int8) -> int8 {\n  let yields = set.match\n  yields + list\n}\n"); err != nil {
 		t.Error(err)
+	}
+}
+
+func TestPolyConstantErrors(t *testing.T) {
+	const f = "function f() -> int64 { 1 }\n"
+	for source, want := range map[string]string{
+		"const bad = 1":                                                "a constant name is UPPER_SNAKE_CASE",
+		"const A = 1\nconst A = 1":                                     "this name is already declared",
+		"const A = B\nconst B = 1":                                     "undeclared reference to 'B'",
+		"const A_B = 1\nconst AB = 2":                                  "the same name as constant A_B",
+		"const MAX_F = 1\nfunction max_f() -> int64 { 1 }":             "the same name as function max_f",
+		"struct S { a: int8 }\nconst S = 1":                            "the same name as struct S",
+		"private const A = 1\n" + f:                                    "a private constant that nothing reads",
+		"const A = [1]":                                                "a constant cannot build a list, map or struct",
+		"const A = lists.range(1)":                                     "a constant cannot build a list, map or struct",
+		"const A: bytes = b\"x\"":                                      "a constant is a number, bool or string",
+		"const A = b\"x\"":                                             "a constant is a number, bool or string",
+		"const A: float64 = 1":                                         "an integer literal is not a float: write 1.0",
+		"const A: uint32 = -1":                                         "uint32 does not hold the value",
+		"const A: int8 = 128":                                          "int8 does not hold the value",
+		"const A: int32 = int64(1)":                                    "the value has type int64, not int32",
+		"const A = 0.0\nconst B = -A":                                  "a constant cannot be NaN, infinite or -0.0",
+		"const A = 1.0 / 0.0":                                          "a constant cannot be NaN, infinite or -0.0",
+		"const A = 1 / 0":                                              "constant expression always fails",
+		"const A: int8 = 100\nconst B = A * A":                         "constant expression always fails",
+		"const A: int8 = 100\nfunction g() -> int8 { A * A }":          "constant expression always fails",
+		"const A = 1\nfunction g(a: int32) -> int32 { a + A }":         "no matching overload",
+		"const A = -1\nfunction g() -> list<int64> { lists.range(A) }": "range size out of bounds",
+		"const X = 1\nfunction g(a: list<int64>) -> list<int64> { a.map(X, X) }": "X is a constant",
+		"const A = \"a\"\nfunction g(s: string) -> bool { s.matches(A) }":        "non-empty string literal",
+	} {
+		_, err := one(t, source)
+		if err == nil {
+			_, err = one(t, source+"\n"+f)
+		}
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%q: got %v, want %q", source, err, want)
+		}
+	}
+}
+
+func TestPolyConstantsAlone(t *testing.T) {
+	f, err := one(t, "private const A = 5u\nconst B = A\nconst C = 18446744073709551615u\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, c := range f.Constants {
+		got = append(got, fmt.Sprintf("%s %s %v", c.Name, c.Type, c.Value))
+	}
+	if want := "A int64 5, B int64 5, C uint64 18446744073709551615"; strings.Join(got, ", ") != want {
+		t.Errorf("got %q", got)
 	}
 }

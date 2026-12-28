@@ -22,6 +22,7 @@ type File struct {
 	Structs   []*Struct
 	Hosts     []*Host
 	Functions []*Function
+	Constants []*Constant
 }
 
 type Import struct {
@@ -78,6 +79,15 @@ type Function struct {
 	// Statements are in the order written.
 	Statements []*Statement
 	Body       Expr
+}
+
+type Constant struct {
+	Pos       Pos
+	Doc, Name string
+	Private   bool
+	// Type is nil when not written.
+	Type  *Type
+	Value Expr
 }
 
 // Statement is a let when Name is set, else a require.

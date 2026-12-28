@@ -64,7 +64,7 @@ func (b *body) typed(e ir.Expr) string {
 func untyped(e ir.Expr) bool {
 	switch e := e.(type) {
 	case *ir.Const:
-		return true
+		return e.Named == nil
 	case *ir.Unary:
 		return !e.Checked && untyped(e.X)
 	case *ir.Binary:
@@ -82,6 +82,10 @@ func (b *body) inferred(x ir.Expr, rest ...ir.Expr) string {
 }
 
 func (b *body) constant(c *ir.Const) (string, int) {
+	if c.Named != nil {
+		b.named[c.Named] = true
+		return b.consts[c.Named], precAtom
+	}
 	switch v := c.Value.(type) {
 	case int64:
 		if c.T.Kind == ir.Int64 && v == math.MinInt64 {

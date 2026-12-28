@@ -159,6 +159,10 @@ var limits = map[ir.Kind][2]int64{
 }
 
 func (b *body) constant(c *ir.Const, suffixed bool) *node {
+	if c.Named != nil {
+		b.named[c.Named] = true
+		return leaf(b.consts[c.Named])
+	}
 	k := c.T.Kind
 	suffixed = suffixed || b.typing > 0
 	suffix := func(s string) string {
@@ -210,6 +214,26 @@ func (b *body) float(k ir.Kind, v float64, suffixed bool) *node {
 	case math.IsInf(v, -1):
 		return leaf(name + "::NEG_INFINITY")
 	}
+	s := floatText(k, v)
+	if nearNamed(v) {
+		b.allow("clippy::approx_constant")
+	}
+	if suffixed {
+		s += "_" + name
+	}
+	x := leaf(s)
+	if math.Signbit(v) {
+		x.prec = precUnary
+	}
+	return x
+}
+
+func nearNamed(v float64) bool {
+	a := math.Abs(v)
+	return a > 2e-1 && slices.ContainsFunc(named, func(c float64) bool { return math.Abs(a-c) < 5e-3 })
+}
+
+func floatText(k ir.Kind, v float64) string {
 	format := byte('f')
 	if a := math.Abs(v); a != 0 && (a < 1e-5 || a >= 1e16) {
 		format = 'e'
@@ -221,19 +245,7 @@ func (b *body) float(k ir.Kind, v float64, suffixed bool) *node {
 	} else if !strings.Contains(s, ".") {
 		s += ".0"
 	}
-	for _, c := range named {
-		if a := math.Abs(v); a > 2e-1 && math.Abs(a-c) < 5e-3 {
-			b.allow("clippy::approx_constant")
-		}
-	}
-	if suffixed {
-		s += "_" + name
-	}
-	x := leaf(s)
-	if math.Signbit(v) {
-		x.prec = precUnary
-	}
-	return x
+	return s
 }
 
 func escape(out *strings.Builder, r rune) {

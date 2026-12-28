@@ -12,12 +12,34 @@ import (
 
 // The builders decide whether an operation can fail and fold constants.
 
+// constant also sees through the conversion of a named constant.
 func constant(e ir.Expr) (ref.Val, bool) {
-	c, ok := e.(*ir.Const)
-	if !ok {
-		return nil, false
+	switch e := e.(type) {
+	case *ir.Const:
+		return load.Value(e.T.Kind, e.Value), true
+	case *ir.Convert:
+		if isNamed(e.X) {
+			v := load.Convert(e.To, load.Value(e.X.Type().Kind, e.X.(*ir.Const).Value))
+			return v, !types.IsError(v)
+		}
 	}
-	return load.Value(c.T.Kind, c.Value), true
+	return nil, false
+}
+
+func isNamed(e ir.Expr) bool {
+	c, ok := e.(*ir.Const)
+	return ok && c.Named != nil
+}
+
+// keepsName reports a conversion that every target can write on the name.
+func keepsName(x ir.Expr, to ir.Kind, value ref.Val) bool {
+	from := x.Type().Kind
+	if !isNamed(x) || !from.Numeric() || !to.Numeric() || from.Float() && to.Integer() {
+		return false
+	}
+	f, ok := load.GoValue(value).(float64)
+	// Go constants have no negative zero.
+	return !ok || !math.IsInf(f, 0) && (f != 0 || !math.Signbit(f))
 }
 
 func boolConst(v bool) ir.Expr { return &ir.Const{T: ir.Scalar(ir.Bool), Value: v} }
@@ -150,11 +172,13 @@ func asIndex(e ir.Expr) ir.Expr {
 	return nil
 }
 
+// smallConst reports a literal that can take the Index type.
 func smallConst(e ir.Expr) bool {
 	c, ok := e.(*ir.Const)
-	if !ok {
-		return false
-	}
+	return ok && c.Named == nil && smallValue(c)
+}
+
+func smallValue(c *ir.Const) bool {
 	v, ok := c.Value.(int64)
 	return ok && v >= 0 && v <= math.MaxInt32
 }
@@ -189,7 +213,11 @@ func (l *lowerer) convert(to ir.Kind, x ir.Expr) ir.Expr {
 		return x
 	}
 	if v, ok := constant(x); ok {
-		return l.folded(ir.Scalar(to), load.Convert(to, v))
+		out := l.folded(ir.Scalar(to), load.Convert(to, v))
+		if keepsName(x, to, load.Convert(to, v)) {
+			return &ir.Convert{X: x, To: to}
+		}
+		return out
 	}
 	checked := false
 	switch {
@@ -233,10 +261,12 @@ func (l *lowerer) count(n ir.Expr) ir.Expr {
 		return i
 	}
 	if c, ok := n.(*ir.Const); ok {
-		if !smallConst(n) {
+		if !smallValue(c) {
 			l.fail("constant expression always fails: %s", ir.RangeOutOfBounds.Message())
 		}
-		return &ir.Const{T: ir.Scalar(ir.Index), Value: c.Value}
+		if c.Named == nil {
+			return &ir.Const{T: ir.Scalar(ir.Index), Value: c.Value}
+		}
 	}
 	limit := interval{rangeOf(ir.Index).lo, rangeOf(ir.Int32).hi}
 	return &ir.Count{X: n, Checked: !l.bounds(n).within(limit)}
