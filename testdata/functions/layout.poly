@@ -1,0 +1,29 @@
+package layout.v1
+
+// Each function has a shape that rustfmt lays out in its own way.
+function overflowing_disjunction(a: float64, b: float64, c: float64, alpha: float64, beta: float64, very_long_parameter_name: float64, x1: float64, y: float64) -> bool {
+  require b <= 1.0, "bad"
+  !(b <= b) || 2.5 <= a && 1234567.0 <= alpha && 2.5 != b && very_long_parameter_name <= alpha
+}
+
+function moved_comparison(a: float64, b: float64, c: float64, alpha: float64, beta: float64, very_long_parameter_name: float64, x1: float64, y: float64) -> bool {
+  require beta <= 1.0, "bad"
+  very_long_parameter_name + 1234567.0 + 1234567.0 + 1234567.0 - 1234567.0 * a / y / b * a == a
+}
+
+function short_head(a: float64, b: float64, c: float64, alpha: float64, beta: float64, very_long_parameter_name: float64, x1: float64, y: float64) -> bool {
+  require c < 1.0 - 2.5 + 1.0 - 1234567.0 + alpha + 2.5 + 2.5 + x1 + 1234567.0 - x1 + very_long_parameter_name + y + 2.5 - 1.0, "bad"
+  b == x1
+}
+
+function overflowing_call(a: float64, b: float64, c: float64, alpha: float64, beta: float64, very_long_parameter_name: float64, x1: float64, y: float64) -> float64 {
+  reduce(lists.range(int64(3)), i, acc, math.abs(2.5 + 2.5 + beta - b - x1 - 1.0 + very_long_parameter_name + beta + very_long_parameter_name), acc + a)
+}
+
+function assigned_chain(a: float64, b: float64, c: float64, alpha: float64, beta: float64, very_long_parameter_name: float64, x1: float64, y: float64) -> float64 {
+  reduce(lists.range(int64(3)), i, acc, (a), acc + math.abs(a + 1.0 + 1.0 + 2.5 + 2.5 + 1234567.0 + 1.0 + x1 + a * 1234567.0 - x1 - 1.0 / c / 2.5))
+}
+
+function returned_prefix(a: float64, b: float64, c: float64, alpha: float64, beta: float64, very_long_parameter_name: float64, x1: float64, y: float64) -> float64 {
+  beta <= y ? -(2.5 + alpha + 2.5 + 1234567.0 + alpha + x1 + 1234567.0 + alpha + 2.5 - 1.0 + beta - b + 1.0 + 2.5 + 1234567.0 - b - b - 1.0 - 2.5 - alpha + math.abs(1.0) + 1.0 - a + c) : 1234567.0
+}
