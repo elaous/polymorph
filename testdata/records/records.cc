@@ -115,7 +115,7 @@ std::string Describe(const Layout& layout) {
 
 std::int64_t Count(const Layout& layout) {
   if (!(!layout.limit.has_value() || layout.limit.value_or(0) > 0)) {
-    throw std::invalid_argument("the limit starts at 1");
+    throw RequirementError("the limit starts at 1");
   }
   if (layout.strict.has_value() && layout.strict.value_or(false)) {
     return layout.limit.value_or(0);
@@ -188,7 +188,7 @@ Pair Swap(std::span<const std::int64_t> values) {
 
 std::string Probe(std::span<const Layout> layouts, std::int64_t n) {
   if (layouts.empty()) {
-    throw std::invalid_argument("no layout");
+    throw RequirementError("no layout");
   }
   Pair pair = Pair{.a = n, .b = n, .seen = std::nullopt};
   Pair record = Pair{.a = n, .b = n, .seen = std::nullopt};
