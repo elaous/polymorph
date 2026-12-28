@@ -491,7 +491,9 @@ Protobuf has no 8 or 16 bit integers. The field option `(polymorph.v1.type)` nar
 - `Fail.Text`, when set, is the message. Neither it nor the statements before it fail.
 - `FuncCall` is the value of a `Return`, or its lazy right operand when the callee cannot fail. The callee can come
   later in the file. `Function.Host` is also set when only a callee needs the host.
-- `File.Restricted` names the features in use that a backend may lack. Such a backend MUST reject the file.
+- `File.Features` names what the file uses that a backend may lack. A backend lists what it translates when it
+  registers, and `emit.Translate` rejects the file for a language that lacks one, as
+  `rust: <feature> is not supported yet`. No feature is gated today.
 
 ## Output
 

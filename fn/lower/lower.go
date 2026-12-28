@@ -280,7 +280,6 @@ func (p *program) define(fn *load.Function) (failed *rejection) {
 	return nil
 }
 
-// restrict records a feature that some backends lack.
 // failure builds new statements at each call: a Var is declared once.
 func (l *lowerer) failure(r load.Statement, env *scope, label string) func() []ir.Stmt {
 	if r.MessageAST == nil {
