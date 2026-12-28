@@ -39,7 +39,7 @@ func (b *body) allow(lint string) { b.allows[lint] = true }
 
 func (g *generator) function(out *strings.Builder, f *ir.Function) {
 	b := &body{
-		generator: g, fn: f, names: namer(f), indent: 1,
+		generator: g, fn: f, names: namer(f, g.funcs), indent: 1,
 		vars: map[*ir.Var]*binding{}, temps: map[ir.Expr]*binding{},
 		reads: map[*ir.Var]bool{}, assigned: map[*ir.Var]bool{}, receivers: map[*ir.Var]bool{},
 		ownedVars: map[*ir.Var]bool{}, pinned: map[*ir.Var]bool{},
@@ -78,7 +78,10 @@ func (g *generator) function(out *strings.Builder, f *ir.Function) {
 		slices.Sort(lints)
 		out.WriteString(attribute("allow", lints))
 	}
-	head := "pub fn " + g.funcs[f] + "("
+	head := "fn " + g.funcs[f] + "("
+	if !f.Private {
+		head = "pub " + head
+	}
 	line := head + strings.Join(params, ", ") + ") -> " + result + " {"
 	if width(line) > maxWidth && len(params) > 0 {
 		line = head + "\n"

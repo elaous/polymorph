@@ -82,7 +82,11 @@ func (c *class) function(out *strings.Builder, f *ir.Function) {
 	b.stmts(f.Body)
 
 	summary(out, "    ", emit.Doc(f.Doc, f.Name, c.methods[f]))
-	head := "public static " + c.typeName(f.Result, repArray) + " " + c.methods[f]
+	access := "public"
+	if f.Private {
+		access = "private"
+	}
+	head := access + " static " + c.typeName(f.Result, repArray) + " " + c.methods[f]
 	signature(out, "    ", head, params, "")
 	out.WriteString("    {\n" + b.out.String() + "    }\n")
 }
@@ -206,6 +210,13 @@ func (b *body) stmt(s ir.Stmt) {
 	case *ir.Fail:
 		b.line("throw %s;", b.exception(s.Kind, s.Message))
 	}
+}
+
+func parameterRep(t ir.Type) rep {
+	if isSequence(t) {
+		return repSpan
+	}
+	return repNone
 }
 
 func sequenceRep(t ir.Type) rep {

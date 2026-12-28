@@ -114,13 +114,18 @@ func csharpCalls(f *ir.File) string {
 	var out strings.Builder
 	out.WriteString("internal static partial class Driver\n{\n")
 	out.WriteString("    private static void Call(int function)\n    {\n        switch (function)\n        {\n")
+	public := 0
 	for i, fn := range f.Functions {
 		ir.Walk(fn.Body, func(s ir.Stmt) {
 			if fail, ok := s.(*ir.Fail); ok {
 				message(fail.Message)
 			}
 		}, func(ir.Expr) {})
-		fmt.Fprintf(&out, "            case %d:\n            {\n", i)
+		if fn.Private {
+			continue
+		}
+		fmt.Fprintf(&out, "            case %d:\n            {\n", public)
+		public++
 		var args []string
 		for j, p := range fn.Params {
 			fmt.Fprintf(&out, "                var a%d = %s;\n", j, read(p.Type))

@@ -280,6 +280,12 @@ func (b *body) print(e ir.Expr) (string, int) {
 		return b.cond(e, b.print, b.print)
 	case *ir.Call:
 		return b.call(e)
+	case *ir.FuncCall:
+		args := make([]string, len(e.Args))
+		for i, a := range e.Args {
+			args[i] = b.value(a, parameterRep(a.Type()))
+		}
+		return b.methods[e.Func] + "(" + strings.Join(args, ", ") + ")", precAtom
 	case *ir.Clone:
 		x := b.operand(e.X, precAtom)
 		if b.rep(e.X) == repArray {

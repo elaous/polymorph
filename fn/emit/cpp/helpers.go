@@ -90,6 +90,23 @@ T %s(T a, T b) {
 }
 
 var helpers = map[string]helper{
+	"boolArray": {
+		name: "BoolArray", includes: []string{"algorithm", "cstddef", "memory", "span", "vector"},
+		source: `// std::vector<bool> has no contiguous storage.
+class BoolArray {
+ public:
+  explicit BoolArray(const std::vector<bool>& values)
+      : size_(values.size()), data_(std::make_unique<bool[]>(size_)) {
+    std::copy(values.begin(), values.end(), data_.get());
+  }
+  operator std::span<const bool>() const { return {data_.get(), size_}; }
+
+ private:
+  std::size_t size_;
+  std::unique_ptr<bool[]> data_;
+};
+`,
+	},
 	"addSigned": signed("CheckedAdd", "T a, T b", `  using Limits = std::numeric_limits<T>;
 `+checked("b > 0 ? a > Limits::max() - b : a < Limits::min() - b", "a + b"), "limits"),
 	"subSigned": signed("CheckedSub", "T a, T b", `  using Limits = std::numeric_limits<T>;

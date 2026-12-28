@@ -225,8 +225,7 @@ modifier.
 API that no generator can guess. It MUST NOT change a result. A private function that nothing calls MUST be rejected:
 several target compilers warn about one. A private struct is not needed yet.
 
-A private function is always reached through a call, so Rust, C++ and C#, which lack calls (to-do 1), reject a file
-that has one. Their columns below apply once calls are built.
+A private function is always reached through a call.
 
 | Source | Go | Python | TypeScript | Rust | C++ | C# |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -309,7 +308,7 @@ equivalent `.poly` file MUST give the same output apart from the source name in 
 
 | Item | Effect |
 | --- | --- |
-| 1 Calls | unchanged. Rust, C++ and C# still lack calls, hosts, string operations and `message_cel`, so also computed `require` messages |
+| 1 Calls | unchanged. Rust, C++ and C# still lack hosts, string operations and `message_cel`, so also computed `require` messages |
 | 2 Several results | done for Go, Python and TypeScript; `.poly` writes the result as a struct. The other three still lack it |
 | 3 Catalog | entries are written in `.poly`; `native` is reserved for their mappings |
 | 6 Tuning | gets its place: `tune` blocks |

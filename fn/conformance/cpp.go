@@ -74,7 +74,10 @@ func (cppRunner) Program(f *ir.File, generated map[string]string) (Program, erro
 		main.WriteString("}\n")
 	}
 	main.WriteString("\nint main() {\n  static constexpr driver::Handler functions[] = {\n")
-	for _, name := range names.Functions {
+	for i, name := range names.Functions {
+		if f.Functions[i].Private {
+			continue
+		}
 		fmt.Fprintf(&main, "      [](std::istream& in) { return driver::Call(&%s%s, in); },\n", scope, name)
 	}
 	main.WriteString("  };\n  return driver::Run(functions);\n}\n")

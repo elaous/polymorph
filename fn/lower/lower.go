@@ -370,7 +370,6 @@ func (l *lowerer) tail(e ast.Expr, env *scope) {
 			return
 		}
 		if peer := l.peers[call.FunctionName()]; peer != nil && !call.IsMemberFunction() {
-			l.restrict("calls between functions")
 			l.emit(&ir.Return{Value: &ir.FuncCall{Func: l.program.function(peer), Args: l.arguments(args, env)}})
 			return
 		}
