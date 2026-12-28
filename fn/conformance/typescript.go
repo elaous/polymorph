@@ -30,8 +30,9 @@ type tsShape struct {
 }
 
 type tsMember struct {
-	Name string  `json:"name"`
-	Type tsShape `json:"type"`
+	Name     string  `json:"name"`
+	Type     tsShape `json:"type"`
+	Optional bool    `json:"optional,omitempty"`
 }
 
 func typescriptShape(t ir.Type, names map[*ir.Field]string) tsShape {
@@ -42,7 +43,7 @@ func typescriptShape(t ir.Type, names map[*ir.Field]string) tsShape {
 		shape.Elem = &elem
 	case ir.Record:
 		for _, f := range t.Message.Fields {
-			shape.Fields = append(shape.Fields, tsMember{names[f], typescriptShape(f.Type, names)})
+			shape.Fields = append(shape.Fields, tsMember{names[f], typescriptShape(f.Type, names), f.Optional})
 		}
 	}
 	return shape
@@ -59,6 +60,9 @@ func (typescriptRunner) Program(f *ir.File, generated map[string]string) (Progra
 	var table strings.Builder
 	fmt.Fprintf(&table, "import * as generated from \"./%s.js\";\n\nexport const functions = [\n", module)
 	for i, fn := range f.Functions {
+		if fn.Private {
+			continue
+		}
 		var params []tsShape
 		for _, p := range fn.Params {
 			params = append(params, typescriptShape(p.Type, fields))
@@ -77,7 +81,7 @@ func (typescriptRunner) Program(f *ir.File, generated map[string]string) (Progra
 	files["functions.ts"] = table.String()
 	return Program{
 		Files: files,
-		Build: [][]string{{"tsc", "--strict", "--target", "ES2022", "--noUnusedLocals", "--module", "nodenext", "driver.ts"}},
+		Build: [][]string{{"tsc", "--strict", "--noUncheckedIndexedAccess", "--target", "ES2022", "--noUnusedLocals", "--module", "nodenext", "driver.ts"}},
 		Run:   []string{"node", "driver.js"},
 	}, nil
 }

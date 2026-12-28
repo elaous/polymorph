@@ -1,0 +1,110 @@
+syntax = "proto3";
+package records.v1;
+
+import "polymorph/v1/function.proto";
+
+service Records {
+  // Describe names the fields that are set.
+  rpc Describe(DescribeRequest) returns (Text) {
+    option (polymorph.v1.function) = {
+      body: "(has(layout.sort) ? 'sort=' + layout.sort : 'no sort') + (has(layout.ttl) && !has(layout.sort) ? ', ttl alone' : '') + (layout.kind == '' ? '' : ', ' + layout.kind)"
+    };
+  }
+
+  // Count reads unset numbers and flags as zero.
+  rpc Count(DescribeRequest) returns (Number) {
+    option (polymorph.v1.function) = {
+      require: { cel: "!has(layout.limit) || layout.limit > 0", message: "the limit starts at 1" }
+      body: "has(layout.strict) && layout.strict ? layout.limit : layout.limit + int64(size(layout.sort))"
+    };
+  }
+
+  // SplitPath drops the trailing slashes and a final wildcard.
+  rpc SplitPath(PathRequest) returns (Path) {
+    option (polymorph.v1.function) = {
+      require: { cel: "path.startsWith('/')", message_cel: "'no leading slash: ' + path" }
+      body: "Checked(path, path.endsWith('/*') ? path.rstrip('*').rstrip('/') : path.rstrip('/'), path.endsWith('/*'))"
+    };
+  }
+
+  rpc Checked(CheckedRequest) returns (Path) {
+    option (polymorph.v1.function) = {
+      require: { cel: "prefix != ''", message_cel: "'empty path: ' + path" }
+      body: "Path{prefix: prefix, all: all, parts: prefix.split('/')}"
+    };
+  }
+
+  // Domain lowers the ASCII letters after the first @.
+  rpc Domain(PathRequest) returns (Text) {
+    option (polymorph.v1.function) = {
+      body: "size(path.split('@')) == 2 ? path.split('@')[size(path.split('@')) - 1].lowerAscii() : 'NONE'.lowerAscii()"
+    };
+  }
+
+  // Layouts builds one message for each number.
+  rpc Layouts(Numbers) returns (Summary) {
+    option (polymorph.v1.function) = {
+      body: "cel.bind(all, values.map(x, Layout{kind: 'n', limit: x}), Summary{count: int64(size(all)), any: all.exists(l, has(l.limit)), last: reduce(values, x, acc, Layout{kind: 'none'}, Layout{kind: acc.kind + 'x', limit: x})})"
+    };
+  }
+
+  // Swap exchanges the two counts once for each number.
+  rpc Swap(Numbers) returns (Pair) {
+    option (polymorph.v1.function) = {
+      body: "reduce(values, x, acc, Pair{a: 0, b: 1}, Pair{a: acc.b, b: acc.a, seen: x})"
+    };
+  }
+
+  // Probe reads fields straight from a literal.
+  rpc Probe(ProbeRequest) returns (Text) {
+    option (polymorph.v1.function) = {
+      body: "cel.bind(pair, Pair{a: n, b: n}, (has(Pair{a: n, b: n}.seen) ? 'seen' : 'unseen') + (Pair{a: n, b: n}.a == pair.b ? ' same' : '') + (!has(layouts[0].sort) ? ' unsorted' : ''))"
+      require: { cel: "size(layouts) > 0", message: "no layout" }
+    };
+  }
+
+  rpc Default(Name) returns (Layout) {
+    option (polymorph.v1.function) = {
+      body: "name == '' ? Layout{kind: 'string'} : Layout{sort: name, kind: 'string', limit: 100 / int64(size(name)), strict: false}"
+    };
+  }
+}
+
+message Layout {
+  optional string sort = 1;
+  optional int64 limit = 2;
+  string kind = 3;
+  optional string ttl = 4;
+  optional bool strict = 5;
+}
+
+message DescribeRequest { Layout layout = 1; }
+message Numbers { repeated int64 values = 1; }
+message Pair {
+  int64 a = 1;
+  int64 b = 2;
+  optional int64 seen = 3;
+}
+message Summary {
+  int64 count = 1;
+  bool any = 2;
+  Layout last = 3;
+}
+message ProbeRequest {
+  repeated Layout layouts = 1;
+  int64 n = 2;
+}
+message Name { string name = 1; }
+message PathRequest { string path = 1; }
+message CheckedRequest {
+  string path = 1;
+  string prefix = 2;
+  bool all = 3;
+}
+message Text { string value = 1; }
+message Number { int64 value = 1; }
+message Path {
+  string prefix = 1;
+  bool all = 2;
+  repeated string parts = 3;
+}

@@ -31,7 +31,10 @@ func (goRunner) Program(f *ir.File, generated map[string]string) (Program, error
 	names := golang.FunctionNames(f)
 	var list strings.Builder
 	fmt.Fprintf(&list, "package main\n\nimport generated \"driver/%s\"\n\nvar functions = []any{\n", pkg)
-	for _, name := range names {
+	for i, name := range names {
+		if f.Functions[i].Private {
+			continue
+		}
 		fmt.Fprintf(&list, "generated.%s,\n", name)
 	}
 	list.WriteString("}\n")

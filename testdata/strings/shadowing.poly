@@ -1,0 +1,25 @@
+package shadowing.v1
+
+function regex_options(a: string) -> bool {
+  a.matches("^a+$")
+}
+
+function string_comparison(a: string) -> string {
+  a.strip("😀")
+}
+
+function rune(a: string) -> bool {
+  a.startsWith("a")
+}
+
+function encoding(a: string) -> bytes {
+  bytes(a)
+}
+
+function utf8(b: bytes) -> string {
+  string(b)
+}
+
+function math(a: int64, b: int64) -> int64 {
+  a < b ? a : b
+}

@@ -1,9 +1,11 @@
 package emit
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/elaous/polymorph/fn/ir"
 )
@@ -80,6 +82,21 @@ func (n *Namer) Position() string {
 	return n.Unique("i")
 }
 
+// Literal reports arithmetic on literals alone, which fixes no type.
+func Literal(e ir.Expr) bool {
+	switch e := e.(type) {
+	case *ir.Const:
+		return true
+	case *ir.Cond:
+		return Literal(e.Then) && Literal(e.Else)
+	case *ir.Unary:
+		return !e.Checked && Literal(e.X)
+	case *ir.Binary:
+		return !e.Checked && !e.Op.Comparison() && Literal(e.X) && Literal(e.Y)
+	}
+	return false
+}
+
 // Reads returns the variables that the statements read.
 func Reads(body []ir.Stmt) map[*ir.Var]bool {
 	reads := map[*ir.Var]bool{}
@@ -89,4 +106,57 @@ func Reads(body []ir.Stmt) map[*ir.Var]bool {
 		}
 	})
 	return reads
+}
+
+// Calls lists the functions that the statements call.
+func Calls(body []ir.Stmt) []*ir.Function {
+	var out []*ir.Function
+	ir.Walk(body, func(ir.Stmt) {}, func(e ir.Expr) {
+		if c, ok := e.(*ir.FuncCall); ok && !slices.Contains(out, c.Func) {
+			out = append(out, c.Func)
+		}
+	})
+	return out
+}
+
+// Pattern is a regular expression and the name of a value it tests.
+type Pattern struct{ Source, Subject string }
+
+// Patterns lists the distinct patterns of a file in order of use.
+func Patterns(file *ir.File) []Pattern {
+	var out []Pattern
+	seen := map[string]bool{}
+	for _, f := range file.Functions {
+		ir.Walk(f.Body, func(ir.Stmt) {}, func(e ir.Expr) {
+			c, ok := e.(*ir.Call)
+			if !ok || c.Func != ir.Matches || seen[PatternOf(c)] {
+				return
+			}
+			subject := "text"
+			switch x := c.Args[0].(type) {
+			case *ir.Ref:
+				subject = x.Var.Name
+			case *ir.Select:
+				subject = x.Field.Name
+			}
+			seen[PatternOf(c)] = true
+			out = append(out, Pattern{PatternOf(c), subject})
+		})
+	}
+	return out
+}
+
+// PatternOf returns the constant pattern of a Matches call.
+func PatternOf(c *ir.Call) string { return c.Args[1].(*ir.Const).Value.(string) }
+
+// Doc writes name for source where doc opens with it.
+func Doc(doc, source, name string) string {
+	rest, ok := strings.CutPrefix(doc, source)
+	if !ok || source == "" {
+		return doc
+	}
+	if r, _ := utf8.DecodeRuneInString(rest); r == '_' || r == '-' || unicode.IsLetter(r) || unicode.IsDigit(r) {
+		return doc
+	}
+	return name + rest
 }

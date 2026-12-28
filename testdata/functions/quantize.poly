@@ -1,0 +1,30 @@
+package quantize.v1
+
+// scale returns the quantization step of v.
+function scale(v: list<float32>) -> float32 {
+  cel.bind(largest, reduce(v, x, m, float32(0.0), math.abs(x) > m ? math.abs(x) : m), largest == float32(0.0) ? float32(1.0) : largest / float32(127.0))
+}
+
+// dequantize undoes the quantization of q.
+function dequantize(q: list<int8>, scale: float32) -> list<float32> {
+  q.map(x, float32(x) * scale)
+}
+
+// dot returns the dot product of a and b.
+function dot(a: list<int8>, b: list<int8>) -> int64 {
+  require size(a) == size(b),
+    "a and b must have the same length"
+  reduce(lists.range(size(a)), i, acc, int64(0), acc + int64(a[i]) * int64(b[i]))
+}
+
+// norm returns the Euclidean length of a.
+function norm(a: list<int8>) -> float32 {
+  float32(math.sqrt(float64(reduce(a, x, acc, int64(0), acc + int64(x) * int64(x)))))
+}
+
+// cosine returns the cosine similarity of a and b.
+function cosine(a: list<int8>, b: list<int8>) -> float32 {
+  require size(a) == size(b),
+    "a and b must have the same length"
+  cel.bind(norms, float32(math.sqrt(float64(reduce(a, x, acc, int64(0), acc + int64(x) * int64(x))))) * float32(math.sqrt(float64(reduce(b, x, acc, int64(0), acc + int64(x) * int64(x))))), norms == float32(0.0) ? float32(0.0) : float32(reduce(lists.range(size(a)), i, acc, int64(0), acc + int64(a[i]) * int64(b[i]))) / norms)
+}

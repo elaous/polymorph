@@ -10,89 +10,102 @@
 namespace vector::v1 {
 
 // Dot returns the dot product of a and b.
-double Dot(std::span<const double> a, std::span<const double> b);
+[[nodiscard]] double Dot(std::span<const double> a, std::span<const double> b);
 
 // Unchecked dot product: b may be shorter than a.
-double LooseDot(std::span<const double> a, std::span<const double> b);
-
-// Mean returns the arithmetic mean of a.
-double Mean(std::span<const double> a, std::span<const double> b);
-
-// Variance returns the sample variance of a.
-double Variance(std::span<const double> a, std::span<const double> b);
-
-double Norm(std::span<const double> a, std::span<const double> b) noexcept;
-
-double Clamp(double x, double low, double high, std::span<const double> values);
-
-// ArgMax returns the first position of the largest value, or 0.
-std::int64_t ArgMax(std::span<const double> a, std::span<const double> b);
-
-std::vector<double> MovingSum(std::span<const double> a, std::int64_t width);
-
-std::vector<double> Scale(double x, double low, double high,
-                          std::span<const double> values);
-
-std::vector<double> Positives(std::span<const double> a,
+[[nodiscard]] double LooseDot(std::span<const double> a,
                               std::span<const double> b);
 
-std::vector<double> ScaledPositives(std::span<const double> a,
-                                    std::span<const double> b);
+// Mean returns the arithmetic mean of a.
+[[nodiscard]] double Mean(std::span<const double> a, std::span<const double> b);
 
-double SumOfSquares(std::span<const double> a,
-                    std::span<const double> b) noexcept;
+// Variance returns the sample variance of a.
+[[nodiscard]] double Variance(std::span<const double> a,
+                              std::span<const double> b);
 
-std::vector<double> Differences(std::span<const double> a,
-                                std::span<const double> b);
+[[nodiscard]] double Norm(std::span<const double> a,
+                          std::span<const double> b) noexcept;
 
-std::vector<double> Elementwise(std::span<const double> a,
-                                std::span<const double> b);
+[[nodiscard]] double Clamp(double x, double low, double high,
+                           std::span<const double> values);
 
-std::vector<double> Doubled(std::span<const double> a,
-                            std::span<const double> b);
+// ArgMax returns the first position of the largest value, or 0.
+[[nodiscard]] std::int64_t ArgMax(std::span<const double> a,
+                                  std::span<const double> b);
 
-bool Trivially(std::span<const double> a, std::span<const double> b) noexcept;
+[[nodiscard]] std::vector<double> MovingSum(std::span<const double> a,
+                                            std::int64_t width);
 
-bool AllPositive(std::span<const double> a, std::span<const double> b) noexcept;
+[[nodiscard]] std::vector<double> Scale(double x, double low, double high,
+                                        std::span<const double> values);
 
-bool AnyNegative(std::span<const double> a, std::span<const double> b) noexcept;
+[[nodiscard]] std::vector<double> Positives(std::span<const double> a,
+                                            std::span<const double> b);
 
-bool NoneNegative(std::span<const double> a,
-                  std::span<const double> b) noexcept;
+[[nodiscard]] std::vector<double> ScaledPositives(std::span<const double> a,
+                                                  std::span<const double> b);
 
-std::int64_t Verdict(std::span<const double> a,
-                     std::span<const double> b) noexcept;
+[[nodiscard]] double SumOfSquares(std::span<const double> a,
+                                  std::span<const double> b) noexcept;
 
-bool Contains(std::span<const double> a, std::span<const double> b) noexcept;
+[[nodiscard]] std::vector<double> Differences(std::span<const double> a,
+                                              std::span<const double> b);
 
-double PairSum(std::span<const double> a, std::span<const double> b) noexcept;
+[[nodiscard]] std::vector<double> Elementwise(std::span<const double> a,
+                                              std::span<const double> b);
 
-double PositiveSum(std::span<const double> a,
-                   std::span<const double> b) noexcept;
+[[nodiscard]] std::vector<double> Doubled(std::span<const double> a,
+                                          std::span<const double> b);
 
-double LastNegative(std::span<const double> a,
-                    std::span<const double> b) noexcept;
+[[nodiscard]] bool Trivially(std::span<const double> a,
+                             std::span<const double> b) noexcept;
 
-double Smallest(std::span<const double> a, std::span<const double> b);
+[[nodiscard]] bool AllPositive(std::span<const double> a,
+                               std::span<const double> b) noexcept;
 
-double Extremes(double x, double low, double high,
-                std::span<const double> values);
+[[nodiscard]] bool AnyNegative(std::span<const double> a,
+                               std::span<const double> b) noexcept;
 
-std::vector<double> Infinite(double x, double low, double high,
-                             std::span<const double> values);
+[[nodiscard]] bool NoneNegative(std::span<const double> a,
+                                std::span<const double> b) noexcept;
 
-double Choose(double x, double low, double high,
-              std::span<const double> values) noexcept;
+[[nodiscard]] std::int64_t Verdict(std::span<const double> a,
+                                   std::span<const double> b) noexcept;
+
+[[nodiscard]] bool Contains(std::span<const double> a,
+                            std::span<const double> b) noexcept;
+
+[[nodiscard]] double PairSum(std::span<const double> a,
+                             std::span<const double> b) noexcept;
+
+[[nodiscard]] double PositiveSum(std::span<const double> a,
+                                 std::span<const double> b) noexcept;
+
+[[nodiscard]] double LastNegative(std::span<const double> a,
+                                  std::span<const double> b) noexcept;
+
+[[nodiscard]] double Smallest(std::span<const double> a,
+                              std::span<const double> b);
+
+[[nodiscard]] double Extremes(double x, double low, double high,
+                              std::span<const double> values);
+
+[[nodiscard]] std::vector<double> Infinite(double x, double low, double high,
+                                           std::span<const double> values);
+
+[[nodiscard]] double Choose(double x, double low, double high,
+                            std::span<const double> values) noexcept;
 
 // Keywords and predeclared names as parameters and locals.
-double Names(double type, double len, std::span<const double> range,
-             double math, double errors) noexcept;
+[[nodiscard]] double Names(double type, double len,
+                           std::span<const double> range, double math,
+                           double errors) noexcept;
 
-double Shadow(double x, double low, double high,
-              std::span<const double> values) noexcept;
+[[nodiscard]] double Shadow(double x, double low, double high,
+                            std::span<const double> values) noexcept;
 
-double Constant(double x, double low, double high,
-                std::span<const double> values) noexcept;
+[[nodiscard]] double Constant(double x, double low, double high,
+                              std::span<const double> values) noexcept;
 
 }  // namespace vector::v1
 

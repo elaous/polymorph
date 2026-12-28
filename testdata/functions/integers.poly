@@ -1,0 +1,74 @@
+package integers.v1
+
+function total(values: list<int64>, x: int64) -> int64 {
+  reduce(values, v, acc, 0, acc + v)
+}
+
+function safe_divide(x: int64, y: int64) -> int64 {
+  y == 0 ? 0 : x / y
+}
+
+function divides(x: int64, y: int64) -> bool {
+  y != 0 && x % y == 0
+}
+
+function small(x: int64, y: int64) -> bool {
+  y == 0 || x / y < 3
+}
+
+function halve(x: int64, y: int64) -> int64 {
+  cel.bind(q, x / y, q / 2 + q % 2)
+}
+
+function proven(values: list<int64>, x: int64) -> int64 {
+  size(values) - 1 + size(values) * 2 - x % 7 + x / 3
+}
+
+function ratios(values: list<int64>, x: int64) -> list<int64> {
+  values.map(v, v / x)
+}
+
+function all_ratios(values: list<int64>, x: int64) -> bool {
+  values.map(v, v / x).all(q, q > 0)
+}
+
+function quotients(values: list<int64>, x: int64) -> int64 {
+  reduce(values.filter(v, v / x > 1), w, acc, 0, acc + w)
+}
+
+function pick(values: list<int64>, x: int64) -> int64 {
+  values[x]
+}
+
+function ends(values: list<int64>, x: int64) -> int64 {
+  require size(values) > 0 && values[0] <= values[size(values) - 1],
+    "values must rise"
+  values[size(values) - 1] - values[0]
+}
+
+// upto lists the integers below x.
+function upto(x: int64) -> list<int64> {
+  require x <= 100,
+    "x is too large"
+  lists.range(x)
+}
+
+function squares(x: int64) -> list<int64> {
+  require x <= 100,
+    "x is too large"
+  lists.range(x).filter(i, i % 2 == 0).map(j, j * j)
+}
+
+function range_size(x: int64, y: int64) -> int64 {
+  require x <= 100,
+    "x is too large"
+  size(lists.range(x)) + reduce(lists.range(x), i, acc, 0, acc + i * y)
+}
+
+function root(x: int64, y: int64) -> float64 {
+  math.sqrt(x) + math.sqrt(uint64(math.abs(y)))
+}
+
+function wide(a: uint8, b: uint8) -> int32 {
+  int32(a) + int32(b) * int32(b) - int32(a)
+}

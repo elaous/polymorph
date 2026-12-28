@@ -28,6 +28,10 @@ func children(e ast.Expr) (out []ast.Expr, hidden []map[string]bool) {
 		for _, a := range e.AsList().Elements() {
 			add(a)
 		}
+	case ast.StructKind:
+		for _, f := range e.AsStruct().Fields() {
+			add(f.AsStructField().Value())
+		}
 	case ast.ComprehensionKind:
 		c := e.AsComprehension()
 		add(c.IterRange())

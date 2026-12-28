@@ -1,0 +1,71 @@
+syntax = "proto3";
+
+package events.v1;
+
+import "polymorph/v1/function.proto";
+
+service EventBus {
+  // Sends one event and returns its id.
+  rpc PutEvent(Event) returns (EventId) {
+    option (polymorph.v1.host) = {};
+  }
+
+  rpc Count(Sizes) returns (Total) {
+    option (polymorph.v1.host) = {};
+  }
+
+  // Publish checks an event, then sends it.
+  rpc Publish(Event) returns (EventId) {
+    option (polymorph.v1.function) = {
+      require: { cel: "size(bytes(detail)) <= 16", message: "the detail is too large" }
+      body: "PutEvent(bus, detail)"
+    };
+  }
+
+  // Route picks the host call by a flag.
+  rpc Route(Choice) returns (EventId) {
+    option (polymorph.v1.function) = {
+      body: "drop ? 'dropped' : PutEvent('default', detail)"
+    };
+  }
+
+  // Relay reaches the host through a function declared before it.
+  rpc Relay(Choice) returns (EventId) {
+    option (polymorph.v1.function) = {
+      require: { cel: "detail != ''", message_cel: "drop ? 'nothing to drop' : 'nothing to relay'" }
+      body: "drop ? Name(detail) : Publish(detail.split('/')[0], detail)"
+    };
+  }
+
+  rpc Name(Detail) returns (EventId) {
+    option (polymorph.v1.function) = { body: "'dropped ' + detail" };
+  }
+
+  // Sum calls the host with arguments that can fail.
+  rpc Sum(Pair) returns (Total) {
+    option (polymorph.v1.function) = {
+      body: "Count(100 / a, values.map(v, v + b))"
+    };
+  }
+}
+
+message Event {
+  string bus = 1;
+  string detail = 2;
+}
+message EventId { string id = 1; }
+message Detail { string detail = 1; }
+message Choice {
+  bool drop = 1;
+  string detail = 2;
+}
+message Pair {
+  int64 a = 1;
+  int64 b = 2;
+  repeated int64 values = 3;
+}
+message Sizes {
+  int64 first = 1;
+  repeated int64 rest = 2;
+}
+message Total { int64 value = 1; }

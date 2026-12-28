@@ -1,0 +1,35 @@
+package events.v1
+
+host EventBus {
+  // Sends one event and returns its id.
+  function put_event(bus: string, detail: string) -> string
+  function count(first: int64, rest: list<int64>) -> int64
+}
+
+// publish checks an event, then sends it.
+function publish(bus: string, detail: string) -> string {
+  require size(bytes(detail)) <= 16,
+    "the detail is too large"
+  put_event(bus, detail)
+}
+
+// route picks the host call by a flag.
+function route(drop: bool, detail: string) -> string {
+  drop ? 'dropped' : put_event('default', detail)
+}
+
+// relay reaches the host through a function declared before it.
+function relay(drop: bool, detail: string) -> string {
+  require detail != '',
+    drop ? 'nothing to drop' : 'nothing to relay'
+  drop ? name(detail) : publish(detail.split('/')[0], detail)
+}
+
+function name(detail: string) -> string {
+  'dropped ' + detail
+}
+
+// sum calls the host with arguments that can fail.
+function sum(a: int64, b: int64, values: list<int64>) -> int64 {
+  count(100 / a, values.map(v, v + b))
+}

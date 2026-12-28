@@ -7,185 +7,185 @@
 
 namespace numbers::conversions::v1 {
 
-std::int16_t Int8ToInt16(std::int8_t value) noexcept;
+[[nodiscard]] std::int16_t Int8ToInt16(std::int8_t value) noexcept;
 
-std::int32_t Int8ToInt32(std::int8_t value) noexcept;
+[[nodiscard]] std::int32_t Int8ToInt32(std::int8_t value) noexcept;
 
-std::int64_t Int8ToInt64(std::int8_t value) noexcept;
+[[nodiscard]] std::int64_t Int8ToInt64(std::int8_t value) noexcept;
 
-std::uint8_t Int8ToUint8(std::int8_t value);
+[[nodiscard]] std::uint8_t Int8ToUint8(std::int8_t value);
 
-std::uint16_t Int8ToUint16(std::int8_t value);
+[[nodiscard]] std::uint16_t Int8ToUint16(std::int8_t value);
 
-std::uint32_t Int8ToUint32(std::int8_t value);
+[[nodiscard]] std::uint32_t Int8ToUint32(std::int8_t value);
 
-std::uint64_t Int8ToUint64(std::int8_t value);
+[[nodiscard]] std::uint64_t Int8ToUint64(std::int8_t value);
 
-float Int8ToFloat32(std::int8_t value) noexcept;
+[[nodiscard]] float Int8ToFloat32(std::int8_t value) noexcept;
 
-double Int8ToFloat64(std::int8_t value) noexcept;
+[[nodiscard]] double Int8ToFloat64(std::int8_t value) noexcept;
 
-std::int8_t Int16ToInt8(std::int16_t value);
+[[nodiscard]] std::int8_t Int16ToInt8(std::int16_t value);
 
-std::int32_t Int16ToInt32(std::int16_t value) noexcept;
+[[nodiscard]] std::int32_t Int16ToInt32(std::int16_t value) noexcept;
 
-std::int64_t Int16ToInt64(std::int16_t value) noexcept;
+[[nodiscard]] std::int64_t Int16ToInt64(std::int16_t value) noexcept;
 
-std::uint8_t Int16ToUint8(std::int16_t value);
+[[nodiscard]] std::uint8_t Int16ToUint8(std::int16_t value);
 
-std::uint16_t Int16ToUint16(std::int16_t value);
+[[nodiscard]] std::uint16_t Int16ToUint16(std::int16_t value);
 
-std::uint32_t Int16ToUint32(std::int16_t value);
+[[nodiscard]] std::uint32_t Int16ToUint32(std::int16_t value);
 
-std::uint64_t Int16ToUint64(std::int16_t value);
+[[nodiscard]] std::uint64_t Int16ToUint64(std::int16_t value);
 
-float Int16ToFloat32(std::int16_t value) noexcept;
+[[nodiscard]] float Int16ToFloat32(std::int16_t value) noexcept;
 
-double Int16ToFloat64(std::int16_t value) noexcept;
+[[nodiscard]] double Int16ToFloat64(std::int16_t value) noexcept;
 
-std::int8_t Int32ToInt8(std::int32_t value);
+[[nodiscard]] std::int8_t Int32ToInt8(std::int32_t value);
 
-std::int16_t Int32ToInt16(std::int32_t value);
+[[nodiscard]] std::int16_t Int32ToInt16(std::int32_t value);
 
-std::int64_t Int32ToInt64(std::int32_t value) noexcept;
+[[nodiscard]] std::int64_t Int32ToInt64(std::int32_t value) noexcept;
 
-std::uint8_t Int32ToUint8(std::int32_t value);
+[[nodiscard]] std::uint8_t Int32ToUint8(std::int32_t value);
 
-std::uint16_t Int32ToUint16(std::int32_t value);
+[[nodiscard]] std::uint16_t Int32ToUint16(std::int32_t value);
 
-std::uint32_t Int32ToUint32(std::int32_t value);
+[[nodiscard]] std::uint32_t Int32ToUint32(std::int32_t value);
 
-std::uint64_t Int32ToUint64(std::int32_t value);
+[[nodiscard]] std::uint64_t Int32ToUint64(std::int32_t value);
 
-float Int32ToFloat32(std::int32_t value) noexcept;
+[[nodiscard]] float Int32ToFloat32(std::int32_t value) noexcept;
 
-double Int32ToFloat64(std::int32_t value) noexcept;
+[[nodiscard]] double Int32ToFloat64(std::int32_t value) noexcept;
 
-std::int8_t Int64ToInt8(std::int64_t value);
+[[nodiscard]] std::int8_t Int64ToInt8(std::int64_t value);
 
-std::int16_t Int64ToInt16(std::int64_t value);
+[[nodiscard]] std::int16_t Int64ToInt16(std::int64_t value);
 
-std::int32_t Int64ToInt32(std::int64_t value);
+[[nodiscard]] std::int32_t Int64ToInt32(std::int64_t value);
 
-std::uint8_t Int64ToUint8(std::int64_t value);
+[[nodiscard]] std::uint8_t Int64ToUint8(std::int64_t value);
 
-std::uint16_t Int64ToUint16(std::int64_t value);
+[[nodiscard]] std::uint16_t Int64ToUint16(std::int64_t value);
 
-std::uint32_t Int64ToUint32(std::int64_t value);
+[[nodiscard]] std::uint32_t Int64ToUint32(std::int64_t value);
 
-std::uint64_t Int64ToUint64(std::int64_t value);
+[[nodiscard]] std::uint64_t Int64ToUint64(std::int64_t value);
 
-float Int64ToFloat32(std::int64_t value) noexcept;
+[[nodiscard]] float Int64ToFloat32(std::int64_t value) noexcept;
 
-double Int64ToFloat64(std::int64_t value) noexcept;
+[[nodiscard]] double Int64ToFloat64(std::int64_t value) noexcept;
 
-std::int8_t Uint8ToInt8(std::uint8_t value);
+[[nodiscard]] std::int8_t Uint8ToInt8(std::uint8_t value);
 
-std::int16_t Uint8ToInt16(std::uint8_t value) noexcept;
+[[nodiscard]] std::int16_t Uint8ToInt16(std::uint8_t value) noexcept;
 
-std::int32_t Uint8ToInt32(std::uint8_t value) noexcept;
+[[nodiscard]] std::int32_t Uint8ToInt32(std::uint8_t value) noexcept;
 
-std::int64_t Uint8ToInt64(std::uint8_t value) noexcept;
+[[nodiscard]] std::int64_t Uint8ToInt64(std::uint8_t value) noexcept;
 
-std::uint16_t Uint8ToUint16(std::uint8_t value) noexcept;
+[[nodiscard]] std::uint16_t Uint8ToUint16(std::uint8_t value) noexcept;
 
-std::uint32_t Uint8ToUint32(std::uint8_t value) noexcept;
+[[nodiscard]] std::uint32_t Uint8ToUint32(std::uint8_t value) noexcept;
 
-std::uint64_t Uint8ToUint64(std::uint8_t value) noexcept;
+[[nodiscard]] std::uint64_t Uint8ToUint64(std::uint8_t value) noexcept;
 
-float Uint8ToFloat32(std::uint8_t value) noexcept;
+[[nodiscard]] float Uint8ToFloat32(std::uint8_t value) noexcept;
 
-double Uint8ToFloat64(std::uint8_t value) noexcept;
+[[nodiscard]] double Uint8ToFloat64(std::uint8_t value) noexcept;
 
-std::int8_t Uint16ToInt8(std::uint16_t value);
+[[nodiscard]] std::int8_t Uint16ToInt8(std::uint16_t value);
 
-std::int16_t Uint16ToInt16(std::uint16_t value);
+[[nodiscard]] std::int16_t Uint16ToInt16(std::uint16_t value);
 
-std::int32_t Uint16ToInt32(std::uint16_t value) noexcept;
+[[nodiscard]] std::int32_t Uint16ToInt32(std::uint16_t value) noexcept;
 
-std::int64_t Uint16ToInt64(std::uint16_t value) noexcept;
+[[nodiscard]] std::int64_t Uint16ToInt64(std::uint16_t value) noexcept;
 
-std::uint8_t Uint16ToUint8(std::uint16_t value);
+[[nodiscard]] std::uint8_t Uint16ToUint8(std::uint16_t value);
 
-std::uint32_t Uint16ToUint32(std::uint16_t value) noexcept;
+[[nodiscard]] std::uint32_t Uint16ToUint32(std::uint16_t value) noexcept;
 
-std::uint64_t Uint16ToUint64(std::uint16_t value) noexcept;
+[[nodiscard]] std::uint64_t Uint16ToUint64(std::uint16_t value) noexcept;
 
-float Uint16ToFloat32(std::uint16_t value) noexcept;
+[[nodiscard]] float Uint16ToFloat32(std::uint16_t value) noexcept;
 
-double Uint16ToFloat64(std::uint16_t value) noexcept;
+[[nodiscard]] double Uint16ToFloat64(std::uint16_t value) noexcept;
 
-std::int8_t Uint32ToInt8(std::uint32_t value);
+[[nodiscard]] std::int8_t Uint32ToInt8(std::uint32_t value);
 
-std::int16_t Uint32ToInt16(std::uint32_t value);
+[[nodiscard]] std::int16_t Uint32ToInt16(std::uint32_t value);
 
-std::int32_t Uint32ToInt32(std::uint32_t value);
+[[nodiscard]] std::int32_t Uint32ToInt32(std::uint32_t value);
 
-std::int64_t Uint32ToInt64(std::uint32_t value) noexcept;
+[[nodiscard]] std::int64_t Uint32ToInt64(std::uint32_t value) noexcept;
 
-std::uint8_t Uint32ToUint8(std::uint32_t value);
+[[nodiscard]] std::uint8_t Uint32ToUint8(std::uint32_t value);
 
-std::uint16_t Uint32ToUint16(std::uint32_t value);
+[[nodiscard]] std::uint16_t Uint32ToUint16(std::uint32_t value);
 
-std::uint64_t Uint32ToUint64(std::uint32_t value) noexcept;
+[[nodiscard]] std::uint64_t Uint32ToUint64(std::uint32_t value) noexcept;
 
-float Uint32ToFloat32(std::uint32_t value) noexcept;
+[[nodiscard]] float Uint32ToFloat32(std::uint32_t value) noexcept;
 
-double Uint32ToFloat64(std::uint32_t value) noexcept;
+[[nodiscard]] double Uint32ToFloat64(std::uint32_t value) noexcept;
 
-std::int8_t Uint64ToInt8(std::uint64_t value);
+[[nodiscard]] std::int8_t Uint64ToInt8(std::uint64_t value);
 
-std::int16_t Uint64ToInt16(std::uint64_t value);
+[[nodiscard]] std::int16_t Uint64ToInt16(std::uint64_t value);
 
-std::int32_t Uint64ToInt32(std::uint64_t value);
+[[nodiscard]] std::int32_t Uint64ToInt32(std::uint64_t value);
 
-std::int64_t Uint64ToInt64(std::uint64_t value);
+[[nodiscard]] std::int64_t Uint64ToInt64(std::uint64_t value);
 
-std::uint8_t Uint64ToUint8(std::uint64_t value);
+[[nodiscard]] std::uint8_t Uint64ToUint8(std::uint64_t value);
 
-std::uint16_t Uint64ToUint16(std::uint64_t value);
+[[nodiscard]] std::uint16_t Uint64ToUint16(std::uint64_t value);
 
-std::uint32_t Uint64ToUint32(std::uint64_t value);
+[[nodiscard]] std::uint32_t Uint64ToUint32(std::uint64_t value);
 
-float Uint64ToFloat32(std::uint64_t value) noexcept;
+[[nodiscard]] float Uint64ToFloat32(std::uint64_t value) noexcept;
 
-double Uint64ToFloat64(std::uint64_t value) noexcept;
+[[nodiscard]] double Uint64ToFloat64(std::uint64_t value) noexcept;
 
-std::int8_t Float32ToInt8(float value);
+[[nodiscard]] std::int8_t Float32ToInt8(float value);
 
-std::int16_t Float32ToInt16(float value);
+[[nodiscard]] std::int16_t Float32ToInt16(float value);
 
-std::int32_t Float32ToInt32(float value);
+[[nodiscard]] std::int32_t Float32ToInt32(float value);
 
-std::int64_t Float32ToInt64(float value);
+[[nodiscard]] std::int64_t Float32ToInt64(float value);
 
-std::uint8_t Float32ToUint8(float value);
+[[nodiscard]] std::uint8_t Float32ToUint8(float value);
 
-std::uint16_t Float32ToUint16(float value);
+[[nodiscard]] std::uint16_t Float32ToUint16(float value);
 
-std::uint32_t Float32ToUint32(float value);
+[[nodiscard]] std::uint32_t Float32ToUint32(float value);
 
-std::uint64_t Float32ToUint64(float value);
+[[nodiscard]] std::uint64_t Float32ToUint64(float value);
 
-double Float32ToFloat64(float value) noexcept;
+[[nodiscard]] double Float32ToFloat64(float value) noexcept;
 
-std::int8_t Float64ToInt8(double value);
+[[nodiscard]] std::int8_t Float64ToInt8(double value);
 
-std::int16_t Float64ToInt16(double value);
+[[nodiscard]] std::int16_t Float64ToInt16(double value);
 
-std::int32_t Float64ToInt32(double value);
+[[nodiscard]] std::int32_t Float64ToInt32(double value);
 
-std::int64_t Float64ToInt64(double value);
+[[nodiscard]] std::int64_t Float64ToInt64(double value);
 
-std::uint8_t Float64ToUint8(double value);
+[[nodiscard]] std::uint8_t Float64ToUint8(double value);
 
-std::uint16_t Float64ToUint16(double value);
+[[nodiscard]] std::uint16_t Float64ToUint16(double value);
 
-std::uint32_t Float64ToUint32(double value);
+[[nodiscard]] std::uint32_t Float64ToUint32(double value);
 
-std::uint64_t Float64ToUint64(double value);
+[[nodiscard]] std::uint64_t Float64ToUint64(double value);
 
-float Float64ToFloat32(double value) noexcept;
+[[nodiscard]] float Float64ToFloat32(double value) noexcept;
 
 }  // namespace numbers::conversions::v1
 

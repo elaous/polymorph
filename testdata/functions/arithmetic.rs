@@ -52,10 +52,12 @@ pub fn abs_int8(a: i8, _b: i8) -> Result<i8, Error> {
     a.checked_abs().ok_or(Error::Overflow)
 }
 
+#[must_use]
 pub fn least_int8(a: i8, b: i8) -> i8 {
     a.min(b)
 }
 
+#[must_use]
 pub fn greatest_int8(a: i8, b: i8) -> i8 {
     a.max(b)
 }
@@ -90,6 +92,7 @@ pub fn sum_int8(values: &[i8]) -> Result<i8, Error> {
     Ok(acc)
 }
 
+#[must_use]
 pub fn compare_int8(a: i8, b: i8) -> i32 {
     if a < b {
         return -1;
@@ -104,11 +107,13 @@ pub fn compare_int8(a: i8, b: i8) -> i32 {
 }
 
 #[allow(clippy::double_comparisons)]
+#[must_use]
 pub fn between_int8(a: i8, b: i8) -> bool {
     a <= b && a != b || !(a >= b)
 }
 
 #[allow(clippy::unnecessary_min_or_max)]
+#[must_use]
 pub fn limit_int8(a: i8, b: i8) -> i8 {
     if a == b {
         return -128;
@@ -144,10 +149,12 @@ pub fn abs_int16(a: i16, _b: i16) -> Result<i16, Error> {
     a.checked_abs().ok_or(Error::Overflow)
 }
 
+#[must_use]
 pub fn least_int16(a: i16, b: i16) -> i16 {
     a.min(b)
 }
 
+#[must_use]
 pub fn greatest_int16(a: i16, b: i16) -> i16 {
     a.max(b)
 }
@@ -182,6 +189,7 @@ pub fn sum_int16(values: &[i16]) -> Result<i16, Error> {
     Ok(acc)
 }
 
+#[must_use]
 pub fn compare_int16(a: i16, b: i16) -> i32 {
     if a < b {
         return -1;
@@ -196,11 +204,13 @@ pub fn compare_int16(a: i16, b: i16) -> i32 {
 }
 
 #[allow(clippy::double_comparisons)]
+#[must_use]
 pub fn between_int16(a: i16, b: i16) -> bool {
     a <= b && a != b || !(a >= b)
 }
 
 #[allow(clippy::unnecessary_min_or_max)]
+#[must_use]
 pub fn limit_int16(a: i16, b: i16) -> i16 {
     if a == b {
         return -32768;
@@ -236,10 +246,12 @@ pub fn abs_int32(a: i32, _b: i32) -> Result<i32, Error> {
     a.checked_abs().ok_or(Error::Overflow)
 }
 
+#[must_use]
 pub fn least_int32(a: i32, b: i32) -> i32 {
     a.min(b)
 }
 
+#[must_use]
 pub fn greatest_int32(a: i32, b: i32) -> i32 {
     a.max(b)
 }
@@ -274,6 +286,7 @@ pub fn sum_int32(values: &[i32]) -> Result<i32, Error> {
     Ok(acc)
 }
 
+#[must_use]
 pub fn compare_int32(a: i32, b: i32) -> i32 {
     if a < b {
         return -1;
@@ -288,11 +301,13 @@ pub fn compare_int32(a: i32, b: i32) -> i32 {
 }
 
 #[allow(clippy::double_comparisons)]
+#[must_use]
 pub fn between_int32(a: i32, b: i32) -> bool {
     a <= b && a != b || !(a >= b)
 }
 
 #[allow(clippy::unnecessary_min_or_max)]
+#[must_use]
 pub fn limit_int32(a: i32, b: i32) -> i32 {
     if a == b {
         return i32::MIN;
@@ -328,10 +343,12 @@ pub fn abs_int64(a: i64, _b: i64) -> Result<i64, Error> {
     a.checked_abs().ok_or(Error::Overflow)
 }
 
+#[must_use]
 pub fn least_int64(a: i64, b: i64) -> i64 {
     a.min(b)
 }
 
+#[must_use]
 pub fn greatest_int64(a: i64, b: i64) -> i64 {
     a.max(b)
 }
@@ -366,6 +383,7 @@ pub fn sum_int64(values: &[i64]) -> Result<i64, Error> {
     Ok(acc)
 }
 
+#[must_use]
 pub fn compare_int64(a: i64, b: i64) -> i32 {
     if a < b {
         return -1;
@@ -380,11 +398,13 @@ pub fn compare_int64(a: i64, b: i64) -> i32 {
 }
 
 #[allow(clippy::double_comparisons)]
+#[must_use]
 pub fn between_int64(a: i64, b: i64) -> bool {
     a <= b && a != b || !(a >= b)
 }
 
 #[allow(clippy::unnecessary_min_or_max)]
+#[must_use]
 pub fn limit_int64(a: i64, b: i64) -> i64 {
     if a == b {
         return i64::MIN;
@@ -412,14 +432,17 @@ pub fn rem_uint8(a: u8, b: u8) -> Result<u8, Error> {
     a.checked_rem(b).ok_or(Error::ModulusByZero)
 }
 
+#[must_use]
 pub fn abs_uint8(a: u8, _b: u8) -> u8 {
     a
 }
 
+#[must_use]
 pub fn least_uint8(a: u8, b: u8) -> u8 {
     a.min(b)
 }
 
+#[must_use]
 pub fn greatest_uint8(a: u8, b: u8) -> u8 {
     a.max(b)
 }
@@ -454,6 +477,7 @@ pub fn sum_uint8(values: &[u8]) -> Result<u8, Error> {
     Ok(acc)
 }
 
+#[must_use]
 pub fn compare_uint8(a: u8, b: u8) -> i32 {
     if a < b {
         return -1;
@@ -468,11 +492,13 @@ pub fn compare_uint8(a: u8, b: u8) -> i32 {
 }
 
 #[allow(clippy::double_comparisons)]
+#[must_use]
 pub fn between_uint8(a: u8, b: u8) -> bool {
     a <= b && a != b || !(a >= b)
 }
 
 #[allow(clippy::unnecessary_min_or_max)]
+#[must_use]
 pub fn limit_uint8(a: u8, b: u8) -> u8 {
     if a == b {
         return 255;
@@ -500,14 +526,17 @@ pub fn rem_uint16(a: u16, b: u16) -> Result<u16, Error> {
     a.checked_rem(b).ok_or(Error::ModulusByZero)
 }
 
+#[must_use]
 pub fn abs_uint16(a: u16, _b: u16) -> u16 {
     a
 }
 
+#[must_use]
 pub fn least_uint16(a: u16, b: u16) -> u16 {
     a.min(b)
 }
 
+#[must_use]
 pub fn greatest_uint16(a: u16, b: u16) -> u16 {
     a.max(b)
 }
@@ -542,6 +571,7 @@ pub fn sum_uint16(values: &[u16]) -> Result<u16, Error> {
     Ok(acc)
 }
 
+#[must_use]
 pub fn compare_uint16(a: u16, b: u16) -> i32 {
     if a < b {
         return -1;
@@ -556,11 +586,13 @@ pub fn compare_uint16(a: u16, b: u16) -> i32 {
 }
 
 #[allow(clippy::double_comparisons)]
+#[must_use]
 pub fn between_uint16(a: u16, b: u16) -> bool {
     a <= b && a != b || !(a >= b)
 }
 
 #[allow(clippy::unnecessary_min_or_max)]
+#[must_use]
 pub fn limit_uint16(a: u16, b: u16) -> u16 {
     if a == b {
         return 65535;
@@ -588,14 +620,17 @@ pub fn rem_uint32(a: u32, b: u32) -> Result<u32, Error> {
     a.checked_rem(b).ok_or(Error::ModulusByZero)
 }
 
+#[must_use]
 pub fn abs_uint32(a: u32, _b: u32) -> u32 {
     a
 }
 
+#[must_use]
 pub fn least_uint32(a: u32, b: u32) -> u32 {
     a.min(b)
 }
 
+#[must_use]
 pub fn greatest_uint32(a: u32, b: u32) -> u32 {
     a.max(b)
 }
@@ -630,6 +665,7 @@ pub fn sum_uint32(values: &[u32]) -> Result<u32, Error> {
     Ok(acc)
 }
 
+#[must_use]
 pub fn compare_uint32(a: u32, b: u32) -> i32 {
     if a < b {
         return -1;
@@ -644,11 +680,13 @@ pub fn compare_uint32(a: u32, b: u32) -> i32 {
 }
 
 #[allow(clippy::double_comparisons)]
+#[must_use]
 pub fn between_uint32(a: u32, b: u32) -> bool {
     a <= b && a != b || !(a >= b)
 }
 
 #[allow(clippy::unnecessary_min_or_max)]
+#[must_use]
 pub fn limit_uint32(a: u32, b: u32) -> u32 {
     if a == b {
         return u32::MAX;
@@ -676,14 +714,17 @@ pub fn rem_uint64(a: u64, b: u64) -> Result<u64, Error> {
     a.checked_rem(b).ok_or(Error::ModulusByZero)
 }
 
+#[must_use]
 pub fn abs_uint64(a: u64, _b: u64) -> u64 {
     a
 }
 
+#[must_use]
 pub fn least_uint64(a: u64, b: u64) -> u64 {
     a.min(b)
 }
 
+#[must_use]
 pub fn greatest_uint64(a: u64, b: u64) -> u64 {
     a.max(b)
 }
@@ -718,6 +759,7 @@ pub fn sum_uint64(values: &[u64]) -> Result<u64, Error> {
     Ok(acc)
 }
 
+#[must_use]
 pub fn compare_uint64(a: u64, b: u64) -> i32 {
     if a < b {
         return -1;
@@ -732,11 +774,13 @@ pub fn compare_uint64(a: u64, b: u64) -> i32 {
 }
 
 #[allow(clippy::double_comparisons)]
+#[must_use]
 pub fn between_uint64(a: u64, b: u64) -> bool {
     a <= b && a != b || !(a >= b)
 }
 
 #[allow(clippy::unnecessary_min_or_max)]
+#[must_use]
 pub fn limit_uint64(a: u64, b: u64) -> u64 {
     if a == b {
         return u64::MAX;
@@ -744,26 +788,32 @@ pub fn limit_uint64(a: u64, b: u64) -> u64 {
     u64::MAX.min(u64::MAX)
 }
 
+#[must_use]
 pub fn add_float32(a: f32, b: f32) -> f32 {
     a + b
 }
 
+#[must_use]
 pub fn sub_float32(a: f32, b: f32) -> f32 {
     a - b
 }
 
+#[must_use]
 pub fn mul_float32(a: f32, b: f32) -> f32 {
     a * b
 }
 
+#[must_use]
 pub fn div_float32(a: f32, b: f32) -> f32 {
     a / b
 }
 
+#[must_use]
 pub fn neg_float32(a: f32, _b: f32) -> f32 {
     -a
 }
 
+#[must_use]
 pub fn abs_float32(a: f32, _b: f32) -> f32 {
     a.abs()
 }
@@ -798,6 +848,7 @@ pub fn greatest_of_float32(values: &[f32]) -> Result<f32, Error> {
     Ok(largest)
 }
 
+#[must_use]
 pub fn sum_float32(values: &[f32]) -> f32 {
     let mut acc = 0.0_f32;
     for &v in values {
@@ -806,6 +857,7 @@ pub fn sum_float32(values: &[f32]) -> f32 {
     acc
 }
 
+#[must_use]
 pub fn compare_float32(a: f32, b: f32) -> i32 {
     if a < b {
         return -1;
@@ -820,6 +872,7 @@ pub fn compare_float32(a: f32, b: f32) -> i32 {
 }
 
 #[allow(clippy::double_comparisons, clippy::neg_cmp_op_on_partial_ord)]
+#[must_use]
 pub fn between_float32(a: f32, b: f32) -> bool {
     a <= b && a != b || !(a >= b)
 }
@@ -831,26 +884,32 @@ pub fn limit_float32(a: f32, b: f32) -> Result<f32, Error> {
     checked_min(-0.0_f32, -0.0)
 }
 
+#[must_use]
 pub fn add_float64(a: f64, b: f64) -> f64 {
     a + b
 }
 
+#[must_use]
 pub fn sub_float64(a: f64, b: f64) -> f64 {
     a - b
 }
 
+#[must_use]
 pub fn mul_float64(a: f64, b: f64) -> f64 {
     a * b
 }
 
+#[must_use]
 pub fn div_float64(a: f64, b: f64) -> f64 {
     a / b
 }
 
+#[must_use]
 pub fn neg_float64(a: f64, _b: f64) -> f64 {
     -a
 }
 
+#[must_use]
 pub fn abs_float64(a: f64, _b: f64) -> f64 {
     a.abs()
 }
@@ -885,6 +944,7 @@ pub fn greatest_of_float64(values: &[f64]) -> Result<f64, Error> {
     Ok(largest)
 }
 
+#[must_use]
 pub fn sum_float64(values: &[f64]) -> f64 {
     let mut acc = 0.0;
     for &v in values {
@@ -893,6 +953,7 @@ pub fn sum_float64(values: &[f64]) -> f64 {
     acc
 }
 
+#[must_use]
 pub fn compare_float64(a: f64, b: f64) -> i32 {
     if a < b {
         return -1;
@@ -907,6 +968,7 @@ pub fn compare_float64(a: f64, b: f64) -> i32 {
 }
 
 #[allow(clippy::double_comparisons, clippy::neg_cmp_op_on_partial_ord)]
+#[must_use]
 pub fn between_float64(a: f64, b: f64) -> bool {
     a <= b && a != b || !(a >= b)
 }
