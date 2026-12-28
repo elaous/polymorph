@@ -106,9 +106,22 @@ func (b *body) noexcept() bool {
 			safe = safe && !allocates(e.Type())
 		case *ir.Clone:
 			safe = false
+		case *ir.FuncCall:
+			safe = safe && b.newBody(e.Func).noexcept() && !slices.ContainsFunc(e.Args, b.builds)
 		}
 	})
 	return safe
+}
+
+// builds reports whether passing e may construct a buffer.
+func (b *body) builds(e ir.Expr) bool {
+	switch e := e.(type) {
+	case *ir.Ref:
+		return boolList(e.Type()) && b.reprs[e.Var] != asView
+	case *ir.Const:
+		return e.T.Kind == ir.Bytes
+	}
+	return allocates(e.Type())
 }
 
 func allocates(t ir.Type) bool {

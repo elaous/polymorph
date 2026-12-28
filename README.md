@@ -339,8 +339,8 @@ Inside a full vector search the ratio is about 1.00. The other languages are not
 - A function can call others of its file, only as its whole result.
 - No maps, enums, oneofs, `google.protobuf` types or recursive structs.
 - Only part of CEL: see [expressions](docs/functions.md#expressions).
-- Rust, C++ and C# lack string operations, computed `require` messages, host methods, calls between functions,
-  optional fields and building a struct.
+- Rust, C++ and C# lack string operations, computed `require` messages, host methods, optional fields and building a
+  struct.
 - Python and TypeScript output does not check that an argument is within its declared integer range.
 - An overflow check stays where the compiler cannot prove the range, even if no real input overflows.
 - The C++ output has been built with g++ and clang++, not MSVC.

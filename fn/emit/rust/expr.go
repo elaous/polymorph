@@ -357,8 +357,22 @@ func (b *body) natural(e ir.Expr) (*node, form) {
 		return b.library(e), scalar
 	case *ir.Clone:
 		return b.owned(e.X), temp
+	case *ir.FuncCall:
+		return b.funcCall(e), held(temp)
 	}
 	panic(fmt.Sprintf("rust: expression %T", e))
+}
+
+func (b *body) funcCall(e *ir.FuncCall) *node {
+	args := make([]*node, len(e.Args))
+	for i, a := range e.Args {
+		args[i] = b.coerced(a)
+	}
+	x := callOf(b.funcs[e.Func], args...)
+	if e.Func.Fails {
+		return try(x)
+	}
+	return x
 }
 
 func constantForm(k ir.Kind) form {

@@ -83,7 +83,9 @@ A body can call another function of the same file, or of the same service in a `
   `async`.
 - A function MUST NOT take the name of a CEL function or macro, such as `size`. In a `.poly` file this covers only
   names that CEL calls without a receiver, so `split` is free there.
-- Only the Go, Python and TypeScript backends support calls, computed `require` messages and the [string
+- A private function is a non-`pub` `fn` in Rust, sits in an anonymous namespace in the C++ `.cc` file and is
+  `private static` in C#.
+- Only the Go, Python and TypeScript backends support computed `require` messages and the [string
   operations](#string-operations); the others reject the file.
 
 ## Host methods
@@ -501,7 +503,7 @@ reconsidered. The measured times are 1.00 to 1.06 times handwritten Go.
 In the suggested order. The numbers are stable: a finished item is struck through, not removed.
 
 1. ~~**Calls between functions.**~~ Done, with host methods, string operations and `message_cel`, for Go, Python and
-   TypeScript. Rust, C++ and C# still lack all four.
+   TypeScript. Calls are also done for Rust, C++ and C#, which still lack the other three.
 2. ~~**Several results and message construction.**~~ Done, with `optional` fields, for Go, Python and TypeScript.
 3. **Function catalog.** More strings, bytes, math and rounding first; see [catalog.md](catalog.md).
 4. **Unrolled integer sums.** The optimizer takes four elements per step in a fold that only adds.

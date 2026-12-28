@@ -42,8 +42,13 @@ func (rustRunner) Program(f *ir.File, generated map[string]string) (Program, err
 		main.WriteString("    }\n}\n")
 	}
 	main.WriteString("\nfn call(index: usize, tokens: &mut Tokens) -> String {\n    match index {\n")
+	public := 0
 	for i, fn := range f.Functions {
-		fmt.Fprintf(&main, "        %d => {\n", i)
+		if fn.Private {
+			continue
+		}
+		fmt.Fprintf(&main, "        %d => {\n", public)
+		public++
 		args := make([]string, len(fn.Params))
 		for j, p := range fn.Params {
 			fmt.Fprintf(&main, "            let p%d: %s = Token::decode(tokens);\n", j, rustType(names, p.Type))

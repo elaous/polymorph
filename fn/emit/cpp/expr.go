@@ -345,8 +345,29 @@ func (b *body) print(e ir.Expr) (string, int) {
 		return b.call(e), precAtom
 	case *ir.Clone:
 		return b.copied(e.X), precAtom
+	case *ir.FuncCall:
+		args := make([]string, len(e.Args))
+		for i, a := range e.Args {
+			args[i] = b.argument(a)
+		}
+		return b.funcs[e.Func] + "(" + strings.Join(args, ", ") + ")", precAtom
 	}
 	panic(fmt.Sprintf("cpp: expression %T", e))
+}
+
+// argument prints e for a parameter that views it.
+func (b *body) argument(e ir.Expr) string {
+	switch {
+	case boolList(e.Type()) && !b.isViewVar(e):
+		return b.helper("boolArray") + "(" + b.copied(e) + ")"
+	case e.Type().Kind == ir.Record || !allocates(e.Type()):
+		return b.expr(e)
+	}
+	// Branches of a conditional need one type.
+	if _, ok := e.(*ir.Cond); ok {
+		return b.copied(e)
+	}
+	return b.expr(e)
 }
 
 func (b *body) cond(e *ir.Cond) string {

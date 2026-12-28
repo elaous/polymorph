@@ -129,8 +129,11 @@ func (g *generator) declareNames() {
 	}
 }
 
-func namer(f *ir.Function) *emit.Namer {
+func namer(f *ir.Function, funcs map[*ir.Function]string) *emit.Namer {
 	reserved := slices.Clone(taken)
+	for _, c := range emit.Calls(f.Body) {
+		reserved = append(reserved, funcs[c])
+	}
 	ir.Walk(f.Body, func(ir.Stmt) {}, func(e ir.Expr) {
 		if name := helperOf(e); name != "" {
 			reserved = append(reserved, name)
