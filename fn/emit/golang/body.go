@@ -414,6 +414,10 @@ func (b *body) assign(name string, v *ir.Var, value ir.Expr) {
 
 // choose assigns a conditional, chaining nested ones as else-if.
 func (b *body) choose(name string, v *ir.Var, e *ir.Cond) {
+	// go vet rejects self-assignment.
+	if keeps(e.Then, v) && !keeps(e.Else, v) {
+		e = &ir.Cond{If: &ir.Unary{Op: ir.Not, X: e.If}, Then: e.Else, Else: e.Then}
+	}
 	b.line("if %s {", b.expr(e.If))
 	b.open()
 	b.assign(name, v, e.Then)
@@ -423,11 +427,18 @@ func (b *body) choose(name string, v *ir.Var, e *ir.Cond) {
 		b.choose(name, v, next)
 		return
 	}
-	b.line("} else {")
-	b.open()
-	b.assign(name, v, e.Else)
-	b.close()
+	if !keeps(e.Else, v) {
+		b.line("} else {")
+		b.open()
+		b.assign(name, v, e.Else)
+		b.close()
+	}
 	b.line("}")
+}
+
+func keeps(e ir.Expr, v *ir.Var) bool {
+	r, ok := e.(*ir.Ref)
+	return ok && r.Var == v
 }
 
 func (b *body) ifStmt(keyword string, s *ir.If) {
