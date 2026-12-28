@@ -310,8 +310,8 @@ No target needs a package at run time:
 - A computed `require` message changes the failure types: Rust holds `Cow<'static, str>` in
   `Error::RequirementFailed`, which then is not `Copy`; C++ throws `RequirementError`, an `std::invalid_argument`
   whose `message()` keeps the text after a NUL, where `what()` stops.
-- C++ also throws `RequirementError` for a constant message with a NUL. Other constant messages still throw
-  `std::invalid_argument`, so a caller that catches `RequirementError` MUST also catch that.
+- In a C++ file that declares `RequirementError`, every failed `require` throws it. A constant message with a NUL
+  also makes a file declare it.
 
 ## Expressions
 
