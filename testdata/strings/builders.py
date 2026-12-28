@@ -466,6 +466,17 @@ def sized_alias_loop(parts: Sequence[bytes]) -> bytes:
     return acc
 
 
+def listed_self(items: Sequence[str]) -> str:
+    acc = ""
+    for _ in items:
+        inner = acc
+        for y in items:
+            items1 = [inner, y]
+            inner += _at(items1, 1)
+        acc = inner
+    return acc
+
+
 _T = TypeVar("_T")
 
 

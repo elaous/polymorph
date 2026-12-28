@@ -667,6 +667,20 @@ pub fn sized_alias_loop(parts: &[Vec<u8>]) -> Vec<u8> {
     acc
 }
 
+#[allow(clippy::useless_vec)]
+pub fn listed_self(items: &[String]) -> Result<String, Error> {
+    let mut acc = "".to_string();
+    for _ in items {
+        let mut inner = acc.clone();
+        for y in items {
+            let items1 = vec![inner.clone(), y.clone()];
+            inner.push_str(item_at(&items1, 1)?);
+        }
+        acc = inner.clone();
+    }
+    Ok(acc)
+}
+
 fn item_at<T>(items: &[T], index: i64) -> Result<&T, Error> {
     usize::try_from(index)
         .ok()

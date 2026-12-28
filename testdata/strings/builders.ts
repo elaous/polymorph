@@ -548,6 +548,19 @@ export function sizedAliasLoop(parts: readonly Uint8Array[]): Uint8Array {
   return acc;
 }
 
+export function listedSelf(items: readonly string[]): string {
+  let acc = "";
+  for (const _ of items) {
+    let inner = acc;
+    for (const y of items) {
+      const items1: string[] = [inner, y];
+      inner += itemAt(items1, 1n);
+    }
+    acc = inner;
+  }
+  return acc;
+}
+
 const utf8Decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 const utf8Encoder = new TextEncoder();

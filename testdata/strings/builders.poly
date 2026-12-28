@@ -191,3 +191,7 @@ function sized_alias(items: list<string>) -> string {
 function sized_alias_loop(parts: list<bytes>) -> bytes {
   reduce(parts, x, acc, b'', cel.bind(t, acc + x, size(acc) > 3 ? reduce(parts, y, inner, t, inner + y) : t + b';'))
 }
+
+function listed_self(items: list<string>) -> string {
+  reduce(items, x, acc, '', reduce(items, y, inner, acc, inner + [inner, y][1]))
+}

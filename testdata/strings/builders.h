@@ -125,6 +125,8 @@ namespace builders::v1 {
 [[nodiscard]] std::vector<std::uint8_t> SizedAliasLoop(
     std::span<const std::vector<std::uint8_t>> parts);
 
+[[nodiscard]] std::string ListedSelf(std::span<const std::string> items);
+
 }  // namespace builders::v1
 
 #endif  // BUILDERS_V1_BUILDERS_H_
