@@ -3,6 +3,7 @@ package cpp
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -294,10 +295,28 @@ func (b *body) print(e ir.Expr) (string, int) {
 		}
 		return b.vars[e.Var], precAtom
 	case *ir.Select:
-		if r, ok := e.X.(*ir.Ref); ok && b.reprs[r.Var] == asPointer {
-			return b.vars[r.Var] + "->" + b.fields[e.Field], precAtom
+		switch x := b.member(e.X, e.Field); {
+		case !e.Field.Optional:
+			return x, precAtom
+		case e.Type().Kind == ir.String:
+			return b.helper("orEmpty") + "(" + x + ")", precAtom
+		case e.Type().Kind == ir.Bool:
+			return x + ".value_or(false)", precAtom
+		default:
+			return x + ".value_or(0)", precAtom
 		}
-		return b.operand(e.X, precAtom) + "." + b.fields[e.Field], precAtom
+	case *ir.NewRecord:
+		fields := make([]string, len(e.Fields))
+		for i, f := range e.Message.Fields {
+			value := "std::nullopt"
+			if x := e.Fields[i]; x != nil {
+				value = b.copied(x)
+			}
+			fields[i] = "." + b.fields[f] + " = " + value
+		}
+		return b.types[e.Message] + "{" + strings.Join(fields, ", ") + "}", precAtom
+	case *ir.Has:
+		return b.member(e.X, e.Field) + ".has_value()", precAtom
 	case *ir.Len:
 		return b.operand(e.X, precAtom) + ".size()", precAtom
 	case *ir.RuneCount:
@@ -342,11 +361,45 @@ func (b *body) print(e ir.Expr) (string, int) {
 	case *ir.Cond:
 		return b.cond(e), precCond
 	case *ir.Call:
+		if slices.Contains(library, e.Func) {
+			b.ordered(e.Args...)
+			return b.stringCall(e)
+		}
 		return b.call(e), precAtom
 	case *ir.Clone:
 		return b.copied(e.X), precAtom
+	case *ir.FuncCall:
+		args := make([]string, len(e.Args))
+		for i, a := range e.Args {
+			args[i] = b.argument(a)
+		}
+		if e.Func.Host != nil {
+			args = append([]string{b.host}, args...)
+		}
+		return b.funcs[e.Func] + "(" + strings.Join(args, ", ") + ")", precAtom
+	case *ir.HostCall:
+		args := make([]string, len(e.Args))
+		for i, a := range e.Args {
+			args[i] = b.argument(a)
+		}
+		return b.host + "." + b.methods[e.Method] + "(" + strings.Join(args, ", ") + ")", precAtom
 	}
 	panic(fmt.Sprintf("cpp: expression %T", e))
+}
+
+// argument prints e for a parameter that views it.
+func (b *body) argument(e ir.Expr) string {
+	switch {
+	case boolList(e.Type()) && !b.isViewVar(e):
+		return b.helper("boolArray") + "(" + b.copied(e) + ")"
+	case e.Type().Kind == ir.Record || !allocates(e.Type()):
+		return b.expr(e)
+	}
+	// Branches of a conditional need one type.
+	if _, ok := e.(*ir.Cond); ok {
+		return b.copied(e)
+	}
+	return b.expr(e)
 }
 
 func (b *body) cond(e *ir.Cond) string {
@@ -397,9 +450,16 @@ func (b *body) convert(e *ir.Convert) string {
 	return b.helper("cast") + "<" + b.owned(t) + ">(" + b.expr(from) + ")"
 }
 
+var library = []string{
+	ir.StartsWith, ir.EndsWith, ir.Contains, ir.Matches, ir.Split, ir.Strip, ir.Rstrip, ir.Replace, ir.LowerASCII,
+}
+
 var checkedOps = map[ir.BinaryOp]string{ir.Add: "add", ir.Sub: "sub", ir.Mul: "mul", ir.Div: "div", ir.Rem: "rem"}
 
 func (b *body) binary(e *ir.Binary) (string, int) {
+	if e.Op == ir.Add && e.X.Type().Kind == ir.String {
+		return b.concatenation(e), precAtom
+	}
 	b.ordered(e.X, e.Y)
 	k := e.X.Type().Kind
 	op := operators[e.Op]
@@ -573,4 +633,11 @@ func (b *body) call(c *ir.Call) string {
 	}
 	x := b.typed(c.Args[0])
 	return name + "(" + x + ", " + b.typed(c.Args[1]) + ")"
+}
+
+func (b *body) member(x ir.Expr, f *ir.Field) string {
+	if r, ok := x.(*ir.Ref); ok && b.reprs[r.Var] == asPointer {
+		return b.vars[r.Var] + "->" + b.fields[f]
+	}
+	return b.operand(x, precAtom) + "." + b.fields[f]
 }

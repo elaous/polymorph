@@ -3,6 +3,7 @@ package csharp
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -98,7 +99,7 @@ func (b *body) rep(e ir.Expr) rep {
 	case *ir.Ref:
 		return b.reps[e.Var]
 	case *ir.Const:
-		if utf8.Valid(e.Value.([]byte)) {
+		if utf8.Valid(e.Value.([]byte)) && b.fn.Host == nil {
 			return repSpan
 		}
 	case *ir.Cond:
@@ -175,6 +176,9 @@ func (b *body) constant(c *ir.Const, typed bool) (string, int) {
 		return quote(v), precAtom
 	case []byte:
 		if utf8.Valid(v) {
+			if b.fn.Host != nil {
+				return quote(string(v)) + "u8.ToArray()", precAtom
+			}
 			return quote(string(v)) + "u8", precAtom
 		}
 		parts := make([]string, len(v))
@@ -242,7 +246,30 @@ func (b *body) print(e ir.Expr) (string, int) {
 	case *ir.Ref:
 		return b.vars[e.Var], precAtom
 	case *ir.Select:
-		return b.operand(e.X, precAtom) + "." + b.fields[e.Field], precAtom
+		field := b.operand(e.X, precAtom) + "." + b.fields[e.Field]
+		if !e.Field.Optional {
+			return field, precAtom
+		}
+		zero := "0"
+		switch e.Type().Kind {
+		case ir.String:
+			zero = `""`
+		case ir.Bool:
+			zero = "false"
+		}
+		return "(" + field + " ?? " + zero + ")", precAtom
+	case *ir.NewRecord:
+		fields := make([]string, len(e.Fields))
+		for i, f := range e.Message.Fields {
+			value := "null"
+			if x := e.Fields[i]; x != nil {
+				value = b.value(x, repArray)
+			}
+			fields[i] = b.fields[f] + ": " + value
+		}
+		return "new " + b.types[e.Message] + "(" + strings.Join(fields, ", ") + ")", precAtom
+	case *ir.Has:
+		return b.operand(e.X, precAtom) + "." + b.fields[e.Field] + " is not null", precRelational
 	case *ir.Len:
 		return b.operand(e.X, precAtom) + "." + b.length(e.X), precAtom
 	case *ir.RuneCount:
@@ -279,7 +306,21 @@ func (b *body) print(e ir.Expr) (string, int) {
 		}
 		return b.cond(e, b.print, b.print)
 	case *ir.Call:
+		if slices.Contains(library, e.Func) {
+			return b.stringCall(e)
+		}
 		return b.call(e)
+	case *ir.FuncCall:
+		if e.Func.Host != nil {
+			return b.awaited(b.methods[e.Func], []string{b.host}, e.Args)
+		}
+		args := make([]string, len(e.Args))
+		for i, a := range e.Args {
+			args[i] = b.value(a, parameterRep(a.Type()))
+		}
+		return b.methods[e.Func] + "(" + strings.Join(args, ", ") + ")", precAtom
+	case *ir.HostCall:
+		return b.awaited(b.host+"."+b.hostMethods[e.Method], nil, e.Args)
 	case *ir.Clone:
 		x := b.operand(e.X, precAtom)
 		if b.rep(e.X) == repArray {
@@ -318,6 +359,9 @@ func (b *body) convert(e *ir.Convert) (string, int) {
 func (b *body) unary(e *ir.Unary) (string, int) {
 	if e.Checked {
 		return b.use(negate) + "(" + b.typed(e.X) + ")", precAtom
+	}
+	if h, ok := e.X.(*ir.Has); ok && e.Op == ir.Not {
+		return b.operand(h.X, precAtom) + "." + b.fields[h.Field] + " is null", precRelational
 	}
 	x := b.operand(e.X, precUnary)
 	if e.Op == ir.Not {
@@ -479,4 +523,12 @@ func (b *body) exception(k ir.FailKind, message string) string {
 		args = "null, " + args
 	}
 	return "new " + b.framework(exceptions[k]) + "(" + args + ")"
+}
+
+func (b *body) awaited(method string, args []string, values []ir.Expr) (string, int) {
+	for _, a := range values {
+		args = append(args, b.value(a, sequenceRep(a.Type())))
+	}
+	args = append(args, b.token)
+	return "await " + method + "(" + strings.Join(args, ", ") + ").ConfigureAwait(false)", precUnary
 }

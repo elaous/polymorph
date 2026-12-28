@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import operator
 from collections.abc import Sequence
 from typing import TypeVar
 
@@ -11,6 +12,8 @@ def guarded_quotient(a: int, b: int) -> int:
 
     a, b: int64, -2**63 to 2**63 - 1.
     """
+    a = operator.index(a)
+    b = operator.index(b)
     q = _int64(_quotient(a, b))
     if b == 0:
         return 0
@@ -19,6 +22,8 @@ def guarded_quotient(a: int, b: int) -> int:
 
 def safe_quotient(a: int, b: int) -> int:
     """a, b: int64, -2**63 to 2**63 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     if b == 0:
         q = 0
     else:
@@ -28,6 +33,8 @@ def safe_quotient(a: int, b: int) -> int:
 
 def ordered(a: int, b: int) -> int:
     """a, b: int64, -2**63 to 2**63 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     if b == 0:
         raise ValueError("b is zero")
     q = _int64(_quotient(a, b))
@@ -39,6 +46,9 @@ def ordered(a: int, b: int) -> int:
 
 def product_then_divide(a: int, b: int, c: int) -> int:
     """a, b, c: int64, -2**63 to 2**63 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
+    c = operator.index(c)
     product = _int64(a * b)
     quotient = _int64(_quotient(a, c))
     if c > 1:
@@ -50,10 +60,11 @@ def doubled(a: Sequence[int], i: int) -> list[int]:
     """a: int32 items, -2**31 to 2**31 - 1.
     i: int64, -2**63 to 2**63 - 1.
     """
-    twice = [_int32(x * 2) for x in a]
+    i = operator.index(i)
+    twice = [_int32(x * 2) for x in map(operator.index, a)]
     picked = _at(twice, i)
     if i < 0:
-        return list(a)
+        return list(map(operator.index, a))
     return [x for x in twice if x >= picked]
 
 
@@ -61,8 +72,9 @@ def count_above(a: Sequence[int], floor: int) -> int:
     """a: int64 items, -2**63 to 2**63 - 1.
     floor: int64, -2**63 to 2**63 - 1.
     """
+    floor = operator.index(floor)
     n = len(a)
-    above = [x for x in a if x > floor]
+    above = [x for x in map(operator.index, a) if x > floor]
     if len(above) > n:
         raise ValueError("requirement failed: size(above) <= n")
     return len(above)
@@ -70,7 +82,7 @@ def count_above(a: Sequence[int], floor: int) -> int:
 
 def copy_of(a: Sequence[int]) -> list[int]:
     """a: uint8 items, 0 to 2**8 - 1."""
-    return list(a)
+    return list(map(operator.index, a))
 
 
 def nested(l: Sequence[int], a: int, b: int) -> int:
@@ -79,6 +91,8 @@ def nested(l: Sequence[int], a: int, b: int) -> int:
     l: int64 items, -2**63 to 2**63 - 1.
     a, b: int64, -2**63 to 2**63 - 1.
     """
+    a = operator.index(a)
+    b = operator.index(b)
     t = _int64(_quotient(a, b))
     p = 1 if t > 0 else 2
     if a > 1:
@@ -86,7 +100,7 @@ def nested(l: Sequence[int], a: int, b: int) -> int:
     else:
         result = 4
     q = result > 3
-    out = [_int64(_quotient(x, b)) for x in l]
+    out = [_int64(_quotient(x, b)) for x in map(operator.index, l)]
     s = len(out)
     if q:
         return p

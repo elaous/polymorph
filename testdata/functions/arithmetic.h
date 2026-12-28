@@ -8,293 +8,326 @@
 
 namespace numbers::arithmetic::v1 {
 
-std::int8_t AddInt8(std::int8_t a, std::int8_t b);
+[[nodiscard]] std::int8_t AddInt8(std::int8_t a, std::int8_t b);
 
-std::int8_t SubInt8(std::int8_t a, std::int8_t b);
+[[nodiscard]] std::int8_t SubInt8(std::int8_t a, std::int8_t b);
 
-std::int8_t MulInt8(std::int8_t a, std::int8_t b);
+[[nodiscard]] std::int8_t MulInt8(std::int8_t a, std::int8_t b);
 
-std::int8_t DivInt8(std::int8_t a, std::int8_t b);
+[[nodiscard]] std::int8_t DivInt8(std::int8_t a, std::int8_t b);
 
-std::int8_t RemInt8(std::int8_t a, std::int8_t b);
+[[nodiscard]] std::int8_t RemInt8(std::int8_t a, std::int8_t b);
 
-std::int8_t NegInt8(std::int8_t a, std::int8_t b);
+[[nodiscard]] std::int8_t NegInt8(std::int8_t a, std::int8_t b);
 
-std::int8_t AbsInt8(std::int8_t a, std::int8_t b);
+[[nodiscard]] std::int8_t AbsInt8(std::int8_t a, std::int8_t b);
 
-std::int8_t LeastInt8(std::int8_t a, std::int8_t b) noexcept;
+[[nodiscard]] std::int8_t LeastInt8(std::int8_t a, std::int8_t b) noexcept;
 
-std::int8_t GreatestInt8(std::int8_t a, std::int8_t b) noexcept;
+[[nodiscard]] std::int8_t GreatestInt8(std::int8_t a, std::int8_t b) noexcept;
 
-std::int8_t LeastOfInt8(std::span<const std::int8_t> values);
+[[nodiscard]] std::int8_t LeastOfInt8(std::span<const std::int8_t> values);
 
-std::int8_t GreatestOfInt8(std::span<const std::int8_t> values);
+[[nodiscard]] std::int8_t GreatestOfInt8(std::span<const std::int8_t> values);
 
-std::int8_t SumInt8(std::span<const std::int8_t> values);
+[[nodiscard]] std::int8_t SumInt8(std::span<const std::int8_t> values);
 
-std::int32_t CompareInt8(std::int8_t a, std::int8_t b) noexcept;
+[[nodiscard]] std::int32_t CompareInt8(std::int8_t a, std::int8_t b) noexcept;
 
-bool BetweenInt8(std::int8_t a, std::int8_t b) noexcept;
+[[nodiscard]] bool BetweenInt8(std::int8_t a, std::int8_t b) noexcept;
 
-std::int8_t LimitInt8(std::int8_t a, std::int8_t b) noexcept;
+[[nodiscard]] std::int8_t LimitInt8(std::int8_t a, std::int8_t b) noexcept;
 
-std::int16_t AddInt16(std::int16_t a, std::int16_t b);
+[[nodiscard]] std::int16_t AddInt16(std::int16_t a, std::int16_t b);
 
-std::int16_t SubInt16(std::int16_t a, std::int16_t b);
+[[nodiscard]] std::int16_t SubInt16(std::int16_t a, std::int16_t b);
 
-std::int16_t MulInt16(std::int16_t a, std::int16_t b);
+[[nodiscard]] std::int16_t MulInt16(std::int16_t a, std::int16_t b);
 
-std::int16_t DivInt16(std::int16_t a, std::int16_t b);
+[[nodiscard]] std::int16_t DivInt16(std::int16_t a, std::int16_t b);
 
-std::int16_t RemInt16(std::int16_t a, std::int16_t b);
+[[nodiscard]] std::int16_t RemInt16(std::int16_t a, std::int16_t b);
 
-std::int16_t NegInt16(std::int16_t a, std::int16_t b);
+[[nodiscard]] std::int16_t NegInt16(std::int16_t a, std::int16_t b);
 
-std::int16_t AbsInt16(std::int16_t a, std::int16_t b);
+[[nodiscard]] std::int16_t AbsInt16(std::int16_t a, std::int16_t b);
 
-std::int16_t LeastInt16(std::int16_t a, std::int16_t b) noexcept;
+[[nodiscard]] std::int16_t LeastInt16(std::int16_t a, std::int16_t b) noexcept;
 
-std::int16_t GreatestInt16(std::int16_t a, std::int16_t b) noexcept;
+[[nodiscard]] std::int16_t GreatestInt16(std::int16_t a,
+                                         std::int16_t b) noexcept;
 
-std::int16_t LeastOfInt16(std::span<const std::int16_t> values);
+[[nodiscard]] std::int16_t LeastOfInt16(std::span<const std::int16_t> values);
 
-std::int16_t GreatestOfInt16(std::span<const std::int16_t> values);
+[[nodiscard]] std::int16_t GreatestOfInt16(
+    std::span<const std::int16_t> values);
 
-std::int16_t SumInt16(std::span<const std::int16_t> values);
+[[nodiscard]] std::int16_t SumInt16(std::span<const std::int16_t> values);
 
-std::int32_t CompareInt16(std::int16_t a, std::int16_t b) noexcept;
+[[nodiscard]] std::int32_t CompareInt16(std::int16_t a,
+                                        std::int16_t b) noexcept;
 
-bool BetweenInt16(std::int16_t a, std::int16_t b) noexcept;
+[[nodiscard]] bool BetweenInt16(std::int16_t a, std::int16_t b) noexcept;
 
-std::int16_t LimitInt16(std::int16_t a, std::int16_t b) noexcept;
+[[nodiscard]] std::int16_t LimitInt16(std::int16_t a, std::int16_t b) noexcept;
 
-std::int32_t AddInt32(std::int32_t a, std::int32_t b);
+[[nodiscard]] std::int32_t AddInt32(std::int32_t a, std::int32_t b);
 
-std::int32_t SubInt32(std::int32_t a, std::int32_t b);
+[[nodiscard]] std::int32_t SubInt32(std::int32_t a, std::int32_t b);
 
-std::int32_t MulInt32(std::int32_t a, std::int32_t b);
+[[nodiscard]] std::int32_t MulInt32(std::int32_t a, std::int32_t b);
 
-std::int32_t DivInt32(std::int32_t a, std::int32_t b);
+[[nodiscard]] std::int32_t DivInt32(std::int32_t a, std::int32_t b);
 
-std::int32_t RemInt32(std::int32_t a, std::int32_t b);
+[[nodiscard]] std::int32_t RemInt32(std::int32_t a, std::int32_t b);
 
-std::int32_t NegInt32(std::int32_t a, std::int32_t b);
+[[nodiscard]] std::int32_t NegInt32(std::int32_t a, std::int32_t b);
 
-std::int32_t AbsInt32(std::int32_t a, std::int32_t b);
+[[nodiscard]] std::int32_t AbsInt32(std::int32_t a, std::int32_t b);
 
-std::int32_t LeastInt32(std::int32_t a, std::int32_t b) noexcept;
+[[nodiscard]] std::int32_t LeastInt32(std::int32_t a, std::int32_t b) noexcept;
 
-std::int32_t GreatestInt32(std::int32_t a, std::int32_t b) noexcept;
+[[nodiscard]] std::int32_t GreatestInt32(std::int32_t a,
+                                         std::int32_t b) noexcept;
 
-std::int32_t LeastOfInt32(std::span<const std::int32_t> values);
+[[nodiscard]] std::int32_t LeastOfInt32(std::span<const std::int32_t> values);
 
-std::int32_t GreatestOfInt32(std::span<const std::int32_t> values);
+[[nodiscard]] std::int32_t GreatestOfInt32(
+    std::span<const std::int32_t> values);
 
-std::int32_t SumInt32(std::span<const std::int32_t> values);
+[[nodiscard]] std::int32_t SumInt32(std::span<const std::int32_t> values);
 
-std::int32_t CompareInt32(std::int32_t a, std::int32_t b) noexcept;
+[[nodiscard]] std::int32_t CompareInt32(std::int32_t a,
+                                        std::int32_t b) noexcept;
 
-bool BetweenInt32(std::int32_t a, std::int32_t b) noexcept;
+[[nodiscard]] bool BetweenInt32(std::int32_t a, std::int32_t b) noexcept;
 
-std::int32_t LimitInt32(std::int32_t a, std::int32_t b) noexcept;
+[[nodiscard]] std::int32_t LimitInt32(std::int32_t a, std::int32_t b) noexcept;
 
-std::int64_t AddInt64(std::int64_t a, std::int64_t b);
+[[nodiscard]] std::int64_t AddInt64(std::int64_t a, std::int64_t b);
 
-std::int64_t SubInt64(std::int64_t a, std::int64_t b);
+[[nodiscard]] std::int64_t SubInt64(std::int64_t a, std::int64_t b);
 
-std::int64_t MulInt64(std::int64_t a, std::int64_t b);
+[[nodiscard]] std::int64_t MulInt64(std::int64_t a, std::int64_t b);
 
-std::int64_t DivInt64(std::int64_t a, std::int64_t b);
+[[nodiscard]] std::int64_t DivInt64(std::int64_t a, std::int64_t b);
 
-std::int64_t RemInt64(std::int64_t a, std::int64_t b);
+[[nodiscard]] std::int64_t RemInt64(std::int64_t a, std::int64_t b);
 
-std::int64_t NegInt64(std::int64_t a, std::int64_t b);
+[[nodiscard]] std::int64_t NegInt64(std::int64_t a, std::int64_t b);
 
-std::int64_t AbsInt64(std::int64_t a, std::int64_t b);
+[[nodiscard]] std::int64_t AbsInt64(std::int64_t a, std::int64_t b);
 
-std::int64_t LeastInt64(std::int64_t a, std::int64_t b) noexcept;
+[[nodiscard]] std::int64_t LeastInt64(std::int64_t a, std::int64_t b) noexcept;
 
-std::int64_t GreatestInt64(std::int64_t a, std::int64_t b) noexcept;
+[[nodiscard]] std::int64_t GreatestInt64(std::int64_t a,
+                                         std::int64_t b) noexcept;
 
-std::int64_t LeastOfInt64(std::span<const std::int64_t> values);
+[[nodiscard]] std::int64_t LeastOfInt64(std::span<const std::int64_t> values);
 
-std::int64_t GreatestOfInt64(std::span<const std::int64_t> values);
+[[nodiscard]] std::int64_t GreatestOfInt64(
+    std::span<const std::int64_t> values);
 
-std::int64_t SumInt64(std::span<const std::int64_t> values);
+[[nodiscard]] std::int64_t SumInt64(std::span<const std::int64_t> values);
 
-std::int32_t CompareInt64(std::int64_t a, std::int64_t b) noexcept;
+[[nodiscard]] std::int32_t CompareInt64(std::int64_t a,
+                                        std::int64_t b) noexcept;
 
-bool BetweenInt64(std::int64_t a, std::int64_t b) noexcept;
+[[nodiscard]] bool BetweenInt64(std::int64_t a, std::int64_t b) noexcept;
 
-std::int64_t LimitInt64(std::int64_t a, std::int64_t b) noexcept;
+[[nodiscard]] std::int64_t LimitInt64(std::int64_t a, std::int64_t b) noexcept;
 
-std::uint8_t AddUint8(std::uint8_t a, std::uint8_t b);
+[[nodiscard]] std::uint8_t AddUint8(std::uint8_t a, std::uint8_t b);
 
-std::uint8_t SubUint8(std::uint8_t a, std::uint8_t b);
+[[nodiscard]] std::uint8_t SubUint8(std::uint8_t a, std::uint8_t b);
 
-std::uint8_t MulUint8(std::uint8_t a, std::uint8_t b);
+[[nodiscard]] std::uint8_t MulUint8(std::uint8_t a, std::uint8_t b);
 
-std::uint8_t DivUint8(std::uint8_t a, std::uint8_t b);
+[[nodiscard]] std::uint8_t DivUint8(std::uint8_t a, std::uint8_t b);
 
-std::uint8_t RemUint8(std::uint8_t a, std::uint8_t b);
+[[nodiscard]] std::uint8_t RemUint8(std::uint8_t a, std::uint8_t b);
 
-std::uint8_t AbsUint8(std::uint8_t a, std::uint8_t b) noexcept;
+[[nodiscard]] std::uint8_t AbsUint8(std::uint8_t a, std::uint8_t b) noexcept;
 
-std::uint8_t LeastUint8(std::uint8_t a, std::uint8_t b) noexcept;
+[[nodiscard]] std::uint8_t LeastUint8(std::uint8_t a, std::uint8_t b) noexcept;
 
-std::uint8_t GreatestUint8(std::uint8_t a, std::uint8_t b) noexcept;
+[[nodiscard]] std::uint8_t GreatestUint8(std::uint8_t a,
+                                         std::uint8_t b) noexcept;
 
-std::uint8_t LeastOfUint8(std::span<const std::uint8_t> values);
+[[nodiscard]] std::uint8_t LeastOfUint8(std::span<const std::uint8_t> values);
 
-std::uint8_t GreatestOfUint8(std::span<const std::uint8_t> values);
+[[nodiscard]] std::uint8_t GreatestOfUint8(
+    std::span<const std::uint8_t> values);
 
-std::uint8_t SumUint8(std::span<const std::uint8_t> values);
+[[nodiscard]] std::uint8_t SumUint8(std::span<const std::uint8_t> values);
 
-std::int32_t CompareUint8(std::uint8_t a, std::uint8_t b) noexcept;
+[[nodiscard]] std::int32_t CompareUint8(std::uint8_t a,
+                                        std::uint8_t b) noexcept;
 
-bool BetweenUint8(std::uint8_t a, std::uint8_t b) noexcept;
+[[nodiscard]] bool BetweenUint8(std::uint8_t a, std::uint8_t b) noexcept;
 
-std::uint8_t LimitUint8(std::uint8_t a, std::uint8_t b) noexcept;
+[[nodiscard]] std::uint8_t LimitUint8(std::uint8_t a, std::uint8_t b) noexcept;
 
-std::uint16_t AddUint16(std::uint16_t a, std::uint16_t b);
+[[nodiscard]] std::uint16_t AddUint16(std::uint16_t a, std::uint16_t b);
 
-std::uint16_t SubUint16(std::uint16_t a, std::uint16_t b);
+[[nodiscard]] std::uint16_t SubUint16(std::uint16_t a, std::uint16_t b);
 
-std::uint16_t MulUint16(std::uint16_t a, std::uint16_t b);
+[[nodiscard]] std::uint16_t MulUint16(std::uint16_t a, std::uint16_t b);
 
-std::uint16_t DivUint16(std::uint16_t a, std::uint16_t b);
+[[nodiscard]] std::uint16_t DivUint16(std::uint16_t a, std::uint16_t b);
 
-std::uint16_t RemUint16(std::uint16_t a, std::uint16_t b);
+[[nodiscard]] std::uint16_t RemUint16(std::uint16_t a, std::uint16_t b);
 
-std::uint16_t AbsUint16(std::uint16_t a, std::uint16_t b) noexcept;
+[[nodiscard]] std::uint16_t AbsUint16(std::uint16_t a,
+                                      std::uint16_t b) noexcept;
 
-std::uint16_t LeastUint16(std::uint16_t a, std::uint16_t b) noexcept;
+[[nodiscard]] std::uint16_t LeastUint16(std::uint16_t a,
+                                        std::uint16_t b) noexcept;
 
-std::uint16_t GreatestUint16(std::uint16_t a, std::uint16_t b) noexcept;
+[[nodiscard]] std::uint16_t GreatestUint16(std::uint16_t a,
+                                           std::uint16_t b) noexcept;
 
-std::uint16_t LeastOfUint16(std::span<const std::uint16_t> values);
+[[nodiscard]] std::uint16_t LeastOfUint16(
+    std::span<const std::uint16_t> values);
 
-std::uint16_t GreatestOfUint16(std::span<const std::uint16_t> values);
+[[nodiscard]] std::uint16_t GreatestOfUint16(
+    std::span<const std::uint16_t> values);
 
-std::uint16_t SumUint16(std::span<const std::uint16_t> values);
+[[nodiscard]] std::uint16_t SumUint16(std::span<const std::uint16_t> values);
 
-std::int32_t CompareUint16(std::uint16_t a, std::uint16_t b) noexcept;
+[[nodiscard]] std::int32_t CompareUint16(std::uint16_t a,
+                                         std::uint16_t b) noexcept;
 
-bool BetweenUint16(std::uint16_t a, std::uint16_t b) noexcept;
+[[nodiscard]] bool BetweenUint16(std::uint16_t a, std::uint16_t b) noexcept;
 
-std::uint16_t LimitUint16(std::uint16_t a, std::uint16_t b) noexcept;
+[[nodiscard]] std::uint16_t LimitUint16(std::uint16_t a,
+                                        std::uint16_t b) noexcept;
 
-std::uint32_t AddUint32(std::uint32_t a, std::uint32_t b);
+[[nodiscard]] std::uint32_t AddUint32(std::uint32_t a, std::uint32_t b);
 
-std::uint32_t SubUint32(std::uint32_t a, std::uint32_t b);
+[[nodiscard]] std::uint32_t SubUint32(std::uint32_t a, std::uint32_t b);
 
-std::uint32_t MulUint32(std::uint32_t a, std::uint32_t b);
+[[nodiscard]] std::uint32_t MulUint32(std::uint32_t a, std::uint32_t b);
 
-std::uint32_t DivUint32(std::uint32_t a, std::uint32_t b);
+[[nodiscard]] std::uint32_t DivUint32(std::uint32_t a, std::uint32_t b);
 
-std::uint32_t RemUint32(std::uint32_t a, std::uint32_t b);
+[[nodiscard]] std::uint32_t RemUint32(std::uint32_t a, std::uint32_t b);
 
-std::uint32_t AbsUint32(std::uint32_t a, std::uint32_t b) noexcept;
+[[nodiscard]] std::uint32_t AbsUint32(std::uint32_t a,
+                                      std::uint32_t b) noexcept;
 
-std::uint32_t LeastUint32(std::uint32_t a, std::uint32_t b) noexcept;
+[[nodiscard]] std::uint32_t LeastUint32(std::uint32_t a,
+                                        std::uint32_t b) noexcept;
 
-std::uint32_t GreatestUint32(std::uint32_t a, std::uint32_t b) noexcept;
+[[nodiscard]] std::uint32_t GreatestUint32(std::uint32_t a,
+                                           std::uint32_t b) noexcept;
 
-std::uint32_t LeastOfUint32(std::span<const std::uint32_t> values);
+[[nodiscard]] std::uint32_t LeastOfUint32(
+    std::span<const std::uint32_t> values);
 
-std::uint32_t GreatestOfUint32(std::span<const std::uint32_t> values);
+[[nodiscard]] std::uint32_t GreatestOfUint32(
+    std::span<const std::uint32_t> values);
 
-std::uint32_t SumUint32(std::span<const std::uint32_t> values);
+[[nodiscard]] std::uint32_t SumUint32(std::span<const std::uint32_t> values);
 
-std::int32_t CompareUint32(std::uint32_t a, std::uint32_t b) noexcept;
+[[nodiscard]] std::int32_t CompareUint32(std::uint32_t a,
+                                         std::uint32_t b) noexcept;
 
-bool BetweenUint32(std::uint32_t a, std::uint32_t b) noexcept;
+[[nodiscard]] bool BetweenUint32(std::uint32_t a, std::uint32_t b) noexcept;
 
-std::uint32_t LimitUint32(std::uint32_t a, std::uint32_t b) noexcept;
+[[nodiscard]] std::uint32_t LimitUint32(std::uint32_t a,
+                                        std::uint32_t b) noexcept;
 
-std::uint64_t AddUint64(std::uint64_t a, std::uint64_t b);
+[[nodiscard]] std::uint64_t AddUint64(std::uint64_t a, std::uint64_t b);
 
-std::uint64_t SubUint64(std::uint64_t a, std::uint64_t b);
+[[nodiscard]] std::uint64_t SubUint64(std::uint64_t a, std::uint64_t b);
 
-std::uint64_t MulUint64(std::uint64_t a, std::uint64_t b);
+[[nodiscard]] std::uint64_t MulUint64(std::uint64_t a, std::uint64_t b);
 
-std::uint64_t DivUint64(std::uint64_t a, std::uint64_t b);
+[[nodiscard]] std::uint64_t DivUint64(std::uint64_t a, std::uint64_t b);
 
-std::uint64_t RemUint64(std::uint64_t a, std::uint64_t b);
+[[nodiscard]] std::uint64_t RemUint64(std::uint64_t a, std::uint64_t b);
 
-std::uint64_t AbsUint64(std::uint64_t a, std::uint64_t b) noexcept;
+[[nodiscard]] std::uint64_t AbsUint64(std::uint64_t a,
+                                      std::uint64_t b) noexcept;
 
-std::uint64_t LeastUint64(std::uint64_t a, std::uint64_t b) noexcept;
+[[nodiscard]] std::uint64_t LeastUint64(std::uint64_t a,
+                                        std::uint64_t b) noexcept;
 
-std::uint64_t GreatestUint64(std::uint64_t a, std::uint64_t b) noexcept;
+[[nodiscard]] std::uint64_t GreatestUint64(std::uint64_t a,
+                                           std::uint64_t b) noexcept;
 
-std::uint64_t LeastOfUint64(std::span<const std::uint64_t> values);
+[[nodiscard]] std::uint64_t LeastOfUint64(
+    std::span<const std::uint64_t> values);
 
-std::uint64_t GreatestOfUint64(std::span<const std::uint64_t> values);
+[[nodiscard]] std::uint64_t GreatestOfUint64(
+    std::span<const std::uint64_t> values);
 
-std::uint64_t SumUint64(std::span<const std::uint64_t> values);
+[[nodiscard]] std::uint64_t SumUint64(std::span<const std::uint64_t> values);
 
-std::int32_t CompareUint64(std::uint64_t a, std::uint64_t b) noexcept;
+[[nodiscard]] std::int32_t CompareUint64(std::uint64_t a,
+                                         std::uint64_t b) noexcept;
 
-bool BetweenUint64(std::uint64_t a, std::uint64_t b) noexcept;
+[[nodiscard]] bool BetweenUint64(std::uint64_t a, std::uint64_t b) noexcept;
 
-std::uint64_t LimitUint64(std::uint64_t a, std::uint64_t b) noexcept;
+[[nodiscard]] std::uint64_t LimitUint64(std::uint64_t a,
+                                        std::uint64_t b) noexcept;
 
-float AddFloat32(float a, float b) noexcept;
+[[nodiscard]] float AddFloat32(float a, float b) noexcept;
 
-float SubFloat32(float a, float b) noexcept;
+[[nodiscard]] float SubFloat32(float a, float b) noexcept;
 
-float MulFloat32(float a, float b) noexcept;
+[[nodiscard]] float MulFloat32(float a, float b) noexcept;
 
-float DivFloat32(float a, float b) noexcept;
+[[nodiscard]] float DivFloat32(float a, float b) noexcept;
 
-float NegFloat32(float a, float b) noexcept;
+[[nodiscard]] float NegFloat32(float a, float b) noexcept;
 
-float AbsFloat32(float a, float b) noexcept;
+[[nodiscard]] float AbsFloat32(float a, float b) noexcept;
 
-float LeastFloat32(float a, float b);
+[[nodiscard]] float LeastFloat32(float a, float b);
 
-float GreatestFloat32(float a, float b);
+[[nodiscard]] float GreatestFloat32(float a, float b);
 
-float LeastOfFloat32(std::span<const float> values);
+[[nodiscard]] float LeastOfFloat32(std::span<const float> values);
 
-float GreatestOfFloat32(std::span<const float> values);
+[[nodiscard]] float GreatestOfFloat32(std::span<const float> values);
 
-float SumFloat32(std::span<const float> values) noexcept;
+[[nodiscard]] float SumFloat32(std::span<const float> values) noexcept;
 
-std::int32_t CompareFloat32(float a, float b) noexcept;
+[[nodiscard]] std::int32_t CompareFloat32(float a, float b) noexcept;
 
-bool BetweenFloat32(float a, float b) noexcept;
+[[nodiscard]] bool BetweenFloat32(float a, float b) noexcept;
 
-float LimitFloat32(float a, float b);
+[[nodiscard]] float LimitFloat32(float a, float b);
 
-double AddFloat64(double a, double b) noexcept;
+[[nodiscard]] double AddFloat64(double a, double b) noexcept;
 
-double SubFloat64(double a, double b) noexcept;
+[[nodiscard]] double SubFloat64(double a, double b) noexcept;
 
-double MulFloat64(double a, double b) noexcept;
+[[nodiscard]] double MulFloat64(double a, double b) noexcept;
 
-double DivFloat64(double a, double b) noexcept;
+[[nodiscard]] double DivFloat64(double a, double b) noexcept;
 
-double NegFloat64(double a, double b) noexcept;
+[[nodiscard]] double NegFloat64(double a, double b) noexcept;
 
-double AbsFloat64(double a, double b) noexcept;
+[[nodiscard]] double AbsFloat64(double a, double b) noexcept;
 
-double LeastFloat64(double a, double b);
+[[nodiscard]] double LeastFloat64(double a, double b);
 
-double GreatestFloat64(double a, double b);
+[[nodiscard]] double GreatestFloat64(double a, double b);
 
-double LeastOfFloat64(std::span<const double> values);
+[[nodiscard]] double LeastOfFloat64(std::span<const double> values);
 
-double GreatestOfFloat64(std::span<const double> values);
+[[nodiscard]] double GreatestOfFloat64(std::span<const double> values);
 
-double SumFloat64(std::span<const double> values) noexcept;
+[[nodiscard]] double SumFloat64(std::span<const double> values) noexcept;
 
-std::int32_t CompareFloat64(double a, double b) noexcept;
+[[nodiscard]] std::int32_t CompareFloat64(double a, double b) noexcept;
 
-bool BetweenFloat64(double a, double b) noexcept;
+[[nodiscard]] bool BetweenFloat64(double a, double b) noexcept;
 
-double LimitFloat64(double a, double b);
+[[nodiscard]] double LimitFloat64(double a, double b);
 
 }  // namespace numbers::arithmetic::v1
 

@@ -1,0 +1,20 @@
+package emit
+
+import "github.com/elaous/polymorph/fn/ir"
+
+// FailsItself reports failures other than a host's.
+func FailsItself(f *ir.Function) bool {
+	found := false
+	ir.Walk(f.Body, func(s ir.Stmt) {
+		if _, ok := s.(*ir.Fail); ok {
+			found = true
+		}
+	}, func(e ir.Expr) {
+		if c, ok := e.(*ir.FuncCall); ok && c.Func.Host != nil {
+			return
+		}
+		failure := ir.Failure(e)
+		found = found || failure != ir.NoFailure && failure != ir.HostFailed
+	})
+	return found
+}

@@ -94,6 +94,7 @@ pub fn count_above(a: &[i64], floor: i64) -> Result<i64, Error> {
     Ok(above.len() as i64)
 }
 
+#[must_use]
 pub fn copy_of(a: &[u8]) -> Vec<u8> {
     a.to_vec()
 }

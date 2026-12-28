@@ -18,11 +18,6 @@ import (
 // The error is load.Problems, including loading problems.
 func File(f *load.File) (*ir.File, error) {
 	out := &ir.File{Source: f.Source, Name: f.Name, Package: f.Package, Messages: f.Messages, Hosts: f.Hosts}
-	for _, m := range f.Messages {
-		if slices.ContainsFunc(m.Fields, func(f *ir.Field) bool { return f.Optional }) {
-			out.Restricted = []string{"optional fields"}
-		}
-	}
 	problems := slices.Clone(f.Problems)
 	p := &program{
 		file: out, functions: map[*load.Function]*ir.Function{}, done: map[*load.Function]bool{},
@@ -251,18 +246,11 @@ func (p *program) define(fn *load.Function) (failed *rejection) {
 }
 
 // restrict records a feature that some backends lack.
-func (l *lowerer) restrict(feature string) {
-	if !slices.Contains(l.program.file.Restricted, feature) {
-		l.program.file.Restricted = append(l.program.file.Restricted, feature)
-	}
-}
-
 // failure builds new statements at each call: a Var is declared once.
 func (l *lowerer) failure(r load.Statement, env *scope, label string) func() []ir.Stmt {
 	if r.MessageAST == nil {
 		return func() []ir.Stmt { return []ir.Stmt{&ir.Fail{Kind: ir.RequireFailed, Message: r.Message}} }
 	}
-	l.restrict("message_cel")
 	return func() []ir.Stmt {
 		outer, outerLabel := l.ast, l.label
 		defer func() { l.ast, l.label = outer, outerLabel }()
@@ -370,7 +358,6 @@ func (l *lowerer) tail(e ast.Expr, env *scope) {
 			return
 		}
 		if peer := l.peers[call.FunctionName()]; peer != nil && !call.IsMemberFunction() {
-			l.restrict("calls between functions")
 			l.emit(&ir.Return{Value: &ir.FuncCall{Func: l.program.function(peer), Args: l.arguments(args, env)}})
 			return
 		}
@@ -557,7 +544,6 @@ func (l *lowerer) construct(e ast.Expr, env *scope) ir.Expr {
 			l.fail("%s needs the field %s", message.Name, f.Name)
 		}
 	}
-	l.restrict("message construction")
 	return out
 }
 

@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import operator
+
 
 def adler32(data: bytes) -> int:
     """adler32 returns the Adler-32 checksum of data, as used by zlib."""
+    data = _bytes(data)
     low = 1
     for data_i in data:
         low = _remainder(_int64(low + data_i), 65521)
@@ -12,6 +15,11 @@ def adler32(data: bytes) -> int:
     for j, data_j in enumerate(data):
         high = _remainder(_int64(high + (len(data) - j) * data_j), 65521)
     return _to_uint32(_int64(_int64(high * 65536) + low))
+
+
+def _bytes(data: bytes) -> bytes:
+    """Copy anything but bytes, so that its items are int."""
+    return data if type(data) is bytes else bytes(map(operator.index, data))
 
 
 def _int64(value: int) -> int:

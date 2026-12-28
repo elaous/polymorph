@@ -3,9 +3,11 @@ package conformance
 import (
 	_ "embed"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
+	"github.com/elaous/polymorph/fn/emit"
 	"github.com/elaous/polymorph/fn/emit/csharp"
 	"github.com/elaous/polymorph/fn/ir"
 )
@@ -41,7 +43,7 @@ func (csharpRunner) Program(f *ir.File, generated map[string]string) (Program, e
 		// No package is needed, so restore stays offline.
 		"NuGet.config": "<configuration><packageSources><clear /></packageSources></configuration>\n",
 		"Driver.cs":    csharpDriver,
-		"Calls.cs":     csharpCalls(f),
+		"Dispatch.cs":  csharpCalls(f),
 	}
 	for name, content := range generated {
 		files[name] = content
@@ -61,6 +63,11 @@ var csharpReaders = map[ir.Kind]string{
 	ir.Uint64: "ReadUInt64", ir.Float32: "ReadSingle", ir.Float64: "ReadDouble", ir.String: "ReadString",
 }
 
+// computes reports whether fn may fail with a computed message.
+func computes(fn *ir.Function) bool {
+	return emit.ComputesMessage(fn.Body) || slices.ContainsFunc(emit.Calls(fn.Body), computes)
+}
+
 // csharpCalls decodes, calls and encodes each function with static types.
 func csharpCalls(f *ir.File) string {
 	names := csharp.NamesOf(f)
@@ -74,12 +81,17 @@ func csharpCalls(f *ir.File) string {
 		case ir.Record:
 			var fields []string
 			for _, field := range t.Message.Fields {
-				fields = append(fields, read(field.Type))
+				value := read(field.Type)
+				if field.Optional {
+					value = "ReadBool() ? " + value + " : null"
+				}
+				fields = append(fields, value)
 			}
 			return "new " + names.Types[t.Message] + "(" + strings.Join(fields, ", ") + ")"
 		}
 		return csharpReaders[t.Kind] + "()"
 	}
+	sets := 0
 	var write func(t ir.Type, value string, depth int) string
 	write = func(t ir.Type, value string, depth int) string {
 		switch t.Kind {
@@ -92,7 +104,15 @@ func csharpCalls(f *ir.File) string {
 			var fields []string
 			for _, field := range t.Message.Fields {
 				name := strings.TrimPrefix(names.Fields[field], "@")
-				fields = append(fields, write(field.Type, value+"."+name, depth))
+				member := value + "." + name
+				if !field.Optional {
+					fields = append(fields, write(field.Type, member, depth))
+					continue
+				}
+				set := "o" + strconv.Itoa(sets)
+				sets++
+				fields = append(fields, "if ("+member+" is { } "+set+") { Write(true); "+
+					write(field.Type, set, depth)+" } else { Write(false); }")
 			}
 			return strings.Join(fields, " ")
 		}
@@ -114,13 +134,22 @@ func csharpCalls(f *ir.File) string {
 	var out strings.Builder
 	out.WriteString("internal static partial class Driver\n{\n")
 	out.WriteString("    private static void Call(int function)\n    {\n        switch (function)\n        {\n")
+	public := 0
+	var computed []string
 	for i, fn := range f.Functions {
 		ir.Walk(fn.Body, func(s ir.Stmt) {
 			if fail, ok := s.(*ir.Fail); ok {
 				message(fail.Message)
 			}
 		}, func(ir.Expr) {})
-		fmt.Fprintf(&out, "            case %d:\n            {\n", i)
+		if fn.Private {
+			continue
+		}
+		if computes(fn) {
+			computed = append(computed, strconv.Itoa(public))
+		}
+		fmt.Fprintf(&out, "            case %d:\n            {\n", public)
+		public++
 		var args []string
 		for j, p := range fn.Params {
 			fmt.Fprintf(&out, "                var a%d = %s;\n", j, read(p.Type))
@@ -130,6 +159,7 @@ func csharpCalls(f *ir.File) string {
 		fmt.Fprintf(&out, "                %s\n                break;\n            }\n", write(fn.Result, "result", 0))
 	}
 	out.WriteString("        }\n    }\n\n")
-	fmt.Fprintf(&out, "    private static readonly HashSet<string> Messages = [%s];\n}\n", strings.Join(list, ", "))
+	fmt.Fprintf(&out, "    private static readonly HashSet<string> Messages = [%s];\n", strings.Join(list, ", "))
+	fmt.Fprintf(&out, "    private static readonly HashSet<int> Computed = [%s];\n}\n", strings.Join(computed, ", "))
 	return "using System.Collections.Generic;\n\n" + out.String()
 }

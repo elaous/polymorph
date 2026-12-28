@@ -15,6 +15,8 @@ type binding struct {
 }
 
 type body struct {
+	// host names the parameter that implements the host.
+	host string
 	*generator
 	fn     *ir.Function
 	out    strings.Builder
@@ -39,7 +41,7 @@ func (b *body) allow(lint string) { b.allows[lint] = true }
 
 func (g *generator) function(out *strings.Builder, f *ir.Function) {
 	b := &body{
-		generator: g, fn: f, names: namer(f), indent: 1,
+		generator: g, fn: f, names: namer(f, g.funcs), indent: 1,
 		vars: map[*ir.Var]*binding{}, temps: map[ir.Expr]*binding{},
 		reads: map[*ir.Var]bool{}, assigned: map[*ir.Var]bool{}, receivers: map[*ir.Var]bool{},
 		ownedVars: map[*ir.Var]bool{}, pinned: map[*ir.Var]bool{},
@@ -59,11 +61,18 @@ func (g *generator) function(out *strings.Builder, f *ir.Function) {
 		b.vars[p] = v
 		params = append(params, v.name+": "+g.borrowedType(p.Type))
 	}
-	result := g.typeName(f.Result)
-	if f.Fails {
-		result = "Result<" + result + ", Error>"
+	if f.Host != nil {
+		b.host = b.names.Unique("host")
 	}
 	b.stmts(f.Body, true)
+	result := g.typeName(f.Result)
+	switch {
+	case f.Host != nil:
+		result = "Result<" + result + ", " + g.generic + "::Error>"
+		params = append([]string{b.host + ": &" + g.generic}, params...)
+	case f.Fails:
+		result = "Result<" + result + ", Error>"
+	}
 	if len(params) > 7 {
 		b.allow("clippy::too_many_arguments")
 	}
@@ -78,7 +87,16 @@ func (g *generator) function(out *strings.Builder, f *ir.Function) {
 		slices.Sort(lints)
 		out.WriteString(attribute("allow", lints))
 	}
-	head := "pub fn " + g.funcs[f] + "("
+	if !f.Private && !f.Fails {
+		out.WriteString("#[must_use]\n")
+	}
+	head := "fn " + g.funcs[f] + "("
+	if f.Host != nil {
+		head = "async fn " + g.funcs[f] + "<" + g.generic + ": " + g.hosts[f.Host] + ">("
+	}
+	if !f.Private {
+		head = "pub " + head
+	}
 	line := head + strings.Join(params, ", ") + ") -> " + result + " {"
 	if width(line) > maxWidth && len(params) > 0 {
 		line = head + "\n"
@@ -453,9 +471,26 @@ func (b *body) stmt(s ir.Stmt, tail bool) {
 	case *ir.Fail:
 		variant := leaf("Error::" + variants[s.Kind])
 		if s.Kind == ir.RequireFailed {
-			variant = callOf("Error::"+variants[s.Kind], leaf(quote(s.Message)))
+			message := leaf(quote(s.Message))
+			switch {
+			case s.Text != nil:
+				b.hoist(s.Text)
+				message = method(b.owned(s.Text), "into")
+			case b.computed:
+				message = method(message, "into")
+			}
+			variant = callOf("Error::"+variants[s.Kind], message)
 		}
 		b.errors[s.Kind] = true
+		if b.fn.Host != nil {
+			// Converting in place defeats the rustfmt layout.
+			if s.Kind == ir.RequireFailed {
+				name := b.names.Unique("error")
+				b.statement("let "+name+" =", variant, ";")
+				variant = leaf(name)
+			}
+			variant = method(variant, "into")
+		}
 		failure := callOf("Err", variant)
 		// The nested call breaks before the outer one gives up.
 		if tail {
@@ -501,6 +536,19 @@ func (b *body) assign(v *ir.Var, value ir.Expr) {
 	is := func(e ir.Expr) bool {
 		r, ok := e.(*ir.Ref)
 		return ok && r.Var == v
+	}
+	if parts, ok := emit.Appended(value, v); ok && v.Type.Kind == ir.String {
+		for _, part := range parts {
+			b.hoist(part)
+			if c, ok := part.(*ir.Const); ok {
+				if r := []rune(c.Value.(string)); len(r) == 1 {
+					b.statement("", method(leaf(name), "push", leaf(charLiteral(r[0]))), ";")
+					continue
+				}
+			}
+			b.statement("", method(leaf(name), "push_str", b.coerced(part)), ";")
+		}
+		return
 	}
 	if e, ok := value.(*ir.Binary); ok && !e.Checked && compound[e.Op] != "" {
 		k := e.X.Type().Kind
@@ -607,19 +655,49 @@ func (b *body) ret(value ir.Expr, tail bool) {
 		}
 	}
 	b.hoist(value)
+	if x, ok := b.hosted(value); ok {
+		b.finish(x, tail)
+		return
+	}
 	x := b.result(value)
 	if b.fn.Fails {
-		if direct(value) && b.temps[value] == nil {
+		if direct(value) && b.temps[value] == nil && b.fn.Host == nil {
 			x = untried(x)
 		} else {
 			x = callOf("Ok", x)
 		}
 	}
+	b.finish(x, tail)
+}
+
+func (b *body) finish(x *node, tail bool) {
 	if tail {
 		b.statement("", x, "")
 	} else {
 		b.statement("return", x, ";")
 	}
+}
+
+// hosted is a call whose failure is the host's.
+func (b *body) hosted(value ir.Expr) (*node, bool) {
+	switch c := value.(type) {
+	case *ir.HostCall:
+		args := make([]*node, len(c.Args))
+		for i, a := range c.Args {
+			args[i] = b.coerced(a)
+		}
+		return field(method(leaf(b.host), b.methods[c.Method], args...), "await"), true
+	case *ir.FuncCall:
+		if c.Func.Host == nil {
+			return nil, false
+		}
+		args := []*node{leaf(b.host)}
+		for _, a := range c.Args {
+			args = append(args, b.coerced(a))
+		}
+		return field(callOf(b.funcs[c.Func], args...), "await"), true
+	}
+	return nil, false
 }
 
 func untried(x *node) *node {
@@ -679,7 +757,7 @@ func hint(e ir.Expr) string {
 	case *ir.Unary:
 		return "negated"
 	case *ir.Call:
-		return map[string]string{ir.Abs: "magnitude", ir.Least: "smallest", ir.Greatest: "largest"}[e.Func]
+		return map[string]string{ir.Split: "parts", ir.Abs: "magnitude", ir.Least: "smallest", ir.Greatest: "largest"}[e.Func]
 	case *ir.Convert:
 		if e.To == ir.String {
 			return "text"
@@ -708,7 +786,9 @@ func (b *body) hoist(e ir.Expr) {
 		}
 		// A conditional inside another expression reads better named.
 		_, conditional := x.(*ir.Cond)
-		if x != e && (conditional || ir.Failure(x) != ir.NoFailure) {
+		call, _ := x.(*ir.Call)
+		split := call != nil && call.Func == ir.Split
+		if x != e && (conditional || split || ir.Failure(x) != ir.NoFailure) {
 			nested = append(nested, x)
 		}
 	}

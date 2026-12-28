@@ -49,6 +49,7 @@ pub fn total(lines: &[Line], _limit: i64, _featured: &Item) -> Result<i64, Error
     Ok(sum)
 }
 
+#[must_use]
 pub fn names(lines: &[Line], _limit: i64, _featured: &Item) -> Vec<String> {
     let mut out = Vec::with_capacity(lines.len());
     for l in lines {
@@ -57,6 +58,7 @@ pub fn names(lines: &[Line], _limit: i64, _featured: &Item) -> Vec<String> {
     out
 }
 
+#[must_use]
 pub fn expensive(lines: &[Line], limit: i64, _featured: &Item) -> Vec<Line> {
     let mut out = Vec::new();
     for l in lines {
@@ -79,10 +81,12 @@ pub fn featured(lines: &[Line], _limit: i64, featured: &Item) -> Result<Item, Er
     Ok(featured.clone())
 }
 
+#[must_use]
 pub fn tags(_lines: &[Line], _limit: i64, featured: &Item) -> Vec<String> {
     featured.tags.clone()
 }
 
+#[must_use]
 pub fn tagged(lines: &[Line], _limit: i64, featured: &Item) -> i64 {
     let mut out = Vec::new();
     for l in lines {
@@ -107,6 +111,7 @@ pub fn tagged(lines: &[Line], _limit: i64, featured: &Item) -> i64 {
     out.len() as i64
 }
 
+#[must_use]
 pub fn weight(lines: &[Line], _limit: i64, _featured: &Item) -> f32 {
     let mut sum = 0.0_f32;
     for l in lines {

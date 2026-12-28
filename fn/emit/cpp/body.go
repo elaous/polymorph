@@ -37,6 +37,8 @@ type body struct {
 	// hoisted holds operands already evaluated into locals.
 	hoisted map[ir.Expr]string
 	params  []string
+	// host names the parameter that implements the host.
+	host string
 	// typing is positive inside arithmetic on literals alone.
 	typing int
 }
@@ -57,6 +59,9 @@ func (g *generator) newBody(f *ir.Function) *body {
 			b.reprs[p] = asView
 		}
 	}
+	if f.Host != nil {
+		b.host = b.names.Unique("host")
+	}
 	b.analyze()
 	return b
 }
@@ -75,7 +80,14 @@ func (b *body) signature(definition bool) string {
 		}
 		params[i] = t + " " + name
 	}
+	if b.fn.Host != nil {
+		params = append([]string{b.hosts[b.fn.Host] + "& " + b.host}, params...)
+	}
 	head := b.owned(b.fn.Result) + " " + b.funcs[b.fn] + "("
+	// A host call has effects, so its result may go unused.
+	if !definition && b.fn.Host == nil {
+		head = "[[nodiscard]] " + head
+	}
 	tail := ")"
 	if b.noexcept() {
 		tail += " noexcept"
@@ -85,6 +97,22 @@ func (b *body) signature(definition bool) string {
 
 // noexcept reports whether nothing in the function throws or allocates.
 func (b *body) noexcept() bool {
+	if quiet, ok := b.quiet[b.fn]; ok {
+		return quiet
+	}
+	b.quiet[b.fn] = b.inspect()
+	return b.quiet[b.fn]
+}
+
+// calls reports whether calling f may throw.
+func (b *body) calls(f *ir.Function) bool {
+	if quiet, ok := b.quiet[f]; ok {
+		return !quiet
+	}
+	return !b.newBody(f).noexcept()
+}
+
+func (b *body) inspect() bool {
 	if b.fn.Fails || allocates(b.fn.Result) {
 		return false
 	}
@@ -101,14 +129,33 @@ func (b *body) noexcept() bool {
 		case *ir.Const:
 			safe = safe && e.T.Kind != ir.Bytes
 		case *ir.Binary:
-			safe = safe && !(e.Op == ir.Add && e.X.Type().Kind == ir.Bytes)
+			safe = safe && !(e.Op == ir.Add && (e.X.Type().Kind == ir.Bytes || e.X.Type().Kind == ir.String))
+		case *ir.Call:
+			// Testing a prefix, suffix or substring allocates nothing.
+			safe = safe && (!slices.Contains(library, e.Func) ||
+				e.Func == ir.StartsWith || e.Func == ir.EndsWith || e.Func == ir.Contains)
 		case *ir.Convert:
 			safe = safe && !allocates(e.Type())
 		case *ir.Clone:
 			safe = false
+		case *ir.NewRecord:
+			safe = safe && !slices.ContainsFunc(e.Message.Fields, func(f *ir.Field) bool { return allocates(f.Type) })
+		case *ir.FuncCall:
+			safe = safe && !b.calls(e.Func) && !slices.ContainsFunc(e.Args, b.builds)
 		}
 	})
 	return safe
+}
+
+// builds reports whether passing e may construct a buffer.
+func (b *body) builds(e ir.Expr) bool {
+	switch e := e.(type) {
+	case *ir.Ref:
+		return boolList(e.Type()) && b.reprs[e.Var] != asView
+	case *ir.Const:
+		return e.T.Kind == ir.Bytes
+	}
+	return allocates(e.Type())
 }
 
 func allocates(t ir.Type) bool {
@@ -270,7 +317,16 @@ func (b *body) stmt(s ir.Stmt) {
 	case *ir.Return:
 		b.ret(s.Value)
 	case *ir.Fail:
-		b.line("%s", b.throw(s.Kind, s.Message))
+		switch {
+		case s.Text != nil:
+			b.line("throw %s(%s);", b.renamed["RequirementError"], b.copied(s.Text))
+		case cutShort(s):
+			b.line("throw %s(std::string(%s, %d));", b.renamed["RequirementError"], quote(s.Message), len(s.Message))
+		case s.Kind == ir.RequireFailed && emit.ComputesMessage(b.fn.Body):
+			b.line("throw %s(%s);", b.renamed["RequirementError"], quote(s.Message))
+		default:
+			b.line("%s", b.throw(s.Kind, s.Message))
+		}
 	}
 }
 
@@ -362,6 +418,16 @@ var compound = map[ir.BinaryOp]string{ir.Add: "+=", ir.Sub: "-=", ir.Mul: "*=", 
 func (b *body) assign(s *ir.Assign) {
 	v := s.Var
 	name, r := b.vars[v], b.reprs[v]
+	if parts, ok := emit.Appended(s.Value, v); ok {
+		for _, part := range parts {
+			if v.Type.Kind == ir.Bytes {
+				b.line("%s(%s, %s);", b.helper("appendBytes"), name, b.expr(part))
+				continue
+			}
+			b.line("%s += %s;", name, b.expr(part))
+		}
+		return
+	}
 	switch e := s.Value.(type) {
 	case *ir.Cond:
 		if ref, ok := e.Then.(*ir.Ref); ok && ref.Var == v && e.Then == e.Else {

@@ -86,8 +86,7 @@ struct Line {
 - `Line{name: n, unit_cents: 5, quantity: int32(1)}` builds a struct. It is CEL's own syntax. Every field that is not
   optional MUST be given, so adding a field never silently means zero. An optional one left out stays unset.
 
-Optional fields and building a struct already work from `.proto` in Go, Python and TypeScript; the other three reject
-them.
+Optional fields and building a struct also work from `.proto`.
 
 Reserved, and rejected with "not supported yet": `map<K, V>`, `array<T, N>`, `enum`, `float16`, `list<list<T>>` and type
 parameters such as `function f<T>`. All fit the grammar later without changing old files.
@@ -225,8 +224,7 @@ modifier.
 API that no generator can guess. It MUST NOT change a result. A private function that nothing calls MUST be rejected:
 several target compilers warn about one. A private struct is not needed yet.
 
-A private function is always reached through a call, so Rust, C++ and C#, which lack calls (to-do 1), reject a file
-that has one. Their columns below apply once calls are built.
+A private function is always reached through a call.
 
 | Source | Go | Python | TypeScript | Rust | C++ | C# |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -274,6 +272,8 @@ The source has one style, and the compiler MUST reject others: `snake_case` for 
   function `total` make Go's function `Total1`. A new declaration can then rename an existing API.
   Two names of functions, structs and host interfaces (`<Name>Host`) in one output, two fields of one struct, or two
   methods of one host, MUST be rejected when they are equal after removing `_` and ignoring case, whatever `--lang` says. Local names keep getting numbers.
+- **Package names** that C++ or Python cannot use are rejected for that target only: see
+  [names that clash](functions.md#names-that-clash).
 - **CEL names.** A function cannot take the name of a CEL function or macro. With `snake_case` this bites more often:
   `trim`, `join` and `split` are rejected today although CEL has them only as methods (`s.trim()`). In `.poly`, the rule SHOULD cover
   only names that CEL calls without a receiver, such as `size`; a trial showed `trim(s)` and `s.trim()` can coexist. New
@@ -307,8 +307,8 @@ equivalent `.poly` file MUST give the same output apart from the source name in 
 
 | Item | Effect |
 | --- | --- |
-| 1 Calls | unchanged. Rust, C++ and C# still lack calls, hosts, string operations and `message_cel`, so also computed `require` messages |
-| 2 Several results | done for Go, Python and TypeScript; `.poly` writes the result as a struct. The other three still lack it |
+| 1 Calls | unchanged |
+| 2 Several results | done; `.poly` writes the result as a struct |
 | 3 Catalog | entries are written in `.poly`; `native` is reserved for their mappings |
 | 6 Tuning | gets its place: `tune` blocks |
 | 7 Packages | files of one package compile together, in `.poly` as in `.proto`. `import` brings in structs only; calls across packages are not built |

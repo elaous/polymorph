@@ -90,6 +90,29 @@ T %s(T a, T b) {
 }
 
 var helpers = map[string]helper{
+	"orEmpty": {name: "OrEmpty", includes: []string{"optional", "string"}, source: `// The empty string when unset.
+const std::string& OrEmpty(const std::optional<std::string>& value) {
+  static const std::string empty;
+  return value ? *value : empty;
+}
+`},
+	"boolArray": {
+		name: "BoolArray", includes: []string{"algorithm", "cstddef", "memory", "span", "vector"},
+		source: `// std::vector<bool> has no contiguous storage.
+class BoolArray {
+ public:
+  explicit BoolArray(const std::vector<bool>& values)
+      : size_(values.size()), data_(std::make_unique<bool[]>(size_)) {
+    std::copy(values.begin(), values.end(), data_.get());
+  }
+  operator std::span<const bool>() const { return {data_.get(), size_}; }
+
+ private:
+  std::size_t size_;
+  std::unique_ptr<bool[]> data_;
+};
+`,
+	},
 	"addSigned": signed("CheckedAdd", "T a, T b", `  using Limits = std::numeric_limits<T>;
 `+checked("b > 0 ? a > Limits::max() - b : a < Limits::min() - b", "a + b"), "limits"),
 	"subSigned": signed("CheckedSub", "T a, T b", `  using Limits = std::numeric_limits<T>;
@@ -155,6 +178,11 @@ decltype(auto) CheckedAt(const Items& items, std::int64_t index) {
   out.insert(out.end(), a.begin(), a.end());
   out.insert(out.end(), b.begin(), b.end());
   return out;
+}
+`},
+	"appendBytes": {name: "AppendBytes", includes: []string{"cstdint", "span", "vector"}, source: `void AppendBytes(std::vector<std::uint8_t>& out,
+                 std::span<const std::uint8_t> part) {
+  out.insert(out.end(), part.begin(), part.end());
 }
 `},
 	"encode": {name: "EncodeUtf8", includes: []string{"cstdint", "string_view", "vector"}, source: `std::vector<std::uint8_t> EncodeUtf8(std::string_view text) {

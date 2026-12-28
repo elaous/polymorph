@@ -3,6 +3,7 @@ package rust
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -138,6 +139,11 @@ func choose(cond, then, other *node) *node {
 }
 
 func negate(x *node) *node {
+	if x.shape == chain && x.links[len(x.links)-1].name == "is_some" {
+		links := slices.Clone(x.links)
+		links[len(links)-1].name = "is_none"
+		return &node{shape: chain, prec: precAtom, kids: x.kids, links: links}
+	}
 	if x.shape == prefix && x.text == "!" {
 		if inner := x.kids[0]; inner.shape == paren {
 			return inner.kids[0]
@@ -305,7 +311,28 @@ func (b *body) natural(e ir.Expr) (*node, form) {
 		return leaf(v.name), v.form
 	case *ir.Select:
 		x := field(receiver(b.value(e.X)), b.fields[e.Field])
-		return x, held(place)
+		switch {
+		case !e.Field.Optional:
+			return x, held(place)
+		case e.Type().Kind == ir.String:
+			return method(method(x, "as_deref"), "unwrap_or_default"), ref
+		}
+		return method(x, "unwrap_or_default"), scalar
+	case *ir.NewRecord:
+		fields := make([]*node, len(e.Fields))
+		for i, f := range e.Message.Fields {
+			value := leaf("None")
+			if x := e.Fields[i]; x != nil {
+				value = b.owned(x)
+				if f.Optional {
+					value = callOf("Some", value)
+				}
+			}
+			fields[i] = initialize(b.fields[f], value)
+		}
+		return structOf(b.types[e.Message], fields), temp
+	case *ir.Has:
+		return method(field(receiver(b.value(e.X)), b.fields[e.Field]), "is_some"), scalar
 	case *ir.Len:
 		return method(receiver(b.sized(e.X)), "len"), scalar
 	case *ir.RuneCount:
@@ -341,7 +368,7 @@ func (b *body) natural(e ir.Expr) (*node, form) {
 	case *ir.Unary:
 		return b.unary(e), scalar
 	case *ir.Binary:
-		if e.X.Type().Kind == ir.Bytes && e.Op == ir.Add {
+		if e.Op == ir.Add && (e.X.Type().Kind == ir.Bytes || e.X.Type().Kind == ir.String) {
 			return b.concat(e), temp
 		}
 		return b.binary(e), scalar
@@ -354,11 +381,28 @@ func (b *body) natural(e ir.Expr) (*node, form) {
 		}
 		return b.owned(e), temp
 	case *ir.Call:
+		if slices.Contains(stringLibrary, e.Func) {
+			return b.stringCall(e)
+		}
 		return b.library(e), scalar
 	case *ir.Clone:
 		return b.owned(e.X), temp
+	case *ir.FuncCall:
+		return b.funcCall(e), held(temp)
 	}
 	panic(fmt.Sprintf("rust: expression %T", e))
+}
+
+func (b *body) funcCall(e *ir.FuncCall) *node {
+	args := make([]*node, len(e.Args))
+	for i, a := range e.Args {
+		args[i] = b.coerced(a)
+	}
+	x := callOf(b.funcs[e.Func], args...)
+	if e.Func.Fails {
+		return try(x)
+	}
+	return x
 }
 
 func constantForm(k ir.Kind) form {

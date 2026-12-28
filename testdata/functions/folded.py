@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ctypes
 import math
+import operator
 from collections.abc import Sequence
 from typing import TypeVar
 
@@ -14,50 +15,59 @@ def least_of_item(m: Sequence[int], b: int) -> int:
     m: int64 items, -2**63 to 2**63 - 1.
     b: int64, -2**63 to 2**63 - 1.
     """
-    return min(_at(m, b), 3)
+    b = operator.index(b)
+    return min(operator.index(_at(m, b)), 3)
 
 
 def least_of_items(m: Sequence[int], b: int) -> int:
     """m: int64 items, -2**63 to 2**63 - 1.
     b: int64, -2**63 to 2**63 - 1.
     """
-    return max(_at(m, b), _at(m, 0), 3)
+    b = operator.index(b)
+    return max(operator.index(_at(m, b)), operator.index(_at(m, 0)), 3)
 
 
 def greatest_of_choice(i: bool, b: int) -> int:
     """b: int64, -2**63 to 2**63 - 1."""
+    b = operator.index(b)
     return max(1 if i else 7, b)
 
 
 def greatest_of_floats(i: bool, x: float) -> float:
+    x = float(x)
     return _greatest(1.0 if i else 7.0, x) + _sqrt(4.0 if i else 9.0)
 
 
 def two_choices(i: bool, b: int) -> int:
     """b: int64, -2**63 to 2**63 - 1."""
+    b = operator.index(b)
     return _int64(_int64(min(1 if i else 7, 9 if i else 2) + abs(-3 if i else 4)) + b)
 
 
 def negated_constant(b: int) -> int:
     """b: int64, -2**63 to 2**63 - 1."""
+    b = operator.index(b)
     n = -1
     return _int64(n + b)
 
 
 def summed_constants(b: int) -> int:
     """b: int64, -2**63 to 2**63 - 1."""
+    b = operator.index(b)
     n = 3
     return _int64(n + b)
 
 
 def folded_operand(b: int) -> int:
     """b: int64, -2**63 to 2**63 - 1."""
+    b = operator.index(b)
     n = 4
     return _int64(n + b)
 
 
 def folded_magnitude(b: int) -> int:
     """b: int64, -2**63 to 2**63 - 1."""
+    b = operator.index(b)
     n = _int64(abs(-5))
     return _int64(n + b)
 
@@ -74,9 +84,9 @@ def halved_largest(b: int, m: Sequence[int]) -> int:
     """
     if len(m) == 0:
         raise ValueError("empty list")
-    largest = m[0]
+    largest = operator.index(m[0])
     for i in range(1, len(m)):
-        largest = max(largest, m[i])
+        largest = max(largest, operator.index(m[i]))
     r = largest
     return _quotient(r, 2)
 
@@ -85,12 +95,13 @@ def item_in_two_loops(m: Sequence[int], s: int, a: int, l: Sequence[int]) -> int
     """m, l: int64 items, -2**63 to 2**63 - 1.
     s, a: int64, -2**63 to 2**63 - 1.
     """
-    out = [s1 for s1 in m if a > 3]
+    a = operator.index(a)
+    out = [s1 for s1 in map(operator.index, m) if a > 3]
     i = a
     for _ in l:
         item = 2
         for _ in l:
-            item = _int64(item + _at(m, a))
+            item = _int64(item + operator.index(_at(m, a)))
         i = _int64(i + item)
     return _at(out, i)
 
@@ -111,17 +122,20 @@ def nested_unread(m: Sequence[int]) -> int:
 
 def summed_floats(b: float) -> float:
     """b: float32."""
+    b = float(b)
     n = 0.7000000476837158
     return _float32(n + b)
 
 
 def negated_zero(b: float) -> float:
+    b = float(b)
     n = -0.0
     return n + b + 0.10000000149011612
 
 
 def negated_argument(i: bool, x: float) -> float:
     """x: float32."""
+    x = float(x)
     return _float32(_greatest(-1.0, 2.0) + x)
 
 
@@ -145,6 +159,8 @@ def wide_unsigned(i: bool) -> int:
 
 def choice_argument(i: bool, b: int, a: int) -> int:
     """b, a: int64, -2**63 to 2**63 - 1."""
+    b = operator.index(b)
+    a = operator.index(a)
     return (
         _int64(_int64(_int64(_int64(-(1 if i else 2) + b) + min((1 if i else 2) + 1, a)) + _int64(((1 if i else 2) + 1) * b)) + _remainder((1 if i else 2) * 3, b, -(2**63)))
     )
@@ -167,12 +183,14 @@ def choice_product(i: bool, j: bool) -> float:
 
 
 def infinite_product(x: float) -> float:
+    x = float(x)
     n = math.inf
     return n + x
 
 
 def zero_divisor(b: int) -> int:
     """b: int64, -2**63 to 2**63 - 1."""
+    b = operator.index(b)
     n = _int64(_quotient(1, 0))
     return _int64(n + b)
 

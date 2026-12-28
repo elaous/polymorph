@@ -64,10 +64,12 @@ listed; an optional field left out stays unset. Field values fail in the order w
 | Go | `*T` | `nil` |
 | Python | `T \| None` | `None` |
 | TypeScript | `name?: T \| undefined` | `undefined` |
+| Rust | `Option<T>` | `None` |
+| C++ | `std::optional<T>` | `std::nullopt` |
+| C# | `T?` | `null` |
+
 
 In Python only the optional fields after the last required one have a default.
-
-Only the Go, Python and TypeScript backends support optional fields and building a struct.
 
 ## Calls between functions
 
@@ -83,9 +85,8 @@ A body can call another function of the same file, or of the same service in a `
   `async`.
 - A function MUST NOT take the name of a CEL function or macro, such as `size`. In a `.poly` file this covers only
   names that CEL calls without a receiver, so `split` is free there.
-- Only the Go, Python and TypeScript backends support calls, computed `require` messages and the [string
-  operations](#string-operations); the others reject the file.
-
+- A private function is a non-`pub` `fn` in Rust, sits in an anonymous namespace in the C++ `.cc` file and is
+  `private static` in C#.
 ## Host methods
 
 A `host` block lists what the caller of the generated code implements, for example with a cloud SDK. A host method
@@ -109,13 +110,18 @@ function publish(bus: string, detail: string) -> string {
   appear in a `require`, a `let`, an argument or a larger expression.
 - Arguments are evaluated left to right, after every `require`.
 - Go passes a `context.Context` first to the function and to the host method, and both return an `error`.
-  TypeScript functions that call the host are `async` and host methods return a `Promise`. Python calls are
-  synchronous. A failure of the host reaches the caller unchanged.
+  TypeScript, Rust and C# functions that call the host are asynchronous, as their cloud SDKs are. Python and C++
+  calls are synchronous. A failure of the host reaches the caller unchanged.
 - A host method MUST NOT take the name of a CEL function or macro, such as `size`. In a `.poly` file this covers only
   names that CEL calls without a receiver.
 - A file still needs at least one function.
 - Host results are used as they come back: Python and TypeScript do not check their declared widths.
-- Only the Go, Python and TypeScript backends support host methods; the others reject the file.
+- A Rust host is a trait whose methods return a `Future`. Its `Error` type is the caller's; it MUST implement
+  `From` for the module's `Error` when a function can fail on its own.
+- A C# host is an interface `I<Name>Host`. Methods and the functions that call them end in `Async` and take a
+  `CancellationToken`. They take lists as arrays, since an async method cannot take a span. Another function MUST NOT
+  take the name the suffix gives, such as `send_async` beside a `send` that calls a host.
+- A C++ host is an abstract class passed by reference.
 - The reference evaluator cannot run them, so `testdata/host/` is tested with a fake host in each language
   instead of by conformance.
 
@@ -153,6 +159,11 @@ code keeps the declared range and precision.
   work, and lists of 64-bit integers are `ArrayLike<bigint>`.
 - A value passed from Python or TypeScript outside its declared range is a caller error that generated code
   does not check; the documentation comment states the range.
+- Python output MUST convert every number it reads from the caller: integers with `operator.index`, floats with
+  `float`, and anything typed `bytes` that is not `bytes` to a `bytes` of its items. NumPy scalars would otherwise
+  wrap or round. A list is converted item by item as it is read, so it is not copied. A float given where an
+  integer is declared raises `TypeError`. Values handed on unread, such as a returned record, and host results are
+  not converted.
 - `float16` is not included: Go, Python and stable Rust have no such type. It is reserved for GPU output,
   where it is a storage format.
 
@@ -204,8 +215,21 @@ RE2, Python and ECMAScript read alike:
 - `*`, `+`, `?`, `{m}`, `{m,}` and `{m,n}` after a character or class, with counts up to 1000.
 
 Groups, `|`, an unescaped `.`, `\d` and similar classes, lazy quantifiers and everything else MUST be rejected.
-Python and JavaScript backtrack: a pattern SHOULD NOT put quantifiers side by side on overlapping classes, as in
+Python, JavaScript and .NET backtrack: a pattern SHOULD NOT put quantifiers side by side on overlapping classes, as in
 `^a*a*a*b$`, when the text is untrusted and long.
+
+No target needs a package at run time:
+
+- Rust and C++ have no regular expression that fits, so the output carries a matcher for this grammar. It takes time
+  linear in the text for each atom.
+- C# uses `[GeneratedRegex]`, which makes the class `partial`. A pattern with a set that
+  holds surrogates or code points above U+FFFF, such as `^[^/]*$`, uses the same matcher instead, because `Regex`
+  counts UTF-16 units. So does a pattern that names a code point above U+FFFF.
+- A computed `require` message changes the failure types: Rust holds `Cow<'static, str>` in
+  `Error::RequirementFailed`, which then is not `Copy`; C++ throws `RequirementError`, an `std::invalid_argument`
+  whose `message()` keeps the text after a NUL, where `what()` stops.
+- C++ also throws `RequirementError` for a constant message with a NUL. Other constant messages still throw
+  `std::invalid_argument`, so a caller that catches `RequirementError` MUST also catch that.
 
 ## Expressions
 
@@ -234,7 +258,7 @@ The reference is `cel-go`. Every backend MUST give the same value, or fail where
   are failures. Integer division truncates toward zero and the remainder takes the sign of the dividend.
 - Floats are IEEE 754. Folds run left to right. Division by zero gives an infinity or NaN. A backend
   MUST NOT reorder or fuse floating-point operations (Go needs an explicit `float64(x*y)` conversion, C++
-  needs `-ffp-contract=off`), so results are equal bit for bit, NaN payloads aside.
+  guards itself, see [C++ floating point](#c-floating-point)), so results are equal bit for bit, NaN payloads aside.
 - `&&` and `||` stop at the first operand that decides. CEL also absorbs an error in the *left* operand
   when the right one decides; generated code does not, and the compiler MUST reject a left operand that can
   fail. It MUST NOT silently differ.
@@ -277,6 +301,34 @@ Conformance does not accept these. A test file MUST NOT depend on them.
 
 - Failures use the language's own convention: an `error` result in Go, an exception in Python, TypeScript,
   C++ and C#, a `Result` in Rust. A function that cannot fail MUST NOT have a failure in its signature.
+
+## C++ floating point
+
+A generated `.cc` file that computes with floats:
+
+- MUST stop the build with `#error` when `__FAST_MATH__`, `__ASSOCIATIVE_MATH__` or `__RECIPROCAL_MATH__` is
+  defined, or `__FINITE_MATH_ONLY__` is not zero;
+- MUST turn off fused multiply-add where it multiplies floats: `#pragma GCC optimize("fp-contract=off")` for GCC,
+  which ignores the standard pragma, and `#pragma STDC FP_CONTRACT OFF` for Clang.
+
+These are not guarded, and the build MUST NOT use them:
+
+- Clang `-ffp-contract=fast` and `-funsafe-math-optimizations`, which override the pragma and define no macro;
+- Clang `-fassociative-math` and `-freciprocal-math`, which define no macro;
+- x87 arithmetic (`-m32` without SSE, `-mfpmath=387`), which keeps extra precision;
+- `-fno-signed-zeros`, and flush-to-zero set at run time, such as by linking with `-ffast-math`;
+- a changed rounding mode.
+
+## Names that clash
+
+A name that a target cannot use MUST be rejected for that target; nothing is renamed to avoid it, so a public name
+never changes without an error.
+
+- C++: the first segment of a package is a global namespace. It MUST NOT be a name that the C, POSIX or glibc
+  headers declare, such as `log`, `system`, `abs`, `exit` or `div`, or the macros `linux` and `unix`. Names with
+  `_` are not checked. A C++ keyword gets a trailing `_` as before.
+- Python: the top-level module, `math` for `package math` and `math_v1` for `package math.v1`, MUST NOT be a
+  standard library module of Python 3.9 to 3.14, which also covers the modules that generated code imports.
 
 ## Protobuf input
 
@@ -440,7 +492,9 @@ Generated code is meant to be read and reviewed like handwritten code. It MUST:
   --strict`; `-Wall -Wextra -Werror`; `dotnet build -warnaserror`; `python -m py_compile`);
 - use loops rather than chains that allocate intermediate lists, and take inputs without copying
   (`&[f64]`, `std::span<const double>`, `ReadOnlySpan<double>`, `ArrayLike<number>`, `Sequence[float]`);
-- carry a generated-code marker on the first line, and only the helpers the file uses.
+- carry a generated-code marker on the first line, and only the helpers the file uses;
+- mark results that a caller SHOULD NOT drop (`[[nodiscard]]` in C++, `#[must_use]` in Rust), except where the call
+  has effects through a host, and enable nullable analysis in C#.
 
 Index values stay `number` in TypeScript.
 Python writes one package directory, `vector_v1` for `vector.v1`: nested ones can be shadowed by the standard
@@ -461,8 +515,8 @@ problem is reported with its position. Nothing is written either when two output
 
 ## Conformance
 
-`fn/conformance` compiles each file of `testdata/functions/` for each language, and of `testdata/strings/` and
-`testdata/records/` for Go, Python and TypeScript. A `.poly` file with a `.proto` twin is left to the test that
+`fn/conformance` compiles each file of `testdata/functions/`, `testdata/strings/` and `testdata/records/` for each
+language. A `.poly` file with a `.proto` twin is left to the test that
 compares their output. It runs every function on fixed edge cases and seeded random inputs, and compares the
 value, or the failure message, with `cel-go`.
 In a function that uses `lists.range`, generated integers between 4097 and 2147483647 are made smaller: the
@@ -500,9 +554,9 @@ reconsidered. The measured times are 1.00 to 1.06 times handwritten Go.
 
 In the suggested order. The numbers are stable: a finished item is struck through, not removed.
 
-1. ~~**Calls between functions.**~~ Done, with host methods, string operations and `message_cel`, for Go, Python and
-   TypeScript. Rust, C++ and C# still lack all four.
-2. ~~**Several results and message construction.**~~ Done, with `optional` fields, for Go, Python and TypeScript.
+1. ~~**Calls between functions.**~~ Done, with host methods, string operations and `message_cel`, for all
+   six targets.
+2. ~~**Several results and message construction.**~~ Done, with `optional` fields, for all six targets.
 3. **Function catalog.** More strings, bytes, math and rounding first; see [catalog.md](catalog.md).
 4. **Unrolled integer sums.** The optimizer takes four elements per step in a fold that only adds.
    - It MUST apply only to integer sums whose overflow check was proven unnecessary. With a check, a reordered

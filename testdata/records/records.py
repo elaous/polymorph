@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import operator
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TypeVar
@@ -52,11 +53,11 @@ def describe(layout: Layout) -> str:
 
 def count(layout: Layout) -> int:
     """count reads unset numbers and flags as zero."""
-    if not (layout.limit is None or (layout.limit or 0) > 0):
+    if not (layout.limit is None or operator.index(layout.limit or 0) > 0):
         raise ValueError("the limit starts at 1")
     if layout.strict is not None and (layout.strict or False):
-        return (layout.limit or 0)
-    return _int64((layout.limit or 0) + len((layout.sort or "")))
+        return operator.index(layout.limit or 0)
+    return _int64(operator.index(layout.limit or 0) + len((layout.sort or "")))
 
 
 def split_path(path: str) -> Path:
@@ -86,10 +87,13 @@ def layouts(values: Sequence[int]) -> Summary:
 
     values: int64 items, -2**63 to 2**63 - 1.
     """
-    all_ = [Layout(sort=None, limit=x, kind="n", ttl=None, strict=None) for x in values]
+    all_ = [
+        Layout(sort=None, limit=x, kind="n", ttl=None, strict=None)
+        for x in map(operator.index, values)
+    ]
     found = any(l.limit is not None for l in all_)
     acc = Layout(sort=None, limit=None, kind="none", ttl=None, strict=None)
-    for x in values:
+    for x in map(operator.index, values):
         acc = Layout(sort=None, limit=x, kind=acc.kind + "x", ttl=None, strict=None)
     return Summary(count=len(all_), any=found, last=acc)
 
@@ -100,8 +104,8 @@ def swap(values: Sequence[int]) -> Pair:
     values: int64 items, -2**63 to 2**63 - 1.
     """
     acc = Pair(a=0, b=1, seen=None)
-    for x in values:
-        acc = Pair(a=acc.b, b=acc.a, seen=x)
+    for x in map(operator.index, values):
+        acc = Pair(a=operator.index(acc.b), b=operator.index(acc.a), seen=x)
     return acc
 
 
@@ -110,13 +114,14 @@ def probe(layouts: Sequence[Layout], n: int) -> str:
 
     n: int64, -2**63 to 2**63 - 1.
     """
+    n = operator.index(n)
     if len(layouts) == 0:
         raise ValueError("no layout")
     pair = Pair(a=n, b=n, seen=None)
     record = Pair(a=n, b=n, seen=None)
     record1 = Pair(a=n, b=n, seen=None)
     return (
-        ("seen" if record.seen is not None else "unseen") + (" same" if record1.a == pair.b else "") + (" unsorted" if _at(layouts, 0).sort is None else "")
+        ("seen" if record.seen is not None else "unseen") + (" same" if operator.index(record1.a) == operator.index(pair.b) else "") + (" unsorted" if _at(layouts, 0).sort is None else "")
     )
 
 

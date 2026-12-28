@@ -20,6 +20,11 @@ T CheckedAdd(T a, T b) {
   return static_cast<T>(a + b);
 }
 
+void AppendBytes(std::vector<std::uint8_t>& out,
+                 std::span<const std::uint8_t> part) {
+  out.insert(out.end(), part.begin(), part.end());
+}
+
 template <typename Items>
 decltype(auto) CheckedAt(const Items& items, std::int64_t index) {
   if (index < 0 || std::cmp_greater_equal(index, items.size())) {
@@ -200,7 +205,7 @@ std::vector<std::uint8_t> Join(std::span<const std::uint8_t> a,
                                std::int64_t /*i*/) {
   std::vector<std::uint8_t> acc(a.begin(), a.end());
   for (const std::vector<std::uint8_t>& p : parts) {
-    acc = Concat(acc, p);
+    AppendBytes(acc, p);
   }
   return acc;
 }

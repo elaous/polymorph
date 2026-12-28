@@ -1,10 +1,7 @@
 package emit
 
 import (
-	"errors"
-	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/elaous/polymorph/fn/ir"
 )
@@ -31,15 +28,4 @@ func Languages() []string {
 	}
 	slices.Sort(names)
 	return names
-}
-
-// RejectRestricted is for backends without hosts, calls and string operations.
-func RejectRestricted(f *ir.File) error {
-	if len(f.Hosts) > 0 {
-		return errors.New("host methods are not supported yet")
-	}
-	if len(f.Restricted) > 0 {
-		return fmt.Errorf("not supported yet: %s", strings.Join(f.Restricted, ", "))
-	}
-	return nil
 }

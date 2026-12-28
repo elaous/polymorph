@@ -1,0 +1,70 @@
+package optional.v1
+
+struct Options {
+  name?: string
+  count?: int64
+  small?: uint32
+  ratio?: float64
+  weight?: float32
+  strict?: bool
+  label: string
+}
+
+struct Group {
+  main: Options
+  rest: list<Options>
+}
+
+// set_fields names the fields that are set.
+function set_fields(o: Options) -> string {
+  (has(o.name) ? 'name ' : '') + (has(o.count) ? 'count ' : '') + (!has(o.small) ? 'no small ' : '') + (has(o.ratio) ? 'ratio ' : '') + (has(o.weight) ? 'weight ' : '') + (!has(o.strict) ? 'no strict' : 'strict')
+}
+
+// read_name reads an unset name as empty.
+function read_name(o: Options) -> string {
+  o.name
+}
+
+function name_size(o: Options) -> int64 {
+  int64(size(o.name)) + int64(size(o.name + o.label))
+}
+
+function count_or(o: Options, fallback: int64) -> int64 {
+  has(o.count) ? o.count : fallback
+}
+
+function total(o: Options) -> int64 {
+  o.count + int64(o.small)
+}
+
+function ratio(o: Options) -> float64 {
+  o.ratio
+}
+
+function weight(o: Options) -> float32 {
+  o.weight
+}
+
+function flag(o: Options) -> bool {
+  has(o.strict) && !o.strict
+}
+
+function same(a: Options, b: Options) -> bool {
+  a.name == b.name && a.count == b.count && has(a.name) == has(b.name)
+}
+
+// pick returns a name from a nested record.
+function pick(g: Group, i: int64) -> string {
+  require has(g.main.name) || size(g.rest) > 0,
+    'no name under ' + g.main.label
+  has(g.main.name) ? g.main.name : g.rest[i].name
+}
+
+// names collects the set names.
+function names(items: list<Options>) -> list<string> {
+  items.filter(x, has(x.name)).map(x, x.name)
+}
+
+function longest(items: list<Options>) -> string {
+  reduce(items, x, acc, '', size(x.name) > size(acc) ? x.name : acc)
+}
