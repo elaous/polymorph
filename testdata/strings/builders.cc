@@ -495,4 +495,17 @@ std::string ReadChoice(std::span<const std::string> items) {
   return acc;
 }
 
+std::string ListedSelf(std::span<const std::string> items) {
+  std::string acc = "";
+  for ([[maybe_unused]] const auto& item : items) {
+    std::string inner = acc;
+    for (const std::string& y : items) {
+      std::vector<std::string> items1 = std::vector<std::string>{inner, y};
+      inner += CheckedAt(items1, 1);
+    }
+    acc = inner;
+  }
+  return acc;
+}
+
 }  // namespace builders::v1
