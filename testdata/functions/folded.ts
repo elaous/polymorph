@@ -34,19 +34,19 @@ export function twoChoices(i: boolean, b: bigint): bigint {
 
 /** @param b int64, -(2^63) to 2^63 - 1 */
 export function negatedConstant(b: bigint): bigint {
-  const n = checkInt64(-1n);
+  const n = -1n;
   return checkInt64(n + b);
 }
 
 /** @param b int64, -(2^63) to 2^63 - 1 */
 export function summedConstants(b: bigint): bigint {
-  const n = checkInt64(1n + 2n);
+  const n = 3n;
   return checkInt64(n + b);
 }
 
 /** @param b int64, -(2^63) to 2^63 - 1 */
 export function foldedOperand(b: bigint): bigint {
-  const n = checkInt64(1n + 3n);
+  const n = 4n;
   return checkInt64(n + b);
 }
 
@@ -58,7 +58,7 @@ export function foldedMagnitude(b: bigint): bigint {
 
 /** @param b int64, -(2^63) to 2^63 - 1 */
 export function foldedConversion(b: bigint): number {
-  const n = toInt32(Number(1n));
+  const n = 1;
   return checkInt32(n + 2);
 }
 
@@ -125,6 +125,73 @@ export function nestedUnread(m: ArrayLike<bigint>): bigint {
   return a;
 }
 
+/** @param b float32 */
+export function summedFloats(b: number): number {
+  const n = Math.fround(0.70000005);
+  return Math.fround(n + b);
+}
+
+export function negatedZero(b: number): number {
+  const n = -0;
+  return n + b + 0.10000000149011612;
+}
+
+/** @param x float32 */
+export function negatedArgument(i: boolean, x: number): number {
+  return Math.fround(greatest(-1, 2) + x);
+}
+
+/** @param b int64, -(2^63) to 2^63 - 1 */
+export function comparedConstant(b: bigint): boolean {
+  return false;
+}
+
+/** @param b int64, -(2^63) to 2^63 - 1 */
+export function convertedConstant(b: bigint): number {
+  return 3;
+}
+
+export function wideProduct(i: boolean): number {
+  return Number((i ? 2000000000n : 1n) * 2n) + Number(i ? 3000000000n : 1n);
+}
+
+export function wideUnsigned(i: boolean): bigint {
+  return (i ? 4000000000n : 1n) * 2n;
+}
+
+/**
+ * @param b int64, -(2^63) to 2^63 - 1
+ * @param a int64, -(2^63) to 2^63 - 1
+ */
+export function choiceArgument(i: boolean, b: bigint, a: bigint): bigint {
+  return checkInt64(checkInt64(checkInt64(checkInt64(-(i ? 1n : 2n) + b) + leastBigInt((i ? 1n : 2n) + 1n, a)) + checkInt64(((i ? 1n : 2n) + 1n) * b)) + remainderInt64((i ? 1n : 2n) * 3n, b));
+}
+
+export function choiceReceiver(i: boolean): number {
+  return Math.sqrt((i ? 1 : 2) * 2) + Math.abs((i ? 1 : -3) * 2) + Number(absBigInt((i ? 1n : -3n) * 2n));
+}
+
+/** @param m int64 values, -(2^63) to 2^63 - 1 */
+export function keptNothing(m: ArrayLike<bigint>): bigint {
+  const out: bigint[] = [];
+  return BigInt(out.length);
+}
+
+export function choiceProduct(i: boolean, j: boolean): number {
+  return Number((i ? 2000000000n : 1n) * (j ? 2n : 1n));
+}
+
+export function infiniteProduct(x: number): number {
+  const n = Infinity;
+  return n + x;
+}
+
+/** @param b int64, -(2^63) to 2^63 - 1 */
+export function zeroDivisor(b: bigint): bigint {
+  const n = divideInt64(1n, 0n);
+  return checkInt64(n + b);
+}
+
 function absBigInt(value: bigint): bigint {
   return value < 0n ? -value : value;
 }
@@ -141,6 +208,13 @@ function checkInt64(value: bigint): bigint {
     throw new RangeError("integer overflow");
   }
   return value;
+}
+
+function divideInt64(a: bigint, b: bigint): bigint {
+  if (b === 0n) {
+    throw new Error("division by zero");
+  }
+  return checkInt64(a / b);
 }
 
 /** Integer results must never be -0. */
@@ -170,10 +244,12 @@ function leastBigInt(a: bigint, b: bigint): bigint {
   return b < a ? b : a;
 }
 
-function toInt32(value: number): number {
-  const truncated = Math.trunc(value);
-  if (!(truncated >= -2147483648 && truncated <= 2147483647)) {
-    throw new RangeError("value out of range for conversion");
+function remainderInt64(a: bigint, b: bigint): bigint {
+  if (b === 0n) {
+    throw new Error("modulus by zero");
   }
-  return dropNegativeZero(truncated);
+  if (b === -1n && a === -(1n << 63n)) {
+    throw new RangeError("integer overflow");
+  }
+  return a % b;
 }

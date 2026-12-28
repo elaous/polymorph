@@ -91,20 +91,7 @@ func (l *lowerer) arithmetic(op ir.BinaryOp, x, y ir.Expr) ir.Expr {
 	}
 	if a, ok := constant(x); ok {
 		if b, ok := constant(y); ok {
-			var v ref.Val
-			switch op {
-			case ir.Add:
-				v = a.(traits.Adder).Add(b)
-			case ir.Sub:
-				v = a.(traits.Subtractor).Subtract(b)
-			case ir.Mul:
-				v = a.(traits.Multiplier).Multiply(b)
-			case ir.Div:
-				v = a.(traits.Divider).Divide(b)
-			default:
-				v = a.(traits.Modder).Modulo(b)
-			}
-			return l.folded(x.Type(), v)
+			return l.folded(x.Type(), apply(op, a, b))
 		}
 	}
 	checked := false
@@ -117,6 +104,20 @@ func (l *lowerer) arithmetic(op ir.BinaryOp, x, y ir.Expr) ir.Expr {
 		}
 	}
 	return &ir.Binary{Op: op, X: x, Y: y, Checked: checked}
+}
+
+func apply(op ir.BinaryOp, a, b ref.Val) ref.Val {
+	switch op {
+	case ir.Add:
+		return a.(traits.Adder).Add(b)
+	case ir.Sub:
+		return a.(traits.Subtractor).Subtract(b)
+	case ir.Mul:
+		return a.(traits.Multiplier).Multiply(b)
+	case ir.Div:
+		return a.(traits.Divider).Divide(b)
+	}
+	return a.(traits.Modder).Modulo(b)
 }
 
 func (l *lowerer) compare(op ir.BinaryOp, x, y ir.Expr) ir.Expr {

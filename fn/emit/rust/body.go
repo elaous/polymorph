@@ -31,6 +31,8 @@ type body struct {
 	// counters maps a loop variable to the items it walks.
 	counters map[*ir.Var]map[string]*binding
 	allows   map[string]bool
+	// typing is positive inside arithmetic on literals alone.
+	typing int
 }
 
 func (b *body) allow(lint string) { b.allows[lint] = true }
@@ -723,7 +725,7 @@ func (b *body) hoist(e ir.Expr) {
 			f = scalar
 		}
 		// Two literals need a suffix where nothing fixes their type.
-		if c, ok := x.(*ir.Cond); ok && literals(c) && untypedUse(e, x) {
+		if _, ok := x.(*ir.Cond); ok && emit.Literal(x) && untypedUse(e, x) {
 			value = b.typed(x)
 		}
 		name := b.names.Unique(hint(x))
@@ -739,7 +741,7 @@ func untypedUse(e, x ir.Expr) bool {
 	case *ir.Call:
 		first = e.Args[0]
 	case *ir.Binary:
-		if e.Checked {
+		if e.Checked || emit.Literal(e) && !isConst(e.X) && !isConst(e.Y) {
 			first = e.X
 		}
 	case *ir.Unary:
@@ -750,10 +752,9 @@ func untypedUse(e, x ir.Expr) bool {
 	return first == x || slices.ContainsFunc(ir.Operands(e), func(o ir.Expr) bool { return untypedUse(o, x) })
 }
 
-func literals(c *ir.Cond) bool {
-	_, then := c.Then.(*ir.Const)
-	_, other := c.Else.(*ir.Const)
-	return then && other
+func isConst(e ir.Expr) bool {
+	_, ok := e.(*ir.Const)
+	return ok
 }
 
 func simple(e ir.Expr) bool {
@@ -767,12 +768,26 @@ func simple(e ir.Expr) bool {
 }
 
 func (b *body) newList(s *ir.NewList) {
+	list := "Vec"
+	// Without an append nothing fixes the element type.
+	if !appended(b.fn.Body, s.Var) {
+		list = "Vec::<" + b.typeName(*s.Var.Type.Elem) + ">"
+	}
 	var value *node
 	if s.Cap == nil {
-		value = callOf("Vec::new")
+		value = callOf(list + "::new")
 	} else {
 		b.hoist(s.Cap)
-		value = callOf("Vec::with_capacity", b.value(s.Cap))
+		value = callOf(list+"::with_capacity", b.value(s.Cap))
 	}
 	b.statement(b.declare(s.Var), value, ";")
+}
+
+func appended(body []ir.Stmt, v *ir.Var) bool {
+	found := false
+	ir.Walk(body, func(s ir.Stmt) {
+		a, ok := s.(*ir.Append)
+		found = found || ok && a.Var == v
+	}, func(ir.Expr) {})
+	return found
 }

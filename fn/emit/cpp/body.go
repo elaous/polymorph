@@ -37,6 +37,8 @@ type body struct {
 	// hoisted holds operands already evaluated into locals.
 	hoisted map[ir.Expr]string
 	params  []string
+	// typing is positive inside arithmetic on literals alone.
+	typing int
 }
 
 func (g *generator) newBody(f *ir.Function) *body {

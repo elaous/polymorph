@@ -8,6 +8,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/elaous/polymorph/fn/emit"
 	"github.com/elaous/polymorph/fn/ir"
 )
 
@@ -170,6 +171,9 @@ func (b *body) constant(c *ir.Const) (string, int) {
 			return "std::numeric_limits<" + b.owned(c.T) + ">::min()", precAtom
 		}
 		s := strconv.FormatInt(v, 10)
+		if b.typing > 0 && c.T.Kind == ir.Int64 {
+			return b.owned(c.T) + "{" + s + "}", precAtom
+		}
 		if v < 0 {
 			return s, precUnary
 		}
@@ -178,6 +182,9 @@ func (b *body) constant(c *ir.Const) (string, int) {
 		s := strconv.FormatUint(v, 10)
 		if c.T.Kind.Bits() >= 32 {
 			s += "u"
+		}
+		if b.typing > 0 && c.T.Kind == ir.Uint64 {
+			return b.owned(c.T) + "{" + s + "}", precAtom
 		}
 		return s, precAtom
 	case float64:
@@ -270,6 +277,13 @@ func (b *body) cast(t ir.Type, x string) string {
 func (b *body) print(e ir.Expr) (string, int) {
 	if name := b.hoisted[e]; name != "" {
 		return name, precAtom
+	}
+	switch e.(type) {
+	case *ir.Unary, *ir.Binary:
+		if emit.Literal(e) {
+			b.typing++
+			defer func() { b.typing-- }()
+		}
 	}
 	switch e := e.(type) {
 	case *ir.Const:

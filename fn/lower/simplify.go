@@ -3,7 +3,11 @@ package lower
 import (
 	"slices"
 
+	"cel.dev/cel-go/common/types"
+	"cel.dev/cel-go/common/types/ref"
+	"cel.dev/cel-go/common/types/traits"
 	"github.com/elaous/polymorph/fn/ir"
+	"github.com/elaous/polymorph/fn/load"
 )
 
 // simplify never removes what could run and fail.
@@ -149,10 +153,11 @@ func fold(e ir.Expr) ir.Expr {
 		if c, ok := e.X.(*ir.Const); ok && e.Op == ir.Not {
 			return boolConst(!c.Value.(bool))
 		}
+		return evaluate(e)
 	case *ir.Binary:
 		e.X, e.Y = fold(e.X), fold(e.Y)
 		if e.Op != ir.And && e.Op != ir.Or {
-			return e
+			return evaluate(e)
 		}
 		// The value that leaves the other operand in charge.
 		neutral := e.Op == ir.And
@@ -202,12 +207,43 @@ func fold(e ir.Expr) ir.Expr {
 		e.X = fold(e.X)
 	case *ir.Convert:
 		e.X = fold(e.X)
+		return evaluate(e)
 	case *ir.Call:
 		for i, a := range e.Args {
 			e.Args[i] = fold(a)
 		}
 	}
 	return e
+}
+
+// evaluate computes an operation whose operands folding made constant.
+// One that would fail stays, to fail when run.
+func evaluate(e ir.Expr) ir.Expr {
+	var v ref.Val
+	switch x := e.(type) {
+	case *ir.Unary:
+		if a, ok := constant(x.X); ok && x.Op == ir.Neg {
+			v = a.(traits.Negater).Negate()
+		}
+	case *ir.Binary:
+		a, first := constant(x.X)
+		b, second := constant(x.Y)
+		switch {
+		case !first || !second:
+		case x.Op.Comparison():
+			return boolConst(holds(x.Op, a, b))
+		default:
+			v = apply(x.Op, a, b)
+		}
+	case *ir.Convert:
+		if a, ok := constant(x.X); ok {
+			v = load.Convert(x.To, a)
+		}
+	}
+	if v == nil || types.IsError(v) {
+		return e
+	}
+	return &ir.Const{T: e.Type(), Value: load.GoValue(v)}
 }
 
 func terminates(s ir.Stmt) bool {

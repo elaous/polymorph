@@ -8,10 +8,11 @@ import (
 )
 
 var (
-	errConversion = errors.New("value out of range for conversion")
-	errIndex      = errors.New("index out of range")
-	errNaN        = errors.New("NaN values cannot be ordered")
-	errOverflow   = errors.New("integer overflow")
+	errDivisionByZero = errors.New("division by zero")
+	errIndex          = errors.New("index out of range")
+	errModulusByZero  = errors.New("modulus by zero")
+	errNaN            = errors.New("NaN values cannot be ordered")
+	errOverflow       = errors.New("integer overflow")
 )
 
 // Cases whose output once failed to compile.
@@ -81,26 +82,17 @@ func TwoChoices(i bool, b int64) (int64, error) {
 }
 
 func NegatedConstant(b int64) (int64, error) {
-	n, err := negInt(int64(1))
-	if err != nil {
-		return 0, err
-	}
+	n := int64(-1)
 	return addInt(n, b)
 }
 
 func SummedConstants(b int64) (int64, error) {
-	n, err := addInt(int64(1), 2)
-	if err != nil {
-		return 0, err
-	}
+	n := int64(3)
 	return addInt(n, b)
 }
 
 func FoldedOperand(b int64) (int64, error) {
-	n, err := addInt(int64(1), 3)
-	if err != nil {
-		return 0, err
-	}
+	n := int64(4)
 	return addInt(n, b)
 }
 
@@ -113,10 +105,7 @@ func FoldedMagnitude(b int64) (int64, error) {
 }
 
 func FoldedConversion(b int64) (int32, error) {
-	n, err := convert[int32](int64(1))
-	if err != nil {
-		return 0, err
-	}
+	n := int32(1)
 	return addInt(n, 2)
 }
 
@@ -184,14 +173,141 @@ func NestedUnread(m []int64) (int64, error) {
 	return a, nil
 }
 
-type integer interface{ signed | unsigned }
+func SummedFloats(b float32) float32 {
+	n := float32(0.70000005)
+	return n + b
+}
+
+func NegatedZero(b float64) float64 {
+	n := math.Copysign(0, -1)
+	return n + b + 0.10000000149011612
+}
+
+func NegatedArgument(i bool, x float32) (float32, error) {
+	largest, err := greatest(float32(-1.0), 2.0)
+	if err != nil {
+		return 0, err
+	}
+	return largest + x, nil
+}
+
+func ComparedConstant(b int64) bool {
+	return false
+}
+
+func ConvertedConstant(b int64) float64 {
+	return 3.0
+}
+
+func WideProduct(i bool) float64 {
+	result := int64(1)
+	if i {
+		result = 2000000000
+	}
+	result1 := int64(1)
+	if i {
+		result1 = 3000000000
+	}
+	return float64(result*2) + float64(result1)
+}
+
+func WideUnsigned(i bool) uint64 {
+	result := uint64(1)
+	if i {
+		result = 4000000000
+	}
+	return result * 2
+}
+
+func ChoiceArgument(i bool, b, a int64) (int64, error) {
+	result := int64(2)
+	if i {
+		result = 1
+	}
+	sum, err := addInt(-result, b)
+	if err != nil {
+		return 0, err
+	}
+	result1 := int64(2)
+	if i {
+		result1 = 1
+	}
+	sum1, err := addInt(sum, min(result1+1, a))
+	if err != nil {
+		return 0, err
+	}
+	result2 := int64(2)
+	if i {
+		result2 = 1
+	}
+	product, err := mulInt(result2+1, b)
+	if err != nil {
+		return 0, err
+	}
+	sum2, err := addInt(sum1, product)
+	if err != nil {
+		return 0, err
+	}
+	result3 := int64(2)
+	if i {
+		result3 = 1
+	}
+	remainder, err := remInt(result3*3, b)
+	if err != nil {
+		return 0, err
+	}
+	return addInt(sum2, remainder)
+}
+
+func ChoiceReceiver(i bool) float64 {
+	result := 2.0
+	if i {
+		result = 1.0
+	}
+	result1 := -3.0
+	if i {
+		result1 = 1.0
+	}
+	result2 := int64(-3)
+	if i {
+		result2 = 1
+	}
+	v := result2 * 2
+	return math.Sqrt(float64(result*2.0)) + math.Abs(float64(result1*2.0)) + float64(max(v, -v))
+}
+
+func KeptNothing(m []int64) int64 {
+	var out []int64
+	return int64(len(out))
+}
+
+func ChoiceProduct(i, j bool) float64 {
+	result := int64(1)
+	if i {
+		result = 2000000000
+	}
+	result1 := int64(1)
+	if j {
+		result1 = 2
+	}
+	return float64(result * result1)
+}
+
+func InfiniteProduct(x float64) float64 {
+	n := math.Inf(1)
+	return n + x
+}
+
+func ZeroDivisor(b int64) (int64, error) {
+	n, err := divInt(int64(1), 0)
+	if err != nil {
+		return 0, err
+	}
+	return addInt(n, b)
+}
 
 type signed interface {
 	~int8 | ~int16 | ~int32 | ~int64
-}
-
-type unsigned interface {
-	~uint8 | ~uint16 | ~uint32 | ~uint64
 }
 
 func absInt[T signed](a T) (T, error) {
@@ -217,12 +333,14 @@ func at[T any](s []T, i int64) (T, error) {
 	return s[i], nil
 }
 
-func convert[To, From integer](v From) (To, error) {
-	r := To(v)
-	if From(r) != v || (r < 0) != (v < 0) {
-		return 0, errConversion
+func divInt[T signed](a, b T) (T, error) {
+	if b == 0 {
+		return 0, errDivisionByZero
 	}
-	return r, nil
+	if b == -1 && a < 0 && a == -a {
+		return 0, errOverflow
+	}
+	return a / b, nil
 }
 
 func greatest[T float32 | float64](a, b T) (T, error) {
@@ -235,9 +353,27 @@ func greatest[T float32 | float64](a, b T) (T, error) {
 	return a, nil
 }
 
+func mulInt[T signed](a, b T) (T, error) {
+	c := a * b
+	if a != 0 && (c/a != b || a == -1 && b < 0 && b == c) {
+		return 0, errOverflow
+	}
+	return c, nil
+}
+
 func negInt[T signed](a T) (T, error) {
 	if a < 0 && a == -a {
 		return 0, errOverflow
 	}
 	return -a, nil
+}
+
+func remInt[T signed](a, b T) (T, error) {
+	if b == 0 {
+		return 0, errModulusByZero
+	}
+	if b == -1 && a < 0 && a == -a {
+		return 0, errOverflow
+	}
+	return a % b, nil
 }

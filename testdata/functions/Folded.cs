@@ -38,19 +38,19 @@ public static class Folded
 
     public static long NegatedConstant(long b)
     {
-        var n = Negate(1L);
+        var n = -1L;
         return Add(n, b);
     }
 
     public static long SummedConstants(long b)
     {
-        var n = Add(1L, 2L);
+        var n = 3L;
         return Add(n, b);
     }
 
     public static long FoldedOperand(long b)
     {
-        var n = Add(1L, 3L);
+        var n = 4L;
         return Add(n, b);
     }
 
@@ -62,7 +62,7 @@ public static class Folded
 
     public static int FoldedConversion(long b)
     {
-        var n = ToInt32(1);
+        var n = 1;
         return Add(n, 2);
     }
 
@@ -124,6 +124,76 @@ public static class Folded
         return a;
     }
 
+    public static float SummedFloats(float b)
+    {
+        var n = 0.70000005f;
+        return (float)(n + b);
+    }
+
+    public static double NegatedZero(double b)
+    {
+        var n = -0.0;
+        return n + b + 0.10000000149011612;
+    }
+
+    public static float NegatedArgument(bool i, float x)
+    {
+        return (float)(Greatest(-1.0f, 2.0f) + x);
+    }
+
+    public static bool ComparedConstant(long b)
+    {
+        return false;
+    }
+
+    public static double ConvertedConstant(long b)
+    {
+        return 3.0;
+    }
+
+    public static double WideProduct(bool i)
+    {
+        return (double)((i ? 2000000000L : 1L) * 2) + (double)(i ? 3000000000L : 1L);
+    }
+
+    public static ulong WideUnsigned(bool i)
+    {
+        return (i ? 4000000000ul : 1ul) * 2;
+    }
+
+    public static long ChoiceArgument(bool i, long b, long a)
+    {
+        return Add(Add(Add(Add(-(i ? 1L : 2L), b), Math.Min((i ? 1L : 2L) + 1, a)), Multiply((i ? 1L : 2L) + 1, b)), Remainder((i ? 1L : 2L) * 3, b));
+    }
+
+    public static double ChoiceReceiver(bool i)
+    {
+        return Math.Sqrt((i ? 1.0 : 2.0) * 2.0) + Math.Abs((i ? 1.0 : -3.0) * 2.0) + (double)Math.Abs((i ? 1L : -3L) * 2);
+    }
+
+    public static long KeptNothing(ReadOnlySpan<long> m)
+    {
+        var results = new List<long>();
+        return results.Count;
+    }
+
+    public static double ChoiceProduct(bool i, bool j)
+    {
+        return (double)((i ? 2000000000L : 1L) * (j ? 2L : 1L));
+    }
+
+    public static double InfiniteProduct(double x)
+    {
+        var n = double.PositiveInfinity;
+        return n + x;
+    }
+
+    public static long ZeroDivisor(long b)
+    {
+        var n = Divide(1L, 0L);
+        return Add(n, b);
+    }
+
     private static T Abs<T>(T x)
         where T : IBinaryInteger<T>, IMinMaxValue<T> =>
         T.IsNegative(x) ? Negate(x) : x;
@@ -135,6 +205,20 @@ public static class Folded
         return (sum < x) == T.IsNegative(y)
             ? sum
             : throw new OverflowException("integer overflow");
+    }
+
+    private static T Divide<T>(T x, T y)
+        where T : IBinaryInteger<T>, IMinMaxValue<T>
+    {
+        if (T.IsZero(y))
+        {
+            throw new DivideByZeroException("division by zero");
+        }
+        if (T.IsNegative(y) && y == -T.One && x == T.MinValue)
+        {
+            throw new OverflowException("integer overflow");
+        }
+        return x / y;
     }
 
     private static T ElementAt<T>(IReadOnlyList<T> items, long index) =>
@@ -157,12 +241,34 @@ public static class Folded
         return y > x ? y : x;
     }
 
+    private static T Multiply<T>(T x, T y)
+        where T : IBinaryInteger<T>
+    {
+        try
+        {
+            return checked(x * y);
+        }
+        catch (OverflowException)
+        {
+            throw new OverflowException("integer overflow");
+        }
+    }
+
     private static T Negate<T>(T x)
         where T : IBinaryInteger<T>, IMinMaxValue<T> =>
         x == T.MinValue ? throw new OverflowException("integer overflow") : -x;
 
-    private static int ToInt32(long value) =>
-        value is >= int.MinValue and <= int.MaxValue
-            ? (int)value
-            : throw new OverflowException("value out of range for conversion");
+    private static T Remainder<T>(T x, T y)
+        where T : IBinaryInteger<T>, IMinMaxValue<T>
+    {
+        if (T.IsZero(y))
+        {
+            throw new DivideByZeroException("modulus by zero");
+        }
+        if (T.IsNegative(y) && y == -T.One && x == T.MinValue)
+        {
+            throw new OverflowException("integer overflow");
+        }
+        return x % y;
+    }
 }

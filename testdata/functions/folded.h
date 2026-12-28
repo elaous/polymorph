@@ -36,6 +36,32 @@ std::int64_t ItemInTwoLoops(std::span<const std::int64_t> m, std::int64_t s,
 
 std::int64_t NestedUnread(std::span<const std::int64_t> m);
 
+float SummedFloats(float b) noexcept;
+
+double NegatedZero(double b) noexcept;
+
+float NegatedArgument(bool i, float x);
+
+bool ComparedConstant(std::int64_t b) noexcept;
+
+double ConvertedConstant(std::int64_t b) noexcept;
+
+double WideProduct(bool i) noexcept;
+
+std::uint64_t WideUnsigned(bool i) noexcept;
+
+std::int64_t ChoiceArgument(bool i, std::int64_t b, std::int64_t a);
+
+double ChoiceReceiver(bool i) noexcept;
+
+std::int64_t KeptNothing(std::span<const std::int64_t> m);
+
+double ChoiceProduct(bool i, bool j) noexcept;
+
+double InfiniteProduct(double x) noexcept;
+
+std::int64_t ZeroDivisor(std::int64_t b);
+
 }  // namespace folded::v1
 
 #endif  // FOLDED_V1_FOLDED_H_

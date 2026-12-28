@@ -7,6 +7,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/elaous/polymorph/fn/emit"
 	"github.com/elaous/polymorph/fn/ir"
 )
 
@@ -153,6 +154,7 @@ var limits = map[ir.Kind][2]int64{
 
 func (b *body) constant(c *ir.Const, suffixed bool) *node {
 	k := c.T.Kind
+	suffixed = suffixed || b.typing > 0
 	suffix := func(s string) string {
 		if suffixed && k != ir.Index {
 			return s + "_" + typeName(k)
@@ -282,6 +284,13 @@ func (b *body) natural(e ir.Expr) (*node, form) {
 		}
 		return leaf(name.name), name.form
 	}
+	switch e.(type) {
+	case *ir.Unary, *ir.Binary:
+		if emit.Literal(e) {
+			b.typing++
+			defer func() { b.typing-- }()
+		}
+	}
 	held := func(f form) form {
 		if isCopy(e.Type()) {
 			return scalar
@@ -397,8 +406,8 @@ func (b *body) convert(e *ir.Convert) (*node, form) {
 	}
 	from, to := source.Type().Kind, typeName(e.To)
 	x := b.value(source)
-	// A constant left by folding needs its type.
-	if _, ok := source.(*ir.Const); ok {
+	// Literals alone leave the source type open.
+	if emit.Literal(source) {
 		x = b.typed(source)
 	}
 	if e.Checked {

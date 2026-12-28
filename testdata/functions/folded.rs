@@ -4,8 +4,9 @@
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Error {
     Overflow,
+    DivisionByZero,
+    ModulusByZero,
     IndexOutOfRange,
-    ConversionOutOfRange,
     NaNComparison,
     EmptyList,
 }
@@ -14,8 +15,9 @@ impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(match self {
             Error::Overflow => "integer overflow",
+            Error::DivisionByZero => "division by zero",
+            Error::ModulusByZero => "modulus by zero",
             Error::IndexOutOfRange => "index out of range",
-            Error::ConversionOutOfRange => "value out of range for conversion",
             Error::NaNComparison => "NaN values cannot be ordered",
             Error::EmptyList => "empty list",
         })
@@ -59,17 +61,17 @@ pub fn two_choices(i: bool, b: i64) -> Result<i64, Error> {
 }
 
 pub fn negated_constant(b: i64) -> Result<i64, Error> {
-    let n = 1_i64.checked_neg().ok_or(Error::Overflow)?;
+    let n = -1_i64;
     n.checked_add(b).ok_or(Error::Overflow)
 }
 
 pub fn summed_constants(b: i64) -> Result<i64, Error> {
-    let n = 1_i64.checked_add(2).ok_or(Error::Overflow)?;
+    let n = 3_i64;
     n.checked_add(b).ok_or(Error::Overflow)
 }
 
 pub fn folded_operand(b: i64) -> Result<i64, Error> {
-    let n = 1_i64.checked_add(3).ok_or(Error::Overflow)?;
+    let n = 4_i64;
     n.checked_add(b).ok_or(Error::Overflow)
 }
 
@@ -79,7 +81,7 @@ pub fn folded_magnitude(b: i64) -> Result<i64, Error> {
 }
 
 pub fn folded_conversion(_b: i64) -> Result<i32, Error> {
-    let n = i32::try_from(1_i64).map_err(|_| Error::ConversionOutOfRange)?;
+    let n = 1_i32;
     n.checked_add(2).ok_or(Error::Overflow)
 }
 
@@ -130,6 +132,83 @@ pub fn nested_unread(m: &[i64]) -> Result<i64, Error> {
     Ok(a)
 }
 
+pub fn summed_floats(b: f32) -> f32 {
+    let n = 0.70000005_f32;
+    n + b
+}
+
+pub fn negated_zero(b: f64) -> f64 {
+    let n = -0.0;
+    n + b + 0.10000000149011612
+}
+
+pub fn negated_argument(_i: bool, x: f32) -> Result<f32, Error> {
+    let largest = checked_max(-1.0_f32, 2.0)?;
+    Ok(largest + x)
+}
+
+pub fn compared_constant(_b: i64) -> bool {
+    false
+}
+
+pub fn converted_constant(_b: i64) -> f64 {
+    3.0
+}
+
+pub fn wide_product(i: bool) -> f64 {
+    let result = if i { 2000000000 } else { 1 };
+    let result1 = if i { 3000000000_i64 } else { 1_i64 };
+    (result * 2_i64) as f64 + result1 as f64
+}
+
+pub fn wide_unsigned(i: bool) -> u64 {
+    let result = if i { 4000000000 } else { 1 };
+    result * 2_u64
+}
+
+pub fn choice_argument(i: bool, b: i64, a: i64) -> Result<i64, Error> {
+    let result = if i { 1_i64 } else { 2_i64 };
+    let sum = (-result).checked_add(b).ok_or(Error::Overflow)?;
+    let result1 = if i { 1 } else { 2 };
+    let sum1 = sum
+        .checked_add((result1 + 1_i64).min(a))
+        .ok_or(Error::Overflow)?;
+    let result2 = if i { 1 } else { 2 };
+    let product = (result2 + 1_i64).checked_mul(b).ok_or(Error::Overflow)?;
+    let sum2 = sum1.checked_add(product).ok_or(Error::Overflow)?;
+    let result3 = if i { 1 } else { 2 };
+    let remainder = rem_i64(result3 * 3_i64, b)?;
+    sum2.checked_add(remainder).ok_or(Error::Overflow)
+}
+
+pub fn choice_receiver(i: bool) -> f64 {
+    let result = if i { 1.0 } else { 2.0 };
+    let result1 = if i { 1.0 } else { -3.0 };
+    let result2 = if i { 1 } else { -3 };
+    (result * 2.0_f64).sqrt() + (result1 * 2.0_f64).abs() + (result2 * 2_i64).abs() as f64
+}
+
+pub fn kept_nothing(_m: &[i64]) -> i64 {
+    let out = Vec::<i64>::new();
+    out.len() as i64
+}
+
+pub fn choice_product(i: bool, j: bool) -> f64 {
+    let result = if i { 2000000000_i64 } else { 1_i64 };
+    let result1 = if j { 2 } else { 1 };
+    (result * result1) as f64
+}
+
+pub fn infinite_product(x: f64) -> f64 {
+    let n = f64::INFINITY;
+    n + x
+}
+
+pub fn zero_divisor(b: i64) -> Result<i64, Error> {
+    let n = div_i64(1, 0)?;
+    n.checked_add(b).ok_or(Error::Overflow)
+}
+
 fn checked_max<T: PartialOrd>(a: T, b: T) -> Result<T, Error> {
     match b.partial_cmp(&a) {
         None => Err(Error::NaNComparison),
@@ -138,9 +217,23 @@ fn checked_max<T: PartialOrd>(a: T, b: T) -> Result<T, Error> {
     }
 }
 
+fn div_i64(a: i64, b: i64) -> Result<i64, Error> {
+    if b == 0 {
+        return Err(Error::DivisionByZero);
+    }
+    a.checked_div(b).ok_or(Error::Overflow)
+}
+
 fn item_at<T>(items: &[T], index: i64) -> Result<&T, Error> {
     usize::try_from(index)
         .ok()
         .and_then(|i| items.get(i))
         .ok_or(Error::IndexOutOfRange)
+}
+
+fn rem_i64(a: i64, b: i64) -> Result<i64, Error> {
+    if b == 0 {
+        return Err(Error::ModulusByZero);
+    }
+    a.checked_rem(b).ok_or(Error::Overflow)
 }

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ctypes
 import math
 from collections.abc import Sequence
 from typing import TypeVar
@@ -39,19 +40,19 @@ def two_choices(i: bool, b: int) -> int:
 
 def negated_constant(b: int) -> int:
     """b: int64, -2**63 to 2**63 - 1."""
-    n = _int64(-1)
+    n = -1
     return _int64(n + b)
 
 
 def summed_constants(b: int) -> int:
     """b: int64, -2**63 to 2**63 - 1."""
-    n = _int64(1 + 2)
+    n = 3
     return _int64(n + b)
 
 
 def folded_operand(b: int) -> int:
     """b: int64, -2**63 to 2**63 - 1."""
-    n = _int64(1 + 3)
+    n = 4
     return _int64(n + b)
 
 
@@ -63,7 +64,7 @@ def folded_magnitude(b: int) -> int:
 
 def folded_conversion(b: int) -> int:
     """b: int64, -2**63 to 2**63 - 1."""
-    n = _to_int32(1)
+    n = 1
     return _int32(n + 2)
 
 
@@ -108,6 +109,74 @@ def nested_unread(m: Sequence[int]) -> int:
     return a
 
 
+def summed_floats(b: float) -> float:
+    """b: float32."""
+    n = 0.7000000476837158
+    return _float32(n + b)
+
+
+def negated_zero(b: float) -> float:
+    n = -0.0
+    return n + b + 0.10000000149011612
+
+
+def negated_argument(i: bool, x: float) -> float:
+    """x: float32."""
+    return _float32(_greatest(-1.0, 2.0) + x)
+
+
+def compared_constant(b: int) -> bool:
+    """b: int64, -2**63 to 2**63 - 1."""
+    return False
+
+
+def converted_constant(b: int) -> float:
+    """b: int64, -2**63 to 2**63 - 1."""
+    return 3.0
+
+
+def wide_product(i: bool) -> float:
+    return float((2000000000 if i else 1) * 2) + float(3000000000 if i else 1)
+
+
+def wide_unsigned(i: bool) -> int:
+    return (4000000000 if i else 1) * 2
+
+
+def choice_argument(i: bool, b: int, a: int) -> int:
+    """b, a: int64, -2**63 to 2**63 - 1."""
+    return (
+        _int64(_int64(_int64(_int64(-(1 if i else 2) + b) + min((1 if i else 2) + 1, a)) + _int64(((1 if i else 2) + 1) * b)) + _remainder((1 if i else 2) * 3, b, -(2**63)))
+    )
+
+
+def choice_receiver(i: bool) -> float:
+    return (
+        _sqrt((1.0 if i else 2.0) * 2.0) + abs((1.0 if i else -3.0) * 2.0) + float(abs((1 if i else -3) * 2))
+    )
+
+
+def kept_nothing(m: Sequence[int]) -> int:
+    """m: int64 items, -2**63 to 2**63 - 1."""
+    out: list[int] = []
+    return len(out)
+
+
+def choice_product(i: bool, j: bool) -> float:
+    return float((2000000000 if i else 1) * (2 if j else 1))
+
+
+def infinite_product(x: float) -> float:
+    n = math.inf
+    return n + x
+
+
+def zero_divisor(b: int) -> int:
+    """b: int64, -2**63 to 2**63 - 1."""
+    n = _int64(_quotient(1, 0))
+    return _int64(n + b)
+
+
 _T = TypeVar("_T")
 
 
@@ -115,6 +184,11 @@ def _at(items: Sequence[_T], index: int) -> _T:
     if not 0 <= index < len(items):
         raise IndexError("index out of range")
     return items[index]
+
+
+def _float32(value: float) -> float:
+    """Round to float32; overflow gives an infinity."""
+    return ctypes.c_float(value).value
 
 
 def _greatest(x: float, y: float) -> float:
@@ -143,11 +217,15 @@ def _quotient(x: int, y: int) -> int:
     return quotient if (x < 0) == (y < 0) else -quotient
 
 
+def _remainder(x: int, y: int, minimum: int | None = None) -> int:
+    """Remainder with the sign of the dividend."""
+    if y == 0:
+        raise ZeroDivisionError("modulus by zero")
+    if y == -1 and x == minimum:
+        raise OverflowError("integer overflow")
+    remainder = abs(x) % abs(y)
+    return remainder if x >= 0 else -remainder
+
+
 def _sqrt(value: float) -> float:
     return math.nan if value < 0.0 else math.sqrt(value)
-
-
-def _to_int32(value: int) -> int:
-    if not -(2**31) <= value < 2**31:
-        raise ValueError("value out of range for conversion")
-    return value
