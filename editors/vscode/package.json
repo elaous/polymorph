@@ -1,0 +1,68 @@
+{
+  "name": "polymorph-poly",
+  "displayName": "Polymorph",
+  "description": "Syntax highlighting, snippets and compiler errors for polymorph .poly files.",
+  "version": "0.1.0",
+  "publisher": "elaous",
+  "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/elaous/polymorph.git",
+    "directory": "editors/vscode"
+  },
+  "engines": { "vscode": "^1.90.0" },
+  "categories": ["Programming Languages"],
+  "main": "./src/extension.js",
+  "activationEvents": [],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "Highlighting and snippets work. The polymorph CLI is run only in trusted workspaces."
+    },
+    "virtualWorkspaces": {
+      "supported": "limited",
+      "description": "Compiler errors need files on disk."
+    }
+  },
+  "contributes": {
+    "languages": [
+      {
+        "id": "poly",
+        "aliases": ["Polymorph", "poly"],
+        "extensions": [".poly"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      { "language": "poly", "scopeName": "source.poly", "path": "./syntaxes/poly.tmLanguage.json" }
+    ],
+    "snippets": [{ "language": "poly", "path": "./snippets/poly.json" }],
+    "configuration": {
+      "title": "Polymorph",
+      "properties": {
+        "polymorph.path": {
+          "type": "string",
+          "default": "polymorph",
+          "scope": "machine",
+          "markdownDescription": "The `polymorph` CLI: a name looked up on `PATH`, or an absolute path."
+        },
+        "polymorph.validateOnSave": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "markdownDescription": "Show compiler errors when a `.poly` file is opened or saved."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "package": "vsce package --no-dependencies --baseContentUrl https://github.com/elaous/polymorph/blob/HEAD/editors/vscode"
+  },
+  "devDependencies": {
+    "@vscode/vsce": "3.6.0",
+    "vscode-oniguruma": "2.0.1",
+    "vscode-textmate": "9.2.0"
+  }
+}

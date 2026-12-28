@@ -1,0 +1,17 @@
+{
+  "Package": { "prefix": "package", "body": ["package ${1:name}.v1", "", "$0"] },
+  "Function": {
+    "prefix": "function",
+    "body": ["// ${1:name} ${2:returns}.", "function ${1:name}(${3:x}: ${4:int64}) -> ${5:int64} {", "  ${0:x}", "}"]
+  },
+  "Function with named results": {
+    "prefix": "functionresults",
+    "body": ["function ${1:name}(${2:x}: ${3:int64}) -> (${4:first}: ${5:int64}, ${6:second}: ${7:int64}) {", "  (${4:first}: $0, ${6:second}: )", "}"]
+  },
+  "Require": { "prefix": "require", "body": ["require ${1:condition}, \"${2:message}\""] },
+  "Let": { "prefix": "let", "body": ["let ${1:name} = ${0:value}"] },
+  "Struct": { "prefix": "struct", "body": ["struct ${1:Name} {", "  ${2:field}: ${3:string}", "}"] },
+  "Constant": { "prefix": "const", "body": ["const ${1:NAME} = ${0:value}"] },
+  "Host": { "prefix": "host", "body": ["host ${1:Name} {", "  function ${2:method}(${3:x}: ${4:string}) -> ${5:string}", "}"] },
+  "Reduce": { "prefix": "reduce", "body": ["reduce(${1:items}, ${2:x}, ${3:acc}, ${4:0}, ${0:acc + x})"] }
+}

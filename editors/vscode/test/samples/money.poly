@@ -1,0 +1,5 @@
+package money.v1
+
+struct Money {
+  cents: int64
+}
