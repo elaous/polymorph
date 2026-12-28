@@ -20,35 +20,35 @@ public static class Maps
 {
     public static long Price(IReadOnlyDictionary<string, long> prices, string name)
     {
-        if (prices.ContainsKey(name))
+        if (RequireOrdinal(prices).ContainsKey(name))
         {
-            return prices[name];
+            return RequireOrdinal(prices)[name];
         }
         return 0;
     }
 
     public static long Must(IReadOnlyDictionary<string, long> prices, string name)
     {
-        return ValueAt(prices, name);
+        return ValueAt(RequireOrdinal(prices), name);
     }
 
     public static long Required(IReadOnlyDictionary<string, long> prices, string name)
     {
-        if (!prices.ContainsKey(name))
+        if (!RequireOrdinal(prices).ContainsKey(name))
         {
             throw new ArgumentException("unknown");
         }
-        return Add(prices[name], 1);
+        return Add(RequireOrdinal(prices)[name], 1);
     }
 
     public static bool Both(IReadOnlyDictionary<string, long> prices, string name)
     {
-        return prices.ContainsKey(name) && prices[name] > 0;
+        return RequireOrdinal(prices).ContainsKey(name) && RequireOrdinal(prices)[name] > 0;
     }
 
     public static bool Either(IReadOnlyDictionary<string, long> prices, string name)
     {
-        return !prices.ContainsKey(name) || prices[name] > 0;
+        return !RequireOrdinal(prices).ContainsKey(name) || RequireOrdinal(prices)[name] > 0;
     }
 
     public static string Small(IReadOnlyDictionary<sbyte, string> table, sbyte key)
@@ -79,7 +79,7 @@ public static class Maps
 
     public static int One(Item item)
     {
-        return ValueAt(item.Stock, item.Name);
+        return ValueAt(RequireOrdinal(item.Stock), item.Name);
     }
 
     /// <summary>
@@ -103,7 +103,7 @@ public static class Maps
         for (var i = 0; i < names.Length; i++)
         {
             var n = names[i];
-            results[i] = ValueAt(prices, n);
+            results[i] = ValueAt(RequireOrdinal(prices), n);
         }
         return results;
     }
@@ -131,9 +131,9 @@ public static class Maps
 
     public static long Nested(ReadOnlySpan<Tally> tallies, long i, string name)
     {
-        if (ElementAt(tallies, i).Counts.ContainsKey(name))
+        if (RequireOrdinal(ElementAt(tallies, i).Counts).ContainsKey(name))
         {
-            return ValueAt(ElementAt(tallies, i).Counts, name);
+            return ValueAt(RequireOrdinal(ElementAt(tallies, i).Counts), name);
         }
         return -1;
     }
@@ -181,9 +181,9 @@ public static class Maps
 
     public static string Fallback(IReadOnlyDictionary<string, string> m, string k)
     {
-        if (m.ContainsKey(k))
+        if (RequireOrdinal(m).ContainsKey(k))
         {
-            return m[k];
+            return RequireOrdinal(m)[k];
         }
         return k + "?";
     }
@@ -198,7 +198,7 @@ public static class Maps
         for (var i = 0; i < keys.Span.Length; i++)
         {
             var k = keys.Span[i];
-            var k1 = ValueAt(m, k);
+            var k1 = ValueAt(RequireOrdinal(m), k);
             yield return k1;
         }
     }
@@ -211,7 +211,7 @@ public static class Maps
         for (var i = 0; i < names.Span.Length; i++)
         {
             var n = names.Span[i];
-            var n1 = item.Stock.ContainsKey(n) ? item.Stock[n] : 0;
+            var n1 = RequireOrdinal(item.Stock).ContainsKey(n) ? RequireOrdinal(item.Stock)[n] : 0;
             yield return n1;
         }
     }
@@ -233,6 +233,17 @@ public static class Maps
         return (sum < x) == T.IsNegative(y)
             ? sum
             : throw new OverflowException("integer overflow");
+    }
+
+    private sealed class CodePointOrder : Comparer<string>
+    {
+        public static readonly CodePointOrder Instance = new();
+
+        public override int Compare(string? x, string? y) => CompareCodePoints(x!, y!);
+
+        public override bool Equals(object? obj) => obj is "polymorph code point order" || base.Equals(obj);
+
+        public override int GetHashCode() => base.GetHashCode();
     }
 
     private static int CompareCodePoints(string x, string y)
@@ -263,6 +274,33 @@ public static class Maps
     private static bool HasKey<TKey, TValue>(TKey key, IReadOnlyDictionary<TKey, TValue> map) =>
         map.ContainsKey(key);
 
+    private static bool IsOrdinal(object? comparer) =>
+        comparer == (object)global::System.StringComparer.Ordinal
+        || comparer == (object)global::System.Collections.Generic.EqualityComparer<string>.Default
+        || comparer is IComparer<string> order && order.Equals("polymorph code point order");
+
+    private static IReadOnlyDictionary<string, TValue> RequireOrdinal<TValue>(
+        IReadOnlyDictionary<string, TValue> map)
+    {
+        object? comparer = map switch
+        {
+            global::System.Collections.Generic.Dictionary<string, TValue> c => c.Comparer,
+            global::System.Collections.Generic.SortedDictionary<string, TValue> c => c.Comparer,
+            global::System.Collections.Concurrent.ConcurrentDictionary<string, TValue> c => c.Comparer,
+            global::System.Collections.Immutable.ImmutableDictionary<string, TValue>.Builder c => c.KeyComparer,
+            global::System.Collections.Immutable.ImmutableDictionary<string, TValue> c => c.KeyComparer,
+            global::System.Collections.Immutable.ImmutableSortedDictionary<string, TValue>.Builder c => c.KeyComparer,
+            global::System.Collections.Immutable.ImmutableSortedDictionary<string, TValue> c => c.KeyComparer,
+            global::System.Collections.Frozen.FrozenDictionary<string, TValue> c => c.Comparer,
+            _ => null,
+        };
+        return IsOrdinal(comparer)
+            ? map
+            : throw new global::System.ArgumentException(
+                "string keys must compare ordinally: pass a Dictionary, SortedDictionary, ConcurrentDictionary, ImmutableDictionary, ImmutableSortedDictionary or FrozenDictionary"
+                + " with StringComparer.Ordinal");
+    }
+
     private static SortedDictionary<TKey, TValue> ToSortedDictionary<TKey, TValue>(
         IReadOnlyDictionary<TKey, TValue> map)
         where TKey : notnull
@@ -278,7 +316,7 @@ public static class Maps
     private static SortedDictionary<string, TValue> ToSortedDictionary<TValue>(
         IReadOnlyDictionary<string, TValue> map)
     {
-        var copy = new SortedDictionary<string, TValue>(Comparer<string>.Create(CompareCodePoints));
+        var copy = new SortedDictionary<string, TValue>(CodePointOrder.Instance);
         foreach (var (key, value) in map)
         {
             copy.Add(key, value);

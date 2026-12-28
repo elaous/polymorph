@@ -156,8 +156,14 @@ can have. One named result MUST be rejected.
 | C++ | `const std::map<K, V, std::less<>>&` | `std::map<K, V, std::less<>>` |
 | C# | `IReadOnlyDictionary<K, V>` | `SortedDictionary<K, V>` |
 
-A C# lookup uses the comparer of the dictionary that the caller passes. With string keys it MUST be
-`StringComparer.Ordinal`: a `Dictionary` uses it by default, a `SortedDictionary` compares by culture unless told.
+A C# lookup uses the comparer of the dictionary that the caller passes, so with string keys `m[k]` and `k in m`
+MUST fail with `ArgumentException` unless that comparer is ordinal. The caller MUST pass a `Dictionary`,
+`SortedDictionary`, `ConcurrentDictionary`, `ImmutableDictionary`, `ImmutableSortedDictionary` (or the builder of an
+immutable one) or `FrozenDictionary` whose comparer is `StringComparer.Ordinal`, `EqualityComparer<string>.Default`
+or the one that generated code gives its results. Any other implementation, such as `ReadOnlyDictionary`, MUST be
+rejected, because its comparer cannot be read. `Dictionary` is ordinal by default; a `SortedDictionary` and an
+`ImmutableSortedDictionary` MUST be given `StringComparer.Ordinal`, as they compare by culture unless told. Integer
+keys, loops and `size(m)` are not checked.
 
 ## Sets
 
@@ -179,8 +185,12 @@ A C# lookup uses the comparer of the dictionary that the caller passes. With str
 | C++ | `const std::set<T, std::less<>>&` | `std::set<T, std::less<>>` |
 | C# | `IReadOnlySet<T>` | `SortedSet<T>` |
 
-A C# membership test uses the comparer of the set that the caller passes. With string items it MUST be
-`StringComparer.Ordinal`: a `HashSet` uses it by default, a `SortedSet` compares by culture unless told.
+A C# membership test uses the comparer of the set that the caller passes, so with string items `x in s` MUST fail with
+`ArgumentException` unless that comparer is ordinal. The caller MUST pass a `HashSet`, `SortedSet`,
+`ImmutableHashSet`, `ImmutableSortedSet` or `FrozenSet` with a comparer that the rules for [maps](#maps) accept. Any
+other implementation, including an immutable set builder, MUST be rejected. `HashSet` is ordinal by default; a
+`SortedSet` and an `ImmutableSortedSet` MUST be given `StringComparer.Ordinal`. Integer items, `list(s)` and
+`size(s)` are not checked.
 
 ## Streams
 

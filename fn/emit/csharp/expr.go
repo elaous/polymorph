@@ -75,7 +75,7 @@ func (b *body) argument(e ir.Expr) string {
 func (b *body) newMap(e *ir.MapValue) string {
 	var order string
 	if e.T.Key.Kind == ir.String {
-		order = "Comparer<string>.Create(" + b.use(compareCodePoints) + ")"
+		order = b.use(codePointOrder) + ".Instance"
 	}
 	made := "new " + b.resultName(e.T) + "(" + order + ")"
 	if len(e.Keys) == 0 {
@@ -92,7 +92,7 @@ func (b *body) newMap(e *ir.MapValue) string {
 // newSet orders string items by code point.
 func (b *body) newSet(t ir.Type, source ...string) string {
 	if t.Elem.Kind == ir.String {
-		source = append(source, "Comparer<string>.Create("+b.use(compareCodePoints)+")")
+		source = append(source, b.use(codePointOrder)+".Instance")
 	}
 	return "new " + b.resultName(t) + "(" + strings.Join(source, ", ") + ")"
 }
@@ -115,6 +115,16 @@ func (b *body) setOf(e *ir.NewSet) string {
 		items[i] = b.expr(item)
 	}
 	return made + " { " + strings.Join(items, ", ") + " }"
+}
+
+// container prints a map or set whose members are looked up.
+func (b *body) container(e ir.Expr, prec int) string {
+	t := e.Type()
+	switch {
+	case t.Kind == ir.Map && t.Key.Kind == ir.String, t.Kind == ir.Set && t.Elem.Kind == ir.String:
+		return b.use(requireOrdinal(t.Kind)) + "(" + b.expr(e) + ")"
+	}
+	return b.operand(e, prec)
 }
 
 func (b *body) spread(e *ir.Binary) string {
@@ -383,16 +393,16 @@ func (b *body) print(e ir.Expr) (string, int) {
 		}
 		if ir.CanFail([]ir.Stmt{&ir.Return{Value: e.Key}}) && ir.CanFail([]ir.Stmt{&ir.Return{Value: e.X}}) {
 			key := b.typed(e.Key)
-			return b.use(ordered) + "(" + key + ", " + b.expr(e.X) + ")", precAtom
+			return b.use(ordered) + "(" + key + ", " + b.container(e.X, precCond) + ")", precAtom
 		}
-		x := b.operand(e.X, precAtom)
+		x := b.container(e.X, precAtom)
 		return x + method + b.expr(e.Key) + ")", precAtom
 	case *ir.Lookup:
 		if !e.Checked {
-			x := b.operand(e.X, precAtom)
+			x := b.container(e.X, precAtom)
 			return x + "[" + b.expr(e.Key) + "]", precAtom
 		}
-		x := b.expr(e.X)
+		x := b.container(e.X, precCond)
 		return b.use(valueAt) + "(" + x + ", " + b.typed(e.Key) + ")", precAtom
 	case *ir.RuneCount:
 		if r, ok := e.X.(*ir.Ref); ok && b.counts[r.Var] != "" {

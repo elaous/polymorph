@@ -56,22 +56,22 @@ public static class Sets
     /// </summary>
     public static SortedSet<string> Same(IReadOnlySet<string> s)
     {
-        return new SortedSet<string>(s, Comparer<string>.Create(CompareCodePoints));
+        return new SortedSet<string>(s, CodePointOrder.Instance);
     }
 
     public static bool Holds(IReadOnlySet<string> s, string x)
     {
-        return s.Contains(x);
+        return RequireOrdinal(s).Contains(x);
     }
 
     public static bool Guarded(Group g, string x)
     {
-        return x == Root || g.Members.Contains(x);
+        return x == Root || RequireOrdinal(g.Members).Contains(x);
     }
 
     public static long Counted(IReadOnlySet<long> s, ReadOnlySpan<string> a)
     {
-        return (long)s.Count + new SortedSet<string>(a.ToArray(), Comparer<string>.Create(CompareCodePoints)).Count;
+        return (long)s.Count + new SortedSet<string>(a.ToArray(), CodePointOrder.Instance).Count;
     }
 
     public static string[] Sorted(IReadOnlySet<string> s)
@@ -81,7 +81,7 @@ public static class Sets
 
     public static string Joined(ReadOnlySpan<string> a)
     {
-        var items = SortedItems(new SortedSet<string>(a.ToArray(), Comparer<string>.Create(CompareCodePoints)));
+        var items = SortedItems(new SortedSet<string>(a.ToArray(), CodePointOrder.Instance));
         var results = "";
         var resultsBuilder = new StringBuilder(results);
         foreach (var x in items)
@@ -118,7 +118,7 @@ public static class Sets
 
     public static Group Build(string name, ReadOnlySpan<string> members, IReadOnlySet<ulong> ids)
     {
-        return new Group(Name: name, Members: new SortedSet<string>(members.ToArray(), Comparer<string>.Create(CompareCodePoints)), Ids: new SortedSet<ulong>(ids));
+        return new Group(Name: name, Members: new SortedSet<string>(members.ToArray(), CodePointOrder.Instance), Ids: new SortedSet<ulong>(ids));
     }
 
     /// <summary>
@@ -126,7 +126,7 @@ public static class Sets
     /// </summary>
     public static SortedSet<string> Copied(Group g)
     {
-        return new SortedSet<string>(g.Members, Comparer<string>.Create(CompareCodePoints));
+        return new SortedSet<string>(g.Members, CodePointOrder.Instance);
     }
 
     /// <summary>
@@ -143,7 +143,7 @@ public static class Sets
 
     public static (SortedSet<string> Items, long Total) Several(ReadOnlySpan<string> a)
     {
-        var items = new SortedSet<string>(a.ToArray(), Comparer<string>.Create(CompareCodePoints));
+        var items = new SortedSet<string>(a.ToArray(), CodePointOrder.Instance);
         return (items, items.Count);
     }
 
@@ -154,6 +154,17 @@ public static class Sets
         return (sum < x) == T.IsNegative(y)
             ? sum
             : throw new OverflowException("integer overflow");
+    }
+
+    private sealed class CodePointOrder : Comparer<string>
+    {
+        public static readonly CodePointOrder Instance = new();
+
+        public override int Compare(string? x, string? y) => CompareCodePoints(x!, y!);
+
+        public override bool Equals(object? obj) => obj is "polymorph code point order" || base.Equals(obj);
+
+        public override int GetHashCode() => base.GetHashCode();
     }
 
     private static int CompareCodePoints(string x, string y)
@@ -180,6 +191,30 @@ public static class Sets
             throw new OverflowException("integer overflow");
         }
         return x / y;
+    }
+
+    private static bool IsOrdinal(object? comparer) =>
+        comparer == (object)global::System.StringComparer.Ordinal
+        || comparer == (object)global::System.Collections.Generic.EqualityComparer<string>.Default
+        || comparer is IComparer<string> order && order.Equals("polymorph code point order");
+
+    private static IReadOnlySet<string> RequireOrdinal(
+        IReadOnlySet<string> set)
+    {
+        object? comparer = set switch
+        {
+            global::System.Collections.Generic.HashSet<string> c => c.Comparer,
+            global::System.Collections.Generic.SortedSet<string> c => c.Comparer,
+            global::System.Collections.Immutable.ImmutableHashSet<string> c => c.KeyComparer,
+            global::System.Collections.Immutable.ImmutableSortedSet<string> c => c.KeyComparer,
+            global::System.Collections.Frozen.FrozenSet<string> c => c.Comparer,
+            _ => null,
+        };
+        return IsOrdinal(comparer)
+            ? set
+            : throw new global::System.ArgumentException(
+                "string items must compare ordinally: pass a HashSet, SortedSet, ImmutableHashSet, ImmutableSortedSet or FrozenSet"
+                + " with StringComparer.Ordinal");
     }
 
     private static T[] SortedItems<T>(IReadOnlySet<T> set)

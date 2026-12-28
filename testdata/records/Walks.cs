@@ -33,7 +33,7 @@ public static class Walks
         for (var i = 0; i < keys.Length; i++)
         {
             var k = keys[i];
-            results[i] = m[k];
+            results[i] = RequireOrdinal(m)[k];
         }
         return results;
     }
@@ -82,7 +82,7 @@ public static class Walks
         var keys = SortedKeys(m);
         foreach (var k in keys)
         {
-            if (m[k] == t)
+            if (RequireOrdinal(m)[k] == t)
             {
                 return true;
             }
@@ -107,7 +107,7 @@ public static class Walks
         var results = new List<string>();
         foreach (var k in keys)
         {
-            if (i.Tags[k] > 0)
+            if (RequireOrdinal(i.Tags)[k] > 0)
             {
                 results.Add(k + "!");
             }
@@ -117,7 +117,7 @@ public static class Walks
 
     public static string Literal(string a, string b)
     {
-        var entries = new SortedDictionary<string, long>(Comparer<string>.Create(CompareCodePoints));
+        var entries = new SortedDictionary<string, long>(CodePointOrder.Instance);
         if (!entries.TryAdd(a, 1))
         {
             throw new ArgumentException("duplicate key");
@@ -170,6 +170,17 @@ public static class Walks
             : throw new OverflowException("integer overflow");
     }
 
+    private sealed class CodePointOrder : Comparer<string>
+    {
+        public static readonly CodePointOrder Instance = new();
+
+        public override int Compare(string? x, string? y) => CompareCodePoints(x!, y!);
+
+        public override bool Equals(object? obj) => obj is "polymorph code point order" || base.Equals(obj);
+
+        public override int GetHashCode() => base.GetHashCode();
+    }
+
     private static int CompareCodePoints(string x, string y)
     {
         var i = x.AsSpan().CommonPrefixLength(y);
@@ -194,6 +205,33 @@ public static class Walks
             throw new OverflowException("integer overflow");
         }
         return x / y;
+    }
+
+    private static bool IsOrdinal(object? comparer) =>
+        comparer == (object)global::System.StringComparer.Ordinal
+        || comparer == (object)global::System.Collections.Generic.EqualityComparer<string>.Default
+        || comparer is IComparer<string> order && order.Equals("polymorph code point order");
+
+    private static IReadOnlyDictionary<string, TValue> RequireOrdinal<TValue>(
+        IReadOnlyDictionary<string, TValue> map)
+    {
+        object? comparer = map switch
+        {
+            global::System.Collections.Generic.Dictionary<string, TValue> c => c.Comparer,
+            global::System.Collections.Generic.SortedDictionary<string, TValue> c => c.Comparer,
+            global::System.Collections.Concurrent.ConcurrentDictionary<string, TValue> c => c.Comparer,
+            global::System.Collections.Immutable.ImmutableDictionary<string, TValue>.Builder c => c.KeyComparer,
+            global::System.Collections.Immutable.ImmutableDictionary<string, TValue> c => c.KeyComparer,
+            global::System.Collections.Immutable.ImmutableSortedDictionary<string, TValue>.Builder c => c.KeyComparer,
+            global::System.Collections.Immutable.ImmutableSortedDictionary<string, TValue> c => c.KeyComparer,
+            global::System.Collections.Frozen.FrozenDictionary<string, TValue> c => c.Comparer,
+            _ => null,
+        };
+        return IsOrdinal(comparer)
+            ? map
+            : throw new global::System.ArgumentException(
+                "string keys must compare ordinally: pass a Dictionary, SortedDictionary, ConcurrentDictionary, ImmutableDictionary, ImmutableSortedDictionary or FrozenDictionary"
+                + " with StringComparer.Ordinal");
     }
 
     private static TKey[] SortedKeys<TKey, TValue>(IReadOnlyDictionary<TKey, TValue> map)

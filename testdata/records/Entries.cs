@@ -19,7 +19,7 @@ public static class Entries
     /// </summary>
     public static SortedDictionary<string, int> Axes(int x, int y)
     {
-        return new SortedDictionary<string, int>(Comparer<string>.Create(CompareCodePoints)) { { "x", x }, { "y", y } };
+        return new SortedDictionary<string, int>(CodePointOrder.Instance) { { "x", x }, { "y", y } };
     }
 
     /// <summary>
@@ -44,7 +44,7 @@ public static class Entries
     /// </summary>
     public static SortedDictionary<string, long> Keyed(string a, string b, long x)
     {
-        var entries = new SortedDictionary<string, long>(Comparer<string>.Create(CompareCodePoints));
+        var entries = new SortedDictionary<string, long>(CodePointOrder.Instance);
         if (!entries.TryAdd(a, x))
         {
             throw new ArgumentException("duplicate key");
@@ -80,7 +80,7 @@ public static class Entries
 
     public static long Mixed(string a)
     {
-        var entries = new SortedDictionary<string, long>(Comparer<string>.Create(CompareCodePoints));
+        var entries = new SortedDictionary<string, long>(CodePointOrder.Instance);
         if (!entries.TryAdd(First, 1))
         {
             throw new ArgumentException("duplicate key");
@@ -89,7 +89,7 @@ public static class Entries
         {
             throw new ArgumentException("duplicate key");
         }
-        return Add(entries.Count, ValueAt(entries, a));
+        return Add(entries.Count, ValueAt(RequireOrdinal(entries), a));
     }
 
     public static long Chosen(bool flag, uint k, long x)
@@ -129,7 +129,7 @@ public static class Entries
             throw new ArgumentException("requirement failed: size(a) >= 2");
         }
         var arg = ElementAt(a, 0).Name;
-        var entries = new SortedDictionary<string, Item>(Comparer<string>.Create(CompareCodePoints));
+        var entries = new SortedDictionary<string, Item>(CodePointOrder.Instance);
         if (!entries.TryAdd(arg, ElementAt(a, 0)))
         {
             throw new ArgumentException("duplicate key");
@@ -165,7 +165,7 @@ public static class Entries
         for (var i = 0; i < a.Length; i++)
         {
             var x = a[i];
-            var entries = new SortedDictionary<string, long>(Comparer<string>.Create(CompareCodePoints));
+            var entries = new SortedDictionary<string, long>(CodePointOrder.Instance);
             if (!entries.TryAdd(x, 1))
             {
                 throw new ArgumentException("duplicate key");
@@ -222,6 +222,17 @@ public static class Entries
             : throw new OverflowException("integer overflow");
     }
 
+    private sealed class CodePointOrder : Comparer<string>
+    {
+        public static readonly CodePointOrder Instance = new();
+
+        public override int Compare(string? x, string? y) => CompareCodePoints(x!, y!);
+
+        public override bool Equals(object? obj) => obj is "polymorph code point order" || base.Equals(obj);
+
+        public override int GetHashCode() => base.GetHashCode();
+    }
+
     private static int CompareCodePoints(string x, string y)
     {
         var i = x.AsSpan().CommonPrefixLength(y);
@@ -260,6 +271,33 @@ public static class Entries
         (ulong)index < (ulong)items.Length
             ? items[(int)index]
             : throw new IndexOutOfRangeException("index out of range");
+
+    private static bool IsOrdinal(object? comparer) =>
+        comparer == (object)global::System.StringComparer.Ordinal
+        || comparer == (object)global::System.Collections.Generic.EqualityComparer<string>.Default
+        || comparer is IComparer<string> order && order.Equals("polymorph code point order");
+
+    private static IReadOnlyDictionary<string, TValue> RequireOrdinal<TValue>(
+        IReadOnlyDictionary<string, TValue> map)
+    {
+        object? comparer = map switch
+        {
+            global::System.Collections.Generic.Dictionary<string, TValue> c => c.Comparer,
+            global::System.Collections.Generic.SortedDictionary<string, TValue> c => c.Comparer,
+            global::System.Collections.Concurrent.ConcurrentDictionary<string, TValue> c => c.Comparer,
+            global::System.Collections.Immutable.ImmutableDictionary<string, TValue>.Builder c => c.KeyComparer,
+            global::System.Collections.Immutable.ImmutableDictionary<string, TValue> c => c.KeyComparer,
+            global::System.Collections.Immutable.ImmutableSortedDictionary<string, TValue>.Builder c => c.KeyComparer,
+            global::System.Collections.Immutable.ImmutableSortedDictionary<string, TValue> c => c.KeyComparer,
+            global::System.Collections.Frozen.FrozenDictionary<string, TValue> c => c.Comparer,
+            _ => null,
+        };
+        return IsOrdinal(comparer)
+            ? map
+            : throw new global::System.ArgumentException(
+                "string keys must compare ordinally: pass a Dictionary, SortedDictionary, ConcurrentDictionary, ImmutableDictionary, ImmutableSortedDictionary or FrozenDictionary"
+                + " with StringComparer.Ordinal");
+    }
 
     private static TValue ValueAt<TKey, TValue>(IReadOnlyDictionary<TKey, TValue> map, TKey key) =>
         map.TryGetValue(key, out var value)

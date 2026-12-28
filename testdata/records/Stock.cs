@@ -19,9 +19,9 @@ public static class Stock
 {
     public static int Units(Shelf shelf, string name, long id)
     {
-        if (shelf.Units.ContainsKey(name))
+        if (RequireOrdinal(shelf.Units).ContainsKey(name))
         {
-            return shelf.Units[name];
+            return RequireOrdinal(shelf.Units)[name];
         }
         return 0;
     }
@@ -39,6 +39,17 @@ public static class Stock
         return ToSortedDictionary(units);
     }
 
+    private sealed class CodePointOrder : Comparer<string>
+    {
+        public static readonly CodePointOrder Instance = new();
+
+        public override int Compare(string? x, string? y) => CompareCodePoints(x!, y!);
+
+        public override bool Equals(object? obj) => obj is "polymorph code point order" || base.Equals(obj);
+
+        public override int GetHashCode() => base.GetHashCode();
+    }
+
     private static int CompareCodePoints(string x, string y)
     {
         var i = x.AsSpan().CommonPrefixLength(y);
@@ -51,10 +62,37 @@ public static class Stock
         return Rank(x[i]).CompareTo(Rank(y[i]));
     }
 
+    private static bool IsOrdinal(object? comparer) =>
+        comparer == (object)global::System.StringComparer.Ordinal
+        || comparer == (object)global::System.Collections.Generic.EqualityComparer<string>.Default
+        || comparer is IComparer<string> order && order.Equals("polymorph code point order");
+
+    private static IReadOnlyDictionary<string, TValue> RequireOrdinal<TValue>(
+        IReadOnlyDictionary<string, TValue> map)
+    {
+        object? comparer = map switch
+        {
+            global::System.Collections.Generic.Dictionary<string, TValue> c => c.Comparer,
+            global::System.Collections.Generic.SortedDictionary<string, TValue> c => c.Comparer,
+            global::System.Collections.Concurrent.ConcurrentDictionary<string, TValue> c => c.Comparer,
+            global::System.Collections.Immutable.ImmutableDictionary<string, TValue>.Builder c => c.KeyComparer,
+            global::System.Collections.Immutable.ImmutableDictionary<string, TValue> c => c.KeyComparer,
+            global::System.Collections.Immutable.ImmutableSortedDictionary<string, TValue>.Builder c => c.KeyComparer,
+            global::System.Collections.Immutable.ImmutableSortedDictionary<string, TValue> c => c.KeyComparer,
+            global::System.Collections.Frozen.FrozenDictionary<string, TValue> c => c.Comparer,
+            _ => null,
+        };
+        return IsOrdinal(comparer)
+            ? map
+            : throw new global::System.ArgumentException(
+                "string keys must compare ordinally: pass a Dictionary, SortedDictionary, ConcurrentDictionary, ImmutableDictionary, ImmutableSortedDictionary or FrozenDictionary"
+                + " with StringComparer.Ordinal");
+    }
+
     private static SortedDictionary<string, TValue> ToSortedDictionary<TValue>(
         IReadOnlyDictionary<string, TValue> map)
     {
-        var copy = new SortedDictionary<string, TValue>(Comparer<string>.Create(CompareCodePoints));
+        var copy = new SortedDictionary<string, TValue>(CodePointOrder.Instance);
         foreach (var (key, value) in map)
         {
             copy.Add(key, value);

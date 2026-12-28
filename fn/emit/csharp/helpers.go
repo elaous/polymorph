@@ -15,6 +15,8 @@ var qualifiedCall = regexp.MustCompile(`\b(Array|Math|MathF|Encoding|Utf8|Rune|S
 // helper is a private method; $Name in source stands for a helper's name.
 type helper struct {
 	name string
+	// nested marks a class, which hides top-level types.
+	nested bool
 	// id separates overloads that share a name.
 	id     string
 	usings []string
@@ -199,11 +201,11 @@ func sortedCopy(key ir.Kind) helper {
 }`
 	usings := []string{"System.Collections.Generic"}
 	if key == ir.String {
-		return helper{name: name, id: "string", usings: usings, needs: []helper{compareCodePoints},
+		return helper{name: name, id: "string", usings: usings, needs: []helper{codePointOrder},
 			source: `private static SortedDictionary<string, TValue> $ToSortedDictionary<TValue>(
     IReadOnlyDictionary<string, TValue> map)
 {
-    var copy = new SortedDictionary<string, TValue>(Comparer<string>.Create($CompareCodePoints));` + fill}
+    var copy = new SortedDictionary<string, TValue>($CodePointOrder.Instance);` + fill}
 	}
 	return helper{name: name, id: "integer", usings: usings,
 		source: `private static SortedDictionary<TKey, TValue> $ToSortedDictionary<TKey, TValue>(
@@ -211,6 +213,78 @@ func sortedCopy(key ir.Kind) helper {
     where TKey : notnull
 {
     var copy = new SortedDictionary<TKey, TValue>();` + fill}
+}
+
+// A string marker recognizes the order of other generated files.
+const orderMarker = `"polymorph code point order"`
+
+var codePointOrder = helper{name: "CodePointOrder", nested: true, needs: []helper{compareCodePoints},
+	usings: []string{"System.Collections.Generic"},
+	source: `private sealed class $CodePointOrder : Comparer<string>
+{
+    public static readonly $CodePointOrder Instance = new();
+
+    public override int Compare(string? x, string? y) => $CompareCodePoints(x!, y!);
+
+    public override bool Equals(object? obj) => obj is ` + orderMarker + ` || base.Equals(obj);
+
+    public override int GetHashCode() => base.GetHashCode();
+}`}
+
+var isOrdinal = helper{name: "IsOrdinal", usings: []string{"System.Collections.Generic"},
+	source: `private static bool $IsOrdinal(object? comparer) =>
+    comparer == (object)global::System.StringComparer.Ordinal
+    || comparer == (object)global::System.Collections.Generic.EqualityComparer<string>.Default
+    || comparer is IComparer<string> order && order.Equals(` + orderMarker + `);`}
+
+// requireOrdinal rejects a container whose string lookups could differ.
+func requireOrdinal(kind ir.Kind) helper {
+	id, param, typ, noun := "map", "map", "IReadOnlyDictionary<string, TValue>", "keys"
+	generics := "<TValue>"
+	types := []string{
+		"Generic.Dictionary", "Generic.SortedDictionary", "Concurrent.ConcurrentDictionary",
+		"Immutable.ImmutableDictionary", "Immutable.ImmutableSortedDictionary", "Frozen.FrozenDictionary",
+	}
+	arguments, property := "<string, TValue>", "Comparer"
+	if kind == ir.Set {
+		id, param, typ, noun = "set", "set", "IReadOnlySet<string>", "items"
+		generics, arguments = "", "<string>"
+		types = []string{
+			"Generic.HashSet", "Generic.SortedSet", "Immutable.ImmutableHashSet",
+			"Immutable.ImmutableSortedSet", "Frozen.FrozenSet",
+		}
+	}
+	var arms, names strings.Builder
+	for i, t := range types {
+		namespace, name, _ := strings.Cut(t, ".")
+		full := "global::System.Collections." + namespace + "." + name + arguments
+		read := property
+		if namespace == "Immutable" {
+			read = "KeyComparer"
+			// Set builders are not an IReadOnlySet.
+			if kind == ir.Map {
+				fmt.Fprintf(&arms, "        %s.Builder c => c.KeyComparer,\n", full)
+			}
+		}
+		fmt.Fprintf(&arms, "        %s c => c.%s,\n", full, read)
+		switch i {
+		case 0:
+		case len(types) - 1:
+			names.WriteString(" or ")
+		default:
+			names.WriteString(", ")
+		}
+		names.WriteString(name)
+	}
+	return helper{name: "RequireOrdinal", id: id, needs: []helper{isOrdinal},
+		usings: []string{"System.Collections.Generic"},
+		source: "private static " + typ + " $RequireOrdinal" + generics + "(\n    " + typ + " " + param + ")\n" +
+			"{\n    object? comparer = " + param + " switch\n    {\n" + arms.String() +
+			"        _ => null,\n    };\n" +
+			"    return $IsOrdinal(comparer)\n        ? " + param + "\n" +
+			"        : throw new global::System.ArgumentException(\n" +
+			"            \"string " + noun + " must compare ordinally: pass a " + names.String() + "\"\n" +
+			"            + \" with StringComparer.Ordinal\");\n}"}
 }
 
 var rangeSize = helper{name: "RangeSize", usings: []string{"System"}, source: `private static int $RangeSize(long n) =>
@@ -334,7 +408,16 @@ func (c *class) use(h helper) string {
 	for _, n := range h.needs {
 		c.use(n)
 	}
-	return c.helperName(h.name)
+	return c.nameOf(h)
+}
+
+// nameOf also keeps a nested class from hiding types.
+func (c *class) nameOf(h helper) string {
+	name := c.helperName(h.name)
+	for h.nested && (c.declared(name) || c.members[name]) {
+		name = "Checked" + name
+	}
+	return name
 }
 
 // declared reports a top-level type of the file.
@@ -362,7 +445,7 @@ func (c *class) helperSource(out *strings.Builder) {
 		h := c.helpers[k]
 		source := h.source
 		for _, n := range append([]helper{h}, h.needs...) {
-			source = strings.ReplaceAll(source, "$"+n.name, c.helperName(n.name))
+			source = strings.ReplaceAll(source, "$"+n.name, c.nameOf(n))
 		}
 		source = qualifiedCall.ReplaceAllStringFunc(source, func(call string) string {
 			if name := strings.TrimSuffix(call, "."); c.members[name] || c.segment(name) || c.declared(name) {
