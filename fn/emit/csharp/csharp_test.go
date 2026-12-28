@@ -6,12 +6,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/elaous/polymorph/fn/internal/testfiles"
 	"github.com/elaous/polymorph/fn/load"
 	"github.com/elaous/polymorph/fn/lower"
 )
 
 func TestGoldenFiles(t *testing.T) {
-	sources, err := filepath.Glob("../../../testdata/functions/*.proto")
+	sources, err := testfiles.Glob("../../../testdata/functions/*")
 	if err != nil || len(sources) == 0 {
 		t.Fatal("no test files", err)
 	}
@@ -41,7 +42,7 @@ func TestGoldenFiles(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if !strings.EqualFold(name, strings.TrimSuffix(filepath.Base(source), ".proto")+".cs") || got != string(want) {
+				if !strings.EqualFold(name, testfiles.Base(filepath.Base(source))+".cs") || got != string(want) {
 					t.Errorf("generated code differs from %s; rerun with UPDATE_GOLDEN=1 if the change is intended", golden)
 				}
 			}

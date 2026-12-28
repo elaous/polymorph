@@ -3,15 +3,15 @@ package golang
 import (
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
+	"github.com/elaous/polymorph/fn/internal/testfiles"
 	"github.com/elaous/polymorph/fn/load"
 	"github.com/elaous/polymorph/fn/lower"
 )
 
 func TestGoldenFiles(t *testing.T) {
-	sources, err := filepath.Glob("../../../testdata/*/*.proto")
+	sources, err := testfiles.Glob("../../../testdata/*/*")
 	if err != nil || len(sources) == 0 {
 		t.Fatal("no test files", err)
 	}
@@ -30,7 +30,7 @@ func TestGoldenFiles(t *testing.T) {
 			if err != nil || len(files) != 1 {
 				t.Fatal(len(files), err)
 			}
-			golden := strings.TrimSuffix(source, ".proto") + ".go"
+			golden := testfiles.Base(source) + ".go"
 			for _, got := range files {
 				if os.Getenv("UPDATE_GOLDEN") != "" {
 					if err := os.WriteFile(golden, []byte(got), 0o644); err != nil {

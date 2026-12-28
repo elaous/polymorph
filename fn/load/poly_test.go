@@ -146,7 +146,6 @@ func TestPolyProblems(t *testing.T) {
 		"function f() -> int64 {\n  true }":                          "t.poly:3:3: f: body has type bool, not int64",
 		"function f(a: int64) -> int64 {\n  require a\n  a }":        "t.poly:3:11: f: require 1 has type int64, not bool",
 		"function f(a: int64) -> int64 {\n  require a > 0, a\n  a }": "t.poly:3:18: f: require 1 message_cel has type int64, not string",
-		"function f(a: int64) -> int64 { let b = a\n b }":            "t.poly:2:33: f: let is not supported yet",
 		"private function f() -> int64 { 1 }":                        "private is not supported yet",
 		"function f(a: int8) -> int8 { a + int8(1) }\n" +
 			"function g() -> int8 { cel.bind(q, f(1), int8(0)) }": "t.poly:3:",
@@ -175,6 +174,46 @@ func TestPolyProblems(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%q: got %v, want %q", source, err, want)
 		}
+	}
+}
+
+func TestPolyLet(t *testing.T) {
+	const head = "function g(a: int64) -> int64 { a }\nfunction f(a: int64) -> int64 {\n"
+	for body, want := range map[string]string{
+		"let a = 1\n a":                 "t.poly:4:1: f: let a: a parameter already has this name",
+		"let b = a\n let b = a\n b":     "t.poly:5:2: f: let b: a let already has this name",
+		"let b = a\n a":                 "t.poly:4:9: f: b is not used",
+		"let b = 1\n let c = b\n a":     "c is not used",
+		"let b = [a].map(b, b)\n a":     "b is not used",
+		"let loop = a\n loop":           "t.poly:4:1: f: loop is a CEL reserved word",
+		"let b = c\n let c = a\n b + c": "undeclared reference to 'c'",
+		"let b = b\n b":                 "undeclared reference to 'b'",
+		"let b = []\n a + size(b)":      "f: let b has no single type",
+		"let b = g(a)\n b":              "the function g can only be the whole result",
+		"let b = a / a\n true ? 0 : b":  "b can fail, and nothing reads it once constants are folded",
+		"let b = a > 0\n a":             "b is not used",
+		"let b = a > 0\n require b\n b": "body has type bool, not int64",
+	} {
+		_, err := one(t, head+body+"\n}\n")
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%q: got %v, want %q", body, err, want)
+		}
+	}
+}
+
+func TestPolyLetNamesMayMatchFunctionsAndTypes(t *testing.T) {
+	_, err := one(t, `function total(a: int64) -> int64 { a }
+function f(a: int64) -> int64 {
+  let total = a + 1
+  total(total)
+}
+function g(a: list<int64>) -> int64 {
+  let size = int64(size(a))
+  size
+}
+`)
+	if err != nil {
+		t.Fatal(err)
 	}
 }
 

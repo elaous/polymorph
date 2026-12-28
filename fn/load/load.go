@@ -70,9 +70,10 @@ type Function struct {
 	Service, Name, Doc string
 	Params             []Param
 	Result             ir.Type
-	Requires           []Require
-	Body               *cel.Ast
-	Env                *cel.Env
+	// Statements are in the order they run.
+	Statements []Statement
+	Body       *cel.Ast
+	Env        *cel.Env
 	// Host is the service's host interface, or nil.
 	Host *ir.HostService
 	// Peers are the functions of the service, by name.
@@ -106,7 +107,9 @@ type Param struct {
 	Type ir.Type
 }
 
-type Require struct {
+// Statement is a let when Name is set, else a require.
+type Statement struct {
+	Name            string
 	Source, Message string
 	AST             *cel.Ast
 	// MessageAST gives the message instead, or is nil.
@@ -493,13 +496,13 @@ func (l *loader) define(fn *Function, m protoreflect.MethodDescriptor, option pr
 				l.report(m, "%s: %s has type %s, not string", m.Name(), label, typeName(t))
 				continue
 			}
-			fn.Requires = append(fn.Requires, Require{Source: source, AST: ast, MessageAST: text})
+			fn.Statements = append(fn.Statements, Statement{Source: source, AST: ast, MessageAST: text})
 			continue
 		}
 		if message == "" {
 			message = "requirement failed: " + source
 		}
-		fn.Requires = append(fn.Requires, Require{Source: source, Message: message, AST: ast})
+		fn.Statements = append(fn.Statements, Statement{Source: source, Message: message, AST: ast})
 	}
 	if ast := l.compile(fn, env, "body", field(option, "body").String()); ast != nil {
 		if got, want := ast.OutputType().String(), CELType(fn.Result).String(); got != want {

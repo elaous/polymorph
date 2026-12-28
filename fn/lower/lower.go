@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"cel.dev/cel-go/cel"
 	"cel.dev/cel-go/common/ast"
 	"cel.dev/cel-go/common/operators"
 	"cel.dev/cel-go/common/types"
@@ -189,13 +190,30 @@ func (p *program) define(fn *load.Function) (failed *rejection) {
 		l.borrowed[v] = true
 		env = env.with(v.Name, &ir.Ref{Var: v})
 	}
-	for i, r := range fn.Requires {
-		l.ast, l.label = r.AST.NativeRep(), fmt.Sprintf("require %d", i+1)
-		l.requirement(l.ast.Expr(), env, r.MessageAST == nil, l.failure(r, env, l.label))
+	if s := unusedLet(fn); s != nil {
+		l.ast, l.label = s.AST.NativeRep(), "let "+s.Name
+		l.at = l.ast.Expr().ID()
+		l.fail("%s is not used", s.Name)
+	}
+	var lets []namedLet
+	requires := 0
+	for _, s := range fn.Statements {
+		l.ast = s.AST.NativeRep()
+		if s.Name != "" {
+			l.label = "let " + s.Name
+			before := len(l.out)
+			env = l.let(s.Name, env)
+			lets = append(lets, namedLet{s.Name, declarations(l.out[before:]), l.ast, l.label})
+			continue
+		}
+		requires++
+		l.label = fmt.Sprintf("require %d", requires)
+		l.requirement(l.ast.Expr(), env, s.MessageAST == nil, l.failure(s, env, l.label))
 	}
 	l.ast, l.label = fn.Body.NativeRep(), "body"
 	l.tail(l.ast.Expr(), env)
 	out.Body = l.simplify(l.out)
+	l.checkRead(out.Body, lets)
 	ir.Walk(out.Body, func(ir.Stmt) {}, func(e ir.Expr) {
 		switch e := e.(type) {
 		case *ir.HostCall:
@@ -218,7 +236,7 @@ func (l *lowerer) restrict(feature string) {
 }
 
 // failure builds new statements at each call: a Var is declared once.
-func (l *lowerer) failure(r load.Require, env *scope, label string) func() []ir.Stmt {
+func (l *lowerer) failure(r load.Statement, env *scope, label string) func() []ir.Stmt {
 	if r.MessageAST == nil {
 		return func() []ir.Stmt { return []ir.Stmt{&ir.Fail{Kind: ir.RequireFailed, Message: r.Message}} }
 	}
@@ -1075,6 +1093,11 @@ func (l *lowerer) bind(c ast.ComprehensionExpr, env *scope) *scope {
 		return env
 	}
 	l.emit(stmts...)
+	return l.named(name, x, env)
+}
+
+// named gives a value the name that env looks up.
+func (l *lowerer) named(name string, x ir.Expr, env *scope) *scope {
 	if v, ok := x.(*ir.Ref); ok && l.fresh[v.Var] {
 		v.Var.Name = name
 		delete(l.fresh, v.Var)
@@ -1202,4 +1225,62 @@ func (l *lowerer) transform(c ast.ComprehensionExpr, env *scope) ir.Expr {
 		l.unite(path(&ir.Ref{Var: out}), l.sized(p))
 	}
 	return &ir.Ref{Var: out}
+}
+
+// let evaluates its value where it stands, even if nothing needs it.
+func (l *lowerer) let(name string, env *scope) *scope {
+	l.at = l.ast.Expr().ID()
+	stmts, x := l.captured(l.ast.Expr(), env)
+	l.emit(stmts...)
+	return l.named(name, x, env)
+}
+
+func unusedLet(fn *load.Function) *load.Statement {
+	read := func(a *cel.Ast, name string) bool { return a != nil && refs(a.NativeRep().Expr(), name) }
+	for i, s := range fn.Statements {
+		if s.Name == "" || read(fn.Body, s.Name) {
+			continue
+		}
+		if !slices.ContainsFunc(fn.Statements[i+1:], func(next load.Statement) bool {
+			return read(next.AST, s.Name) || read(next.MessageAST, s.Name)
+		}) {
+			return &fn.Statements[i]
+		}
+	}
+	return nil
+}
+
+type namedLet struct {
+	name string
+	// locals are what lowering the let declared.
+	locals []*ir.Var
+	ast    *ast.AST
+	label  string
+}
+
+func declarations(body []ir.Stmt) []*ir.Var {
+	var out []*ir.Var
+	ir.Walk(body, func(s ir.Stmt) {
+		switch s := s.(type) {
+		case *ir.Let:
+			out = append(out, s.Var)
+		case *ir.NewList:
+			out = append(out, s.Var)
+		}
+	}, func(ir.Expr) {})
+	return out
+}
+
+// checkRead rejects a let that must still run, but whose uses folded away.
+func (l *lowerer) checkRead(body []ir.Stmt, lets []namedLet) {
+	declared, used := map[*ir.Var]bool{}, consumed(body)
+	for _, v := range declarations(body) {
+		declared[v] = true
+	}
+	for _, let := range lets {
+		if slices.ContainsFunc(let.locals, func(v *ir.Var) bool { return declared[v] && !used[v] }) {
+			l.ast, l.label, l.at = let.ast, let.label, let.ast.Expr().ID()
+			l.fail("%s can fail, and nothing reads it once constants are folded", let.name)
+		}
+	}
 }
