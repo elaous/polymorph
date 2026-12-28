@@ -141,6 +141,12 @@ function x(a: string) -> bool { a.matches("^x*$") }`,
 		"cancellation_token": `package cancellation_token.v1
 host Echo { function echo(a: string) -> string }
 function x(a: string) -> string { echo(a) }`,
+		"host_loops": `package host_loops.v1
+host Echo { function echo(a: string, b: bytes) -> string }
+function x(a: list<string>, b: list<bytes>) -> string {
+  echo(reduce(a, s, acc, '', reduce(a, t, inner, acc, inner + s + t)),
+    reduce(b, s, acc, b'', (s == b'' ? acc : acc + s) + b';'))
+}`,
 		"string_builder": `package string_builder.v1
 function x(a: list<string>) -> string { reduce(a, s, acc, '', acc + s) }`,
 		"array_buffer_writer": `package array_buffer_writer.v1
