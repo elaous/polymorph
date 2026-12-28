@@ -417,34 +417,53 @@ func (l *lowerer) learn(cond ir.Expr) {
 	}
 }
 
-// items lowers the body of a stream function.
+// items lowers the body of a stream function, or a part of it.
 func (l *lowerer) items(e ast.Expr, env *scope) {
 	l.at = e.ID()
-	if e.Kind() == ast.ListKind {
+	yield := func(x ir.Expr) {
+		if !same(*l.result.Elem, x.Type()) {
+			l.at = e.ID()
+			l.fail("the elements of a list must have one type, found %s and %s", l.result.Elem, x.Type())
+		}
+		l.emit(&ir.Yield{Value: l.owned(x)})
+	}
+	switch e.Kind() {
+	case ast.ListKind:
 		literal := e.AsList()
 		if len(literal.OptionalIndices()) > 0 {
 			l.fail("the optional syntax ? is not supported in a list")
 		}
 		for _, element := range literal.Elements() {
-			x := l.lower(element, env)
-			if !same(*l.result.Elem, x.Type()) {
-				l.at = e.ID()
-				l.fail("the elements of a list must have one type, found %s and %s", l.result.Elem, x.Type())
-			}
-			l.emit(&ir.Yield{Value: l.owned(x)})
+			yield(l.lower(element, env))
 		}
 		return
-	}
-	if e.Kind() == ast.ComprehensionKind {
+	case ast.CallKind:
+		call := e.AsCall()
+		args := call.Args()
+		if peer := l.peers[call.FunctionName()]; peer != nil && peer.Stream && !call.IsMemberFunction() {
+			l.emit(&ir.YieldAll{Value: l.newCall(peer, args, env)})
+			return
+		}
+		switch call.FunctionName() {
+		case operators.Conditional:
+			cond := l.lower(args[0], env)
+			then := l.capture(func() { l.items(args[1], env) })
+			other := l.capture(func() { l.items(args[2], env) })
+			l.emit(&ir.If{Cond: cond, Then: then, Else: other})
+			return
+		case operators.Add:
+			l.items(args[0], env)
+			l.items(args[1], env)
+			return
+		}
+	case ast.ComprehensionKind:
 		c := e.AsComprehension()
 		if _, ok := mapping(c, env); ok {
-			l.iterate(l.chain(e, env), c.IterVar(), true, func(item ir.Expr) {
-				l.emit(&ir.Yield{Value: l.owned(item)})
-			})
+			l.iterate(l.chain(e, env), c.IterVar(), true, yield)
 			return
 		}
 	}
-	l.fail("the body of a stream function is a list value or a map or filter chain")
+	l.iterate(l.source(e, env, false), "item", true, yield)
 }
 
 // chain fuses every stage: a stream takes one item through all of them.
@@ -1570,8 +1589,12 @@ func (l *lowerer) peerCall(e ast.Expr) *load.Function {
 
 func (l *lowerer) funcCall(peer *load.Function, args []ast.Expr, env *scope) *ir.FuncCall {
 	if peer.Stream {
-		l.fail("calling a stream function is not supported yet")
+		l.fail("a stream call can only be a part of the body of a stream function")
 	}
+	return l.newCall(peer, args, env)
+}
+
+func (l *lowerer) newCall(peer *load.Function, args []ast.Expr, env *scope) *ir.FuncCall {
 	return &ir.FuncCall{Func: l.program.function(peer), Args: l.arguments(args, env)}
 }
 

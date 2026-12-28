@@ -1,0 +1,97 @@
+package stream.parts.v1
+
+function shares(total: int64, parts: list<int64>) -> stream<int64> {
+  require total >= 0, "total is negative"
+  parts.filter(x, x >= 0).map(x, total / x)
+}
+
+// inner is reached only as a part of calls.
+private function inner(values: list<int64>, text: string) -> stream<int64> {
+  require size(text) < 5, "text " + text
+  values.map(x, x + size(text))
+}
+
+function concat(a: list<int64>, b: list<int64>) -> stream<int64> {
+  a + b
+}
+
+function mixed(a: list<int64>, x: int64) -> stream<int64> {
+  [x, 100 / x] + a.map(v, v / x) + [size(a)]
+}
+
+function choose(a: list<int64>, b: list<int64>, x: int64) -> stream<int64> {
+  10 / x > 1 ? a.map(v, v * 2) : [x] + b
+}
+
+function calls(a: list<int64>, x: int64) -> stream<int64> {
+  [x] + shares(x - 1, a) + shares(x, a + [x]) + inner(a.map(v, v), "ab" + "c")
+}
+
+function ranged(n: int64) -> stream<int64> {
+  lists.range(n)
+}
+
+function named(values: list<string>) -> stream<string> {
+  values
+}
+
+function split(text: string) -> stream<string> {
+  text.split(",")
+}
+
+function nested(a: list<int64>, x: int64) -> stream<int64> {
+  x > 0 ? (x > 5 ? calls(a, x) : concat(a, a)) : []
+}
+
+function words(values: list<string>, suffix: string) -> stream<string> {
+  let tail = suffix + "!"
+  require size(values) < 100
+  values.map(v, v + tail) + [tail, suffix] + named(values + [tail])
+}
+
+struct Item { name: string, tags: list<string> }
+
+private function tagged(item: Item, joined: list<string>) -> stream<string> {
+  let head = item.name + ":"
+  require size(joined) < 100, "too many for " + head
+  item.tags.map(t, head + t) + joined + [head]
+}
+
+private function never(a: int64) -> stream<int64> {
+  require false, "never"
+  [a]
+}
+
+function records(item: Item, extra: list<string>) -> stream<string> {
+  let all = extra + item.tags
+  require size(item.name) < 100
+  tagged(item, all) + all + tagged(Item{name: item.name + "!", tags: all}, item.tags) + [item.name]
+}
+
+
+function failing_branch(a: int64) -> stream<int64> {
+  a > 0 ? never(a) : [a]
+}
+
+function conditions(values: list<int64>, x: int64) -> stream<int64> {
+  (100 / x > 1 ? values : [x, x]) + (x > 0 ? values.map(v, v / x) : values)
+}
+
+function ranges(n: int64) -> stream<int64> {
+  lists.range(n % 5) + lists.range(n % 3).map(i, i * 2) + [n]
+}
+
+function calls_range(n: int64) -> stream<int64> {
+  ranges(n) + ranges(n + 1)
+}
+
+function shared(text: string) -> stream<string> {
+  let parts = text.split(",")
+  let whole = text + "?"
+  parts.map(p, p + whole) + parts + [whole] + parts.filter(p, p != whole)
+}
+
+function bytes_parts(data: bytes) -> stream<bytes> {
+  let twice = data + data
+  [twice] + [data, twice] + [twice]
+}

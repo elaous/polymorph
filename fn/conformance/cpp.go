@@ -75,7 +75,7 @@ func (cppRunner) Program(f *ir.File, generated map[string]string) (Program, erro
 		main.WriteString("}\n")
 	}
 	for i, name := range names.Functions {
-		if pointer := names.Pointers[i]; pointer != "" {
+		if pointer := names.Pointers[i]; pointer != "" && !f.Functions[i].Private {
 			fmt.Fprintf(&main, "inline constexpr auto polymorph_%s =\n    static_cast<%s>(&%s);\n", name, pointer, name)
 		}
 	}

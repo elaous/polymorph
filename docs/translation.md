@@ -2487,8 +2487,7 @@ The same for every target, before any output:
 | `let (p) = f(a)`, where `f` has no result `p` | `there is no result p in (x: int64, y: int64)` |
 | `function f<T>` | `type parameters are not supported yet` |
 | `stream<T>` other than as a function's result | `only a function's result can be a stream` |
-| a stream body that is `?:`, `+` or a list name | `the body of a stream function is a list value or a map or filter chain` |
-| a call to a stream function | `calling a stream function is not supported yet` |
+| a stream call that is not a part of a stream body | `a stream call can only be a part of the body of a stream function` |
 | `enum`, `public`, `async` declarations | `expected struct, host, function or const, found "enum"` |
 | `/* */` | `expected struct, host, function or const, found "/"` |
 | `{"a": 1}` | `map literals are not supported` |

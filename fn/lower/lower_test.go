@@ -678,12 +678,13 @@ function f(a: list<int64>) -> stream<int64> {
 		"a.map(x, x)":                 "",
 		"[]":                          "",
 		"[size(a)]":                   "",
-		"a":                           "the body of a stream function is a list value or a map or filter chain",
-		"size(a) > 0 ? [1] : []":      "the body of a stream function is",
-		"[1] + [2]":                   "the body of a stream function is",
+		"a":                           "",
+		"size(a) > 0 ? [1] : []":      "",
+		"[1] + [2] + g(a)":            "",
+		"size(a) > 0 ? g(a) : a":      "",
 		"a.map(x, put(x))":            "the host method put can only be the whole result",
-		"let b = g(a)\n  b.map(x, x)": "calling a stream function is not supported yet",
-		"g(a)":                        "the body of a stream function is",
+		"let b = g(a)\n  b.map(x, x)": "a stream call can only be a part of the body",
+		"g(a).map(x, x)":              "the function g can only be the whole result",
 		"let n = size(a)\n  [1]":      "n is not used",
 	} {
 		path := filepath.Join(t.TempDir(), "a.poly")

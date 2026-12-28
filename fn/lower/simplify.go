@@ -96,6 +96,10 @@ func (l *lowerer) prune(stmts []ir.Stmt) []ir.Stmt {
 			if s.Value != nil {
 				s.Value = fold(s.Value)
 			}
+		case *ir.YieldAll:
+			for i, a := range s.Value.Args {
+				s.Value.Args[i] = fold(a)
+			}
 		case *ir.Return:
 			s.Value = fold(s.Value)
 		case *ir.Fail:
@@ -274,7 +278,7 @@ func effective(body []ir.Stmt) bool {
 	found := ir.CanFail(body)
 	ir.Walk(body, func(s ir.Stmt) {
 		switch s.(type) {
-		case *ir.Assign, *ir.Append, *ir.Return, *ir.Yield:
+		case *ir.Assign, *ir.Append, *ir.Return, *ir.Yield, *ir.YieldAll:
 			found = true
 		}
 	}, func(ir.Expr) {})

@@ -103,6 +103,30 @@ func (b *body) start() {
 	b.line("return %s(%s);", b.funcs[b.forward], strings.Join(args, ", "))
 }
 
+// yieldAll gives the items of a called stream.
+func (b *body) yieldAll(s *ir.YieldAll) {
+	// A temporary argument would die before the first item.
+	for i, a := range s.Value.Args {
+		if a.Type().Kind != ir.List && a.Type().Kind != ir.Bytes {
+			continue
+		}
+		switch a.(type) {
+		case *ir.Ref, *ir.Select:
+			continue
+		}
+		name := b.names.Unique("argument")
+		b.line("const %s %s = %s;", b.owned(a.Type()), name, b.copied(a))
+		b.hoisted[s.Value.Args[i]] = name
+	}
+	call := b.expr(s.Value)
+	b.names.Push()
+	item := b.names.Unique("item")
+	b.names.Pop()
+	b.open("for (const auto& %s : %s)", item, call)
+	b.line("co_yield %s;", item)
+	b.close()
+}
+
 // element prints a value that a container or stream of elem can take.
 func (b *body) element(elem ir.Type, value ir.Expr) string {
 	if c, ok := value.(*ir.Clone); ok {

@@ -47,12 +47,16 @@ var fixedHelpers = map[string]string{
 	"started": `fn started<T, I: Iterator<Item = Result<T, Error>>>(
     start: impl FnOnce() -> Result<I, Error>,
 ) -> impl Iterator<Item = Result<T, Error>> {
-    std::iter::once_with(start).flat_map(|source| {
-        let (items, failure) = match source {
-            Ok(items) => (Some(items), None),
-            Err(error) => (None, Some(Err(error))),
-        };
-        items.into_iter().flatten().chain(failure)
+    let mut start = Some(start);
+    let mut items = None;
+    std::iter::from_fn(move || {
+        if let Some(start) = start.take() {
+            match start() {
+                Ok(found) => items = Some(found),
+                Err(error) => return Some(Err(error)),
+            }
+        }
+        items.as_mut()?.next()
     })
 }`,
 	"until_error": `/// Ends the items after the first failure.

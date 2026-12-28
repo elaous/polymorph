@@ -358,6 +358,8 @@ func (b *body) stmt(s ir.Stmt) {
 		default:
 			b.line("%s.push_back(%s);", out, b.copied(value))
 		}
+	case *ir.YieldAll:
+		b.yieldAll(s)
 	case *ir.Yield:
 		b.line("co_yield %s;", b.element(*b.fn.Result.Elem, s.Value))
 	case *ir.Break:

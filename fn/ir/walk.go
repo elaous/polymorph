@@ -78,6 +78,8 @@ func Exprs(s Stmt) []Expr {
 		add(s.Value)
 	case *Yield:
 		add(s.Value)
+	case *YieldAll:
+		add(s.Value)
 	case *Fail:
 		add(s.Text)
 	}
@@ -171,8 +173,11 @@ func Failure(e Expr) FailKind {
 func CanFail(body []Stmt) bool {
 	found := false
 	Walk(body, func(s Stmt) {
-		if _, ok := s.(*Fail); ok {
+		switch s := s.(type) {
+		case *Fail:
 			found = true
+		case *YieldAll:
+			found = found || s.Value.Func.ItemsFail
 		}
 	}, func(e Expr) {
 		if Failure(e) != NoFailure {

@@ -102,6 +102,10 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 			b := g.newBody(f)
 			comment(&private, "", emit.Doc(f.Doc, f.Name, g.funcs[f]))
 			private.WriteString(b.signature(false) + ";\n")
+			if f.Stream {
+				bodies = append(bodies, g.split(f)...)
+				continue
+			}
 			bodies = append(bodies, b)
 		}
 	}

@@ -318,6 +318,14 @@ func (b *body) stmt(s ir.Stmt) {
 		b.line("%s.Add(%s);", b.vars[s.Var], value)
 	case *ir.Break:
 		b.line("break;")
+	case *ir.YieldAll:
+		b.push()
+		item := b.unique("item")
+		b.line("foreach (var %s in %s)", item, b.value(s.Value, repArray))
+		b.open()
+		b.line("yield return %s;", item)
+		b.close()
+		b.pop()
 	case *ir.Yield:
 		b.line("yield return %s;", b.value(s.Value, sequenceRep(*b.fn.Result.Elem)))
 	case *ir.Return:

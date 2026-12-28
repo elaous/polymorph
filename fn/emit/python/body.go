@@ -278,6 +278,8 @@ func (b *body) stmt(s ir.Stmt) {
 		b.line("break")
 	case *ir.Return:
 		b.ret(s.Value)
+	case *ir.YieldAll:
+		b.set("yield from ", b.expr(s.Value))
 	case *ir.Yield:
 		b.set("yield ", b.expr(s.Value))
 	case *ir.Fail:

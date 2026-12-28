@@ -142,14 +142,26 @@ function shares(total: int64, parts: list<int64>) -> stream<int64> {
 }
 ```
 
-- The body MUST be a list value or a `map` or `filter` chain. It MUST NOT be a `?:`, a `+` or a call.
+- The body is any list. These parts give their items as they are asked for:
+
+  | Body | Items |
+  | --- | --- |
+  | `s.map(...)`, `s.filter(...)` | one source item goes through all steps before the next |
+  | `[a, b]` | each element is computed when it is reached |
+  | `a + b` | all of `a`, then `b`, which starts when `a` has ended |
+  | `c ? a : b` | those of one side; `c` is computed at the first item |
+  | a call of a stream function | its items; its `require` and `let` run when the stream reaches the call |
+  | any other list | the list is computed at the first item |
+
+- A stream call MUST be such a part. It MUST NOT be the source of `map` or `filter`, the value of a `let`, or occur in a
+  `list<T>` function.
 - Every `require` and `let` runs at the call. The body runs as items are asked for: one source item goes through all
   steps before the next, and each element of a list value is computed when it is reached.
 - A failure in the body arrives in place of the item that failed, after all earlier items. The stream has then ended.
   What the caller does not ask for is not computed.
 - So changing `list<T>` to `stream<T>` keeps the items of a run without a failure, but MAY change which failure is
   reported.
-- A stream function MUST NOT reach a host method, and no function can call one yet.
+- A stream function MUST NOT reach a host method yet.
 - A caller MUST NOT iterate a stream twice, or change an argument while iterating.
 
 | | Result | An item fails | End |
@@ -165,7 +177,8 @@ Where the call can fail, Go has a second result `error`, Rust returns a `Result`
 needs `go 1.26` or newer in the user's `go.mod`.
 
 In Rust the items are `Result<T, Error>` only where an item can fail, and the iterator borrows its `str`, slice and
-struct arguments.
+struct arguments. A call of a stream function is boxed. Where its `str`, list or
+struct arguments are computed, it calls a private copy of the function, `name_owned`, that takes them by value.
 
 A C# stream takes a list or `bytes` parameter as `ReadOnlyMemory<T>`, which an array converts to.
 

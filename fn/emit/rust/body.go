@@ -33,6 +33,8 @@ type body struct {
 	// counters maps a loop variable to the items it walks.
 	counters map[*ir.Var]map[string]*binding
 	allows   map[string]bool
+	// owning says the parameters are taken by value, so nothing is borrowed.
+	owning bool
 	// some wraps an item inside a filtering closure.
 	some     string
 	fallible bool
@@ -42,13 +44,23 @@ type body struct {
 
 func (b *body) allow(lint string) { b.allows[lint] = true }
 
-func (g *generator) function(out *strings.Builder, f *ir.Function) {
+func (g *generator) function(out *strings.Builder, f *ir.Function, owning bool) {
 	b := &body{
-		generator: g, fn: f, names: namer(f, g.funcs), indent: 1,
+		generator: g, fn: f, owning: owning, names: namer(f, g.funcs), indent: 1,
 		vars: map[*ir.Var]*binding{}, temps: map[ir.Expr]*binding{},
 		reads: map[*ir.Var]bool{}, assigned: map[*ir.Var]bool{}, receivers: map[*ir.Var]bool{},
 		ownedVars: map[*ir.Var]bool{}, pinned: map[*ir.Var]bool{},
 		loops: map[*ir.ForRange]*plan{}, counters: map[*ir.Var]map[string]*binding{}, allows: map[string]bool{},
+	}
+	if owning {
+		for _, p := range f.Params {
+			b.ownedVars[p] = !isCopy(p.Type)
+		}
+	}
+	for _, c := range emit.Calls(f.All()) {
+		if c.Stream {
+			b.names.Unique(g.owned[c])
+		}
 	}
 	b.analyze()
 	var params []string
@@ -61,9 +73,12 @@ func (g *generator) function(out *strings.Builder, f *ir.Function) {
 		if isCopy(p.Type) {
 			v.form = scalar
 		}
-		b.vars[p] = v
 		kind := g.borrowedType(p.Type)
-		if _, named := lifetime(f); f.Stream && named {
+		if owning && !isCopy(p.Type) {
+			v.form, kind = place, g.typeName(p.Type)
+		}
+		b.vars[p] = v
+		if _, named := b.lifetime(); f.Stream && named {
 			kind = strings.Replace(kind, "&", "&'a ", 1)
 		}
 		params = append(params, v.name+": "+kind)
@@ -71,7 +86,7 @@ func (g *generator) function(out *strings.Builder, f *ir.Function) {
 	if f.Host != nil {
 		b.host = b.names.Unique("host")
 	}
-	b.stmts(f.Body, !f.Stream)
+	b.stmts(f.Body, !f.Stream || f.Items == nil)
 	var result string
 	wide := g.wideResults(f.Result.Message)
 	if f.Stream {
@@ -103,7 +118,9 @@ func (g *generator) function(out *strings.Builder, f *ir.Function) {
 	if m := f.Result.Message; m != nil && m.Results {
 		doc = strings.TrimPrefix(doc+"\n\nReturns "+resultOrder(m)+".", "\n\n")
 	}
-	docComment(out, doc, "")
+	if !owning {
+		docComment(out, doc, "")
+	}
 	if len(b.allows) > 0 {
 		var lints []string
 		for l := range b.allows {
@@ -113,18 +130,21 @@ func (g *generator) function(out *strings.Builder, f *ir.Function) {
 		out.WriteString(attribute("allow", lints))
 	}
 	// Iterators carry must_use themselves.
-	if !f.Private && !f.Fails && (!f.Stream || f.Items == nil) {
+	if !f.Private && !owning && !f.Fails && (!f.Stream || f.Items == nil) {
 		out.WriteString("#[must_use]\n")
 	}
 	name := g.funcs[f]
-	if _, named := lifetime(f); f.Stream && named {
+	if owning {
+		name = g.owned[f]
+	}
+	if _, named := b.lifetime(); f.Stream && named {
 		name += "<'a>"
 	}
 	head := "fn " + name + "("
 	if f.Host != nil {
 		head = "async fn " + g.funcs[f] + "<" + g.generic + ": " + g.hosts[f.Host] + ">("
 	}
-	if !f.Private {
+	if !f.Private && !owning {
 		head = "pub " + head
 	}
 	line := head + strings.Join(params, ", ") + ") -> " + result + " {"

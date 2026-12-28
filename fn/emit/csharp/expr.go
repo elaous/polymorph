@@ -356,6 +356,15 @@ func (b *body) print(e ir.Expr) (string, int) {
 		}
 		args := make([]string, len(e.Args))
 		for i, a := range e.Args {
+			if e.Func.Stream && isSequence(a.Type()) {
+				// A stream keeps memory, not a span.
+				if r, ok := a.(*ir.Ref); ok && b.memory[r.Var] {
+					args[i] = b.vars[r.Var]
+					continue
+				}
+				args[i] = b.value(a, repArray)
+				continue
+			}
 			args[i] = b.value(a, parameterRep(a.Type()))
 		}
 		return b.methods[e.Func] + "(" + strings.Join(args, ", ") + ")", precAtom

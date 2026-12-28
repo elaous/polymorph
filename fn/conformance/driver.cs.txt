@@ -74,7 +74,7 @@ internal static partial class Driver
                     end = " end";
                 }
             }
-            catch (Exception e) when (Messages.Contains(e.Message))
+            catch (Exception e) when (Expected(e))
             {
                 end = " fail s" + Hex(e.Message);
             }
@@ -92,6 +92,11 @@ internal static partial class Driver
         Answer.Insert(start, " " + count.ToString(CultureInfo.InvariantCulture)).Append(end);
     }
 
+    private static int running;
+
+    private static bool Expected(Exception e) => Messages.Contains(e.Message)
+        || e.GetType() == typeof(ArgumentException) && Computed.Contains(running);
+
     private static string Hex(string value) => Convert.ToHexString(Encoding.UTF8.GetBytes(value)).ToLowerInvariant();
 
     private static void Main()
@@ -107,12 +112,12 @@ internal static partial class Driver
             try
             {
                 function = ReadInt32();
+                running = function;
                 Call(function);
                 output.Write(status + Answer + "\n");
             }
             // A message outside the contract crashes the driver.
-            catch (Exception e) when (Messages.Contains(e.Message)
-                || e.GetType() == typeof(ArgumentException) && Computed.Contains(function))
+            catch (Exception e) when (Expected(e))
             {
                 output.Write("fail s" + Hex(e.Message) + "\n");
             }

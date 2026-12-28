@@ -13,14 +13,23 @@ import (
 func yields(s ir.Stmt) bool {
 	found := false
 	ir.Walk([]ir.Stmt{s}, func(x ir.Stmt) {
-		_, ok := x.(*ir.Yield)
-		found = found || ok
+		switch x.(type) {
+		case *ir.Yield, *ir.YieldAll:
+			found = true
+		}
 	}, func(ir.Expr) {})
 	return found
 }
 
 // lifetime is the one that the items of a stream borrow for.
-func lifetime(f *ir.Function) (string, bool) {
+func (b *body) lifetime() (string, bool) {
+	return lifetime(b.fn, b.owning)
+}
+
+func lifetime(f *ir.Function, owning bool) (string, bool) {
+	if owning {
+		return "", false
+	}
 	borrowed := 0
 	for _, p := range f.Params {
 		if !isCopy(p.Type) {
@@ -50,45 +59,45 @@ func (b *body) streamType() string {
 		return "std::iter::Empty<" + b.item() + ">"
 	}
 	out := "impl Iterator<Item = " + b.item() + ">"
-	if l, _ := lifetime(b.fn); l != "" {
+	if l, _ := b.lifetime(); l != "" {
 		out += " + " + l
 	}
 	return out
 }
 
-// items writes the iterator that ends the function.
+// streamItems writes the iterator that ends the function.
 func (b *body) streamItems() {
-	stmts := b.fn.Items
-	if stmts == nil {
+	if b.fn.Items == nil {
 		return
 	}
-	if len(stmts) == 0 {
-		b.wrap("std::iter::empty()")
-		return
+	expression, annotation := b.sequence(b.fn.Items, nil)
+	ind := pad(b.indent * tab)
+	if b.fn.ItemsFail {
+		b.helpers["until_error"] = true
 	}
-	last := stmts[len(stmts)-1]
-	if _, ok := last.(*ir.Yield); ok {
-		b.iterator(func() { b.elements(stmts) })
-		return
+	switch {
+	case !b.fn.Fails && !b.fn.ItemsFail && annotation == "":
+		b.out.WriteString(ind + expression + "\n")
+	case annotation == "" && !strings.Contains(expression, "\n") && len(expression) < 40:
+		if b.fn.ItemsFail {
+			expression = "until_error(" + expression + ")"
+		}
+		b.wrap(expression)
+	default:
+		name := expression
+		if !plainName(expression) {
+			name = b.names.Unique("items")
+			b.out.WriteString(ind + "let " + name + annotation + " = " + expression + ";\n")
+		}
+		if b.fn.ItemsFail {
+			name = "until_error(" + name + ")"
+		}
+		b.wrap(name)
 	}
-	setup := stmts[:len(stmts)-1]
-	if !ir.CanFail(setup) {
-		b.stmts(setup, false)
-		b.iterator(func() { b.walk(last, false) })
-		return
-	}
-	// A failure before the loop is the first item.
-	b.helpers["started"] = true
-	b.iterator(func() {
-		captured := b.capture(stmts)
-		b.line("started(%s|| -> Result<_, Error> {", captured.move())
-		b.open()
-		b.rebind(captured)
-		b.stmts(setup, false)
-		b.walk(last, true)
-		b.close()
-		b.line("})")
-	})
+}
+
+func plainName(s string) bool {
+	return s != "" && !strings.ContainsAny(s, "(.: \n{")
 }
 
 // wrap returns an expression that needs no local.
@@ -99,34 +108,224 @@ func (b *body) wrap(x string) {
 	b.line("%s", x)
 }
 
-// iterator writes what write prints as the value of the function.
-func (b *body) iterator(write func()) {
+// render returns what write prints, without its first indent.
+func (b *body) render(write func()) string {
 	outer := b.out
 	b.out = strings.Builder{}
 	write()
 	text := strings.TrimSuffix(b.out.String(), "\n")
 	b.out = outer
-	ind := pad(b.indent * tab)
-	text = strings.TrimPrefix(text, ind)
-	if b.fn.ItemsFail {
-		b.helpers["until_error"] = true
-	}
-	switch {
-	case !b.fn.Fails && !b.fn.ItemsFail:
-		b.out.WriteString(ind + text + "\n")
-	case !strings.Contains(text, "\n") && len(text) < 40:
-		if b.fn.ItemsFail {
-			text = "until_error(" + text + ")"
+	return strings.TrimPrefix(text, pad(b.indent*tab))
+}
+
+// parts splits after each statement that yields; adjacent elements stay together.
+func parts(stmts []ir.Stmt) [][]ir.Stmt {
+	var out [][]ir.Stmt
+	start := 0
+	for i, s := range stmts {
+		if !yields(s) {
+			continue
 		}
-		b.wrap(text)
+		part := stmts[start : i+1]
+		start = i + 1
+		if _, ok := s.(*ir.Yield); ok && len(out) > 0 {
+			last := out[len(out)-1]
+			if _, ok := last[len(last)-1].(*ir.Yield); ok {
+				out[len(out)-1] = stmts[start-len(part)-len(last) : i+1]
+				continue
+			}
+		}
+		out = append(out, part)
+	}
+	return out
+}
+
+// sequence writes what the parts need first and returns their iterator.
+func (b *body) sequence(stmts []ir.Stmt, later captures) (string, string) {
+	all := parts(stmts)
+	switch len(all) {
+	case 0:
+		return "std::iter::empty()", ""
+	case 1:
+		return b.part(all[0], later)
+	}
+	names := make([]string, len(all))
+	for i, part := range all {
+		rest := later
+		for _, next := range all[i+1:] {
+			rest = append(rest, b.capture(next)...)
+		}
+		restore := b.restore()
+		b.keep(part, rest)
+		expression, annotation := b.part(part, rest)
+		restore()
+		names[i] = b.names.Unique("part")
+		b.out.WriteString(pad(b.indent*tab) + "let " + names[i] + annotation + " = " + expression + ";\n")
+	}
+	links := make([]adapter, len(names)-1)
+	for i, name := range names[1:] {
+		links[i] = adapter{plain: "chain(" + name + ")"}
+	}
+	return b.render(func() { b.chain(names[0], links) }), ""
+}
+
+// keep copies the locals that a later part reads before a closure takes them.
+func (b *body) keep(part []ir.Stmt, later captures) {
+	for _, v := range b.capture(part) {
+		old := b.vars[v]
+		if old.form != place || !slices.Contains(later, v) {
+			continue
+		}
+		name := b.names.Unique(old.name)
+		b.line("let %s = %s.clone();", name, old.name)
+		b.vars[v] = &binding{name: name, form: place}
+	}
+}
+
+// part is the iterator of statements that end by yielding.
+func (b *body) part(stmts []ir.Stmt, later captures) (string, string) {
+	last := stmts[len(stmts)-1]
+	setup := stmts[:len(stmts)-1]
+	switch x := last.(type) {
+	case *ir.Yield:
+		return b.render(func() { b.elements(stmts) }), ""
+	case *ir.YieldAll:
+		return b.called(stmts, x.Value), ""
+	case *ir.If:
+		if !ir.CanFail(setup) && !ir.CanFail([]ir.Stmt{&ir.Return{Value: x.Cond}}) {
+			b.stmts(setup, false)
+			return b.choice(x, later)
+		}
 	default:
-		name := b.names.Unique("items")
-		b.out.WriteString(ind + "let " + name + " = " + text + ";\n")
-		if b.fn.ItemsFail {
-			name = "until_error(" + name + ")"
+		if !ir.CanFail(setup) {
+			b.stmts(setup, false)
+			return b.render(func() { b.walk(last) }), ""
 		}
-		b.wrap(name)
 	}
+	// A failure before the first item arrives as that item.
+	b.helpers["started"] = true
+	captured := b.capture(stmts)
+	return b.render(func() {
+		defer b.restore()()
+		b.line("started(%s|| -> Result<_, Error> {", captured.move())
+		b.open()
+		b.rebind(captured)
+		b.stmts(setup, false)
+		var expression, annotation string
+		if x, ok := last.(*ir.If); ok {
+			expression, annotation = b.choice(x, later)
+		} else {
+			expression = b.render(func() { b.walk(last) })
+		}
+		switch {
+		case plainName(expression), annotation == "" && !strings.Contains(expression, "\n") && len("Ok()"+expression) <= chainWidth:
+			b.line("Ok(%s)", expression)
+		default:
+			name := b.names.Unique("items")
+			b.out.WriteString(pad(b.indent*tab) + "let " + name + annotation + " = " + expression + ";\n")
+			b.line("Ok(%s)", name)
+		}
+		b.close()
+		b.line("})")
+	}), ""
+}
+
+// called gives the items of another stream, run where it is reached.
+func (b *body) called(stmts []ir.Stmt, call *ir.FuncCall) string {
+	callee, setup := call.Func, stmts[:len(stmts)-1]
+	// The items may only borrow what outlives them.
+	owned := slices.ContainsFunc(call.Args, func(a ir.Expr) bool { return !isCopy(a.Type()) && !b.borrowable(a) })
+	name := b.want(callee, owned)
+	mapped := b.fn.ItemsFail && !callee.ItemsFail
+	invoke := func() *node {
+		for _, a := range call.Args {
+			b.hoist(a)
+			if ir.Failure(a) == ir.NoFailure {
+				continue
+			}
+			// A failing argument reads better named.
+			value, f := b.natural(a)
+			if isCopy(a.Type()) {
+				f = scalar
+			}
+			name := b.names.Unique("argument")
+			b.statement("let "+name+" =", value, ";")
+			b.temps[a] = &binding{name: name, form: f}
+		}
+		args := make([]*node, len(call.Args))
+		for i, a := range call.Args {
+			switch {
+			case owned:
+				args[i] = b.owned(a)
+			default:
+				args[i] = b.coerced(a)
+			}
+		}
+		return callOf(name, args...)
+	}
+	// A box keeps the size of nested streams from multiplying.
+	boxed := func(x *node) *node {
+		x = callOf("Box::new", x)
+		if mapped {
+			x = method(x, "map", leaf("Ok"))
+		}
+		return x
+	}
+	if !callee.Fails && !ir.CanFail(setup) && !slices.ContainsFunc(call.Args, fallible) {
+		b.stmts(setup, false)
+		x := boxed(invoke())
+		return b.render(func() { b.statement("", x, "") })
+	}
+	b.helpers["started"] = true
+	captured := b.capture(stmts)
+	return b.render(func() {
+		b.closure("started("+captured.move()+"|| -> Result<_, Error> ", ")", captured, func() {
+			b.stmts(setup, false)
+			x := invoke()
+			if callee.Fails {
+				// rustfmt lays a lone fallible call out unevenly.
+				name := b.names.Unique("called")
+				b.statement("let "+name+" =", try(x), ";")
+				x = leaf(name)
+			}
+			b.statement("", callOf("Ok", boxed(x)), "")
+		})
+	})
+}
+
+func fallible(e ir.Expr) bool { return ir.CanFail([]ir.Stmt{&ir.Return{Value: e}}) }
+
+// choice chooses between two iterators, which need one boxed type.
+func (b *body) choice(x *ir.If, later captures) (string, string) {
+	kind := "Box<dyn Iterator<Item = " + b.item() + ">"
+	if l, _ := b.lifetime(); l != "" {
+		kind += " + " + l
+	}
+	b.hoist(x.Cond)
+	cond := b.value(x.Cond)
+	arm := func(stmts []ir.Stmt) {
+		defer b.restore()()
+		b.open()
+		expression, annotation := b.sequence(stmts, later)
+		switch {
+		case annotation != "":
+			b.out.WriteString(pad(b.indent*tab) + expression + "\n")
+		case !strings.Contains(expression, "\n") && len(expression) < 40:
+			b.line("Box::new(%s)", expression)
+		default:
+			name := b.names.Unique("items")
+			b.out.WriteString(pad(b.indent*tab) + "let " + name + " = " + expression + ";\n")
+			b.line("Box::new(%s)", name)
+		}
+		b.close()
+	}
+	return b.render(func() {
+		b.header("if ", cond)
+		arm(x.Then)
+		b.line("} else {")
+		arm(x.Else)
+		b.line("}")
+	}), ": " + kind + ">"
 }
 
 // captures are the outer variables that a closure reads.
@@ -212,6 +411,12 @@ func (b *body) closure(open, end string, captured captures, body func()) {
 		bare := open
 		if i := strings.Index(open, "-> "); i >= 0 && !strings.Contains(expression, "?") {
 			bare = open[:i]
+		}
+		if bare != open && strings.HasPrefix(expression, "Ok(match ") {
+			b.line("%s{", bare)
+			b.out.WriteString(text)
+			b.line("}%s", end)
+			return
 		}
 		first, _, several := strings.Cut(expression, "\n")
 		last := expression[strings.LastIndex(expression, "\n")+1:]
@@ -353,7 +558,7 @@ type adapter struct {
 }
 
 // walk writes the loop of a stream as adapters over its source.
-func (b *body) walk(s ir.Stmt, wrapped bool) {
+func (b *body) walk(s ir.Stmt) {
 	var source string
 	var adapters []adapter
 	var stmts []ir.Stmt
@@ -384,6 +589,16 @@ func (b *body) walk(s ir.Stmt, wrapped bool) {
 		// A field of a borrowed record is only walked.
 		stmts, item, owned = inlined(s.Body), s.Item, f == temp || f == place && local
 		source = receiver(x).flat()
+		// A field of a local would be borrowed for as long as the items.
+		if v := root(s.List); v != nil && !local && b.temps[s.List] == nil && b.vars[v].form == place {
+			source, owned = source+".clone()", true
+			// rustfmt breaks the fields as links of the chain.
+			path := strings.Split(source, ".")
+			source = path[0]
+			for _, link := range path[1:] {
+				adapters = append(adapters, adapter{plain: link})
+			}
+		}
 		// The closure may read what the loop walks.
 		if r, ok := s.List.(*ir.Ref); ok && owned && f == place && slices.Contains(b.capture(s.Body), r.Var) {
 			source += ".clone()"
@@ -511,7 +726,7 @@ func (b *body) walk(s ir.Stmt, wrapped bool) {
 	if b.fn.ItemsFail && !fails {
 		adapters = append(adapters, adapter{plain: "map(Ok)"})
 	}
-	b.chain(source, adapters, wrapped)
+	b.chain(source, adapters)
 }
 
 // onlyFilters reports a condition that keeps or drops the item itself.
@@ -525,7 +740,7 @@ func onlyFilters(s ir.Stmt, isItem func(ir.Expr) bool) bool {
 }
 
 // chain lays the adapters out as rustfmt does.
-func (b *body) chain(source string, adapters []adapter, wrapped bool) {
+func (b *body) chain(source string, adapters []adapter) {
 	render := func(a adapter) string {
 		if a.plain != "" {
 			return "." + a.plain
@@ -544,17 +759,8 @@ func (b *body) chain(source string, adapters []adapter, wrapped bool) {
 	}
 	b.close()
 	line := source + strings.Join(links, "")
-	if wrapped {
-		line = "Ok(" + line + ")"
-	}
 	if !strings.Contains(line, "\n") && len(line) <= chainWidth {
 		b.line("%s", line)
-		return
-	}
-	if wrapped {
-		name := b.names.Unique("items")
-		b.chainLines("let "+name+" = "+source, links, ";")
-		b.line("Ok(%s)", name)
 		return
 	}
 	b.chainLines(source, links, "")

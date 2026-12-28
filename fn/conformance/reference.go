@@ -21,7 +21,7 @@ type reference struct {
 	statements []statement
 	body       cel.Program
 	// items replaces body for a stream.
-	items *items
+	items items
 }
 
 // statement is a let when name is set, else a requirement.
@@ -68,7 +68,13 @@ func references(f *load.File) ([]*reference, error) {
 			out[i].statements = append(out[i].statements, next)
 		}
 		if fn.Stream {
-			out[i].items, err = streamed(env, fn.Body)
+			streams := map[string]*reference{}
+			for _, peer := range fn.Peers {
+				if peer.Stream {
+					streams[peer.Name] = byFunction[peer]
+				}
+			}
+			out[i].items, err = streamed(env, fn.Body, streams)
 		} else {
 			out[i].body, err = env.Program(fn.Body)
 		}

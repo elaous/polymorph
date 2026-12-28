@@ -15,6 +15,23 @@ func init() { emit.Register("rust", Emitter{}, ir.Streams) }
 
 type Emitter struct{}
 
+type variant struct {
+	f     *ir.Function
+	owned bool
+}
+
+// want records a call of a stream and returns the name to call.
+func (g *generator) want(f *ir.Function, owned bool) string {
+	if v := (variant{f, owned}); !g.seen[v] && (owned || f.Private) {
+		g.seen[v] = true
+		g.wanted = append(g.wanted, v)
+	}
+	if owned {
+		return g.owned[f]
+	}
+	return g.funcs[f]
+}
+
 type generator struct {
 	file    *ir.File
 	helpers map[string]bool
@@ -29,6 +46,11 @@ type generator struct {
 	// patterns names the constant of each regular expression.
 	patterns map[string]string
 	consts   map[*ir.Constant]string
+	// owned names the variants that take their arguments by value.
+	owned map[*ir.Function]string
+	// wanted lists the variants of streams that calls reach.
+	wanted []variant
+	seen   map[variant]bool
 	// named holds the constants that code reads by name.
 	named map[*ir.Constant]bool
 	// computed says a failure message is built at run time.
@@ -45,8 +67,24 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 		}
 		g.message(&types, m)
 	}
+	printed := map[variant]string{}
+	print := func(v variant) {
+		var out strings.Builder
+		g.function(&out, v.f, v.owned)
+		printed[v] = out.String()
+	}
 	for _, f := range file.Functions {
-		g.function(&funcs, f)
+		if !f.Private || !f.Stream {
+			print(variant{f, false})
+		}
+	}
+	// Printing a variant may reach further ones.
+	for i := 0; i < len(g.wanted); i++ {
+		print(g.wanted[i])
+	}
+	for _, f := range file.Functions {
+		funcs.WriteString(printed[variant{f, false}])
+		funcs.WriteString(printed[variant{f, true}])
 	}
 	helpers := g.helperSource()
 	var hosts strings.Builder
@@ -150,6 +188,7 @@ func newGenerator(file *ir.File) *generator {
 		hosts: map[*ir.HostService]string{}, methods: map[*ir.HostMethod]string{},
 		patterns: map[string]string{}, computed: emit.Computed(file),
 		consts: map[*ir.Constant]string{}, named: map[*ir.Constant]bool{},
+		owned: map[*ir.Function]string{}, seen: map[variant]bool{},
 	}
 	g.declareNames()
 	g.declarePatterns()
@@ -201,6 +240,11 @@ func (g *generator) declareNames() {
 	}
 	for _, c := range g.file.Constants {
 		g.consts[c] = funcs.Unique(c.Name)
+	}
+	for _, f := range g.file.Functions {
+		if f.Stream {
+			g.owned[f] = funcs.Unique(strings.TrimPrefix(g.funcs[f], "r#") + "_owned")
+		}
 	}
 }
 

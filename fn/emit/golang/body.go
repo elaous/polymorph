@@ -280,6 +280,17 @@ func (b *body) stmt(s ir.Stmt) {
 			value += ", nil"
 		}
 		b.line("if !%s(%s) {\nreturn\n}", b.yield, value)
+	case *ir.YieldAll:
+		items := b.expr(s.Value)
+		item := b.names.Unique("item")
+		switch {
+		case s.Value.Func.ItemsFail:
+			b.line("for %s, err := range %s {\nif !%s(%s, err) || err != nil {\nreturn\n}\n}", item, items, b.yield, item)
+		case b.fn.ItemsFail:
+			b.line("for %s := range %s {\nif !%s(%s, nil) {\nreturn\n}\n}", item, items, b.yield, item)
+		default:
+			b.line("for %s := range %s {\nif !%s(%s) {\nreturn\n}\n}", item, items, b.yield, item)
+		}
 	case *ir.Fail:
 		message := strconv.Quote(s.Message)
 		if s.Text != nil {
