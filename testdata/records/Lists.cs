@@ -21,6 +21,8 @@ public static class Lists
 {
     public const int Limit = 7;
 
+    public const long Lim = 123456789;
+
     public static int[] Pair(int x, int y)
     {
         return [Add(x, y), x];
@@ -211,6 +213,32 @@ public static class Lists
     public static string[] Odd(string s)
     {
         return ["a\u0000😀", s + "😀", "\u0000"];
+    }
+
+    public static long[] Long(long p0abcdefg0, long p11)
+    {
+        var items = new long[] { p0abcdefg0 };
+        return [Lim, 12345678901L, 12345678901L, Divide(p0abcdefg0, p11), items.Length];
+    }
+
+    public static long[] Started(ReadOnlySpan<long> a)
+    {
+        var s = new long[] {  };
+        foreach (var v in a)
+        {
+            s = new long[] { v };
+        }
+        return s;
+    }
+
+    public static long[] Seeded(ReadOnlySpan<long> a)
+    {
+        var s = new long[] { a.Length };
+        foreach (var v in a)
+        {
+            s = new long[] { v, v };
+        }
+        return s;
     }
 
     private static T Add<T>(T x, T y)

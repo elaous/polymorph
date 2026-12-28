@@ -157,6 +157,10 @@ func Per(a []Item) (int64, error) {
 	return n, nil
 }
 
+func Shadowing(join1 []int64) []int64 {
+	return join(join1, join1)
+}
+
 type integer interface{ signed | unsigned }
 
 type signed interface {
