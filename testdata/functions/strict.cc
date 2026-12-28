@@ -150,4 +150,21 @@ bool BoundSizes() noexcept {
   return CodePointCount("abc") == 0;
 }
 
+bool ConstantOnTheLeft(std::int64_t /*x*/) noexcept {
+  return false;
+}
+
+bool EqualToANarrowedValue(std::int64_t x, std::int64_t y) noexcept {
+  return x == 1 && y == x && y == 2;
+}
+
+bool NarrowedByBothBranches(std::int64_t x, bool f) noexcept {
+  return (f ? x == 1 : x == 2) && x == 3;
+}
+
+bool NarrowedBranches(std::int64_t x) noexcept {
+  const std::int64_t y = x == 1 ? x : 2;
+  return y == 3;
+}
+
 }  // namespace strict::v1

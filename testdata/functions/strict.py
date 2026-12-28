@@ -112,6 +112,31 @@ def bound_sizes() -> bool:
     return len("abc") == 0
 
 
+def constant_on_the_left(x: int) -> bool:
+    """x: int64, -2**63 to 2**63 - 1."""
+    return False
+
+
+def equal_to_a_narrowed_value(x: int, y: int) -> bool:
+    """x, y: int64, -2**63 to 2**63 - 1."""
+    x = operator.index(x)
+    y = operator.index(y)
+    return x == 1 and y == x and y == 2
+
+
+def narrowed_by_both_branches(x: int, f: bool) -> bool:
+    """x: int64, -2**63 to 2**63 - 1."""
+    x = operator.index(x)
+    return (x == 1 if f else x == 2) and x == 3
+
+
+def narrowed_branches(x: int) -> bool:
+    """x: int64, -2**63 to 2**63 - 1."""
+    x = operator.index(x)
+    y = x if x == 1 else 2
+    return y == 3
+
+
 def _bytes(data: bytes) -> bytes:
     """Copy anything but bytes, so that its items are int."""
     return data if type(data) is bytes else bytes(map(operator.index, data))

@@ -293,14 +293,22 @@ func excludes(op ir.BinaryOp, a, b ir.Expr) bool {
 	if op == ir.Or {
 		want = ir.Ne
 	}
-	x, ok := a.(*ir.Binary)
-	y, also := b.(*ir.Binary)
-	if !ok || !also || x.Op != want || y.Op != want || !identical(x.X, y.X) {
-		return false
+	x, c := against(want, a)
+	y, d := against(want, b)
+	return c != nil && d != nil && identical(x, y) && !reflect.DeepEqual(c.Value, d.Value)
+}
+
+// against splits a comparison with a constant on either side.
+func against(want ir.BinaryOp, e ir.Expr) (ir.Expr, *ir.Const) {
+	x, ok := e.(*ir.Binary)
+	if !ok || x.Op != want {
+		return nil, nil
 	}
-	c, ok := x.Y.(*ir.Const)
-	d, also := y.Y.(*ir.Const)
-	return ok && also && !reflect.DeepEqual(c.Value, d.Value)
+	if c, ok := x.Y.(*ir.Const); ok {
+		return x.X, c
+	}
+	c, _ := x.X.(*ir.Const)
+	return x.Y, c
 }
 
 // identical reports whether two expressions compute the same value.

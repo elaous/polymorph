@@ -52,6 +52,15 @@ namespace strict::v1 {
 
 [[nodiscard]] bool BoundSizes() noexcept;
 
+[[nodiscard]] bool ConstantOnTheLeft(std::int64_t x) noexcept;
+
+[[nodiscard]] bool EqualToANarrowedValue(std::int64_t x,
+                                         std::int64_t y) noexcept;
+
+[[nodiscard]] bool NarrowedByBothBranches(std::int64_t x, bool f) noexcept;
+
+[[nodiscard]] bool NarrowedBranches(std::int64_t x) noexcept;
+
 }  // namespace strict::v1
 
 #endif  // STRICT_V1_STRICT_H_

@@ -115,6 +115,27 @@ public static class Strict
         return CodePointCount("abc") == 0;
     }
 
+    public static bool ConstantOnTheLeft(long x)
+    {
+        return false;
+    }
+
+    public static bool EqualToANarrowedValue(long x, long y)
+    {
+        return x == 1 && y == x && y == 2;
+    }
+
+    public static bool NarrowedByBothBranches(long x, bool f)
+    {
+        return (f ? x == 1 : x == 2) && x == 3;
+    }
+
+    public static bool NarrowedBranches(long x)
+    {
+        var y = x == 1 ? x : 2L;
+        return y == 3;
+    }
+
     private static int CodePointCount(string s)
     {
         var count = 0;

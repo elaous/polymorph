@@ -132,3 +132,25 @@ pub fn constant_sizes(s: &str) -> bool {
 pub fn bound_sizes() -> bool {
     "abc".is_empty()
 }
+
+#[must_use]
+pub fn constant_on_the_left(_x: i64) -> bool {
+    false
+}
+
+#[must_use]
+pub fn equal_to_a_narrowed_value(x: i64, y: i64) -> bool {
+    x == 1 && y == x && y == 2
+}
+
+#[must_use]
+pub fn narrowed_by_both_branches(x: i64, f: bool) -> bool {
+    let result = if f { x == 1 } else { x == 2 };
+    result && x == 3
+}
+
+#[must_use]
+pub fn narrowed_branches(x: i64) -> bool {
+    let y = if x == 1 { x } else { 2_i64 };
+    y == 3
+}

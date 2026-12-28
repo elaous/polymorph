@@ -88,6 +88,30 @@ export function boundSizes(): boolean {
   return countCodePoints("abc") === 0;
 }
 
+/** @param x int64, -(2^63) to 2^63 - 1 */
+export function constantOnTheLeft(x: bigint): boolean {
+  return false;
+}
+
+/**
+ * @param x int64, -(2^63) to 2^63 - 1
+ * @param y int64, -(2^63) to 2^63 - 1
+ */
+export function equalToANarrowedValue(x: bigint, y: bigint): boolean {
+  return x === 1n && y === x && y as bigint === 2n;
+}
+
+/** @param x int64, -(2^63) to 2^63 - 1 */
+export function narrowedByBothBranches(x: bigint, f: boolean): boolean {
+  return (f ? x === 1n : x === 2n) && x as bigint === 3n;
+}
+
+/** @param x int64, -(2^63) to 2^63 - 1 */
+export function narrowedBranches(x: bigint): boolean {
+  const y = x === 1n ? x : 2n;
+  return y as bigint === 3n;
+}
+
 function concatBytes(a: Uint8Array, b: Uint8Array): Uint8Array {
   const out = new Uint8Array(a.length + b.length);
   out.set(a);

@@ -107,6 +107,30 @@ func BoundSizes() bool {
 	return utf8.RuneCountInString("abc") == 0
 }
 
+func ConstantOnTheLeft(x int64) bool {
+	return false
+}
+
+func EqualToANarrowedValue(x, y int64) bool {
+	return x == 1 && y == x && y == 2
+}
+
+func NarrowedByBothBranches(x int64, f bool) bool {
+	result := x == 2
+	if f {
+		result = x == 1
+	}
+	return result && x == 3
+}
+
+func NarrowedBranches(x int64) bool {
+	y := int64(2)
+	if x == 1 {
+		y = x
+	}
+	return y == 3
+}
+
 func concat(a, b []byte) []byte {
 	return append(append(make([]byte, 0, len(a)+len(b)), a...), b...)
 }
