@@ -46,6 +46,8 @@ const (
 	structure
 	initializer
 	tuple
+	// entry is a key and value; unlike results, it breaks.
+	entry
 )
 
 type node struct {
@@ -150,7 +152,7 @@ func (n *node) flat() string {
 		return out
 	case call:
 		return n.text + "(" + joined(n.kids) + ")" + question(n.try)
-	case tuple:
+	case tuple, entry:
 		return "(" + joined(n.kids) + ")"
 	case array:
 		return n.text + joined(n.kids) + "]"
@@ -233,14 +235,16 @@ func (n *node) tooWide() bool {
 			}
 		}
 	case call:
-		if width(joined(n.kids)) > argsWidth && !unbreakable(n.kids) {
+		// Entries have the array's limit, not the call's.
+		if width(joined(n.kids)) > argsWidth && !unbreakable(n.kids) && !entries(n.kids) {
 			return true
 		}
 	case array:
-		if width(joined(n.kids)) > argsWidth && !unbreakable(n.kids) {
+		// A sole entry is held to its own limit.
+		if width(joined(n.kids)) > argsWidth && !unbreakable(n.kids) && !(len(n.kids) == 1 && n.kids[0].shape == entry) {
 			return true
 		}
-	case tuple:
+	case tuple, entry:
 		if width(joined(n.kids)) > argsWidth {
 			return true
 		}
@@ -303,7 +307,7 @@ func (n *node) render(ind, col, trail int) string {
 		return renderArgs(n.text+"(", n.kids, ")"+question(n.try), ind, col, trail)
 	case array:
 		return n.opened(ind, col, trail)
-	case tuple:
+	case tuple, entry:
 		if short(n.kids) && !slices.ContainsFunc(n.kids, func(k *node) bool { return !k.simple() }) {
 			return packed("(", n.kids, ")", ind)
 		}
@@ -390,8 +394,8 @@ func (l link) render(ind, col int) string {
 
 // opened writes an array over several lines.
 func (n *node) opened(ind, col, trail int) string {
-	// rustfmt overflows a sole struct.
-	if len(n.kids) == 1 && n.kids[0].shape == structure {
+	// rustfmt overflows a sole struct or entry.
+	if len(n.kids) == 1 && (n.kids[0].shape == structure || n.kids[0].shape == entry) {
 		return n.text + n.kids[0].render(ind, col+len(n.text), trail+1) + "]"
 	}
 	if short(n.kids) {
@@ -406,6 +410,17 @@ func renderArgs(open string, args []*node, end string, ind, col, trail int) stri
 		switch a := args[0]; a.shape {
 		case call:
 			inner := open + a.text + "("
+			// The outer call's limit opens a map literal.
+			if entries(a.kids) && width(a.flat()) > argsWidth {
+				list := a.kids[0]
+				text := ""
+				if len(list.kids) == 1 {
+					text = list.text + vertical("(", list.kids[0].kids, ")", ind) + "]"
+				} else {
+					text = list.opened(ind, col+width(inner), trail+len(end)+1)
+				}
+				return inner + text + ")" + question(a.try) + end
+			}
 			if width(joined(a.kids)) > argsWidth || width(a.flat()) > argsWidth {
 				if len(a.kids) == 1 && (a.kids[0].shape == call || a.kids[0].shape == structure) {
 					return renderArgs(inner, a.kids, ")"+question(a.try)+end, ind, col, trail)
@@ -423,7 +438,7 @@ func renderArgs(open string, args []*node, end string, ind, col, trail int) stri
 				return open + a.opened(ind, col+width(open), trail+len(end)) + end
 			}
 			return open + a.render(ind, col+width(open), trail+len(end)) + end
-		case binary, prefix, paren, choice, structure, tuple:
+		case binary, prefix, paren, choice, structure, tuple, entry:
 			return open + a.render(ind, col+width(open), trail+len(end)) + end
 		case chain:
 			// A clone follows its overflowing call.
@@ -435,6 +450,11 @@ func renderArgs(open string, args []*node, end string, ind, col, trail int) stri
 		}
 	}
 	return vertical(open, args, end, ind)
+}
+
+// entries reports the sole argument of a map literal.
+func entries(args []*node) bool {
+	return len(args) == 1 && args[0].shape == array && len(args[0].kids) > 0 && args[0].kids[0].shape == entry
 }
 
 // shortElement is rustfmt's short_array_element_width_threshold.

@@ -132,6 +132,28 @@ func (b *body) items(e *ir.ListValue) []*node {
 	return items
 }
 
+// The first entry's literals fix the map's type.
+func (b *body) mapValue(e *ir.MapValue) *node {
+	b.mapped = true
+	if len(e.Keys) == 0 {
+		return callOf("BTreeMap::<" + b.typeName(*e.T.Key) + ", " + b.typeName(*e.T.Elem) + ">::new")
+	}
+	list := &node{shape: array, text: "[", prec: precAtom}
+	for i, k := range e.Keys {
+		pair := []ir.Expr{k, e.Values[i]}
+		parts := make([]*node, len(pair))
+		for j, x := range pair {
+			if i == 0 && isCopy(x.Type()) {
+				parts[j] = b.typed(x)
+			} else {
+				parts[j] = b.owned(x)
+			}
+		}
+		list.kids = append(list.kids, &node{shape: entry, prec: precAtom, kids: parts})
+	}
+	return callOf("BTreeMap::from", list)
+}
+
 // For literals whose type nothing else fixes.
 func (b *body) typed(e ir.Expr) *node {
 	if b.temps[e] != nil {
@@ -357,6 +379,8 @@ func (b *body) natural(e ir.Expr) (*node, form) {
 			return callOf("Vec::<" + b.typeName(*e.T.Elem) + ">::new"), temp
 		}
 		return &node{shape: array, text: "vec![", prec: precAtom, kids: b.items(e)}, temp
+	case *ir.MapValue:
+		return b.mapValue(e), temp
 	case *ir.NewRecord:
 		fields := make([]*node, len(e.Fields))
 		for i, f := range e.Message.Fields {

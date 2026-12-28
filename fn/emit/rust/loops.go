@@ -56,6 +56,8 @@ func changing(body []ir.Stmt) map[*ir.Var]bool {
 			out[s.Var] = true
 		case *ir.Append:
 			out[s.Var] = true
+		case *ir.Insert:
+			out[s.Var] = true
 		case *ir.ForEach:
 			if s.Item != nil {
 				out[s.Item] = true
@@ -278,6 +280,8 @@ func (b *body) analyze() {
 				}
 				b.assigned[s.Var] = true
 			case *ir.Append:
+				b.assigned[s.Var] = true
+			case *ir.Insert:
 				b.assigned[s.Var] = true
 			}
 			if !replaced {

@@ -267,12 +267,30 @@ func usesMaps(file *ir.File) bool {
 	return slices.ContainsFunc(file.Messages, func(m *ir.Message) bool {
 		return slices.ContainsFunc(m.Fields, field)
 	}) || slices.ContainsFunc(file.Functions, func(f *ir.Function) bool {
-		return mapped(f.Result) || slices.ContainsFunc(f.Params, param)
+		return mapped(f.Result) || slices.ContainsFunc(f.Params, param) || buildsMap(f.All())
 	}) || slices.ContainsFunc(file.Hosts, func(h *ir.HostService) bool {
 		return slices.ContainsFunc(h.Methods, func(m *ir.HostMethod) bool {
 			return mapped(m.Result) || slices.ContainsFunc(m.Params, param)
 		})
 	})
+}
+
+func buildsMap(body []ir.Stmt) bool {
+	found := false
+	ir.Walk(body, func(ir.Stmt) {}, func(e ir.Expr) {
+		_, ok := e.(*ir.MapValue)
+		found = found || ok
+	})
+	return found
+}
+
+func inserts(body []ir.Stmt) bool {
+	found := false
+	ir.Walk(body, func(s ir.Stmt) {
+		_, ok := s.(*ir.Insert)
+		found = found || ok
+	}, func(ir.Expr) {})
+	return found
 }
 
 func namer(f *ir.Function, funcs map[*ir.Function]string) *emit.Namer {
@@ -407,7 +425,7 @@ func (g *generator) message(out *strings.Builder, m *ir.Message) {
 func (g *generator) host(out *strings.Builder, h *ir.HostService) {
 	out.WriteString("\n/// What the caller of this module implements.\n")
 	fmt.Fprintf(out, "pub trait %s {\n    /// Why a call failed.\n", g.hosts[h])
-	failing := slices.ContainsFunc(g.file.Functions, func(f *ir.Function) bool { return f.Host == h && emit.FailsItself(f) })
+	failing := slices.ContainsFunc(g.file.Functions, func(f *ir.Function) bool { return f.Host == h && (emit.FailsItself(f) || inserts(f.All())) })
 	if failing {
 		out.WriteString("    type Error: From<Error>;\n")
 	} else {
@@ -441,6 +459,7 @@ var variants = map[ir.FailKind]string{
 	ir.ModulusByZero: "ModulusByZero", ir.IndexOutOfRange: "IndexOutOfRange", ir.RangeOutOfBounds: "RangeOutOfBounds",
 	ir.ConversionOutOfRange: "ConversionOutOfRange", ir.NaNComparison: "NaNComparison", ir.EmptyList: "EmptyList",
 	ir.InvalidUTF8: "InvalidUtf8", ir.KeyNotFound: "KeyNotFound",
+	ir.DuplicateKey: "DuplicateKey",
 }
 
 func (g *generator) errorSource() string {

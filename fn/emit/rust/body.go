@@ -431,6 +431,8 @@ func assignedAfter(body []ir.Stmt, v *ir.Var, s *ir.If) bool {
 			found = found || x.Var == v && !inside[x]
 		case *ir.Append:
 			found = found || x.Var == v
+		case *ir.Insert:
+			found = found || x.Var == v
 		}
 	}, func(ir.Expr) {})
 	return found
@@ -556,6 +558,8 @@ func (b *body) stmt(s ir.Stmt, tail bool) {
 		b.statement("", method(leaf(b.vars[s.Var].name), "push", value), ";")
 	case *ir.Yield:
 		b.statement("return", b.given(s.Value, b.fallible, b.some), ";")
+	case *ir.Insert:
+		b.insert(s)
 	case *ir.Break:
 		b.line("break;")
 	case *ir.Return:
@@ -603,7 +607,14 @@ func (b *body) let(s *ir.Let) {
 		return
 	}
 	b.hoist(s.Value)
-	value := b.initial(s.Var, s.Value)
+	var value *node
+	if m, ok := s.Value.(*ir.MapValue); ok && len(m.Keys) == 0 && inserted(b.fn.All(), s.Var) {
+		// The inserts fix the types.
+		b.mapped = true
+		value = callOf("BTreeMap::new")
+	} else {
+		value = b.initial(s.Var, s.Value)
+	}
 	b.statement(b.declare(s.Var), value, ";")
 }
 
@@ -876,6 +887,8 @@ func hint(e ir.Expr) string {
 		return "item"
 	case *ir.Lookup:
 		return "entry"
+	case *ir.MapValue:
+		return "entries"
 	case *ir.Count:
 		return "n"
 	case *ir.Binary:
@@ -916,7 +929,10 @@ func (b *body) hoist(e ir.Expr) {
 		_, conditional := x.(*ir.Cond)
 		call, _ := x.(*ir.Call)
 		split := call != nil && call.Func == ir.Split
-		if x != e && (conditional || split || ir.Failure(x) != ir.NoFailure) {
+		// Nested map literals always read better named.
+		literal, _ := x.(*ir.MapValue)
+		entries := literal != nil && len(literal.Keys) > 0
+		if x != e && (conditional || split || entries || ir.Failure(x) != ir.NoFailure) {
 			nested = append(nested, x)
 		}
 	}
@@ -946,6 +962,10 @@ func (b *body) hoist(e ir.Expr) {
 func untypedUse(e, x ir.Expr) bool {
 	var first ir.Expr
 	switch e := e.(type) {
+	case *ir.MapValue:
+		if len(e.Keys) > 0 && (e.Keys[0] == x || e.Values[0] == x) {
+			return true
+		}
 	case *ir.Call:
 		first = e.Args[0]
 	case *ir.Binary:
@@ -996,6 +1016,35 @@ func appended(body []ir.Stmt, v *ir.Var) bool {
 	ir.Walk(body, func(s ir.Stmt) {
 		a, ok := s.(*ir.Append)
 		found = found || ok && a.Var == v
+	}, func(ir.Expr) {})
+	return found
+}
+
+func (b *body) insert(s *ir.Insert) {
+	// Hoisting both keeps the key's failure before the value's.
+	b.hoist(&ir.MapValue{Keys: []ir.Expr{s.Key}, Values: []ir.Expr{s.Value}})
+	entry := []ir.Expr{s.Key, s.Value}
+	args := make([]*node, len(entry))
+	for i, x := range entry {
+		if isCopy(x.Type()) {
+			args[i] = b.typed(x)
+		} else {
+			args[i] = b.owned(x)
+		}
+	}
+	found := method(method(leaf(b.vars[s.Var].name), "insert", args...), "is_some")
+	b.header("if ", found)
+	b.open()
+	b.stmt(&ir.Fail{Kind: ir.DuplicateKey}, false)
+	b.close()
+	b.line("}")
+}
+
+func inserted(body []ir.Stmt, v *ir.Var) bool {
+	found := false
+	ir.Walk(body, func(s ir.Stmt) {
+		in, ok := s.(*ir.Insert)
+		found = found || ok && in.Var == v
 	}, func(ir.Expr) {})
 	return found
 }
