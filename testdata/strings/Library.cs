@@ -67,10 +67,12 @@ public static partial class Library
     public static string Keys(ReadOnlySpan<Entry> entries)
     {
         var acc = "";
+        var accBuilder = new StringBuilder(acc);
         foreach (var e in entries)
         {
-            acc += e.Key + ";";
+            accBuilder.Append(e.Key).Append(";");
         }
+        acc = accBuilder.ToString();
         return acc;
     }
 
@@ -107,10 +109,12 @@ public static partial class Library
         if (found)
         {
             var acc = "";
+            var accBuilder = new StringBuilder(acc);
             foreach (var x in items)
             {
-                acc += x;
+                accBuilder.Append(x);
             }
+            acc = accBuilder.ToString();
             throw new ArgumentException("has b: " + acc);
         }
         return ElementAt(items, 0).Replace("a", "");

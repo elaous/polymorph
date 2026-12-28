@@ -3,6 +3,7 @@
 #nullable enable
 
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.Numerics;
 using System.Text;
@@ -136,10 +137,13 @@ public static class Text
         long i)
     {
         var acc = a;
+        var accBuffer = new ArrayBufferWriter<byte>();
+        accBuffer.Write(acc);
         foreach (var p in parts)
         {
-            acc = Concat(acc, p);
+            accBuffer.Write(p);
         }
+        acc = accBuffer.WrittenSpan;
         return acc.ToArray();
     }
 

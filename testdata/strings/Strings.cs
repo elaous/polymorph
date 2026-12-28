@@ -28,10 +28,12 @@ public static partial class Strings
     public static string JoinAll(string prefix, ReadOnlySpan<string> items)
     {
         var joined = prefix;
+        var joinedBuilder = new StringBuilder(joined);
         foreach (var item in items)
         {
-            joined += item + "😀";
+            joinedBuilder.Append(item).Append("😀");
         }
+        joined = joinedBuilder.ToString();
         return joined;
     }
 

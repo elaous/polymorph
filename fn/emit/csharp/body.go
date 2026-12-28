@@ -19,6 +19,9 @@ type body struct {
 	reads  map[*ir.Var]bool
 	// host and token name the parameters of a method that calls a host.
 	host, token string
+	// builders names the buffer that holds a local during a loop.
+	builders map[*ir.Var]string
+	decided  map[*ir.Var]bool
 }
 
 // C# rejects a name declared after a nested block used it.
@@ -74,7 +77,7 @@ func (b *body) declare(v *ir.Var) string {
 func (c *class) function(out *strings.Builder, f *ir.Function) {
 	b := &body{
 		class: c, fn: f, depth: 2, scopes: []*scope{newScope()}, vars: map[*ir.Var]string{},
-		reads: emit.Reads(f.Body),
+		reads: emit.Reads(f.Body), builders: map[*ir.Var]string{}, decided: map[*ir.Var]bool{},
 	}
 	b.plan(f)
 	// Async methods cannot take spans.
@@ -215,9 +218,9 @@ func (b *body) stmt(s ir.Stmt) {
 	case *ir.If:
 		b.ifStmt("if", s)
 	case *ir.ForEach:
-		b.forEach(s)
+		b.loop(s, func() { b.forEach(s) })
 	case *ir.ForRange:
-		b.forRange(s)
+		b.loop(s, func() { b.forRange(s) })
 	case *ir.NewList:
 		b.newList(s)
 	case *ir.Append:
@@ -287,7 +290,12 @@ var compound = map[ir.BinaryOp]string{ir.Add: "+=", ir.Sub: "-=", ir.Mul: "*="}
 
 func (b *body) assign(s *ir.Assign) {
 	name := b.vars[s.Var]
-	if parts, ok := emit.Appended(s.Value, s.Var); ok && s.Var.Type.Kind == ir.String {
+	parts, ok := emit.Appended(s.Value, s.Var)
+	if ok && b.builders[s.Var] != "" {
+		b.append(s.Var, parts)
+		return
+	}
+	if ok && s.Var.Type.Kind == ir.String {
 		out := make([]string, len(parts))
 		for i, part := range parts {
 			out[i] = b.operand(part, precAdd)
@@ -295,11 +303,9 @@ func (b *body) assign(s *ir.Assign) {
 		b.line("%s += %s;", name, strings.Join(out, " + "))
 		return
 	}
-	if c, ok := s.Value.(*ir.Cond); ok && c.Then == c.Else {
-		if r, ok := c.Then.(*ir.Ref); ok && r.Var == s.Var {
-			b.line("_ = %s;", b.expr(c.If))
-			return
-		}
+	if c := unchanged(s); c != nil {
+		b.line("_ = %s;", b.expr(c))
+		return
 	}
 	if e, ok := s.Value.(*ir.Binary); ok && !e.Checked {
 		r, self := e.X.(*ir.Ref)
