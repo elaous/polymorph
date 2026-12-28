@@ -683,7 +683,7 @@ function f(a: list<int64>) -> stream<int64> {
 		"[1] + [2]":                   "the body of a stream function is",
 		"a.map(x, put(x))":            "the host method put can only be the whole result",
 		"let b = g(a)\n  b.map(x, x)": "calling a stream function is not supported yet",
-		"g(a)":                        "calling a stream function is not supported yet",
+		"g(a)":                        "the body of a stream function is",
 		"let n = size(a)\n  [1]":      "n is not used",
 	} {
 		path := filepath.Join(t.TempDir(), "a.poly")
