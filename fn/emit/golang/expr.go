@@ -187,8 +187,8 @@ func (b *body) print(e ir.Expr) (string, int) {
 		}
 		return b.typeName(e.T) + "{" + strings.Join(items, ", ") + "}", precAtom
 	case *ir.HasKey:
-		x := b.expr(e.X)
-		return b.helper("hasKey") + "(" + x + ", " + b.expr(e.Key) + ")", precAtom
+		key := b.expr(e.Key)
+		return b.helper("hasKey") + "(" + b.expr(e.X) + ", " + key + ")", precAtom
 	case *ir.Lookup:
 		if e.Checked {
 			panic("golang: a checked lookup is hoisted")

@@ -217,6 +217,12 @@ Stream<std::int64_t> Listed(std::map<std::string, std::int64_t, std::less<>> m,
 Stream<std::int32_t> Spread(Item item,
                             std::vector<std::string>&& names) = delete;
 
+[[nodiscard]] bool Ordered(std::span<const Tally> tallies, std::int64_t i,
+                           std::int64_t x);
+
+[[nodiscard]] std::string Looked(std::span<const Tally> tallies, std::int64_t i,
+                                 std::int64_t x);
+
 }  // namespace maps::v1
 
 #endif  // MAPS_V1_MAPS_H_

@@ -119,3 +119,11 @@ function listed(m: map<string, int64>, keys: list<string>) -> stream<int64> {
 function spread(item: Item, names: list<string>) -> stream<int32> {
   names.map(n, n in item.stock ? item.stock[n] : int32(0))
 }
+
+function ordered(tallies: list<Tally>, i: int64, x: int64) -> bool {
+  x + 1 in tallies[i].labels
+}
+
+function looked(tallies: list<Tally>, i: int64, x: int64) -> string {
+  tallies[i].labels[x + 1]
+}

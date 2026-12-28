@@ -41,7 +41,7 @@ type ListValue struct {
 	Items []Expr
 }
 
-// HasKey tests whether a map holds a key.
+// HasKey tests whether a map holds Key, evaluated before X.
 type HasKey struct{ X, Key Expr }
 
 // Lookup reads a map value; Checked fails with KeyNotFound.

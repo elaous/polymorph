@@ -153,6 +153,29 @@ public static class Letresults
         return 1;
     }
 
+    private static (long FirstResultXxxxxxxxxxxxxxxxxxxxxxxxxxxxxx, long SecondResultXxxxxxxxxxxxxxxxxxxxxxxxxxxxxx, long Third) Wide(
+        long x)
+    {
+        return (x, x, x);
+    }
+
+    public static long Unpacked(long x)
+    {
+        var (firstResultXxxxxxxxxxxxxxxxxxxxxxxxxxxxxx, secondResultXxxxxxxxxxxxxxxxxxxxxxxxxxxxxx, _) = Wide(x);
+        return Subtract(firstResultXxxxxxxxxxxxxxxxxxxxxxxxxxxxxx, secondResultXxxxxxxxxxxxxxxxxxxxxxxxxxxxxx);
+    }
+
+    private static (long Low, long High) ACalleeWithANameLongEnoughToMoveBelow(long x)
+    {
+        return (x, x);
+    }
+
+    public static long Moved(long x)
+    {
+        var (lowestValueFound, highestValueFound) = ACalleeWithANameLongEnoughToMoveBelow(x);
+        return Subtract(lowestValueFound, highestValueFound);
+    }
+
     private static T Add<T>(T x, T y)
         where T : IBinaryInteger<T>
     {

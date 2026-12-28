@@ -20,7 +20,7 @@ func Operands(e Expr) []Expr {
 	case *Len:
 		return []Expr{e.X}
 	case *HasKey:
-		return []Expr{e.X, e.Key}
+		return []Expr{e.Key, e.X}
 	case *Lookup:
 		return []Expr{e.X, e.Key}
 	case *RuneCount:

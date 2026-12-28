@@ -310,6 +310,10 @@ func (b *body) print(e ir.Expr) (string, int) {
 	case *ir.Len:
 		return b.operand(e.X, precAtom) + "." + b.length(e.X), precAtom
 	case *ir.HasKey:
+		if ir.CanFail([]ir.Stmt{&ir.Return{Value: e.Key}}) && ir.CanFail([]ir.Stmt{&ir.Return{Value: e.X}}) {
+			key := b.typed(e.Key)
+			return b.use(containsKey) + "(" + key + ", " + b.expr(e.X) + ")", precAtom
+		}
 		x := b.operand(e.X, precAtom)
 		return x + ".ContainsKey(" + b.expr(e.Key) + ")", precAtom
 	case *ir.Lookup:

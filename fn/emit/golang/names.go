@@ -18,7 +18,7 @@ var predeclared = strings.Fields(`any append bool byte cap clear close comparabl
 	bytes errors maps math slices utf8 err`)
 
 var helperNames = strings.Fields(`addInt subInt mulInt divInt remInt negInt absInt addUint subUint mulUint
-	divUint remUint convert toInt8 toInt16 toInt32 toInt64 toUint8 toUint16 toUint32 toUint64 decode concat
+	divUint remUint convert toInt8 toInt16 toInt32 toInt64 toUint8 toUint16 toUint32 toUint64 decode concat join
 	at lookup hasKey rangeLen least greatest orZero ref lowerASCII signed unsigned integer
 	errOverflow errDivisionByZero errModulusByZero errIndex errKey errRange errConversion errNaN errUTF8`)
 

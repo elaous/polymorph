@@ -227,6 +227,20 @@ def spread(item: Item, names: Sequence[str]) -> Iterator[int]:
     return items()
 
 
+def ordered(tallies: Sequence[Tally], i: int, x: int) -> bool:
+    """i, x: int64, -2**63 to 2**63 - 1."""
+    i = operator.index(i)
+    x = operator.index(x)
+    return _int64(x + 1) in _at(tallies, i).labels
+
+
+def looked(tallies: Sequence[Tally], i: int, x: int) -> str:
+    """i, x: int64, -2**63 to 2**63 - 1."""
+    i = operator.index(i)
+    x = operator.index(x)
+    return _lookup(_at(tallies, i).labels, _int64(x + 1))
+
+
 _T = TypeVar("_T")
 
 

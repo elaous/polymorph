@@ -151,8 +151,8 @@ can have. One named result MUST be rejected.
 | C++ | `const std::map<K, V, std::less<>>&` | `std::map<K, V, std::less<>>` |
 | C# | `IReadOnlyDictionary<K, V>` | `SortedDictionary<K, V>` |
 
-A C# lookup uses the comparer of the dictionary that the caller passes, which MUST compare strings by their code
-units, as the default does.
+A C# lookup uses the comparer of the dictionary that the caller passes. With string keys it MUST be
+`StringComparer.Ordinal`: a `Dictionary` uses it by default, a `SortedDictionary` compares by culture unless told.
 
 ## Streams
 

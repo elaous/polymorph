@@ -213,6 +213,18 @@ pub fn spread<'a>(item: &'a Item, names: &'a [String]) -> impl Iterator<Item = i
     })
 }
 
+pub fn ordered(tallies: &[Tally], i: i64, x: i64) -> Result<bool, Error> {
+    let sum = x.checked_add(1).ok_or(Error::Overflow)?;
+    let item = item_at(tallies, i)?;
+    Ok(item.labels.contains_key(&sum))
+}
+
+pub fn looked(tallies: &[Tally], i: i64, x: i64) -> Result<String, Error> {
+    let item = item_at(tallies, i)?;
+    let sum = x.checked_add(1).ok_or(Error::Overflow)?;
+    Ok(item.labels.get(&sum).ok_or(Error::KeyNotFound)?.clone())
+}
+
 fn item_at<T>(items: &[T], index: i64) -> Result<&T, Error> {
     usize::try_from(index)
         .ok()

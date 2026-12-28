@@ -212,6 +212,30 @@ func Spread(item Item, names []string) iter.Seq[int32] {
 	}
 }
 
+func Ordered(tallies []Tally, i, x int64) (bool, error) {
+	sum, err := addInt(x, 1)
+	if err != nil {
+		return false, err
+	}
+	item, err := at(tallies, i)
+	if err != nil {
+		return false, err
+	}
+	return hasKey(item.Labels, sum), nil
+}
+
+func Looked(tallies []Tally, i, x int64) (string, error) {
+	item, err := at(tallies, i)
+	if err != nil {
+		return "", err
+	}
+	sum, err := addInt(x, 1)
+	if err != nil {
+		return "", err
+	}
+	return lookup(item.Labels, sum)
+}
+
 type signed interface {
 	~int8 | ~int16 | ~int32 | ~int64
 }

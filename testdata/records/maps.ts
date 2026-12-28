@@ -215,6 +215,22 @@ export function* spread(item: Item, names: readonly string[]): Generator<number,
   }
 }
 
+/**
+ * @param i int64, -(2^63) to 2^63 - 1
+ * @param x int64, -(2^63) to 2^63 - 1
+ */
+export function ordered(tallies: readonly Tally[], i: bigint, x: bigint): boolean {
+  return hasKey(checkInt64(x + 1n), itemAt(tallies, i).labels);
+}
+
+/**
+ * @param i int64, -(2^63) to 2^63 - 1
+ * @param x int64, -(2^63) to 2^63 - 1
+ */
+export function looked(tallies: readonly Tally[], i: bigint, x: bigint): string {
+  return valueAt(itemAt(tallies, i).labels, checkInt64(x + 1n));
+}
+
 function checkInt64(value: bigint): bigint {
   if (value < -(1n << 63n) || value > (1n << 63n) - 1n) {
     throw new RangeError("integer overflow");
@@ -227,6 +243,10 @@ function concatBytes(a: Uint8Array, b: Uint8Array): Uint8Array {
   out.set(a);
   out.set(b, a.length);
   return out;
+}
+
+function hasKey<K>(key: K, entries: ReadonlyMap<K, unknown>): boolean {
+  return entries.has(key);
 }
 
 function itemAt<T>(items: ArrayLike<T>, index: bigint): T {

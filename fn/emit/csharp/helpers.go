@@ -125,6 +125,11 @@ var valueAt = helper{name: "ValueAt", usings: []string{"System.Collections.Gener
         ? value
         : throw new KeyNotFoundException("` + ir.KeyNotFound.Message() + `");`}
 
+// containsKey takes the key first, to evaluate it first.
+var containsKey = helper{name: "HasKey", usings: []string{"System.Collections.Generic"},
+	source: `private static bool $HasKey<TKey, TValue>(TKey key, IReadOnlyDictionary<TKey, TValue> map) =>
+    map.ContainsKey(key);`}
+
 // sortedCopy orders string keys by code point, one overload per order.
 func sortedCopy(key ir.Kind) helper {
 	const name = "ToSortedDictionary"

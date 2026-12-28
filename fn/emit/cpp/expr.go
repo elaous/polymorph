@@ -344,7 +344,7 @@ func (b *body) print(e ir.Expr) (string, int) {
 		x := b.expr(e.X)
 		return b.helper("at") + "(" + x + ", " + b.expr(e.Index) + ")", precAtom
 	case *ir.HasKey:
-		b.ordered(e.X, e.Key)
+		b.ordered(e.Key, e.X)
 		x := b.dot(e.X)
 		return x + "contains(" + b.expr(e.Key) + ")", precAtom
 	case *ir.Lookup:

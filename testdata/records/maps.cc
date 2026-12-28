@@ -227,6 +227,17 @@ Stream<std::int32_t> Spread(Item item, std::span<const std::string> names) {
   }
 }
 
+bool Ordered(std::span<const Tally> tallies, std::int64_t i, std::int64_t x) {
+  const std::int64_t sum = CheckedAdd(x, std::int64_t{1});
+  return CheckedAt(tallies, i).labels.contains(sum);
+}
+
+std::string Looked(std::span<const Tally> tallies, std::int64_t i,
+                   std::int64_t x) {
+  const auto value = CheckedAt(tallies, i).labels;
+  return CheckedFind(value, CheckedAdd(x, std::int64_t{1}));
+}
+
 namespace {
 
 std::vector<std::uint8_t> Held(

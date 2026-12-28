@@ -216,6 +216,16 @@ public static class Maps
         }
     }
 
+    public static bool Ordered(ReadOnlySpan<Tally> tallies, long i, long x)
+    {
+        return HasKey(Add(x, 1), ElementAt(tallies, i).Labels);
+    }
+
+    public static string Looked(ReadOnlySpan<Tally> tallies, long i, long x)
+    {
+        return ValueAt(ElementAt(tallies, i).Labels, Add(x, 1));
+    }
+
     private static T Add<T>(T x, T y)
         where T : IBinaryInteger<T>
     {
@@ -249,6 +259,9 @@ public static class Maps
         (ulong)index < (ulong)items.Length
             ? items[(int)index]
             : throw new IndexOutOfRangeException("index out of range");
+
+    private static bool HasKey<TKey, TValue>(TKey key, IReadOnlyDictionary<TKey, TValue> map) =>
+        map.ContainsKey(key);
 
     private static SortedDictionary<TKey, TValue> ToSortedDictionary<TKey, TValue>(
         IReadOnlyDictionary<TKey, TValue> map)
