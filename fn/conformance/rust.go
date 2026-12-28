@@ -57,7 +57,7 @@ func (rustRunner) Program(f *ir.File, generated map[string]string) (Program, err
 			fmt.Fprintf(&main, "            let p%d: %s = Token::decode(tokens);\n", j, rustType(names, p.Type))
 			args[j] = fmt.Sprintf("p%d", j)
 			switch p.Type.Kind {
-			case ir.String, ir.Bytes, ir.List, ir.Map, ir.Record:
+			case ir.String, ir.Bytes, ir.List, ir.Map, ir.Set, ir.Record:
 				args[j] = "&" + args[j]
 			}
 		}
@@ -102,6 +102,8 @@ func rustType(names rust.Names, t ir.Type) string {
 		return "Vec<" + rustType(names, *t.Elem) + ">"
 	case ir.Map:
 		return "std::collections::BTreeMap<" + rustType(names, *t.Key) + ", " + rustType(names, *t.Elem) + ">"
+	case ir.Set:
+		return "std::collections::BTreeSet<" + rustType(names, *t.Elem) + ">"
 	case ir.Record:
 		return "generated::" + names.Types[t.Message]
 	case ir.Int8, ir.Int16, ir.Int32, ir.Int64:

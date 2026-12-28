@@ -38,8 +38,8 @@ func view(t ir.Type) string {
 	return "as_slice"
 }
 
-// Borrowed records and maps need no view.
-func whole(k ir.Kind) bool { return k == ir.Record || k == ir.Map }
+// Borrowed records, maps and sets need no view.
+func whole(k ir.Kind) bool { return k == ir.Record || k == ir.Map || k == ir.Set }
 
 func borrow(x *node) *node { return unary("&", atLeast(x, precUnary)) }
 
@@ -152,6 +152,41 @@ func (b *body) mapValue(e *ir.MapValue) *node {
 		list.kids = append(list.kids, &node{shape: entry, prec: precAtom, kids: parts})
 	}
 	return callOf("BTreeMap::from", list)
+}
+
+func (b *body) newSet(e *ir.NewSet) *node {
+	b.setted = true
+	if l, ok := e.X.(*ir.ListValue); ok && b.temps[e.X] == nil {
+		if len(l.Items) == 0 {
+			return callOf("BTreeSet::<" + b.typeName(*e.T.Elem) + ">::new")
+		}
+		return callOf("BTreeSet::from", &node{shape: array, text: "[", prec: precAtom, kids: b.items(l)})
+	}
+	return b.gathered(e.X, "BTreeSet<_>")
+}
+
+// gathered collects the items of a list or set.
+func (b *body) gathered(e ir.Expr, into string) *node {
+	collect := "collect::<" + into + ">"
+	x, f := b.natural(e)
+	// Collecting twice would be a needless collect.
+	if x.shape == chain && x.links[len(x.links)-1].name == "collect::<Vec<_>>" && !x.links[len(x.links)-1].try {
+		out := *x
+		out.links = slices.Clone(x.links)
+		out.links[len(out.links)-1].name = collect
+		return &out
+	}
+	if f == temp {
+		return method(method(receiver(x), "into_iter"), collect)
+	}
+	return method(method(method(receiver(x), "iter"), copying(*e.Type().Elem)), collect)
+}
+
+func copying(t ir.Type) string {
+	if t.Kind == ir.String {
+		return "cloned"
+	}
+	return "copied"
 }
 
 // For literals whose type nothing else fixes.
@@ -405,16 +440,21 @@ func (b *body) natural(e ir.Expr) (*node, form) {
 		return method(field(receiver(b.value(e.X)), b.fields[e.Field]), "is_some"), scalar
 	case *ir.Len:
 		return method(receiver(b.sized(e.X)), "len"), scalar
+	case *ir.NewSet:
+		return b.newSet(e), temp
 	case *ir.SortedKeys:
-		// A BTreeMap is already in order.
-		copying := "cloned"
-		if e.X.Type().Key.Kind != ir.String {
-			copying = "copied"
+		// B-trees are already in order.
+		if e.X.Type().Kind == ir.Set {
+			return b.gathered(e.X, "Vec<_>"), temp
 		}
-		keys := method(method(receiver(b.value(e.X)), "keys"), copying)
+		keys := method(method(receiver(b.value(e.X)), "keys"), copying(*e.X.Type().Key))
 		return method(keys, "collect::<Vec<_>>"), temp
 	case *ir.HasKey:
-		return method(receiver(b.value(e.X)), "contains_key", b.key(e.Key)), scalar
+		test := "contains_key"
+		if e.X.Type().Kind == ir.Set {
+			test = "contains"
+		}
+		return method(receiver(b.value(e.X)), test, b.key(e.Key)), scalar
 	case *ir.Lookup:
 		return b.lookup(e)
 	case *ir.RuneCount:

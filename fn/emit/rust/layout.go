@@ -15,7 +15,9 @@ const (
 	// attributeWidth is attr_fn_like_width.
 	attributeWidth = 70
 	structWidth    = 18
-	tab            = 4
+	// movedWidth is measured from rustfmt's set literals.
+	movedWidth = 67
+	tab        = 4
 )
 
 const (
@@ -236,7 +238,7 @@ func (n *node) tooWide() bool {
 		}
 	case call:
 		// Entries have the array's limit, not the call's.
-		if width(joined(n.kids)) > argsWidth && !unbreakable(n.kids) && !entries(n.kids) {
+		if width(joined(n.kids)) > argsWidth && !unbreakable(n.kids) && !entries(n.kids) && !setOf(n) {
 			return true
 		}
 	case array:
@@ -359,13 +361,20 @@ func (n *node) renderBinary(ind, col, trail int) string {
 func (n *node) renderChain(ind, col, trail int) string {
 	out := n.kids[0].render(ind, col, 0)
 	links, at := n.links, ind+tab
+	// A closing line that starts a link is not dedented.
+	linked := n.kids[0].shape == paren && strings.HasPrefix(strings.TrimSpace(out[strings.LastIndexByte(out, '\n')+1:]), ".")
 	switch {
+	case strings.Contains(out, "\n") && linked:
+		out += "\n" + pad(at)
 	case strings.Contains(out, "\n"):
 		out, at = out+"\n"+pad(ind), ind
 	case col-ind+width(out) <= tab:
 		// A link on the root's line indents from the statement.
 		out += links[0].render(ind, col+width(out))
 		links = links[1:]
+		if strings.Contains(out, "\n") {
+			at = ind
+		}
 		if len(links) > 0 {
 			out += "\n" + pad(at)
 		}
@@ -421,6 +430,14 @@ func renderArgs(open string, args []*node, end string, ind, col, trail int) stri
 				}
 				return inner + text + ")" + question(a.try) + end
 			}
+			if arrayCall(a) {
+				if width(a.flat()) > argsWidth && !(setOf(a) && unbreakable(a.kids[0].kids)) {
+					inner := open + a.text + "("
+					text := a.kids[0].opened(ind, col+width(inner), trail+len(end)+1)
+					return inner + text + ")" + question(a.try) + end
+				}
+				return open + a.render(ind, col+width(open), trail+len(end)) + end
+			}
 			if width(joined(a.kids)) > argsWidth || width(a.flat()) > argsWidth {
 				if len(a.kids) == 1 && (a.kids[0].shape == call || a.kids[0].shape == structure) {
 					return renderArgs(inner, a.kids, ")"+question(a.try)+end, ind, col, trail)
@@ -429,6 +446,13 @@ func renderArgs(open string, args []*node, end string, ind, col, trail int) stri
 			}
 			return open + a.render(ind, col+width(open), trail+len(end)) + end
 		case array:
+			if open == setFrom {
+				// A short literal that fits below moves there whole.
+				if !a.fits(col+width(open), trail+len(end)) && !a.tooWide() && width(a.flat()) <= movedWidth {
+					return vertical(open, args, end, ind)
+				}
+				return open + a.render(ind, col+width(open), trail+len(end)) + end
+			}
 			// As an argument, the array as a whole has the limit.
 			if width(a.flat()) > argsWidth {
 				// A sole unbreakable element takes no trailing comma.
@@ -440,17 +464,32 @@ func renderArgs(open string, args []*node, end string, ind, col, trail int) stri
 			return open + a.render(ind, col+width(open), trail+len(end)) + end
 		case binary, prefix, paren, choice, structure, tuple, entry:
 			return open + a.render(ind, col+width(open), trail+len(end)) + end
+		case cast:
+			if x := a.kids[0]; x.shape == chain && arrayCall(x.kids[0]) {
+				return open + a.render(ind, col+width(open), trail+len(end)) + end
+			}
 		case chain:
 			// A clone follows its overflowing call.
 			cloned := len(a.links) == 1 && a.links[0].name == "clone" &&
 				a.kids[0].shape == call && width(joined(a.kids[0].kids)) > argsWidth
-			if a.kids[0].shape == array || cloned {
+			list := a.kids[0]
+			short := len(a.links) == 1 || list.tooWide() || width(list.flat()) <= argsWidth
+			if a.kids[0].shape == array && short || cloned {
 				return open + a.render(ind, col+width(open), trail+len(end)) + end
 			}
 		}
 	}
 	return vertical(open, args, end, ind)
 }
+
+func arrayCall(x *node) bool {
+	return x.shape == call && len(x.kids) == 1 && x.kids[0].shape == array
+}
+
+const setFrom = "BTreeSet::from("
+
+// setOf is a set literal, held to its array's limit.
+func setOf(n *node) bool { return n.text+"(" == setFrom && arrayCall(n) }
 
 // entries reports the sole argument of a map literal.
 func entries(args []*node) bool {

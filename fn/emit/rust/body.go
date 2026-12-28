@@ -966,6 +966,10 @@ func untypedUse(e, x ir.Expr) bool {
 		if len(e.Keys) > 0 && (e.Keys[0] == x || e.Values[0] == x) {
 			return true
 		}
+	case *ir.NewSet:
+		if l, ok := e.X.(*ir.ListValue); ok && len(l.Items) > 0 && l.Items[0] == x {
+			return true
+		}
 	case *ir.Call:
 		first = e.Args[0]
 	case *ir.Binary:
