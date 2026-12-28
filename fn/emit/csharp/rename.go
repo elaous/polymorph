@@ -46,6 +46,10 @@ func renamed(stmts []ir.Stmt, u, v *ir.Var) []ir.Stmt {
 			out = append(out, &ir.Append{Var: s.Var, Value: expr(s.Value), At: s.At})
 		case *ir.Yield:
 			out = append(out, &ir.Yield{Value: expr(s.Value)})
+		case *ir.YieldAll:
+			c := *s
+			c.Value = renamedExpr(s.Value, u, v).(*ir.FuncCall)
+			out = append(out, &c)
 		case *ir.Return:
 			out = append(out, &ir.Return{Value: expr(s.Value)})
 		case *ir.Fail:
