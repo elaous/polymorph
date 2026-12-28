@@ -4,7 +4,14 @@ package buildersv1
 
 import (
 	"bytes"
+	"errors"
+	"strings"
 	"unicode/utf8"
+)
+
+var (
+	errIndex = errors.New("index out of range")
+	errUTF8  = errors.New("invalid UTF-8")
 )
 
 func Listed(items []string) string {
@@ -159,6 +166,320 @@ func Marked(items []string) string {
 	return acc
 }
 
+func Seeded(items []string) string {
+	acc := ""
+	for range items {
+		inner := acc + ","
+		for _, y := range items {
+			inner += y
+		}
+		acc = inner + ";"
+	}
+	return acc
+}
+
+func Bound(items []string) string {
+	acc := ""
+	for _, x := range items {
+		y := x + x
+		if !(y == "") {
+			acc += y
+		}
+	}
+	return acc
+}
+
+func Suffixed(items []string) string {
+	acc := ""
+	for _, x := range items {
+		result := acc + x
+		if x == "" {
+			result = acc
+		}
+		acc = result + ";"
+	}
+	return acc
+}
+
+func FailingPart(parts [][]byte) (string, error) {
+	acc := ""
+	for _, x := range parts {
+		text, err := decode(x)
+		if err != nil {
+			return "", err
+		}
+		left := acc + text
+		var result string
+		if bytes.Equal(x, []byte("")) {
+			result = "a"
+		} else {
+			result, err = decode(x)
+			if err != nil {
+				return "", err
+			}
+		}
+		acc = left + result
+	}
+	return acc, nil
+}
+
+func FailingThen(parts [][]byte) (string, error) {
+	acc := ""
+	for _, x := range parts {
+		var result string
+		if bytes.Equal(x, []byte("")) {
+			result = acc
+		} else {
+			text, err := decode(x)
+			if err != nil {
+				return "", err
+			}
+			result = acc + text
+		}
+		acc = result + ";"
+	}
+	return acc, nil
+}
+
+func NestedBound(items []string) string {
+	acc := ""
+	for _, x := range items {
+		var result string
+		if x == "" {
+			result = acc
+		} else {
+			inner := acc
+			for _, z := range items {
+				inner += z
+			}
+			result = inner
+		}
+		acc = result
+	}
+	return acc
+}
+
+func NestedBytes(parts [][]byte) []byte {
+	acc := []byte("")
+	for _, x := range parts {
+		inner := acc
+		for _, y := range parts {
+			inner = concat(concat(inner, x), y)
+		}
+		acc = inner
+	}
+	return acc
+}
+
+func KeptBranch(items []string) (string, error) {
+	acc := ""
+	for _, x := range items {
+		if x == "" {
+			item, err := at(items, 0)
+			if err != nil {
+				return "", err
+			}
+			_ = item == "a"
+		} else {
+			acc += x
+		}
+	}
+	return acc, nil
+}
+
+func Repeated(items []string) string {
+	z := ""
+	for _, x := range items {
+		z += x + z
+	}
+	return z
+}
+
+func Prepended(items []string) string {
+	acc := ""
+	for _, x := range items {
+		z := acc + x
+		acc += z
+	}
+	return acc
+}
+
+func Forked(items []string) string {
+	acc := ""
+	for _, x := range items {
+		z := acc + x
+		if x == "" {
+			acc += "1"
+		} else {
+			acc = z + "2"
+		}
+	}
+	return acc
+}
+
+func Searched(items []string) string {
+	acc := ""
+	for _, x := range items {
+		found := false
+		for _, y := range items {
+			if y == x+x {
+				found = true
+				break
+			}
+		}
+		result := ""
+		if found {
+			result = x
+		}
+		acc += result
+	}
+	return acc
+}
+
+func BoundChoice(items []string) string {
+	acc := ""
+	for _, x := range items {
+		a := acc + x
+		if x == "" {
+			acc = a
+		} else {
+			acc = a + ";"
+		}
+	}
+	return acc
+}
+
+func NestedChoice(items []string) string {
+	acc := ""
+	for _, x := range items {
+		t := acc
+		for _, y := range items {
+			t += y
+		}
+		if x == "" {
+			acc = t
+		} else {
+			acc = t + ";"
+		}
+	}
+	return acc
+}
+
+func FailingChoice(parts [][]byte) (string, error) {
+	acc := ""
+	for _, x := range parts {
+		text, err := decode(x)
+		if err != nil {
+			return "", err
+		}
+		a := acc + text
+		var result string
+		if bytes.Equal(x, []byte("")) {
+			result = a
+		} else {
+			text1, err := decode(x)
+			if err != nil {
+				return "", err
+			}
+			result = a + text1
+		}
+		acc = result
+	}
+	return acc, nil
+}
+
+func Guarded(items []string) string {
+	acc := ""
+	for range items {
+		if !strings.HasPrefix(acc, "#") {
+			inner := acc
+			for _, y := range items {
+				inner += y
+			}
+			acc = inner
+		}
+	}
+	return acc
+}
+
+func Limited(items []string) string {
+	acc := ""
+	for range items {
+		n := utf8.RuneCountInString(acc)
+		inner := acc
+		for _, y := range items {
+			result := ""
+			if n > 9 {
+				result = "!"
+			}
+			inner += y + result
+		}
+		acc = inner
+	}
+	return acc
+}
+
+func Either(items []string) string {
+	acc := ""
+	for range items {
+		if utf8.RuneCountInString(acc) > 9 {
+			a := acc
+			for _, y := range items {
+				a += y
+			}
+			acc = a
+		} else {
+			b := acc
+			for _, z := range items {
+				b += z + ";"
+			}
+			acc = b
+		}
+	}
+	return acc
+}
+
+func HalfBound(items []string) string {
+	acc := ""
+	for _, x := range items {
+		a := acc + x
+		if x == "" {
+			acc += "q"
+		} else {
+			acc = a + ";"
+		}
+	}
+	return acc
+}
+
+func ReadChoice(items []string) string {
+	acc := ""
+	for _, x := range items {
+		a := acc + x
+		if utf8.RuneCountInString(acc) > 3 {
+			acc = a
+		} else {
+			acc = a + ";"
+		}
+	}
+	return acc
+}
+
+func at[T any](s []T, i int64) (T, error) {
+	if i < 0 || i >= int64(len(s)) {
+		var zero T
+		return zero, errIndex
+	}
+	return s[i], nil
+}
+
 func concat(a, b []byte) []byte {
 	return append(append(make([]byte, 0, len(a)+len(b)), a...), b...)
+}
+
+func decode(b []byte) (string, error) {
+	if !utf8.Valid(b) {
+		return "", errUTF8
+	}
+	return string(b), nil
 }

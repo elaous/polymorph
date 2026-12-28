@@ -20,7 +20,6 @@ type body struct {
 	// host and token name the parameters of a method that calls a host.
 	host, token string
 	builders    map[*ir.Var]string
-	decided     map[*ir.Var]bool
 }
 
 // C# rejects a name declared after a nested block used it.
@@ -74,11 +73,12 @@ func (b *body) declare(v *ir.Var) string {
 }
 
 func (c *class) function(out *strings.Builder, f *ir.Function) {
+	code := accumulate(f.Body)
 	b := &body{
 		class: c, fn: f, depth: 2, scopes: []*scope{newScope()}, vars: map[*ir.Var]string{},
-		reads: emit.Reads(f.Body), builders: map[*ir.Var]string{}, decided: map[*ir.Var]bool{},
+		reads: emit.Reads(code), builders: map[*ir.Var]string{},
 	}
-	b.plan(f)
+	b.plan(f, code)
 	// Async methods cannot take spans.
 	passing := repSpan
 	if f.Host != nil {
@@ -99,7 +99,7 @@ func (c *class) function(out *strings.Builder, f *ir.Function) {
 		}
 		params = append(params, token)
 	}
-	b.stmts(f.Body)
+	b.stmts(code)
 
 	summary(out, "    ", emit.Doc(f.Doc, f.Name, c.methods[f]))
 	access := "public"
@@ -116,7 +116,7 @@ func (c *class) function(out *strings.Builder, f *ir.Function) {
 }
 
 // plan chooses the representation of every list local.
-func (b *body) plan(f *ir.Function) {
+func (b *body) plan(f *ir.Function, code []ir.Stmt) {
 	b.reps = map[*ir.Var]rep{}
 	for _, p := range f.Params {
 		if isSequence(p.Type) {
@@ -151,11 +151,11 @@ func (b *body) plan(f *ir.Function) {
 			}
 		}
 	}
-	lists(f.Body)
+	lists(code)
 
 	for changed := true; changed; {
 		changed = false
-		ir.Walk(f.Body, func(s ir.Stmt) {
+		ir.Walk(code, func(s ir.Stmt) {
 			var v *ir.Var
 			var value ir.Expr
 			switch s := s.(type) {
