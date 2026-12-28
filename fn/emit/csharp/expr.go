@@ -89,6 +89,34 @@ func (b *body) newMap(e *ir.MapValue) string {
 	return made + " { " + strings.Join(entries, ", ") + " }"
 }
 
+// newSet orders string items by code point.
+func (b *body) newSet(t ir.Type, source ...string) string {
+	if t.Elem.Kind == ir.String {
+		source = append(source, "Comparer<string>.Create("+b.use(compareCodePoints)+")")
+	}
+	return "new " + b.resultName(t) + "(" + strings.Join(source, ", ") + ")"
+}
+
+func (b *body) setOf(e *ir.NewSet) string {
+	x := emit.Uncloned(e.X)
+	list, literal := x.(*ir.ListValue)
+	if !literal {
+		if b.rep(x) == repSpan {
+			return b.newSet(e.T, b.value(x, repArray))
+		}
+		return b.newSet(e.T, b.expr(x))
+	}
+	made := b.newSet(e.T)
+	if len(list.Items) == 0 {
+		return made
+	}
+	items := make([]string, len(list.Items))
+	for i, item := range list.Items {
+		items[i] = b.expr(item)
+	}
+	return made + " { " + strings.Join(items, ", ") + " }"
+}
+
 func (b *body) spread(e *ir.Binary) string {
 	var parts []string
 	for _, p := range emit.Joined(e) {
@@ -174,7 +202,7 @@ func (b *body) converted(e ir.Expr, want rep) (string, int) {
 }
 
 func (b *body) length(list ir.Expr) string {
-	if list.Type().Kind == ir.Map || b.rep(list) == repList {
+	if k := list.Type().Kind; k == ir.Map || k == ir.Set || b.rep(list) == repList {
 		return "Count"
 	}
 	return "Length"
@@ -338,15 +366,24 @@ func (b *body) print(e ir.Expr) (string, int) {
 		return b.operand(e.X, precAtom) + "." + b.fields[e.Field] + " is not null", precRelational
 	case *ir.Len:
 		return b.operand(e.X, precAtom) + "." + b.length(e.X), precAtom
+	case *ir.NewSet:
+		return b.setOf(e), precAtom
 	case *ir.SortedKeys:
+		if t := e.X.Type(); t.Kind == ir.Set {
+			return b.use(sortedItems(t.Elem.Kind)) + "(" + b.expr(e.X) + ")", precAtom
+		}
 		return b.use(sortedKeys(e.X.Type().Key.Kind)) + "(" + b.expr(e.X) + ")", precAtom
 	case *ir.HasKey:
+		method, ordered := ".ContainsKey(", containsKey
+		if e.X.Type().Kind == ir.Set {
+			method, ordered = ".Contains(", containsItem
+		}
 		if ir.CanFail([]ir.Stmt{&ir.Return{Value: e.Key}}) && ir.CanFail([]ir.Stmt{&ir.Return{Value: e.X}}) {
 			key := b.typed(e.Key)
-			return b.use(containsKey) + "(" + key + ", " + b.expr(e.X) + ")", precAtom
+			return b.use(ordered) + "(" + key + ", " + b.expr(e.X) + ")", precAtom
 		}
 		x := b.operand(e.X, precAtom)
-		return x + ".ContainsKey(" + b.expr(e.Key) + ")", precAtom
+		return x + method + b.expr(e.Key) + ")", precAtom
 	case *ir.Lookup:
 		if !e.Checked {
 			x := b.operand(e.X, precAtom)
@@ -418,6 +455,8 @@ func (b *body) print(e ir.Expr) (string, int) {
 	case *ir.Clone:
 		if t := e.Type(); t.Kind == ir.Map {
 			return b.use(sortedCopy(t.Key.Kind)) + "(" + b.expr(e.X) + ")", precAtom
+		} else if t.Kind == ir.Set {
+			return b.newSet(t, b.expr(e.X)), precAtom
 		}
 		x := b.operand(e.X, precAtom)
 		if b.rep(e.X) == repArray {

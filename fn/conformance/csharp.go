@@ -68,6 +68,13 @@ var csharpKeys = map[ir.Kind]string{
 	ir.Uint8: "byte", ir.Uint16: "ushort", ir.Uint32: "uint", ir.Uint64: "ulong", ir.String: "string",
 }
 
+func csharpOrder(k ir.Kind) string {
+	if k == ir.String {
+		return "CompareUtf8"
+	}
+	return "Comparer<" + csharpKeys[k] + ">.Default.Compare"
+}
+
 // computes reports whether fn may fail with a computed message.
 func computes(fn *ir.Function) bool {
 	return emit.ComputesMessage(fn.All()) || slices.ContainsFunc(emit.Calls(fn.All()), computes)
@@ -83,6 +90,8 @@ func csharpCalls(f *ir.File) string {
 			return "ReadList(ReadByte)"
 		case ir.List:
 			return "ReadList(() => " + read(*t.Elem) + ")"
+		case ir.Set:
+			return "ReadSet(() => " + read(*t.Elem) + ")"
 		case ir.Map:
 			return "ReadMap(() => " + read(*t.Key) + ", () => " + read(*t.Elem) + ")"
 		case ir.Record:
@@ -107,13 +116,13 @@ func csharpCalls(f *ir.File) string {
 		case ir.List:
 			item := "x" + strconv.Itoa(depth)
 			return "WriteList(" + value + ", " + item + " => { " + write(*t.Elem, item, depth+1) + " });"
+		case ir.Set:
+			item := "x" + strconv.Itoa(depth)
+			return "WriteSet(" + value + ", " + csharpOrder(t.Elem.Kind) + ", " + item + " => { " +
+				write(*t.Elem, item, depth+1) + " });"
 		case ir.Map:
 			key, item := "k"+strconv.Itoa(depth), "v"+strconv.Itoa(depth)
-			order := "Comparer<" + csharpKeys[t.Key.Kind] + ">.Default.Compare"
-			if t.Key.Kind == ir.String {
-				order = "CompareUtf8"
-			}
-			return "WriteMap(" + value + ", " + order + ", " + key + " => { " + write(*t.Key, key, depth+1) +
+			return "WriteMap(" + value + ", " + csharpOrder(t.Key.Kind) + ", " + key + " => { " + write(*t.Key, key, depth+1) +
 				" }, " + item + " => { " + write(*t.Elem, item, depth+1) + " });"
 		case ir.Record:
 			var fields []string

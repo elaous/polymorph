@@ -12,7 +12,7 @@ import (
 	"github.com/elaous/polymorph/fn/ir"
 )
 
-func init() { emit.Register("csharp", Emitter{}, ir.Streams, ir.Maps) }
+func init() { emit.Register("csharp", Emitter{}, ir.Streams, ir.Maps, ir.Sets) }
 
 type Emitter struct{}
 
@@ -303,6 +303,8 @@ func (g *generator) typeName(t ir.Type, r rep) string {
 		return item + "[]"
 	case ir.Map:
 		return g.dictionary("IReadOnlyDictionary", t)
+	case ir.Set:
+		return g.set("IReadOnlySet", t)
 	case ir.Record:
 		if t.Message.Results {
 			fields := make([]string, len(t.Message.Fields))
@@ -318,8 +320,11 @@ func (g *generator) typeName(t ir.Type, r rep) string {
 
 // resultName is the type of a value that a method returns.
 func (g *generator) resultName(t ir.Type) string {
-	if t.Kind == ir.Map {
+	switch t.Kind {
+	case ir.Map:
 		return g.dictionary("SortedDictionary", t)
+	case ir.Set:
+		return g.set("SortedSet", t)
 	}
 	return g.typeName(t, repArray)
 }
@@ -327,6 +332,11 @@ func (g *generator) resultName(t ir.Type) string {
 func (g *generator) dictionary(name string, t ir.Type) string {
 	g.usings["System.Collections.Generic"] = true
 	return name + "<" + g.typeName(*t.Key, repArray) + ", " + g.typeName(*t.Elem, repArray) + ">"
+}
+
+func (g *generator) set(name string, t ir.Type) string {
+	g.usings["System.Collections.Generic"] = true
+	return name + "<" + g.typeName(*t.Elem, repArray) + ">"
 }
 
 var tupleMember = regexp.MustCompile(`^Item[0-9]+$`)

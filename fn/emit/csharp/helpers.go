@@ -10,7 +10,7 @@ import (
 )
 
 // Static types that a method of the class can hide.
-var qualifiedCall = regexp.MustCompile(`\b(Math|MathF|Encoding|Utf8|Rune|StringComparison)\.`)
+var qualifiedCall = regexp.MustCompile(`\b(Array|Math|MathF|Encoding|Utf8|Rune|StringComparison)\.`)
 
 // helper is a private method; $Name in source stands for a helper's name.
 type helper struct {
@@ -154,6 +154,36 @@ func sortedKeys(key ir.Kind) helper {
     where TKey : notnull
 {` + fill + `    Array.Sort(keys);
     return keys;
+}`}
+}
+
+var containsItem = helper{name: "HasItem", usings: []string{"System.Collections.Generic"},
+	source: `private static bool $HasItem<T>(T item, IReadOnlySet<T> set) =>
+    set.Contains(item);`}
+
+// sortedItems ignores the order of the caller's set.
+func sortedItems(item ir.Kind) helper {
+	const name = "SortedItems"
+	const fill = `
+    var items = new T[set.Count];
+    var i = 0;
+    foreach (var item in set)
+    {
+        items[i++] = item;
+    }
+`
+	usings := []string{"System", "System.Collections.Generic"}
+	if item == ir.String {
+		return helper{name: name, id: "string", usings: usings, needs: []helper{compareCodePoints},
+			source: `private static string[] $SortedItems(IReadOnlySet<string> set)
+{` + strings.ReplaceAll(fill, "new T[", "new string[") + `    Array.Sort(items, $CompareCodePoints);
+    return items;
+}`}
+	}
+	return helper{name: name, id: "integer", usings: usings,
+		source: `private static T[] $SortedItems<T>(IReadOnlySet<T> set)
+{` + fill + `    Array.Sort(items);
+    return items;
 }`}
 }
 
@@ -307,6 +337,21 @@ func (c *class) use(h helper) string {
 	return c.helperName(h.name)
 }
 
+// declared reports a top-level type of the file.
+func (c *class) declared(name string) bool {
+	for _, n := range c.types {
+		if n == name {
+			return true
+		}
+	}
+	for _, n := range c.classes {
+		if n == name {
+			return true
+		}
+	}
+	return false
+}
+
 func (c *class) helperSource(out *strings.Builder) {
 	var keys []string
 	for k := range c.helpers {
@@ -320,7 +365,7 @@ func (c *class) helperSource(out *strings.Builder) {
 			source = strings.ReplaceAll(source, "$"+n.name, c.helperName(n.name))
 		}
 		source = qualifiedCall.ReplaceAllStringFunc(source, func(call string) string {
-			if name := strings.TrimSuffix(call, "."); c.members[name] || c.segment(name) {
+			if name := strings.TrimSuffix(call, "."); c.members[name] || c.segment(name) || c.declared(name) {
 				return c.framework(name) + "."
 			}
 			return call

@@ -22,7 +22,7 @@ type body struct {
 	// builders names the buffer that holds a local during a loop.
 	builders map[*ir.Var]string
 	decided  map[*ir.Var]bool
-	// sorted holds map locals typed as SortedDictionary.
+	// sorted holds map and set locals typed as results.
 	sorted map[*ir.Var]bool
 	// memory holds parameters that a stream keeps and reads as spans.
 	memory map[*ir.Var]bool
@@ -247,10 +247,10 @@ func (b *body) plan(f *ir.Function) {
 	}
 }
 
-// planMaps finds the map locals that only hold sorted dictionaries.
+// planMaps finds map and set locals only holding sorted ones.
 func (b *body) planMaps(f *ir.Function) {
 	declare := func(v *ir.Var) {
-		if v != nil && v.Type.Kind == ir.Map {
+		if v != nil && keyed(v.Type) {
 			b.sorted[v] = true
 		}
 	}
@@ -282,12 +282,14 @@ func (b *body) planMaps(f *ir.Function) {
 	}
 }
 
-// isSorted reports a map whose static type is SortedDictionary.
+func keyed(t ir.Type) bool { return t.Kind == ir.Map || t.Kind == ir.Set }
+
+// isSorted reports a static type of SortedDictionary or SortedSet.
 func (b *body) isSorted(e ir.Expr) bool {
 	switch e := e.(type) {
 	case *ir.Ref:
 		return b.sorted[e.Var]
-	case *ir.MapValue, *ir.Clone, *ir.FuncCall, *ir.HostCall:
+	case *ir.MapValue, *ir.NewSet, *ir.Clone, *ir.FuncCall, *ir.HostCall:
 		return true
 	case *ir.Cond:
 		return b.isSorted(e.Then) && b.isSorted(e.Else)
@@ -443,7 +445,7 @@ func (b *body) let(s *ir.Let) {
 		value, typ = b.typed(s.Value), "var"
 	}
 	// var would be too narrow for a later assignment.
-	if s.Var.Type.Kind == ir.Map && !b.sorted[s.Var] && b.isSorted(s.Value) {
+	if keyed(s.Var.Type) && !b.sorted[s.Var] && b.isSorted(s.Value) {
 		typ = b.typeName(s.Var.Type, r)
 	}
 	if r != repNone {

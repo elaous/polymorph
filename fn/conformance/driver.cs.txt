@@ -38,6 +38,17 @@ internal static partial class Driver
         return items;
     }
 
+    private static HashSet<T> ReadSet<T>(Func<T> read)
+    {
+        var count = ReadInt32();
+        var set = new HashSet<T>();
+        for (var i = 0; i < count; i++)
+        {
+            set.Add(read());
+        }
+        return set;
+    }
+
     private static Dictionary<TKey, TValue> ReadMap<TKey, TValue>(Func<TKey> key, Func<TValue> value)
         where TKey : notnull
     {
@@ -71,6 +82,17 @@ internal static partial class Driver
 
     private static int CompareUtf8(string x, string y) =>
         Encoding.UTF8.GetBytes(x).AsSpan().SequenceCompareTo(Encoding.UTF8.GetBytes(y));
+
+    private static void WriteSet<T>(IReadOnlySet<T> set, Comparison<T> order, Action<T> write)
+    {
+        Write((long)set.Count);
+        var items = set.ToList();
+        items.Sort(order);
+        foreach (var item in items)
+        {
+            write(item);
+        }
+    }
 
     private static void WriteMap<TKey, TValue>(
         IReadOnlyDictionary<TKey, TValue> map, Comparison<TKey> order, Action<TKey> key, Action<TValue> value)
