@@ -17,7 +17,7 @@ export function energy(
 ): bigint {
   let acc = 0n;
   for (let i = 0; i < narrow.length; i++) {
-    const v = narrow[i];
+    const v = narrow[i]!;
     const y1 = BigInt(v) * BigInt(v);
     acc += y1;
   }
@@ -41,7 +41,7 @@ export function balance(
 ): bigint {
   let acc = 0n;
   for (let i = 0; i < narrow.length; i++) {
-    const v = narrow[i];
+    const v = narrow[i]!;
     if (v > 0) {
       acc += BigInt(v);
     } else if (v < 0) {
@@ -94,7 +94,7 @@ export function nearLimit(
 ): bigint {
   let acc = 9187624714812522495n;
   for (let i = 0; i < narrow.length; i++) {
-    const v = narrow[i];
+    const v = narrow[i]!;
     acc += BigInt(v);
   }
   return acc;
@@ -117,7 +117,7 @@ export function total(
 ): bigint {
   let acc = 0n;
   for (let i = 0; i < levels.length; i++) {
-    const v = levels[i];
+    const v = levels[i]!;
     acc += BigInt(v);
   }
   return acc;
@@ -164,7 +164,7 @@ export function indexThenSum(
   const left = itemAt(wide, n);
   let acc = 0n;
   for (let i = 0; i < wide.length; i++) {
-    const x1 = wide[i];
+    const x1 = wide[i]!;
     acc = checkInt64(acc + x1);
   }
   return checkInt64(left + acc);
@@ -187,7 +187,7 @@ export function sumOfQuotients(
 ): bigint {
   const out: bigint[] = [];
   for (let i = 0; i < wide.length; i++) {
-    const x1 = wide[i];
+    const x1 = wide[i]!;
     out.push(divideInt64(100n, x1));
   }
   let acc = n;
@@ -214,7 +214,7 @@ export function halves(
 ): bigint {
   const out: bigint[] = [];
   for (let i = 0; i < wide.length; i++) {
-    const x1 = wide[i];
+    const x1 = wide[i]!;
     if (divideInt64(10n, x1) > 0n) {
       out.push(x1);
     }
@@ -323,5 +323,5 @@ function itemAt<T>(items: ArrayLike<T>, index: bigint): T {
   if (index < 0n || index >= BigInt(items.length)) {
     throw new RangeError("index out of range");
   }
-  return items[Number(index)];
+  return items[Number(index)]!;
 }

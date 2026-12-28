@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/elaous/polymorph/fn/emit"
 	"github.com/elaous/polymorph/fn/ir"
 )
 
@@ -79,7 +80,31 @@ func (b *body) print(e ir.Expr) (string, int) {
 	case *ir.Ref:
 		return b.vars[e.Var], precAtom
 	case *ir.Select:
-		return b.operand(e.X, precAtom) + "." + b.fields[e.Field], precAtom
+		field := b.operand(e.X, precAtom) + "." + b.fields[e.Field]
+		if !e.Field.Optional {
+			return b.converted(field, e.Field.Type), precAtom
+		}
+		// "or" would turn -0.0 into 0.0.
+		value := field + " or " + zero(e.Field.Type.Kind)
+		if e.Field.Type.Kind.Float() {
+			value = field + " if " + field + " is not None else 0.0"
+		}
+		if b.converter(e.Field.Type) != "" {
+			return b.converted(value, e.Field.Type), precAtom
+		}
+		return "(" + value + ")", precAtom
+	case *ir.Has:
+		return b.operand(e.X, precAtom) + "." + b.fields[e.Field] + " is not None", precCompare
+	case *ir.NewRecord:
+		var fields []string
+		for i, f := range e.Message.Fields {
+			value := "None"
+			if e.Fields[i] != nil {
+				value = b.expr(e.Fields[i])
+			}
+			fields = append(fields, b.fields[f]+"="+value)
+		}
+		return b.types[e.Message] + "(" + strings.Join(fields, ", ") + ")", precAtom
 	case *ir.Len:
 		return b.call("len", e.X)
 	case *ir.RuneCount:
@@ -92,9 +117,10 @@ func (b *body) print(e ir.Expr) (string, int) {
 			}
 		}
 		x := b.operand(e.X, precAtom)
-		return x + "[" + b.expr(e.Index) + "]", precAtom
+		return b.element(x+"["+b.expr(e.Index)+"]", e.X), precAtom
 	case *ir.CheckedAt:
-		return b.call(b.helper("_at"), e.X, e.Index)
+		s, _ := b.call(b.helper("_at"), e.X, e.Index)
+		return b.element(s, e.X), precAtom
 	case *ir.IndexToInt64:
 		return b.print(e.X)
 	case *ir.Count:
@@ -107,6 +133,8 @@ func (b *body) print(e ir.Expr) (string, int) {
 	case *ir.Unary:
 		if e.Op == ir.Not {
 			switch inner := e.X.(type) {
+			case *ir.Has:
+				return b.operand(inner.X, precAtom) + "." + b.fields[inner.Field] + " is None", precCompare
 			case *ir.Unary:
 				if inner.Op == ir.Not {
 					return b.print(inner.X)
@@ -114,6 +142,13 @@ func (b *body) print(e ir.Expr) (string, int) {
 			case *ir.Binary:
 				if inner.Op == ir.Eq || inner.Op == ir.Ne {
 					return b.print(negation(inner))
+				}
+			case *ir.Call:
+				if searches(inner) {
+					return b.search(inner, "not in"), precCompare
+				}
+				if inner.Func == ir.Matches {
+					return b.match(inner) + " is None", precCompare
 				}
 			}
 			return "not " + b.operand(e.X, precNot), precNot
@@ -134,11 +169,26 @@ func (b *body) print(e ir.Expr) (string, int) {
 		return then + " if " + cond + " else " + b.operand(e.Else, precCond), precCond
 	case *ir.Call:
 		return b.library(e)
+	case *ir.HostCall:
+		args := make([]string, len(e.Args))
+		for i, a := range e.Args {
+			args[i] = b.expr(a)
+		}
+		return b.host + "." + b.methods[e.Method] + "(" + strings.Join(args, ", ") + ")", precAtom
+	case *ir.FuncCall:
+		var args []string
+		if e.Func.Host != nil {
+			args = append(args, b.host)
+		}
+		for _, a := range e.Args {
+			args = append(args, b.expr(a))
+		}
+		return b.funcs[e.Func] + "(" + strings.Join(args, ", ") + ")", precAtom
 	case *ir.Clone:
 		if e.Type().Kind == ir.Bytes {
 			return b.call("bytes", e.X)
 		}
-		return b.call("list", e.X)
+		return "list(" + b.each(b.expr(e.X), e.X) + ")", precAtom
 	}
 	panic(fmt.Sprintf("python: expression %T", e))
 }
@@ -238,9 +288,58 @@ func (b *body) integerDivision(e *ir.Binary) (string, int) {
 	return s, precAtom
 }
 
+var stringMethods = map[string]string{
+	ir.StartsWith: "startswith", ir.EndsWith: "endswith", ir.Split: "split", ir.Strip: "strip",
+	ir.Rstrip: "rstrip",
+}
+
+// zero is what an unset optional field reads as.
+func zero(k ir.Kind) string {
+	switch k {
+	case ir.Bool:
+		return "False"
+	case ir.String:
+		return `""`
+	}
+	return "0"
+}
+
+func (b *body) method(name string, c *ir.Call) string {
+	x := b.operand(c.Args[0], precAtom)
+	return x + "." + name + "(" + b.expr(c.Args[1]) + ")"
+}
+
+// searches excludes two failing operands, which in evaluates in reverse.
+func searches(c *ir.Call) bool {
+	fails := func(e ir.Expr) bool { return ir.CanFail([]ir.Stmt{&ir.Return{Value: e}}) }
+	return c.Func == ir.Contains && !(fails(c.Args[0]) && fails(c.Args[1]))
+}
+
+func (b *body) search(c *ir.Call, operator string) string {
+	return b.operand(c.Args[1], precAdd) + " " + operator + " " + b.operand(c.Args[0], precAdd)
+}
+
+func (b *body) match(c *ir.Call) string {
+	return b.patterns[emit.PatternOf(c)] + ".fullmatch(" + b.expr(c.Args[0]) + ")"
+}
+
 func (b *body) library(c *ir.Call) (string, int) {
 	k := c.T.Kind
 	switch c.Func {
+	case ir.LowerASCII:
+		return b.call(b.helper("_ascii_lower"), c.Args[0])
+	case ir.StartsWith, ir.EndsWith, ir.Split, ir.Strip, ir.Rstrip:
+		return b.method(stringMethods[c.Func], c), precAtom
+	case ir.Replace:
+		x := b.operand(c.Args[0], precAtom)
+		return x + ".replace(" + b.expr(c.Args[1]) + ", " + b.expr(c.Args[2]) + ")", precAtom
+	case ir.Contains:
+		if searches(c) {
+			return b.search(c, "in"), precCompare
+		}
+		return b.method("find", c) + " >= 0", precCompare
+	case ir.Matches:
+		return b.match(c) + " is not None", precCompare
 	case ir.Sqrt:
 		s, _ := b.call(b.helper("_sqrt"), c.Args...)
 		if k == ir.Float32 {
@@ -336,4 +435,52 @@ func bytesLiteral(data []byte) string {
 	}
 	out.WriteString(`"`)
 	return out.String()
+}
+
+// converter narrows caller data, whose NumPy scalars wrap or round.
+func (b *body) converter(t ir.Type) string {
+	switch {
+	case t.Kind.Integer():
+		b.imports["operator"] = true
+		return "operator.index"
+	case t.Kind.Float():
+		return "float"
+	case t.Kind == ir.Bytes:
+		return b.helper("_bytes")
+	}
+	return ""
+}
+
+func (b *body) converted(value string, t ir.Type) string {
+	if name := b.converter(t); name != "" {
+		return wrap(name, value)
+	}
+	return value
+}
+
+// raw reports a list that may hold the caller's own values.
+func (b *body) raw(list ir.Expr) bool {
+	if list.Type().Kind != ir.List {
+		return false
+	}
+	r, ok := list.(*ir.Ref)
+	return !ok || !b.built[r.Var]
+}
+
+// element converts one item read from list.
+func (b *body) element(value string, list ir.Expr) string {
+	if !b.raw(list) {
+		return value
+	}
+	return b.converted(value, *list.Type().Elem)
+}
+
+// each converts the items of an iterable lazily, without a copy.
+func (b *body) each(iterable string, list ir.Expr) string {
+	if b.raw(list) {
+		if name := b.converter(*list.Type().Elem); name != "" {
+			return "map(" + name + ", " + iterable + ")"
+		}
+	}
+	return iterable
 }

@@ -1,0 +1,51 @@
+package folds.v1
+
+function energy(narrow: list<int8>, levels: list<uint8>, wide: list<int64>, values: list<float64>, n: int64, x: float64, y: float64) -> int64 {
+  reduce(narrow.map(v, int64(v) * int64(v)), y, acc, 0, acc + y)
+}
+
+function balance(narrow: list<int8>, levels: list<uint8>, wide: list<int64>, values: list<float64>, n: int64, x: float64, y: float64) -> int64 {
+  reduce(narrow, v, acc, 0, v > int8(0) ? acc + int64(v) : (v < int8(0) ? acc - 1 : acc))
+}
+
+function nested(narrow: list<int8>, levels: list<uint8>, wide: list<int64>, values: list<float64>, n: int64, x: float64, y: float64) -> int64 {
+  reduce(narrow, v, acc, 0, acc + reduce(lists.range(100), j, part, 0, part + 1))
+}
+
+function near_limit(narrow: list<int8>, levels: list<uint8>, wide: list<int64>, values: list<float64>, n: int64, x: float64, y: float64) -> int64 {
+  reduce(narrow, v, acc, 9187624714812522495, acc + int64(v))
+}
+
+function total(narrow: list<int8>, levels: list<uint8>, wide: list<int64>, values: list<float64>, n: int64, x: float64, y: float64) -> uint64 {
+  reduce(levels, v, acc, 0u, acc + uint64(v))
+}
+
+function steps(narrow: list<int8>, levels: list<uint8>, wide: list<int64>, values: list<float64>, n: int64, x: float64, y: float64) -> int32 {
+  reduce(lists.range(n), i, acc, int32(0), acc + int32(1))
+}
+
+function index_then_sum(narrow: list<int8>, levels: list<uint8>, wide: list<int64>, values: list<float64>, n: int64, x: float64, y: float64) -> int64 {
+  wide[n] + reduce(wide, x, acc, 0, acc + x)
+}
+
+function sum_of_quotients(narrow: list<int8>, levels: list<uint8>, wide: list<int64>, values: list<float64>, n: int64, x: float64, y: float64) -> int64 {
+  reduce(wide.map(x, 100 / x), y, acc, n, acc + y)
+}
+
+function halves(narrow: list<int8>, levels: list<uint8>, wide: list<int64>, values: list<float64>, n: int64, x: float64, y: float64) -> int64 {
+  size(wide.filter(x, 10 / x > 0).map(y, y + n))
+}
+
+function peak(narrow: list<int8>, levels: list<uint8>, wide: list<int64>, values: list<float64>, n: int64, x: float64, y: float64) -> float64 {
+  math.greatest(x, y, values[n])
+}
+
+function any(narrow: list<int8>, levels: list<uint8>, wide: list<int64>, values: list<float64>, n: int64, x: float64, y: float64) -> bool {
+  values.exists(v, true)
+}
+
+function none(narrow: list<int8>, levels: list<uint8>, wide: list<int64>, values: list<float64>, n: int64, x: float64, y: float64) -> bool {
+  require values.all(v, false),
+    "values must be empty"
+  lists.range(n).exists(i, true)
+}

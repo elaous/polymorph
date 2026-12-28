@@ -17,36 +17,30 @@ struct P {
   std::vector<std::uint8_t> err;
 };
 
-std::vector<double> A(std::span<const double> at,
-                      std::span<const std::int64_t> len, std::int64_t min,
-                      std::uint64_t concat, float f, std::span<const P> ps,
-                      const P& p, std::span<const std::uint8_t> b,
-                      std::string_view s, bool flag,
-                      std::span<const bool> flags);
+[[nodiscard]] std::vector<double> A(std::span<const double> at,
+                                    std::span<const std::int64_t> len,
+                                    std::int64_t min, std::uint64_t concat,
+                                    float f, std::span<const P> ps, const P& p,
+                                    std::span<const std::uint8_t> b,
+                                    std::string_view s, bool flag,
+                                    std::span<const bool> flags);
 
-std::int64_t Bb(std::span<const double> at, std::span<const std::int64_t> len,
-                std::int64_t min, std::uint64_t concat, float f,
-                std::span<const P> ps, const P& p,
-                std::span<const std::uint8_t> b, std::string_view s, bool flag,
-                std::span<const bool> flags);
+[[nodiscard]] std::int64_t Bb(std::span<const double> at,
+                              std::span<const std::int64_t> len,
+                              std::int64_t min, std::uint64_t concat, float f,
+                              std::span<const P> ps, const P& p,
+                              std::span<const std::uint8_t> b,
+                              std::string_view s, bool flag,
+                              std::span<const bool> flags);
 
-bool C(std::span<const double> at, std::span<const std::int64_t> len,
-       std::int64_t min, std::uint64_t concat, float f, std::span<const P> ps,
-       const P& p, std::span<const std::uint8_t> b, std::string_view s,
-       bool flag, std::span<const bool> flags) noexcept;
+[[nodiscard]] bool C(std::span<const double> at,
+                     std::span<const std::int64_t> len, std::int64_t min,
+                     std::uint64_t concat, float f, std::span<const P> ps,
+                     const P& p, std::span<const std::uint8_t> b,
+                     std::string_view s, bool flag,
+                     std::span<const bool> flags) noexcept;
 
-std::string Dd(std::span<const double> at, std::span<const std::int64_t> len,
-               std::int64_t min, std::uint64_t concat, float f,
-               std::span<const P> ps, const P& p,
-               std::span<const std::uint8_t> b, std::string_view s, bool flag,
-               std::span<const bool> flags);
-
-P E(std::span<const double> at, std::span<const std::int64_t> len,
-    std::int64_t min, std::uint64_t concat, float f, std::span<const P> ps,
-    const P& p, std::span<const std::uint8_t> b, std::string_view s, bool flag,
-    std::span<const bool> flags);
-
-std::vector<std::int64_t> Ff(std::span<const double> at,
+[[nodiscard]] std::string Dd(std::span<const double> at,
                              std::span<const std::int64_t> len,
                              std::int64_t min, std::uint64_t concat, float f,
                              std::span<const P> ps, const P& p,
@@ -54,41 +48,59 @@ std::vector<std::int64_t> Ff(std::span<const double> at,
                              std::string_view s, bool flag,
                              std::span<const bool> flags);
 
-std::uint64_t G(std::span<const double> at, std::span<const std::int64_t> len,
-                std::int64_t min, std::uint64_t concat, float f,
-                std::span<const P> ps, const P& p,
-                std::span<const std::uint8_t> b, std::string_view s, bool flag,
-                std::span<const bool> flags);
+[[nodiscard]] P E(std::span<const double> at, std::span<const std::int64_t> len,
+                  std::int64_t min, std::uint64_t concat, float f,
+                  std::span<const P> ps, const P& p,
+                  std::span<const std::uint8_t> b, std::string_view s,
+                  bool flag, std::span<const bool> flags);
 
-float H(std::span<const double> at, std::span<const std::int64_t> len,
-        std::int64_t min, std::uint64_t concat, float f, std::span<const P> ps,
-        const P& p, std::span<const std::uint8_t> b, std::string_view s,
-        bool flag, std::span<const bool> flags);
+[[nodiscard]] std::vector<std::int64_t> Ff(std::span<const double> at,
+                                           std::span<const std::int64_t> len,
+                                           std::int64_t min,
+                                           std::uint64_t concat, float f,
+                                           std::span<const P> ps, const P& p,
+                                           std::span<const std::uint8_t> b,
+                                           std::string_view s, bool flag,
+                                           std::span<const bool> flags);
 
-float Hh(std::span<const double> at, std::span<const std::int64_t> len,
-         std::int64_t min, std::uint64_t concat, float f, std::span<const P> ps,
-         const P& p, std::span<const std::uint8_t> b, std::string_view s,
-         bool flag, std::span<const bool> flags) noexcept;
+[[nodiscard]] std::uint64_t G(std::span<const double> at,
+                              std::span<const std::int64_t> len,
+                              std::int64_t min, std::uint64_t concat, float f,
+                              std::span<const P> ps, const P& p,
+                              std::span<const std::uint8_t> b,
+                              std::string_view s, bool flag,
+                              std::span<const bool> flags);
 
-std::int64_t I2(std::span<const double> at, std::span<const std::int64_t> len,
-                std::int64_t min, std::uint64_t concat, float f,
-                std::span<const P> ps, const P& p,
-                std::span<const std::uint8_t> b, std::string_view s, bool flag,
-                std::span<const bool> flags);
+[[nodiscard]] float H(std::span<const double> at,
+                      std::span<const std::int64_t> len, std::int64_t min,
+                      std::uint64_t concat, float f, std::span<const P> ps,
+                      const P& p, std::span<const std::uint8_t> b,
+                      std::string_view s, bool flag,
+                      std::span<const bool> flags);
 
-double J(std::span<const double> at, std::span<const std::int64_t> len,
-         std::int64_t min, std::uint64_t concat, float f, std::span<const P> ps,
-         const P& p, std::span<const std::uint8_t> b, std::string_view s,
-         bool flag, std::span<const bool> flags);
+[[nodiscard]] float Hh(std::span<const double> at,
+                       std::span<const std::int64_t> len, std::int64_t min,
+                       std::uint64_t concat, float f, std::span<const P> ps,
+                       const P& p, std::span<const std::uint8_t> b,
+                       std::string_view s, bool flag,
+                       std::span<const bool> flags) noexcept;
 
-std::vector<std::uint8_t> K(std::span<const double> at,
-                            std::span<const std::int64_t> len, std::int64_t min,
-                            std::uint64_t concat, float f,
-                            std::span<const P> ps, const P& p,
-                            std::span<const std::uint8_t> b, std::string_view s,
-                            bool flag, std::span<const bool> flags);
+[[nodiscard]] std::int64_t I2(std::span<const double> at,
+                              std::span<const std::int64_t> len,
+                              std::int64_t min, std::uint64_t concat, float f,
+                              std::span<const P> ps, const P& p,
+                              std::span<const std::uint8_t> b,
+                              std::string_view s, bool flag,
+                              std::span<const bool> flags);
 
-std::vector<std::vector<std::uint8_t>> Ll(std::span<const double> at,
+[[nodiscard]] double J(std::span<const double> at,
+                       std::span<const std::int64_t> len, std::int64_t min,
+                       std::uint64_t concat, float f, std::span<const P> ps,
+                       const P& p, std::span<const std::uint8_t> b,
+                       std::string_view s, bool flag,
+                       std::span<const bool> flags);
+
+[[nodiscard]] std::vector<std::uint8_t> K(std::span<const double> at,
                                           std::span<const std::int64_t> len,
                                           std::int64_t min,
                                           std::uint64_t concat, float f,
@@ -97,39 +109,57 @@ std::vector<std::vector<std::uint8_t>> Ll(std::span<const double> at,
                                           std::string_view s, bool flag,
                                           std::span<const bool> flags);
 
-std::vector<P> M(std::span<const double> at, std::span<const std::int64_t> len,
-                 std::int64_t min, std::uint64_t concat, float f,
-                 std::span<const P> ps, const P& p,
-                 std::span<const std::uint8_t> b, std::string_view s, bool flag,
-                 std::span<const bool> flags);
+[[nodiscard]] std::vector<std::vector<std::uint8_t>> Ll(
+    std::span<const double> at, std::span<const std::int64_t> len,
+    std::int64_t min, std::uint64_t concat, float f, std::span<const P> ps,
+    const P& p, std::span<const std::uint8_t> b, std::string_view s, bool flag,
+    std::span<const bool> flags);
 
-bool N(std::span<const double> at, std::span<const std::int64_t> len,
-       std::int64_t min, std::uint64_t concat, float f, std::span<const P> ps,
-       const P& p, std::span<const std::uint8_t> b, std::string_view s,
-       bool flag, std::span<const bool> flags);
+[[nodiscard]] std::vector<P> M(std::span<const double> at,
+                               std::span<const std::int64_t> len,
+                               std::int64_t min, std::uint64_t concat, float f,
+                               std::span<const P> ps, const P& p,
+                               std::span<const std::uint8_t> b,
+                               std::string_view s, bool flag,
+                               std::span<const bool> flags);
 
-std::int64_t O(std::span<const double> at, std::span<const std::int64_t> len,
-               std::int64_t min, std::uint64_t concat, float f,
-               std::span<const P> ps, const P& p,
-               std::span<const std::uint8_t> b, std::string_view s, bool flag,
-               std::span<const bool> flags);
+[[nodiscard]] bool N(std::span<const double> at,
+                     std::span<const std::int64_t> len, std::int64_t min,
+                     std::uint64_t concat, float f, std::span<const P> ps,
+                     const P& p, std::span<const std::uint8_t> b,
+                     std::string_view s, bool flag,
+                     std::span<const bool> flags);
 
-std::int64_t Pp(std::span<const double> at, std::span<const std::int64_t> len,
-                std::int64_t min, std::uint64_t concat, float f,
-                std::span<const P> ps, const P& p,
-                std::span<const std::uint8_t> b, std::string_view s, bool flag,
-                std::span<const bool> flags);
+[[nodiscard]] std::int64_t O(std::span<const double> at,
+                             std::span<const std::int64_t> len,
+                             std::int64_t min, std::uint64_t concat, float f,
+                             std::span<const P> ps, const P& p,
+                             std::span<const std::uint8_t> b,
+                             std::string_view s, bool flag,
+                             std::span<const bool> flags);
 
-std::int64_t Q(std::span<const double> at, std::span<const std::int64_t> len,
-               std::int64_t min, std::uint64_t concat, float f,
-               std::span<const P> ps, const P& p,
-               std::span<const std::uint8_t> b, std::string_view s, bool flag,
-               std::span<const bool> flags);
+[[nodiscard]] std::int64_t Pp(std::span<const double> at,
+                              std::span<const std::int64_t> len,
+                              std::int64_t min, std::uint64_t concat, float f,
+                              std::span<const P> ps, const P& p,
+                              std::span<const std::uint8_t> b,
+                              std::string_view s, bool flag,
+                              std::span<const bool> flags);
 
-bool Rr(std::span<const double> at, std::span<const std::int64_t> len,
-        std::int64_t min, std::uint64_t concat, float f, std::span<const P> ps,
-        const P& p, std::span<const std::uint8_t> b, std::string_view s,
-        bool flag, std::span<const bool> flags) noexcept;
+[[nodiscard]] std::int64_t Q(std::span<const double> at,
+                             std::span<const std::int64_t> len,
+                             std::int64_t min, std::uint64_t concat, float f,
+                             std::span<const P> ps, const P& p,
+                             std::span<const std::uint8_t> b,
+                             std::string_view s, bool flag,
+                             std::span<const bool> flags);
+
+[[nodiscard]] bool Rr(std::span<const double> at,
+                      std::span<const std::int64_t> len, std::int64_t min,
+                      std::uint64_t concat, float f, std::span<const P> ps,
+                      const P& p, std::span<const std::uint8_t> b,
+                      std::string_view s, bool flag,
+                      std::span<const bool> flags) noexcept;
 
 }  // namespace edges::v1
 

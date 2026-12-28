@@ -1,0 +1,16 @@
+package spans.v1
+
+host Sink {
+  function put(data: bytes) -> bool
+}
+
+// pick chooses between two literals.
+function pick(c: bool) -> bool {
+  let x = c ? b"ab" : b"cd"
+  put(x)
+}
+
+function other(c: bool, a: bytes) -> bool {
+  let y = c ? a : b"ef"
+  put(y)
+}

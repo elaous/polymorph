@@ -3,6 +3,7 @@ package golang
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -46,11 +47,10 @@ func (b *body) operand(e ir.Expr, prec int) string {
 // typed prints e where its type cannot come from the context.
 func (b *body) typed(e ir.Expr) string {
 	s := b.expr(e)
-	c, ok := e.(*ir.Const)
-	if !ok {
+	if !untyped(e) {
 		return s
 	}
-	switch k := c.T.Kind; {
+	switch k := e.Type().Kind; {
 	case k == ir.Index, k == ir.Bool, k == ir.String, k == ir.Bytes, strings.HasPrefix(s, "float32("):
 		return s
 	case k == ir.Float64:
@@ -58,6 +58,27 @@ func (b *body) typed(e ir.Expr) string {
 	default:
 		return k.String() + "(" + s + ")"
 	}
+}
+
+// untyped reports an expression that Go reads as an untyped constant.
+func untyped(e ir.Expr) bool {
+	switch e := e.(type) {
+	case *ir.Const:
+		return true
+	case *ir.Unary:
+		return !e.Checked && untyped(e.X)
+	case *ir.Binary:
+		return !e.Checked && !e.Op.Comparison() && untyped(e.X) && untyped(e.Y)
+	}
+	return false
+}
+
+// inferred prints an argument that decides the type of a generic helper.
+func (b *body) inferred(x ir.Expr, rest ...ir.Expr) string {
+	if slices.ContainsFunc(rest, func(e ir.Expr) bool { return !untyped(e) }) {
+		return b.expr(x)
+	}
+	return b.typed(x)
 }
 
 func (b *body) constant(c *ir.Const) (string, int) {
@@ -132,7 +153,28 @@ func (b *body) print(e ir.Expr) (string, int) {
 	case *ir.Ref:
 		return b.vars[e.Var], precAtom
 	case *ir.Select:
-		return b.operand(e.X, precAtom) + "." + b.fields[e.Field], precAtom
+		field := b.operand(e.X, precAtom) + "." + b.fields[e.Field]
+		if e.Field.Optional {
+			return b.helper("orZero") + "(" + field + ")", precAtom
+		}
+		return field, precAtom
+	case *ir.Has:
+		return b.operand(e.X, precAtom) + "." + b.fields[e.Field] + " != nil", precCompare
+	case *ir.NewRecord:
+		var fields []string
+		for i, f := range e.Message.Fields {
+			if e.Fields[i] == nil {
+				continue
+			}
+			var value string
+			if f.Optional {
+				value = b.helper("ref") + "(" + b.typed(e.Fields[i]) + ")"
+			} else {
+				value = b.expr(e.Fields[i])
+			}
+			fields = append(fields, b.fields[f]+": "+value)
+		}
+		return b.types[e.Message] + "{" + strings.Join(fields, ", ") + "}", precAtom
 	case *ir.Len:
 		return "len(" + b.expr(e.X) + ")", precAtom
 	case *ir.RuneCount:
@@ -153,6 +195,9 @@ func (b *body) print(e ir.Expr) (string, int) {
 		x := b.expr(from)
 		return b.typeName(e.Type()) + "(" + x + ")", precAtom
 	case *ir.Unary:
+		if has, ok := e.X.(*ir.Has); ok && e.Op == ir.Not {
+			return b.operand(has.X, precAtom) + "." + b.fields[has.Field] + " == nil", precCompare
+		}
 		x := b.operand(e.X, precUnary)
 		if e.Op == ir.Not {
 			if rest, negated := strings.CutPrefix(x, "!"); negated {
@@ -170,6 +215,8 @@ func (b *body) print(e ir.Expr) (string, int) {
 		return b.temp("result", e), precAtom
 	case *ir.Call:
 		return library[e.Func](b, e)
+	case *ir.FuncCall:
+		return b.funcCall(e), precAtom
 	case *ir.Clone:
 		if e.Type().Kind == ir.Bytes {
 			b.imports["bytes"] = true

@@ -1,0 +1,17 @@
+syntax = "proto3";
+package records.v1;
+
+import "polymorph/v1/function.proto";
+
+service Records {
+  // Shadowed keeps a parameter named like a message.
+  rpc Shadowed(ShadowedRequest) returns (Number) {
+    option (polymorph.v1.function) = {
+      body: "item.x"
+    };
+  }
+}
+
+message item { int64 x = 1; }
+message ShadowedRequest { item item = 1; }
+message Number { int64 value = 1; }

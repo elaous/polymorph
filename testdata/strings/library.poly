@@ -1,0 +1,72 @@
+package library.v1
+
+struct Entry {
+  key: string
+  tags: list<string>
+}
+
+function lower(text: string) -> string {
+  text.lowerAscii()
+}
+
+function lower_suffixed(text: string, suffix: string) -> bool {
+  text.lowerAscii().endsWith(suffix.lowerAscii())
+}
+
+function trim_slashes(text: string) -> string {
+  text.rstrip('/')
+}
+
+function trim_marks(text: string) -> string {
+  text.rstrip(' é')
+}
+
+function trim_faces(text: string) -> string {
+  text.rstrip('😀a')
+}
+
+// joined_trim trims a value that only exists here.
+function joined_trim(a: string, b: string) -> string {
+  (a + b).strip(' ')
+}
+
+// either_case has a class that regexp engines may fold.
+function either_case(text: string) -> bool {
+  text.matches('^[Aa][bB]+[Kk]?$')
+}
+
+function not_a(text: string) -> bool {
+  text.matches('^[^a]*a{2,3}[^a]?$')
+}
+
+function wide_pairs(text: string) -> bool {
+  text.matches('^😀?[^é]{2}[a-z]*z$')
+}
+
+function keys(entries: list<Entry>) -> string {
+  reduce(entries, e, acc, '', acc + e.key + ';')
+}
+
+function tagged(entry: Entry, tag: string) -> bool {
+  entry.tags.exists(t, t.lowerAscii() == tag)
+}
+
+// checked computes a message from a list element.
+function checked(items: list<string>, i: int64) -> string {
+  require size(items) > 0, 'nothing'
+  require !items.exists(x, x == 'b'), 'has b: ' + reduce(items, x, acc, '', acc + x)
+  items[0].replace('a', '')
+}
+
+// pick fails in the second operand of a concatenation.
+function pick(items: list<string>, i: int64, j: int64) -> string {
+  items[i] + items[j]
+}
+
+function prefixed(items: list<string>, i: int64, j: int64) -> bool {
+  items[i].startsWith(items[j])
+}
+
+function parts(text: string) -> list<string> {
+  text.lowerAscii().split(' ')
+}

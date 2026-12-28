@@ -26,6 +26,7 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
+#[must_use]
 pub fn energy(
     narrow: &[i8],
     _levels: &[u8],
@@ -43,6 +44,7 @@ pub fn energy(
     acc
 }
 
+#[must_use]
 pub fn balance(
     narrow: &[i8],
     _levels: &[u8],
@@ -63,6 +65,7 @@ pub fn balance(
     acc
 }
 
+#[must_use]
 pub fn nested(
     narrow: &[i8],
     _levels: &[u8],
@@ -83,6 +86,7 @@ pub fn nested(
     acc
 }
 
+#[must_use]
 pub fn near_limit(
     narrow: &[i8],
     _levels: &[u8],
@@ -99,6 +103,7 @@ pub fn near_limit(
     acc
 }
 
+#[must_use]
 pub fn total(
     _narrow: &[i8],
     levels: &[u8],
@@ -206,6 +211,8 @@ pub fn peak(
     checked_max(largest, value)
 }
 
+#[allow(clippy::needless_bool)]
+#[must_use]
 pub fn any(
     _narrow: &[i8],
     _levels: &[u8],
@@ -221,6 +228,7 @@ pub fn any(
     false
 }
 
+#[allow(clippy::needless_bool)]
 pub fn none(
     _narrow: &[i8],
     _levels: &[u8],

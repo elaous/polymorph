@@ -1,0 +1,85 @@
+package edges.v1
+
+struct P {
+  type: float64
+  func: int64
+  err: bytes
+}
+
+function a(at: list<float64>, len: list<int64>, min: int64, concat: uint64, f: float32, ps: list<P>, p: P, b: bytes, s: string, flag: bool, flags: list<bool>) -> list<float64> {
+  flag ? at : at.map(x, -x)
+}
+
+function bb(at: list<float64>, len: list<int64>, min: int64, concat: uint64, f: float32, ps: list<P>, p: P, b: bytes, s: string, flag: bool, flags: list<bool>) -> int64 {
+  size(flag ? len : len.filter(x, x > 0)) + (min > 0 ? min : len[0]) + (flag ? min / 2 : (min < 0 ? min % 3 : 7))
+}
+
+function c(at: list<float64>, len: list<int64>, min: int64, concat: uint64, f: float32, ps: list<P>, p: P, b: bytes, s: string, flag: bool, flags: list<bool>) -> bool {
+  reduce(flags, x, acc, true, acc && x) || reduce(at, x, acc, flag, acc || x > 0.0)
+}
+
+function dd(at: list<float64>, len: list<int64>, min: int64, concat: uint64, f: float32, ps: list<P>, p: P, b: bytes, s: string, flag: bool, flags: list<bool>) -> string {
+  string(reduce(ps, q, acc, b, q.func > 0 ? acc + q.err : acc))
+}
+
+function e(at: list<float64>, len: list<int64>, min: int64, concat: uint64, f: float32, ps: list<P>, p: P, b: bytes, s: string, flag: bool, flags: list<bool>) -> P {
+  reduce(ps, q, best, p, q.type > best.type ? q : best)
+}
+
+function ff(at: list<float64>, len: list<int64>, min: int64, concat: uint64, f: float32, ps: list<P>, p: P, b: bytes, s: string, flag: bool, flags: list<bool>) -> list<int64> {
+  cel.bind(r, lists.range(size(len)), r.map(i, len[i] + i))
+}
+
+function g(at: list<float64>, len: list<int64>, min: int64, concat: uint64, f: float32, ps: list<P>, p: P, b: bytes, s: string, flag: bool, flags: list<bool>) -> uint64 {
+  cel.bind(k, 5u, math.least(concat, k) * math.greatest(3u, 4u) - (flag ? 1u : 2u))
+}
+
+function h(at: list<float64>, len: list<int64>, min: int64, concat: uint64, f: float32, ps: list<P>, p: P, b: bytes, s: string, flag: bool, flags: list<bool>) -> float32 {
+  math.greatest(float32(0.0/0.0), float32(1.0)) + f
+}
+
+function hh(at: list<float64>, len: list<int64>, min: int64, concat: uint64, f: float32, ps: list<P>, p: P, b: bytes, s: string, flag: bool, flags: list<bool>) -> float32 {
+  cel.bind(z, float32(-0.0), cel.bind(inf, float32(1.0/0.0), flag ? z * f : inf - f)) / float32(0.0)
+}
+
+function i2(at: list<float64>, len: list<int64>, min: int64, concat: uint64, f: float32, ps: list<P>, p: P, b: bytes, s: string, flag: bool, flags: list<bool>) -> int64 {
+  math.abs(min) + math.least(len) + math.greatest(math.least(min, 3), 2, size(s))
+}
+
+function j(at: list<float64>, len: list<int64>, min: int64, concat: uint64, f: float32, ps: list<P>, p: P, b: bytes, s: string, flag: bool, flags: list<bool>) -> float64 {
+  reduce(lists.range(size(at)), i, acc, 0.0, reduce(lists.range(i), j, inner, acc, inner + at[j]))
+}
+
+function k(at: list<float64>, len: list<int64>, min: int64, concat: uint64, f: float32, ps: list<P>, p: P, b: bytes, s: string, flag: bool, flags: list<bool>) -> bytes {
+  flag ? b : p.err + b
+}
+
+function ll(at: list<float64>, len: list<int64>, min: int64, concat: uint64, f: float32, ps: list<P>, p: P, b: bytes, s: string, flag: bool, flags: list<bool>) -> list<bytes> {
+  ps.map(q, flag ? q.err : b)
+}
+
+function m(at: list<float64>, len: list<int64>, min: int64, concat: uint64, f: float32, ps: list<P>, p: P, b: bytes, s: string, flag: bool, flags: list<bool>) -> list<P> {
+  ps.filter(q, q.type > 0.0 && q.func != 0).map(q, q)
+}
+
+function n(at: list<float64>, len: list<int64>, min: int64, concat: uint64, f: float32, ps: list<P>, p: P, b: bytes, s: string, flag: bool, flags: list<bool>) -> bool {
+  require size(ps) == size(at)
+  require lists.range(size(ps)).all(i, at[i] == ps[i].type)
+  !(flag && !(min > 0)) && (s == 'a' || size(s) > 1 && s < 'm')
+}
+
+function o(at: list<float64>, len: list<int64>, min: int64, concat: uint64, f: float32, ps: list<P>, p: P, b: bytes, s: string, flag: bool, flags: list<bool>) -> int64 {
+  size(at.map(x, 1.0).filter(y, true)) + size(len.map(x, x * 2)) + reduce(len, x, acc, 0, acc)
+}
+
+function pp(at: list<float64>, len: list<int64>, min: int64, concat: uint64, f: float32, ps: list<P>, p: P, b: bytes, s: string, flag: bool, flags: list<bool>) -> int64 {
+  reduce(len.map(x, x + min), y, acc, 0, acc + y)
+}
+
+function q(at: list<float64>, len: list<int64>, min: int64, concat: uint64, f: float32, ps: list<P>, p: P, b: bytes, s: string, flag: bool, flags: list<bool>) -> int64 {
+  cel.bind(t, reduce(len, x, acc, 0, acc + x), cel.bind(u, t, u * u)) + int64(b.at(int64(size(s)))) + -min
+}
+
+function rr(at: list<float64>, len: list<int64>, min: int64, concat: uint64, f: float32, ps: list<P>, p: P, b: bytes, s: string, flag: bool, flags: list<bool>) -> bool {
+  cel.bind(n, size(b), lists.range(n).exists(i, b.at(i) == uint8(0))) && lists.range(size(len)).all(i, len[i] < int64(size(len)))
+}
