@@ -672,15 +672,15 @@ function f(m: map<string, int64>, a: list<string>, s: string) -> int64 {
 }
 `
 	for body, want := range map[string]string{
-		"m[s]":                             "",
-		"size(m)":                          "",
-		"s in m && m[s] > 0 ? 1 : 0":       "",
-		"m == m ? 1 : 0":                   "comparing map(string, int64) values is not supported",
-		"m.name":                           `a map is read with m["name"], not m.name`,
-		"m[1]":                             "found no matching overload",
-		"s in a ? 1 : 0":                   "in needs a map, not list(string)",
-		"size([m])":                        "a list of maps is not supported yet",
-		"s in m ? m[s] : m[s + s] + 1":     "",
+		"m[s]":                         "",
+		"size(m)":                      "",
+		"s in m && m[s] > 0 ? 1 : 0":   "",
+		"m == m ? 1 : 0":               "comparing map(string, int64) values is not supported",
+		"m.name":                       `a map is read with m["name"], not m.name`,
+		"m[1]":                         "found no matching overload",
+		"s in a ? 1 : 0":               "in needs a map, not list(string)",
+		"size([m])":                    "a list of maps is not supported yet",
+		"s in m ? m[s] : m[s + s] + 1": "",
 	} {
 		path := filepath.Join(t.TempDir(), "a.poly")
 		if err := os.WriteFile(path, []byte(strings.Replace(source, "BODY", strings.ReplaceAll(body, `\n`, "\n"), 1)), 0o600); err != nil {
