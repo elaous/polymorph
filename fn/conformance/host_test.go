@@ -214,9 +214,7 @@ func TestHostCalls(t *testing.T) {
 
 func TestRestrictedFilesAreRejectedElsewhere(t *testing.T) {
 	for path, want := range map[string]string{
-		"../../testdata/host/events.proto":     "host methods",
-		"../../testdata/strings/strings.proto": "string concatenation, startsWith",
-		"../../testdata/strings/calls.proto":   "message_cel, string concatenation",
+		"../../testdata/host/events.proto": "host methods",
 	} {
 		loaded, err := load.Load(path)
 		if err != nil {

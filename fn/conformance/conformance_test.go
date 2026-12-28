@@ -17,15 +17,20 @@ func TestConformance(t *testing.T) {
 	if err != nil || len(files) == 0 {
 		t.Fatal("no test files", err)
 	}
-	restricted, err := testfiles.Glob("../../testdata/[sr][te]*/*")
-	if err != nil || len(restricted) == 0 {
+	strings, err := testfiles.Glob("../../testdata/strings/*")
+	if err != nil || len(strings) == 0 {
 		t.Fatal("no string test files", err)
 	}
+	records, err := testfiles.Glob("../../testdata/records/*")
+	if err != nil || len(records) == 0 {
+		t.Fatal("no record test files", err)
+	}
+	restricted := slices.Concat(strings, records)
 	for _, runner := range Runners() {
 		t.Run(runner.Language(), func(t *testing.T) {
-			files := files
+			files := slices.Concat(files, strings)
 			if slices.Contains([]string{"go", "python", "typescript"}, runner.Language()) {
-				files = slices.Concat(files, restricted)
+				files = slices.Concat(files, records)
 			}
 			for _, tool := range runner.Tools() {
 				if _, err := exec.LookPath(tool); err != nil {

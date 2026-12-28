@@ -2,11 +2,15 @@ package csharp
 
 import (
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 
 	"github.com/elaous/polymorph/fn/ir"
 )
+
+// Static types that a method of the class can hide.
+var qualifiedCall = regexp.MustCompile(`\b(Math|MathF|Encoding|Utf8|Rune|StringComparison)\.`)
 
 // helper is a private method; $Name in source stands for a helper's name.
 type helper struct {
@@ -251,6 +255,12 @@ func (c *class) helperSource(out *strings.Builder) {
 		for _, n := range append([]helper{h}, h.needs...) {
 			source = strings.ReplaceAll(source, "$"+n.name, c.helperName(n.name))
 		}
+		source = qualifiedCall.ReplaceAllStringFunc(source, func(call string) string {
+			if name := strings.TrimSuffix(call, "."); c.members[name] || c.segment(name) {
+				return c.framework(name) + "."
+			}
+			return call
+		})
 		out.WriteString("\n")
 		for _, line := range strings.Split(source, "\n") {
 			out.WriteString(strings.TrimRight("    "+line, " ") + "\n")

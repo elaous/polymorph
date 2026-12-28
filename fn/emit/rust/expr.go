@@ -3,6 +3,7 @@ package rust
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -341,7 +342,7 @@ func (b *body) natural(e ir.Expr) (*node, form) {
 	case *ir.Unary:
 		return b.unary(e), scalar
 	case *ir.Binary:
-		if e.X.Type().Kind == ir.Bytes && e.Op == ir.Add {
+		if e.Op == ir.Add && (e.X.Type().Kind == ir.Bytes || e.X.Type().Kind == ir.String) {
 			return b.concat(e), temp
 		}
 		return b.binary(e), scalar
@@ -354,6 +355,9 @@ func (b *body) natural(e ir.Expr) (*node, form) {
 		}
 		return b.owned(e), temp
 	case *ir.Call:
+		if slices.Contains(stringLibrary, e.Func) {
+			return b.stringCall(e)
+		}
 		return b.library(e), scalar
 	case *ir.Clone:
 		return b.owned(e.X), temp

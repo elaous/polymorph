@@ -1,0 +1,47 @@
+package boundaries.v1
+
+function spans_surrogates(a: string) -> bool {
+  a.matches("^[\ud7ff-\ue000]{2}$")
+}
+
+function whole_bmp(a: string) -> bool {
+  a.matches("^[\u0000-\uFFFF]*$")
+}
+
+function no_astral(a: string) -> bool {
+  a.matches("^[^\U00010000-\U0010FFFF]*$")
+}
+
+function below_surrogates(a: string) -> bool {
+  a.matches("^[^\ud7ff-\U0010FFFF]*$")
+}
+
+// spans_astral tests a code point of two UTF-16 units.
+function spans_astral(n: int64) -> bool {
+  (n > 0 ? "\U00010000" : "ab").matches("^[\ud7ff-\ue000]{2}$")
+}
+
+// bmp_astral tests a code point of two UTF-16 units.
+function bmp_astral(n: int64) -> bool {
+  (n > 0 ? "\U00010000" : "ab").matches("^[\u0000-\uFFFF]*$")
+}
+
+// without_astral tests a code point of two UTF-16 units.
+function without_astral(n: int64) -> bool {
+  (n > 0 ? "\U00010000" : "ab").matches("^[^\U00010000-\U0010FFFF]*$")
+}
+
+// below_astral tests a code point of two UTF-16 units.
+function below_astral(n: int64) -> bool {
+  (n > 0 ? "\U00010000" : "ab").matches("^[^\ud7ff-\U0010FFFF]*$")
+}
+
+function positive(n: int64) -> int64 {
+  require n > 0, "x\u0000y"
+  n
+}
+
+function named(n: int64, s: string) -> int64 {
+  require s != "", "empty \u0000 " + s
+  positive(n)
+}

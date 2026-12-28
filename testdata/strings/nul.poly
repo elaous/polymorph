@@ -1,0 +1,6 @@
+package nul.v1
+
+function positive(n: int64) -> int64 {
+  require n > 0, "x\u0000y"
+  n
+}

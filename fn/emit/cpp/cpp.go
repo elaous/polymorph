@@ -28,6 +28,8 @@ type generator struct {
 	quiet map[*ir.Function]bool
 	// renamed maps each helper name to the one this file can use.
 	renamed map[string]string
+	// patterns names the constant of each regular expression.
+	patterns map[string]string
 }
 
 // Emit writes <package path>/<source>.h and .cc.
@@ -49,6 +51,10 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 
 	g.includes = map[string]bool{}
 	var decls strings.Builder
+	if UsesRequirementError(file) {
+		g.include("stdexcept", "string")
+		decls.WriteString(strings.ReplaceAll(requirementError, "RequirementError", g.renamed["RequirementError"]) + "\n")
+	}
 	for _, m := range file.Messages {
 		g.message(&decls, m)
 	}
@@ -86,7 +92,7 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 		funcs.WriteString("\n" + definition)
 		floatProduct = floatProduct || multipliesFloats(b.fn.Body)
 	}
-	helpers := g.helperSource()
+	helpers := g.helperSource() + g.patternSource()
 	defined := g.includes
 	for include := range declared {
 		delete(defined, include)
@@ -197,9 +203,10 @@ func newGenerator(file *ir.File) *generator {
 	g := &generator{
 		file: file, includes: map[string]bool{}, helpers: map[string]bool{},
 		types: map[*ir.Message]string{}, fields: map[*ir.Field]string{}, funcs: map[*ir.Function]string{},
-		renamed: map[string]string{}, quiet: map[*ir.Function]bool{},
+		renamed: map[string]string{}, patterns: map[string]string{}, quiet: map[*ir.Function]bool{},
 	}
 	g.declareNames()
+	g.declarePatterns()
 	return g
 }
 
@@ -291,7 +298,8 @@ var keywords = strings.Fields(`alignas alignof and and_eq asm auto bitand bitor 
 
 var helperNames = strings.Fields(`CheckedAdd CheckedSub CheckedMul CheckedDiv CheckedRem CheckedNeg CheckedAbs
 	CheckedCast CheckedTruncate CheckedAt CheckedLeast CheckedGreatest CheckedRangeSize Concat EncodeUtf8 DecodeUtf8
-	CodePointCount BoolArray`)
+	CodePointCount BoolArray StrCat Split Strip StripEnd ReplaceAll LowerAscii MatchesPattern
+	PatternAtom RequirementError`)
 
 func snake(name string) string {
 	s := strings.Join(emit.Words(name), "_")

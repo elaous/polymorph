@@ -3,6 +3,7 @@ package cpp
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -342,6 +343,10 @@ func (b *body) print(e ir.Expr) (string, int) {
 	case *ir.Cond:
 		return b.cond(e), precCond
 	case *ir.Call:
+		if slices.Contains(library, e.Func) {
+			b.ordered(e.Args...)
+			return b.stringCall(e)
+		}
 		return b.call(e), precAtom
 	case *ir.Clone:
 		return b.copied(e.X), precAtom
@@ -418,9 +423,16 @@ func (b *body) convert(e *ir.Convert) string {
 	return b.helper("cast") + "<" + b.owned(t) + ">(" + b.expr(from) + ")"
 }
 
+var library = []string{
+	ir.StartsWith, ir.EndsWith, ir.Contains, ir.Matches, ir.Split, ir.Strip, ir.Rstrip, ir.Replace, ir.LowerASCII,
+}
+
 var checkedOps = map[ir.BinaryOp]string{ir.Add: "add", ir.Sub: "sub", ir.Mul: "mul", ir.Div: "div", ir.Rem: "rem"}
 
 func (b *body) binary(e *ir.Binary) (string, int) {
+	if e.Op == ir.Add && e.X.Type().Kind == ir.String {
+		return b.concatenation(e), precAtom
+	}
 	b.ordered(e.X, e.Y)
 	k := e.X.Type().Kind
 	op := operators[e.Op]

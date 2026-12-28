@@ -66,13 +66,16 @@ internal static partial class Driver
             tokens = line.Split(' ');
             position = 0;
             Answer.Clear();
+            var function = -1;
             try
             {
-                Call(ReadInt32());
+                function = ReadInt32();
+                Call(function);
                 output.Write("ok" + Answer + "\n");
             }
             // A message outside the contract crashes the driver.
-            catch (Exception e) when (Messages.Contains(e.Message))
+            catch (Exception e) when (Messages.Contains(e.Message)
+                || e.GetType() == typeof(ArgumentException) && Computed.Contains(function))
             {
                 output.Write("fail s" + Hex(e.Message) + "\n");
             }

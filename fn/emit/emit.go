@@ -33,7 +33,7 @@ func Languages() []string {
 	return names
 }
 
-// RejectRestricted is for backends without hosts, calls and string operations.
+// RejectRestricted is for backends without hosts and struct building.
 func RejectRestricted(f *ir.File) error {
 	if len(f.Hosts) > 0 {
 		return errors.New("host methods are not supported yet")

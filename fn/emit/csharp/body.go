@@ -208,6 +208,10 @@ func (b *body) stmt(s ir.Stmt) {
 	case *ir.Return:
 		b.line("return %s;", b.value(s.Value, sequenceRep(b.fn.Result)))
 	case *ir.Fail:
+		if s.Text != nil {
+			b.line("throw new %s(%s);", b.framework(exceptions[s.Kind]), b.expr(s.Text))
+			return
+		}
 		b.line("throw %s;", b.exception(s.Kind, s.Message))
 	}
 }
@@ -258,6 +262,14 @@ var compound = map[ir.BinaryOp]string{ir.Add: "+=", ir.Sub: "-=", ir.Mul: "*="}
 
 func (b *body) assign(s *ir.Assign) {
 	name := b.vars[s.Var]
+	if parts, ok := emit.Appended(s.Value, s.Var); ok {
+		out := make([]string, len(parts))
+		for i, part := range parts {
+			out[i] = b.operand(part, precAdd)
+		}
+		b.line("%s += %s;", name, strings.Join(out, " + "))
+		return
+	}
 	if c, ok := s.Value.(*ir.Cond); ok && c.Then == c.Else {
 		if r, ok := c.Then.(*ir.Ref); ok && r.Var == s.Var {
 			b.line("_ = %s;", b.expr(c.If))

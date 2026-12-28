@@ -31,6 +31,10 @@ type class struct {
 	name    string
 	members map[string]bool
 	helpers map[string]helper
+	service string
+	// patterns names the member of each regular expression used.
+	patterns map[string]string
+	used     []string
 }
 
 // Emit writes one file, <Source>.cs.
@@ -92,13 +96,21 @@ func (g *generator) message(out *strings.Builder, m *ir.Message) {
 }
 
 func (g *generator) service(out *strings.Builder, service string) {
-	c := &class{generator: g, name: g.classes[service], members: map[string]bool{}, helpers: map[string]helper{}}
+	c := &class{
+		generator: g, name: g.classes[service], service: service, members: map[string]bool{},
+		helpers: map[string]helper{}, patterns: map[string]string{},
+	}
 	c.members[c.name] = true
 	for _, f := range g.file.Functions {
 		if f.Service == service {
 			c.members[g.methods[f]] = true
 		}
 	}
+	taken := emit.NewNamer(frameworkNames...)
+	for name := range c.members {
+		taken.Unique(name)
+	}
+	c.declarePatterns(taken)
 	var body strings.Builder
 	for _, f := range g.file.Functions {
 		if f.Service != service {
@@ -109,8 +121,14 @@ func (g *generator) service(out *strings.Builder, service string) {
 		}
 		c.function(&body, f)
 	}
+	c.patternSource(&body)
 	c.helperSource(&body)
-	fmt.Fprintf(out, "\npublic static class %s\n{\n%s}\n", c.name, body.String())
+	modifiers := "public static"
+	// The Regex source generator completes the class.
+	if slices.ContainsFunc(c.used, func(s string) bool { return exact(s) }) {
+		modifiers += " partial"
+	}
+	fmt.Fprintf(out, "\n%s class %s\n{\n%s}\n", modifiers, c.name, body.String())
 }
 
 // signature breaks the parameters onto lines when too long.
@@ -203,7 +221,7 @@ var keywords = words(`abstract as base bool break byte case catch char checked c
 
 // Framework names that generated code writes unqualified.
 var frameworkNames = strings.Fields(`System Math MathF Encoding Utf8 List ReadOnlySpan IReadOnlyList
-	ArgumentException ArgumentOutOfRangeException ArithmeticException DecoderFallbackException
+	Func Regex RegexOptions GeneratedRegex Rune StringComparison ArgumentException ArgumentOutOfRangeException ArithmeticException DecoderFallbackException
 	DivideByZeroException IndexOutOfRangeException InvalidOperationException OverflowException
 	IBinaryInteger IMinMaxValue INumber`)
 
@@ -289,11 +307,30 @@ func newGenerator(file *ir.File) *generator {
 
 // framework qualifies a System type that the file's names would hide.
 func (g *generator) framework(name string) string {
-	g.usings["System"] = true
-	if slices.Contains(strings.Split(g.namespace, "."), name) {
-		return "global::System." + name
+	if namespaceOf[name] == "" {
+		g.usings["System"] = true
+	}
+	if g.segment(name) {
+		return qualified(name)
 	}
 	return name
+}
+
+// segment reports whether the namespace hides name.
+func (g *generator) segment(name string) bool {
+	return slices.Contains(strings.Split(g.namespace, "."), name)
+}
+
+// namespaceOf lists the types that System does not hold itself.
+var namespaceOf = map[string]string{
+	"Encoding": "Text", "Rune": "Text", "Utf8": "Text.Unicode", "RegexOptions": "Text.RegularExpressions",
+}
+
+func qualified(name string) string {
+	if ns := namespaceOf[name]; ns != "" {
+		return "global::System." + ns + "." + name
+	}
+	return "global::System." + name
 }
 
 // Names are the qualified C# names of a file's declarations.

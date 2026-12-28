@@ -31,7 +31,6 @@ var stringTests = map[string]func(s, t string) bool{
 }
 
 func (l *lowerer) stringTest(name string, x, y ir.Expr) ir.Expr {
-	l.restrict(name)
 	if a, ok := x.(*ir.Const); ok {
 		if b, ok := y.(*ir.Const); ok {
 			return boolConst(stringTests[name](a.Value.(string), b.Value.(string)))
@@ -52,7 +51,6 @@ func (l *lowerer) isSplit(x ir.Expr) bool {
 
 // replace lowers s.replace(old, new), both literals.
 func (l *lowerer) replace(x ir.Expr, args []ast.Expr) ir.Expr {
-	l.restrict(ir.Replace)
 	if len(args) != 2 {
 		l.fail("replace with a limit is not supported")
 	}
@@ -81,7 +79,6 @@ var literalArguments = map[string]string{
 
 // stringLibrary lowers the functions whose argument is a literal.
 func (l *lowerer) stringLibrary(name string, x ir.Expr, args []ast.Expr) ir.Expr {
-	l.restrict(name)
 	if len(args) != 1 {
 		l.fail("%s with a limit is not supported", name)
 	}
@@ -121,7 +118,6 @@ func (l *lowerer) stringLibrary(name string, x ir.Expr, args []ast.Expr) ir.Expr
 }
 
 func (l *lowerer) lowerASCII(x ir.Expr) ir.Expr {
-	l.restrict(ir.LowerASCII)
 	if c, ok := x.(*ir.Const); ok {
 		return stringConst(strings.Map(func(r rune) rune {
 			if 'A' <= r && r <= 'Z' {

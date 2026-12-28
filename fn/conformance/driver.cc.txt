@@ -44,7 +44,7 @@ struct Storage<std::string_view> {
 };
 
 template <typename T>
-concept Record = requires(T& record) { Fields(record, [](auto&) {}); };
+concept Record = requires(T& record) { PolymorphFields(record, [](auto&) {}); };
 
 inline std::string Next(std::istream& in) {
   std::string token;
@@ -88,7 +88,7 @@ void Decode(std::istream& in, std::vector<T>& out);
 
 template <Record T>
 void Decode(std::istream& in, T& out) {
-  Fields(out, [&in](auto& field) { Decode(in, field); });
+  PolymorphFields(out, [&in](auto& field) { Decode(in, field); });
 }
 
 template <typename T>
@@ -157,7 +157,7 @@ void Encode(std::string& out, const std::vector<T>& value);
 
 template <Record T>
 void Encode(std::string& out, T value) {
-  Fields(value, [&out](auto& field) { Encode(out, field); });
+  PolymorphFields(value, [&out](auto& field) { Encode(out, field); });
 }
 
 template <typename T>
@@ -182,6 +182,8 @@ std::string Call(Result (*function)(Parameters...), std::istream& in) {
 
 using Handler = std::string (*)(std::istream&);
 
+std::string Message(const std::exception& error);
+
 template <std::size_t Count>
 int Run(const Handler (&functions)[Count]) {
   std::string line;
@@ -192,7 +194,7 @@ int Run(const Handler (&functions)[Count]) {
       std::cout << functions[index](in) << '\n';
     } catch (const std::exception& error) {
       std::string answer = "fail";
-      HexString(answer, error.what());
+      HexString(answer, Message(error));
       std::cout << answer << '\n';
     }
   }

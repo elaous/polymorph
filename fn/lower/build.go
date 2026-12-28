@@ -83,7 +83,6 @@ func (l *lowerer) arithmetic(op ir.BinaryOp, x, y ir.Expr) ir.Expr {
 		l.fail("arithmetic on %s is not supported", x.Type())
 	}
 	if k == ir.String {
-		l.restrict("string concatenation")
 		// Concatenation associates, so chains need no parentheses.
 		if rest, ok := y.(*ir.Binary); ok {
 			x, y = l.arithmetic(op, x, rest.X), rest.Y

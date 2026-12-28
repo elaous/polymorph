@@ -117,7 +117,11 @@ func (b *body) inspect() bool {
 		case *ir.Const:
 			safe = safe && e.T.Kind != ir.Bytes
 		case *ir.Binary:
-			safe = safe && !(e.Op == ir.Add && e.X.Type().Kind == ir.Bytes)
+			safe = safe && !(e.Op == ir.Add && (e.X.Type().Kind == ir.Bytes || e.X.Type().Kind == ir.String))
+		case *ir.Call:
+			// Testing a prefix, suffix or substring allocates nothing.
+			safe = safe && (!slices.Contains(library, e.Func) ||
+				e.Func == ir.StartsWith || e.Func == ir.EndsWith || e.Func == ir.Contains)
 		case *ir.Convert:
 			safe = safe && !allocates(e.Type())
 		case *ir.Clone:
@@ -299,7 +303,16 @@ func (b *body) stmt(s ir.Stmt) {
 	case *ir.Return:
 		b.ret(s.Value)
 	case *ir.Fail:
-		b.line("%s", b.throw(s.Kind, s.Message))
+		switch {
+		case s.Text != nil:
+			b.line("throw %s(%s);", b.renamed["RequirementError"], b.copied(s.Text))
+		case cutShort(s):
+			b.line("throw %s(std::string(%s, %d));", b.renamed["RequirementError"], quote(s.Message), len(s.Message))
+		case s.Kind == ir.RequireFailed && emit.ComputesMessage(b.fn.Body):
+			b.line("throw %s(%s);", b.renamed["RequirementError"], quote(s.Message))
+		default:
+			b.line("%s", b.throw(s.Kind, s.Message))
+		}
 	}
 }
 
@@ -391,6 +404,12 @@ var compound = map[ir.BinaryOp]string{ir.Add: "+=", ir.Sub: "-=", ir.Mul: "*=", 
 func (b *body) assign(s *ir.Assign) {
 	v := s.Var
 	name, r := b.vars[v], b.reprs[v]
+	if parts, ok := emit.Appended(s.Value, v); ok {
+		for _, part := range parts {
+			b.line("%s += %s;", name, b.expr(part))
+		}
+		return
+	}
 	switch e := s.Value.(type) {
 	case *ir.Cond:
 		if ref, ok := e.Then.(*ir.Ref); ok && ref.Var == v && e.Then == e.Else {
