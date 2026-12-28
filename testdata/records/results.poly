@@ -96,3 +96,7 @@ function rebound(a: int64) -> (total: int64, count: int64) {
   let count = cel.bind(total, a * 2, total + 1) + total
   (total: total, count: count)
 }
+
+function many(a: int64, s: string) -> (b: int64, c: int64, d: int64, e: int64, f: int64, g: string, h: list<string>, j: bytes, k: list<bytes>, l: string, m: string, n: list<float64>, o: bool) {
+  (b: a, c: a, d: a, e: a, f: a, g: s, h: [s], j: b"", k: [b""], l: s, m: s, n: [1.5], o: a > 0)
+}
