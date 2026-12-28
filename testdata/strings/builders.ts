@@ -108,6 +108,38 @@ export function blocks(head: Uint8Array, parts: readonly Uint8Array[]): Uint8Arr
   return out;
 }
 
+export function capped(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    if (countCodePoints(acc) < 5) {
+      acc += x;
+    }
+  }
+  return acc;
+}
+
+export function bounded(parts: readonly Uint8Array[]): Uint8Array {
+  let acc: Uint8Array = new Uint8Array(0);
+  for (const p of parts) {
+    if (acc.length < 5) {
+      acc = concatBytes(acc, p);
+    }
+  }
+  return acc;
+}
+
+export function marked(items: readonly string[]): string {
+  let acc = "";
+  for (const _ of items) {
+    let inner = acc;
+    for (const y of items) {
+      inner += y + (countCodePoints(acc) > 3 ? "!" : "?");
+    }
+    acc = inner;
+  }
+  return acc;
+}
+
 const utf8Encoder = new TextEncoder();
 
 function concatBytes(a: Uint8Array, b: Uint8Array): Uint8Array {
