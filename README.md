@@ -345,7 +345,7 @@ Inside a full vector search the ratio is about 1.00. The other languages are not
 
 ## Limits
 
-- A function returns one scalar, list, map or struct, two or more named results, or a [stream](docs/functions.md#streams).
+- A function returns one scalar, list, map, set or struct, two or more named results, or a [stream](docs/functions.md#streams).
 - A function can call others of its file, only as its whole result or the whole value of a `let`. `let (name, ...)`
   reads named results.
 - No enums, oneofs, `google.protobuf` types or recursive structs.

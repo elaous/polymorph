@@ -2492,6 +2492,7 @@ The same for every target, before any output:
 | `/* */` | `expected struct, host, function or const, found "/"` |
 | `{"a": 1, "a": 2}`; `size({})` | `a map literal repeats a key`; `the type of this empty map cannot be told` |
 | `[1, 2.0]`; `[?x]`; `[[1]]` | `the elements of a list must have one type, found ...`; `unsupported syntax '?'`; `a list of lists is not supported yet` |
+| `s.map(x, x)` on a set; `size(set([]))` | `expression of type 'set(int64)' cannot be range of a comprehension ...`; `the type of this empty set cannot be told` |
 | `size([])` | `the type of this empty list cannot be told` |
 | `x in a`, `a.exists_one(...)` | `in needs a map or a set, not list(int64)`, `function exists_one is not supported` |
 | `a == a` on lists | `comparing list(int64) values is not supported` |

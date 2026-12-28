@@ -63,6 +63,7 @@ The package maps as the protobuf package does today. The file name is the unit n
 | `bool` `string` `bytes` | as in [functions.md](functions.md#strings-and-bytes) |
 | `list<T>` | `T` is a scalar, `string`, `bytes` or a struct |
 | `map<K, V>` | `K` is `string` or an integer, `V` as `T` above; see [functions.md](functions.md#maps) |
+| `set<T>` | `T` is `string` or an integer; see [functions.md](functions.md#sets) |
 | `Line` | a struct |
 
 A body builds a list with a value such as `[x + y, x]`; see [functions.md](functions.md#expressions).
@@ -140,7 +141,7 @@ statement = "require" X [ "," X ]
           | "let" "(" binding { "," binding } [ "," ] ")" "=" X ;
 binding   = name [ ":" name ] ;   (* result, then its local name *)
 
-type      = "list" "<" type ">" | "map" "<" type "," type ">" | UPPER | SCALAR ;
+type      = "list" "<" type ">" | "map" "<" type "," type ">" | "set" "<" type ">" | UPPER | SCALAR ;
 
 name      = lower { "_" ( letter | digit ) { letter | digit } } ;
 lower     = letter { letter | digit } ;                       (* a-z, 0-9 *)
@@ -195,7 +196,7 @@ private const MINUTE = 60 * 1000
 const HOUR = 60 * MINUTE
 ```
 
-- A constant is a number, `bool` or `string`. `bytes`, lists, maps and structs MUST be rejected.
+- A constant is a number, `bool` or `string`. `bytes`, lists, maps, sets and structs MUST be rejected.
 - The value is CEL over literals and the constants declared above it in the same file. It is evaluated once, when the
   file is compiled; a failure is a compile error. NaN, infinities and `-0.0` MUST be rejected, and so is a string over
   1 MiB.
@@ -283,6 +284,7 @@ The source has one style, and the compiler MUST reject others: `snake_case` for 
 | struct or service | `IEnumerable`, `KeyNotFoundException`, `ReadOnlyMemory` | C# |
 | struct, in a file with streams | `Iterator`, `FnOnce` in Rust; `Stream` in C++ | |
 | struct, in a file with maps | `BTreeMap` | Rust |
+| struct, in a file with sets | `BTreeSet` in Rust; `AbstractSet` in Python; `ReadonlySet`, `Set` in TypeScript; `IReadOnlySet`, `SortedSet` in C# | |
 | struct field | `dict` | Python |
 | function, in a file with streams | `started`, `until_error` | Rust |
 | constant | a type or `object` member that C# generated code names, such as `MATH`, `TASK` or `TO_STRING` | C# |

@@ -159,6 +159,29 @@ can have. One named result MUST be rejected.
 A C# lookup uses the comparer of the dictionary that the caller passes. With string keys it MUST be
 `StringComparer.Ordinal`: a `Dictionary` uses it by default, a `SortedDictionary` compares by culture unless told.
 
+## Sets
+
+`set<T>` is a parameter, result or struct field. Items are strings or integers.
+
+- `set(items)` builds a set from any list; equal items merge without a failure.
+- `x in s` tests for an item, `size(s)` counts them and `list(s)` gives them in ascending order: integers by value,
+  strings by code point.
+- To loop, write `list(s).map(...)`. A set as the source of a loop, `==` on sets, a list of sets and a map of sets
+  MUST be rejected. `{x, y}` is not CEL.
+- A returned parameter or field is a copy. A returned set has no guaranteed order.
+
+| | Parameter | Result |
+| --- | --- | --- |
+| Go | `map[T]struct{}` | `map[T]struct{}` |
+| Python | `collections.abc.Set[T]` | `set[T]` |
+| TypeScript | `ReadonlySet<T>` | `Set<T>` |
+| Rust | `&BTreeSet<T>` | `BTreeSet<T>` |
+| C++ | `const std::set<T, std::less<>>&` | `std::set<T, std::less<>>` |
+| C# | `IReadOnlySet<T>` | `SortedSet<T>` |
+
+A C# membership test uses the comparer of the set that the caller passes. With string items it MUST be
+`StringComparer.Ordinal`: a `HashSet` uses it by default, a `SortedSet` compares by culture unless told.
+
 ## Streams
 
 `-> stream<T>` gives the items of a list one at a time. `T` follows the rules of a list element, and `stream` MUST NOT appear anywhere else.
