@@ -146,7 +146,6 @@ func TestPolyProblems(t *testing.T) {
 		"function f() -> int64 {\n  true }":                          "t.poly:3:3: f: body has type bool, not int64",
 		"function f(a: int64) -> int64 {\n  require a\n  a }":        "t.poly:3:11: f: require 1 has type int64, not bool",
 		"function f(a: int64) -> int64 {\n  require a > 0, a\n  a }": "t.poly:3:18: f: require 1 message_cel has type int64, not string",
-		"private function f() -> int64 { 1 }":                        "private is not supported yet",
 		"function f(a: int8) -> int8 { a + int8(1) }\n" +
 			"function g() -> int8 { cel.bind(q, f(1), int8(0)) }": "t.poly:3:",
 		"function f(x: Thing) -> int64 { 1 }":        "t.poly:2:15: there is no struct Thing here",
@@ -214,6 +213,28 @@ function g(a: list<int64>) -> int64 {
 `)
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestPolyPrivate(t *testing.T) {
+	const helper = "private function h(a: int64) -> int64 { a }\n"
+	for source, want := range map[string]string{
+		helper + "function f(a: int64) -> int64 { a }\n":                                                                "t.poly:2:1: h: a private function that nothing calls",
+		helper + "function f(a: int64) -> bool { false && g(a) }\n" + "private function g(a: int64) -> bool { true }\n": "g: a private function that nothing calls",
+		"private function f() -> int64 { 1 }\n":                                                                         "f: a private function that nothing calls",
+		helper + "function H() -> int64 { 1 }\n":                                                                        "snake_case",
+	} {
+		_, err := one(t, source)
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%q: got %v, want %q", source, err, want)
+		}
+	}
+	f, err := one(t, helper+"function f(a: int64) -> int64 { h(a) }\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !f.Functions[0].Private || f.Functions[1].Private {
+		t.Errorf("private %v %v", f.Functions[0].Private, f.Functions[1].Private)
 	}
 }
 

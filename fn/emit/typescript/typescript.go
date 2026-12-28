@@ -127,12 +127,18 @@ func newGenerator(file *ir.File, taken map[string]bool) *generator {
 		count[camel(f.Name, false)]++
 	}
 	top := emit.NewNamer(g.reserved()...)
-	for _, f := range file.Functions {
-		name := camel(f.Name, false)
-		if count[name] > 1 {
-			name = camel(f.Service, false) + camel(f.Name, true)
+	// Public names go first, so private ones cannot change them.
+	for _, private := range []bool{false, true} {
+		for _, f := range file.Functions {
+			if f.Private != private {
+				continue
+			}
+			name := camel(f.Name, false)
+			if count[name] > 1 {
+				name = camel(f.Service, false) + camel(f.Name, true)
+			}
+			g.funcs[f] = top.Unique(name)
 		}
-		g.funcs[f] = top.Unique(name)
 	}
 	return g
 }

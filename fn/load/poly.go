@@ -462,17 +462,13 @@ func (p *polyLoader) declarations(inputs []*polyFile) []*polyFunction {
 				p.fail(f.name, decl.Pos, "%s: a function cannot take the name of a CEL function, macro or reserved word", decl.Name)
 				continue
 			}
-			if decl.Private {
-				p.fail(f.name, decl.Pos, "%s: private is not supported yet", decl.Name)
-				continue
-			}
 			params, result, ok := p.signature(f, &decl.Signature)
 			if !ok {
 				continue
 			}
 			fn := &polyFunction{decl: decl, file: f, hosts: map[*ir.HostService]bool{}}
 			fn.Function = &Function{
-				Service: service, Name: decl.Name, Doc: decl.Doc, Params: params, Result: result, Peers: peers,
+				Service: service, Name: decl.Name, Doc: decl.Doc, Private: decl.Private, Params: params, Result: result, Peers: peers,
 				methods: methods, owner: owner,
 				Problem: func(at Position, message string) Problem {
 					line, column := at.Line, at.Column

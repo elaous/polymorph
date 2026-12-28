@@ -83,10 +83,18 @@ func (g *generator) declareNames() {
 	for _, f := range g.file.Functions {
 		count[snake(f.Name)]++
 	}
+	// Private functions share the underscore names of the helpers.
+	for _, name := range helperNames() {
+		top.Unique(name)
+	}
 	for _, f := range g.file.Functions {
 		name := snake(f.Name)
 		if count[name] > 1 {
 			name = snake(f.Service) + "_" + name
+		}
+		if f.Private {
+			g.funcs[f] = top.Unique("_" + snake(f.Name))
+			continue
 		}
 		g.funcs[f] = top.Unique(escape(name, keywords, reserved))
 	}

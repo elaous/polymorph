@@ -1,8 +1,7 @@
 # The polymorph source language
 
-Status: design approved on 2026-12-27 (section 8). Steps 1 to 6 of the plan are built, so `polymorph compile` takes
-`.poly` files. `private` is rejected as not supported yet. Statements about "today" describe the compiler
-before these steps.
+Status: design approved on 2026-12-27 (section 8). Steps 1 to 7 of the plan are built, so `polymorph compile` takes
+`.poly` files. Statements about "today" describe the compiler before these steps.
 
 polymorph gets its own source files as the main input. They feed the same compiler core as `.proto` files, which
 keep working. Bodies stay [CEL](https://cel.dev), so `cel-go` remains the reference for every result.
@@ -226,6 +225,9 @@ modifier.
 `private` marks a function that only this file calls. It belongs in the source because it is a promise about the public
 API that no generator can guess. It MUST NOT change a result. A private function that nothing calls MUST be rejected:
 several target compilers warn about one. A private struct is not needed yet.
+
+A private function is always reached through a call, so Rust, C++ and C#, which lack calls (to-do 1), reject a file
+that has one. Their columns below apply once calls are built.
 
 | Source | Go | Python | TypeScript | Rust | C++ | C# |
 | --- | --- | --- | --- | --- | --- | --- |

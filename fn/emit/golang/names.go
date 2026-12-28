@@ -2,6 +2,7 @@ package golang
 
 import (
 	"go/token"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -20,6 +21,9 @@ var helperNames = strings.Fields(`addInt subInt mulInt divInt remInt negInt absI
 	divUint remUint convert toInt8 toInt16 toInt32 toInt64 toUint8 toUint16 toUint32 toUint64 decode concat
 	at rangeLen least greatest orZero ref lowerASCII signed unsigned integer
 	errOverflow errDivisionByZero errModulusByZero errIndex errRange errConversion errNaN errUTF8`)
+
+// privateReserved are imports and the fixed parameters of host calls.
+var privateReserved = strings.Fields(`context ctx host regexp strings`)
 
 var initialisms = map[string]string{"api": "API", "id": "ID", "url": "URL", "uri": "URI", "http": "HTTP", "json": "JSON"}
 
@@ -66,7 +70,8 @@ func packageName(pkg, base string) string {
 }
 
 func (g *generator) declareNames() {
-	top := emit.NewNamer(helperNames...)
+	// Private functions are unexported, so they share the lower-case names.
+	top := emit.NewNamer(slices.Concat(helperNames, predeclared, privateReserved)...)
 	for _, m := range g.file.Messages {
 		g.types[m] = top.Unique(camel(m.Name, true))
 		fields := emit.NewNamer()
@@ -82,6 +87,9 @@ func (g *generator) declareNames() {
 		name := camel(f.Name, true)
 		if count[name] > 1 {
 			name = camel(f.Service, true) + name
+		}
+		if f.Private {
+			name = camel(f.Name, false)
 		}
 		g.funcs[f] = top.Unique(name)
 	}
