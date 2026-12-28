@@ -37,7 +37,8 @@ The rules below hold for both unless they name one.
 
 ## Declarations
 
-- `function name(a: type) -> type { ... }` declares a function. It has one result; several values are a struct.
+- `function name(a: type) -> type { ... }` declares a function with one result.
+  `-> (name: type, name: type)` declares [named results](#named-results).
 - `require condition, message` is checked in order before the body. A message that is not a literal is evaluated only
   when its `require` is false, and one that can fail MUST be rejected. Without a message, the failure shows the source
   of the condition.
@@ -91,6 +92,32 @@ A body can call another function of the same file, or of the same service in a `
   names that CEL calls without a receiver, so `split` is free there.
 - A private function is a non-`pub` `fn` in Rust, sits in an anonymous namespace in the C++ `.cc` file and is
   `private static` in C#.
+## Named results
+
+`-> (mean: float64, variance: float64)` declares two or more results, each `snake_case` and of a type that a parameter
+can have. One named result MUST be rejected.
+
+- `(mean: a, variance: b)` MUST be the whole body or a whole branch of `?:`, and MUST name every result once, in the
+  declared order. It is not a value: a `let`, argument, field or list cannot hold it.
+- A function MAY return a call to another one whose result names, types and order are the same. A `let` MUST NOT hold
+  such a call.
+- A host method returns one value.
+- The type `<Function>Result` MUST NOT clash with another name, whatever the languages generated.
+
+| | Signature | Return |
+| --- | --- | --- |
+| Go | `func Summarize(a []float64) (mean, variance float64, err error)` | `return mean, variance, nil` |
+| Python | `def summarize(a: Sequence[float]) -> SummarizeResult:`, a `NamedTuple` | `return SummarizeResult(mean=mean, variance=variance)` |
+| TypeScript | `summarize(a: ArrayLike<number>): { readonly mean: number; readonly variance: number }` | `return { mean, variance };` |
+| Rust | `pub fn summarize(a: &[f64]) -> Result<(f64, f64), Error>` | `Ok((mean, variance))` |
+| C++ | `SummarizeResult Summarize(std::span<const double> a);`, a `struct` | `return SummarizeResult{.mean = mean, .variance = variance};` |
+| C# | `(double Mean, double Variance) Summarize(ReadOnlySpan<double> a)` | `return (mean, variance);` |
+
+- Functions with the same results share one type in Python and C++: the later name is an alias.
+- Rust loses the names, so the documentation comment lists them in order.
+- In Go, a top-level `let` with the name and type of a result assigns it. A failure returns zero values.
+- A Python result named `count` or `index`, and a C# one that a tuple cannot use, is renamed.
+
 ## Host methods
 
 A `host` block lists what the caller of the generated code implements, for example with a cloud SDK. A host method

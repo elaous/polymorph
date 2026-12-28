@@ -149,7 +149,7 @@ func (g *generator) importSource() string {
 			from = append(from, "from collections.abc import Sequence")
 		case "dataclass":
 			from = append(from, "from dataclasses import dataclass")
-		case "Final", "Protocol", "TypeVar":
+		case "Final", "NamedTuple", "Protocol", "TypeVar":
 			typed = append(typed, name)
 		default:
 			plain = append(plain, "import "+name)
@@ -169,9 +169,17 @@ func (g *generator) importSource() string {
 }
 
 func (g *generator) message(m *ir.Message) string {
-	g.imports["dataclass"] = true
 	var out strings.Builder
-	fmt.Fprintf(&out, "@dataclass(frozen=True)\nclass %s:\n", g.types[m])
+	switch first := emit.Alias(g.file.Messages, m); {
+	case !m.Results:
+		g.imports["dataclass"] = true
+		fmt.Fprintf(&out, "@dataclass(frozen=True)\nclass %s:\n", g.types[m])
+	case first != m:
+		return g.types[m] + " = " + g.types[first] + "\n"
+	default:
+		g.imports["NamedTuple"] = true
+		fmt.Fprintf(&out, "class %s(NamedTuple):\n", g.types[m])
+	}
 	var names []string
 	var types []ir.Type
 	for _, f := range m.Fields {

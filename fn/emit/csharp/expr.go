@@ -292,6 +292,12 @@ func (b *body) print(e ir.Expr) (string, int) {
 				value = b.value(x, repArray)
 			}
 			fields[i] = b.fields[f] + ": " + value
+			if e.Message.Results {
+				fields[i] = value
+			}
+		}
+		if e.Message.Results {
+			return "(" + strings.Join(fields, ", ") + ")", precAtom
 		}
 		return "new " + b.types[e.Message] + "(" + strings.Join(fields, ", ") + ")", precAtom
 	case *ir.ListValue:

@@ -551,6 +551,11 @@ func (l *loader) compile(fn *Function, env *cel.Env, label, source string) *cel.
 	if issues.Err() == nil {
 		return ast
 	}
+	l.issues(fn, label, issues)
+	return nil
+}
+
+func (l *loader) issues(fn *Function, label string, issues *cel.Issues) {
 	for _, e := range issues.Errors() {
 		msg := e.Message
 		switch {
@@ -564,7 +569,6 @@ func (l *loader) compile(fn *Function, env *cel.Env, label, source string) *cel.
 		}
 		l.add(fn.Problem(Position{label, e.Location.Line(), e.Location.Column() + 1}, msg))
 	}
-	return nil
 }
 
 func (l *loader) env(fn *Function) (*cel.Env, error) {

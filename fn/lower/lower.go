@@ -186,6 +186,8 @@ type lowerer struct {
 	peers   map[string]*load.Function
 	// host names the methods the caller implements.
 	host map[string]*ir.HostMethod
+	// result is the result type of the function.
+	result ir.Type
 	// results types the expressions that are the result itself.
 	results map[int64]ir.Type
 	// borrowed holds locals that may alias an input buffer.
@@ -267,6 +269,7 @@ func (p *program) define(fn *load.Function) (failed *rejection) {
 		l.requirement(l.ast.Expr(), env, s.MessageAST == nil, l.failure(s, env, l.label))
 	}
 	l.ast, l.label = fn.Body.NativeRep(), "body"
+	l.result = out.Result
 	resultIDs(l.ast.Expr(), out.Result, l.results)
 	l.tail(l.ast.Expr(), env)
 	out.Body = l.simplify(l.out)
@@ -642,14 +645,26 @@ func resultIDs(e ast.Expr, t ir.Type, out map[int64]ir.Type) {
 	}
 }
 
+// message finds a struct, or the named results of this function.
+func (l *lowerer) message(name string) *ir.Message {
+	if m := l.result.Message; m != nil && m.Results && m.FullName == name {
+		return m
+	}
+	for _, m := range l.program.file.Messages {
+		if !m.Results && m.FullName == name {
+			return m
+		}
+	}
+	return nil
+}
+
 // construct lowers a message literal; fields fail in the order written.
 func (l *lowerer) construct(e ast.Expr, env *scope) ir.Expr {
 	name := l.ast.GetType(e.ID()).TypeName()
-	at := slices.IndexFunc(l.program.file.Messages, func(m *ir.Message) bool { return m.FullName == name })
-	if at < 0 {
+	message := l.message(name)
+	if message == nil {
 		l.fail("%s cannot be constructed", name)
 	}
-	message := l.program.file.Messages[at]
 	var positions []int
 	var values []ast.Expr
 	for _, entry := range e.AsStruct().Fields() {
@@ -1440,7 +1455,11 @@ func (l *lowerer) let(name string, env *scope) *scope {
 	l.at = e.ID()
 	if peer := l.peerCall(e); peer != nil {
 		call := l.funcCall(peer, e.AsCall().Args(), env)
-		if l.at = e.ID(); call.Func.Host != nil {
+		l.at = e.ID()
+		if m := call.Func.Result.Message; m != nil && m.Results {
+			l.fail("%s returns several results, so a let cannot hold it", call.Func.Name)
+		}
+		if call.Func.Host != nil {
 			l.fail("a let cannot call %s: it reaches a host method", call.Func.Name)
 		}
 		return l.named(name, call, env)

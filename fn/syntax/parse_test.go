@@ -290,3 +290,20 @@ func TestConstants(t *testing.T) {
 		t.Errorf("B %+v", b)
 	}
 }
+
+func TestBraced(t *testing.T) {
+	for src, want := range map[string]string{
+		"(a: 1, b: (c))":             "{a: 1, b: (c)}",
+		"x ? (a: 1, b: 2) : f(x)":    "x ? {a: 1, b: 2} : f(x)",
+		"( // c\n a\n : (b: 1) )":    "{ // c\n a\n : {b: 1} }",
+		`"(a: 1)" + (x ? (a) : "")`:  `"(a: 1)" + (x ? (a) : "")`,
+		"(a ? b : c) + {'(': d}[e]":  "(a ? b : c) + {'(': d}[e]",
+		"(a: [1, (b)], c: {d: (e)})": "{a: [1, (b)], c: {d: (e)}}",
+		"(a: 1":                      "{a: 1",
+	} {
+		got, opens := syntax.Braced(src)
+		if got != want || len(opens) != strings.Count(got, "{")-strings.Count(src, "{") {
+			t.Errorf("%q: got %q %v, want %q", src, got, opens, want)
+		}
+	}
+}

@@ -3,6 +3,7 @@ package csharp
 
 import (
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -50,6 +51,9 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 	g := newGenerator(file)
 	var types, classes strings.Builder
 	for _, m := range file.Messages {
+		if m.Results {
+			continue
+		}
 		g.message(&types, m)
 	}
 	var services []string
@@ -298,9 +302,29 @@ func (g *generator) typeName(t ir.Type, r rep) string {
 		}
 		return item + "[]"
 	case ir.Record:
+		if t.Message.Results {
+			fields := make([]string, len(t.Message.Fields))
+			for i, f := range t.Message.Fields {
+				fields[i] = g.typeName(f.Type, repArray) + " " + g.fields[f]
+			}
+			return "(" + strings.Join(fields, ", ") + ")"
+		}
 		return g.types[t.Message]
 	}
 	return typeNames[t.Kind]
+}
+
+var tupleMember = regexp.MustCompile(`^Item[0-9]+$`)
+
+func (g *generator) tupleNames(m *ir.Message) {
+	fields := emit.NewNamer("CompareTo", "Deconstruct", "Equals", "GetHashCode", "Rest", "ToString")
+	for _, f := range m.Fields {
+		name := pascal(f.Name)
+		if tupleMember.MatchString(name) {
+			name += "Value"
+		}
+		g.fields[f] = fields.Unique(name)
+	}
 }
 
 var keywords = words(`abstract as base bool break byte case catch char checked class const continue
@@ -383,6 +407,10 @@ func newGenerator(file *ir.File) *generator {
 
 	top := emit.NewNamer(frameworkNames...)
 	for _, m := range file.Messages {
+		if m.Results {
+			g.tupleNames(m)
+			continue
+		}
 		name := top.Unique(pascal(m.Name))
 		g.types[m] = name
 		fields := emit.NewNamer(name, "Equals", "GetHashCode", "ToString", "PrintMembers", "Deconstruct")

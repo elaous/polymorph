@@ -64,7 +64,9 @@ type Signature struct {
 	Doc    string
 	Name   string
 	Params []*Param
-	Result *Type
+	// Result is nil when Results names two or more.
+	Result  *Type
+	Results []*Param
 }
 
 type Param struct {

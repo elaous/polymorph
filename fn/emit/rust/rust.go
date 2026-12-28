@@ -40,6 +40,9 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 	g := newGenerator(file)
 	var types, funcs strings.Builder
 	for _, m := range file.Messages {
+		if m.Results {
+			continue
+		}
 		g.message(&types, m)
 	}
 	for _, f := range file.Functions {
@@ -159,7 +162,9 @@ func (g *generator) declareNames() {
 		types.Unique("Atom")
 	}
 	for _, m := range g.file.Messages {
-		g.types[m] = types.Unique(camel(m.Name))
+		if !m.Results {
+			g.types[m] = types.Unique(camel(m.Name))
+		}
 		fields := emit.NewNamer()
 		for _, f := range m.Fields {
 			g.fields[f] = fields.Unique(ident(snake(f.Name)))
@@ -242,6 +247,13 @@ func (g *generator) typeName(t ir.Type) string {
 	case ir.List:
 		return "Vec<" + g.typeName(*t.Elem) + ">"
 	case ir.Record:
+		if t.Message.Results {
+			fields := make([]string, len(t.Message.Fields))
+			for i, f := range t.Message.Fields {
+				fields[i] = g.typeName(f.Type)
+			}
+			return "(" + strings.Join(fields, ", ") + ")"
+		}
 		return g.types[t.Message]
 	}
 	return typeName(t.Kind)

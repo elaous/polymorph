@@ -40,6 +40,9 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 	g := newGenerator(file)
 	var types, funcs strings.Builder
 	for _, m := range file.Messages {
+		if m.Results {
+			continue
+		}
 		g.message(&types, m)
 	}
 	for _, h := range file.Hosts {
