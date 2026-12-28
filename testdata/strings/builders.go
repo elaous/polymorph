@@ -465,6 +465,23 @@ func ReadChoice(items []string) string {
 	return acc
 }
 
+func ListedSelf(items []string) (string, error) {
+	acc := ""
+	for range items {
+		inner := acc
+		for _, y := range items {
+			items1 := []string{inner, y}
+			item, err := at(items1, 1)
+			if err != nil {
+				return "", err
+			}
+			inner += item
+		}
+		acc = inner
+	}
+	return acc, nil
+}
+
 func at[T any](s []T, i int64) (T, error) {
 	if i < 0 || i >= int64(len(s)) {
 		var zero T

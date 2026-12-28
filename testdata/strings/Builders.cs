@@ -4,6 +4,7 @@
 
 using System;
 using System.Buffers;
+using System.Collections.Generic;
 using System.Text;
 using System.Text.Unicode;
 
@@ -542,6 +543,20 @@ public static class Builders
         return acc;
     }
 
+    public static string ListedSelf(ReadOnlySpan<string> items)
+    {
+        var acc = "";
+        for (var i = 0; i < items.Length; i++)
+        {
+            foreach (var y in items)
+            {
+                var items1 = new string[] { acc, y };
+                acc += ElementAt(items1, 1);
+            }
+        }
+        return acc;
+    }
+
     private static int CodePointCount(string s)
     {
         var count = 0;
@@ -564,6 +579,11 @@ public static class Builders
         Utf8.IsValid(bytes)
             ? Encoding.UTF8.GetString(bytes)
             : throw new DecoderFallbackException("invalid UTF-8");
+
+    private static T ElementAt<T>(IReadOnlyList<T> items, long index) =>
+        (ulong)index < (ulong)items.Count
+            ? items[(int)index]
+            : throw new IndexOutOfRangeException("index out of range");
 
     private static T ElementAt<T>(ReadOnlySpan<T> items, long index) =>
         (ulong)index < (ulong)items.Length
