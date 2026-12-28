@@ -50,3 +50,5 @@ function sum(a: list<int64>, b: list<int64>) -> int64 { reduce(a + b, v, acc, 0,
 function greatest(a: list<int64>) -> int64 { math.greatest(a + [0]) }
 
 function per(a: list<Item>) -> int64 { reduce(a, p, n, 0, n + size(p.tags + [TAG])) }
+
+function shadowing(join: list<int64>) -> list<int64> { join + join }

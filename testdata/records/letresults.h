@@ -50,6 +50,14 @@ struct RepeatedResult {
   std::vector<std::int64_t> second;
 };
 
+struct WideResult {
+  std::int64_t first_result_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx = 0;
+  std::int64_t second_result_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx = 0;
+  std::int64_t third = 0;
+};
+
+using ACalleeWithANameLongEnoughToMoveBelowResult = PairResult;
+
 [[nodiscard]] DividedResult Divided(std::int64_t a, std::int64_t b);
 
 [[nodiscard]] PairResult Pair(std::int64_t a);
@@ -86,6 +94,10 @@ struct RepeatedResult {
 [[nodiscard]] std::int64_t Folded(std::int64_t a, std::int64_t b);
 
 [[nodiscard]] std::int64_t Quiet(std::int64_t a) noexcept;
+
+[[nodiscard]] std::int64_t Unpacked(std::int64_t x);
+
+[[nodiscard]] std::int64_t Moved(std::int64_t x);
 
 }  // namespace let::results::v1
 

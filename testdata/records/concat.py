@@ -139,6 +139,11 @@ def per(a: Sequence[Item]) -> int:
     return n
 
 
+def shadowing(join: Sequence[int]) -> list[int]:
+    """join: int64 items, -2**63 to 2**63 - 1."""
+    return [*list(map(operator.index, join)), *list(map(operator.index, join))]
+
+
 _T = TypeVar("_T")
 
 
