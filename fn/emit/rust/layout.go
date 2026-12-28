@@ -219,7 +219,7 @@ func (n *node) tooWide() bool {
 			return true
 		}
 	case array:
-		if width(joined(n.kids)) > argsWidth {
+		if width(joined(n.kids)) > argsWidth && !unbreakable(n.kids) {
 			return true
 		}
 	case choice:
@@ -280,14 +280,7 @@ func (n *node) render(ind, col, trail int) string {
 	case call:
 		return renderArgs(n.text+"(", n.kids, ")"+question(n.try), ind, col, trail)
 	case array:
-		// rustfmt overflows a sole struct.
-		if len(n.kids) == 1 && n.kids[0].shape == structure {
-			return n.text + n.kids[0].render(ind, col+len(n.text), trail+1) + "]"
-		}
-		if short(n.kids) {
-			return packed(n.text, n.kids, ind)
-		}
-		return vertical(n.text, n.kids, "]", ind)
+		return n.opened(ind, col, trail)
 	case choice:
 		return n.renderChoice(ind, col)
 	case structure:
@@ -368,6 +361,18 @@ func (l link) render(ind, col int) string {
 	return renderArgs("."+l.name+"(", l.args, ")"+question(l.try), ind, col, 0)
 }
 
+// opened writes an array over several lines.
+func (n *node) opened(ind, col, trail int) string {
+	// rustfmt overflows a sole struct.
+	if len(n.kids) == 1 && n.kids[0].shape == structure {
+		return n.text + n.kids[0].render(ind, col+len(n.text), trail+1) + "]"
+	}
+	if short(n.kids) {
+		return packed(n.text, n.kids, ind)
+	}
+	return vertical(n.text, n.kids, "]", ind)
+}
+
 // rustfmt overflows a sole breakable argument.
 func renderArgs(open string, args []*node, end string, ind, col, trail int) string {
 	if len(args) == 1 {
@@ -378,7 +383,17 @@ func renderArgs(open string, args []*node, end string, ind, col, trail int) stri
 				return vertical(inner, a.kids, ")"+question(a.try)+end, ind)
 			}
 			return open + a.render(ind, col+width(open), trail+len(end)) + end
-		case binary, prefix, paren, choice, structure, array:
+		case array:
+			// As an argument, the array as a whole has the limit.
+			if width(a.flat()) > argsWidth {
+				// A sole unbreakable element takes no trailing comma.
+				if unbreakable(a.kids) {
+					return open + a.text + "\n" + pad(ind+tab) + a.kids[0].render(ind+tab, ind+tab, 0) + "\n" + pad(ind) + "]" + end
+				}
+				return open + a.opened(ind, col+width(open), trail+len(end)) + end
+			}
+			return open + a.render(ind, col+width(open), trail+len(end)) + end
+		case binary, prefix, paren, choice, structure:
 			return open + a.render(ind, col+width(open), trail+len(end)) + end
 		case chain:
 			if a.kids[0].shape == array {

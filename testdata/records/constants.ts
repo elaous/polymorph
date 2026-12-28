@@ -71,6 +71,8 @@ export const NULL = 0n;
 
 const LIMIT = 10n;
 
+export const BELOW = -1e-300;
+
 export function getLimits(): Limits {
   return { items: MAX_ITEMS, retries: RETRIES, greeting: GREETING, odd: ODD, ratio: RATIO, tag: TEXT_PATTERN, big: BIG };
 }
@@ -210,6 +212,10 @@ export function pick(values: ArrayLike<bigint>): bigint {
     }
   }
   return checkInt64(left + BigInt(out.length));
+}
+
+export function underflow(): number {
+  return -0;
 }
 
 function checkInt32(value: number): number {

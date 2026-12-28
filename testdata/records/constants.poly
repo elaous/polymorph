@@ -117,3 +117,9 @@ function pick(values: list<int64>) -> int64 {
   require size(values) > LEN, "too few"
   values[LEN] + size(values.filter(v, v < MAX_ITEMS).map(v, v * MATH))
 }
+
+const BELOW = -1e-300
+
+function underflow() -> float32 {
+  float32(BELOW)
+}

@@ -312,4 +312,8 @@ std::int64_t Pick(std::span<const std::int64_t> values) {
   return CheckedAdd(left, static_cast<std::int64_t>(out.size()));
 }
 
+float Underflow() noexcept {
+  return -0.0f;
+}
+
 }  // namespace limits::v1
