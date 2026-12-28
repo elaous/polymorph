@@ -698,18 +698,7 @@ func reads(e ir.Expr, v *ir.Var) bool {
 }
 
 func (b *body) ifStmt(keyword string, s *ir.If, tail bool) {
-	cond := b.value(s.Cond)
-	then := s.Then
-	// Nested ifs without else read as one condition.
-	for len(s.Else) == 0 && len(then) == 1 {
-		inner, ok := then[0].(*ir.If)
-		if !ok || len(inner.Else) != 0 || ir.CanFail([]ir.Stmt{&ir.Return{Value: inner.Cond}}) {
-			break
-		}
-		cond = &node{shape: binary, text: "&&", prec: precAnd,
-			kids: []*node{atLeast(cond, precAnd), atLeast(b.value(inner.Cond), precAnd)}}
-		then = inner.Then
-	}
+	cond, then := b.conjunction(s)
 	b.header(keyword, cond)
 	b.block(then, tail)
 	if len(s.Else) == 0 {
@@ -723,6 +712,27 @@ func (b *body) ifStmt(keyword string, s *ir.If, tail bool) {
 	b.line("} else {")
 	b.block(s.Else, tail)
 	b.line("}")
+}
+
+// Nested ifs without else read as one condition.
+func (b *body) conjunction(s *ir.If) (*node, []ir.Stmt) {
+	cond := b.value(s.Cond)
+	then := s.Then
+	seen := map[string]bool{cond.flat(): true}
+	for len(s.Else) == 0 && len(then) == 1 {
+		inner, ok := then[0].(*ir.If)
+		if !ok || len(inner.Else) != 0 || ir.CanFail([]ir.Stmt{&ir.Return{Value: inner.Cond}}) {
+			break
+		}
+		// Clippy rejects a condition repeated within &&.
+		if next := b.value(inner.Cond); !seen[next.flat()] {
+			seen[next.flat()] = true
+			cond = &node{shape: binary, text: "&&", prec: precAnd,
+				kids: []*node{atLeast(cond, precAnd), atLeast(next, precAnd)}}
+		}
+		then = inner.Then
+	}
+	return cond, then
 }
 
 func direct(e ir.Expr) bool {

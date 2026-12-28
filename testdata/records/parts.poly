@@ -95,3 +95,31 @@ function bytes_parts(data: bytes) -> stream<bytes> {
   let twice = data + data
   [twice] + [data, twice] + [twice]
 }
+
+function wide_range(every_value_of_the_first_long_list: list<int64>) -> stream<int64> {
+  lists.range(size(every_value_of_the_first_long_list))
+}
+
+function wide_choice(every_value_of_a_list: list<int64>) -> stream<int64> {
+  size(every_value_of_a_list) > 0 ? every_value_of_a_list : ranged(1)
+}
+
+function repeated(values: list<int64>) -> stream<int64> {
+  values.filter(v, v > 0).filter(v, v > 0)
+}
+
+function joined_text(a_rather_long_prefix_name: string, words: list<string>) -> stream<string> {
+  words.map(w, a_rather_long_prefix_name + w + "-------------------------------------")
+}
+
+function long_parameter(words: list<string>) -> stream<string> {
+  words.map(a_word_with_a_very_long_name_that_fills_the_line, words[size(a_word_with_a_very_long_name_that_fills_the_line)])
+}
+
+function item_fields(item: Item) -> stream<string> {
+  item.tags.map(t, item.tags[size(t)])
+}
+
+function branch_in_list(a: list<int64>, x: int64) -> stream<int64> {
+  a.map(v, v / x) + [7, size(a) > 1 ? x : 2] + lists.range(2).map(i, i > 0 ? i : x)
+}

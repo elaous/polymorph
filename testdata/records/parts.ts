@@ -343,6 +343,100 @@ export function bytesParts(data: Uint8Array): Generator<Uint8Array, void, undefi
   })();
 }
 
+/**
+ * The generator can be read once.
+ *
+ * @param everyValueOfTheFirstLongList int64 values, -(2^63) to 2^63 - 1
+ */
+export function* wideRange(
+  everyValueOfTheFirstLongList: ArrayLike<bigint>,
+): Generator<bigint, void, undefined> {
+  for (let item = 0; item < everyValueOfTheFirstLongList.length; item++) {
+    yield BigInt(item);
+  }
+}
+
+/**
+ * The generator can be read once.
+ *
+ * @param everyValueOfAList int64 values, -(2^63) to 2^63 - 1
+ */
+export function* wideChoice(
+  everyValueOfAList: ArrayLike<bigint>,
+): Generator<bigint, void, undefined> {
+  if (everyValueOfAList.length > 0) {
+    for (let i = 0; i < everyValueOfAList.length; i++) {
+      const item = everyValueOfAList[i]!;
+      yield item;
+    }
+  } else {
+    yield* ranged(1n);
+  }
+}
+
+/**
+ * The generator can be read once.
+ *
+ * @param values int64 values, -(2^63) to 2^63 - 1
+ */
+export function* repeated(values: ArrayLike<bigint>): Generator<bigint, void, undefined> {
+  for (let i = 0; i < values.length; i++) {
+    const v = values[i]!;
+    if (v > 0n) {
+      if (v > 0n) {
+        yield v;
+      }
+    }
+  }
+}
+
+/** The generator can be read once. */
+export function* joinedText(
+  aRatherLongPrefixName: string,
+  words: readonly string[],
+): Generator<string, void, undefined> {
+  for (const w of words) {
+    const w1 = aRatherLongPrefixName + w + "-------------------------------------";
+    yield w1;
+  }
+}
+
+/** The generator can be read once. */
+export function* longParameter(words: readonly string[]): Generator<string, void, undefined> {
+  for (const aWordWithAVeryLongNameThatFillsTheLine of words) {
+    const aWordWithAVeryLongNameThatFillsTheLine1 = itemAt(words, BigInt(countCodePoints(aWordWithAVeryLongNameThatFillsTheLine)));
+    yield aWordWithAVeryLongNameThatFillsTheLine1;
+  }
+}
+
+/** The generator can be read once. */
+export function* itemFields(item: Item): Generator<string, void, undefined> {
+  for (const t of item.tags) {
+    const t1 = itemAt(item.tags, BigInt(countCodePoints(t)));
+    yield t1;
+  }
+}
+
+/**
+ * The generator can be read once.
+ *
+ * @param a int64 values, -(2^63) to 2^63 - 1
+ * @param x int64, -(2^63) to 2^63 - 1
+ */
+export function* branchInList(a: ArrayLike<bigint>, x: bigint): Generator<bigint, void, undefined> {
+  for (let i = 0; i < a.length; i++) {
+    const v = a[i]!;
+    const v1 = divideInt64(v, x);
+    yield v1;
+  }
+  yield 7n;
+  yield a.length > 1 ? x : 2n;
+  for (let i = 0; i < 2; i++) {
+    const i1 = i > 0 ? BigInt(i) : x;
+    yield i1;
+  }
+}
+
 function checkInt64(value: bigint): bigint {
   if (value < -(1n << 63n) || value > (1n << 63n) - 1n) {
     throw new RangeError("integer overflow");
@@ -377,4 +471,11 @@ function divideInt64(a: bigint, b: bigint): bigint {
     throw new Error("division by zero");
   }
   return checkInt64(a / b);
+}
+
+function itemAt<T>(items: ArrayLike<T>, index: bigint): T {
+  if (index < 0n || index >= BigInt(items.length)) {
+    throw new RangeError("index out of range");
+  }
+  return items[Number(index)]!;
 }

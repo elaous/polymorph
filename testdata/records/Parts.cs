@@ -437,6 +437,117 @@ public static class Parts
         }
     }
 
+    /// <summary>
+    /// The sequence is meant to be read once.
+    /// </summary>
+    public static IEnumerable<long> WideRange(ReadOnlyMemory<long> everyValueOfTheFirstLongList)
+    {
+        for (var item = 0; item < everyValueOfTheFirstLongList.Span.Length; item++)
+        {
+            yield return item;
+        }
+    }
+
+    /// <summary>
+    /// The sequence is meant to be read once.
+    /// </summary>
+    public static IEnumerable<long> WideChoice(ReadOnlyMemory<long> everyValueOfAList)
+    {
+        if (everyValueOfAList.Span.Length > 0)
+        {
+            for (var i = 0; i < everyValueOfAList.Span.Length; i++)
+            {
+                var item = everyValueOfAList.Span[i];
+                yield return item;
+            }
+        }
+        else
+        {
+            foreach (var item in Ranged(1))
+            {
+                yield return item;
+            }
+        }
+    }
+
+    /// <summary>
+    /// The sequence is meant to be read once.
+    /// </summary>
+    public static IEnumerable<long> Repeated(ReadOnlyMemory<long> values)
+    {
+        for (var i = 0; i < values.Span.Length; i++)
+        {
+            var v = values.Span[i];
+            if (v > 0)
+            {
+                if (v > 0)
+                {
+                    yield return v;
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// The sequence is meant to be read once.
+    /// </summary>
+    public static IEnumerable<string> JoinedText(
+        string aRatherLongPrefixName,
+        ReadOnlyMemory<string> words)
+    {
+        for (var i = 0; i < words.Span.Length; i++)
+        {
+            var w = words.Span[i];
+            var w1 = aRatherLongPrefixName + w + "-------------------------------------";
+            yield return w1;
+        }
+    }
+
+    /// <summary>
+    /// The sequence is meant to be read once.
+    /// </summary>
+    public static IEnumerable<string> LongParameter(ReadOnlyMemory<string> words)
+    {
+        for (var i = 0; i < words.Span.Length; i++)
+        {
+            var aWordWithAVeryLongNameThatFillsTheLine = words.Span[i];
+            var aWordWithAVeryLongNameThatFillsTheLine1 = ElementAt(words.Span, CodePointCount(aWordWithAVeryLongNameThatFillsTheLine));
+            yield return aWordWithAVeryLongNameThatFillsTheLine1;
+        }
+    }
+
+    /// <summary>
+    /// The sequence is meant to be read once.
+    /// </summary>
+    public static IEnumerable<string> ItemFields(Item item)
+    {
+        foreach (var t in item.Tags)
+        {
+            var t1 = ElementAt(item.Tags, CodePointCount(t));
+            yield return t1;
+        }
+    }
+
+    /// <summary>
+    /// The sequence is meant to be read once.
+    /// </summary>
+    public static IEnumerable<long> BranchInList(ReadOnlyMemory<long> a, long x)
+    {
+        for (var i = 0; i < a.Span.Length; i++)
+        {
+            var v = a.Span[i];
+            var v1 = Divide(v, x);
+            yield return v1;
+        }
+        yield return 7;
+        yield return a.Span.Length > 1 ? x : 2;
+        for (var i = 0; i < 2; i++)
+        {
+            var i1 = i > 0 ? (long)i : x;
+            yield return i1;
+        }
+    }
+
     private static T Add<T>(T x, T y)
         where T : IBinaryInteger<T>
     {
@@ -477,6 +588,16 @@ public static class Parts
         }
         return x / y;
     }
+
+    private static T ElementAt<T>(IReadOnlyList<T> items, long index) =>
+        (ulong)index < (ulong)items.Count
+            ? items[(int)index]
+            : throw new IndexOutOfRangeException("index out of range");
+
+    private static T ElementAt<T>(ReadOnlySpan<T> items, long index) =>
+        (ulong)index < (ulong)items.Length
+            ? items[(int)index]
+            : throw new IndexOutOfRangeException("index out of range");
 
     private static T Multiply<T>(T x, T y)
         where T : IBinaryInteger<T>
