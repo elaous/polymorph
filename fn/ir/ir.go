@@ -18,7 +18,12 @@ type File struct {
 	Hosts     []*HostService
 	Constants []*Constant
 	Functions []*Function
+	// Features are those in use that a backend may lack, sorted.
+	Features []Feature
 }
+
+// Feature names something that only some backends translate.
+type Feature string
 
 type Constant struct {
 	// Service is the class that holds it in C#.
