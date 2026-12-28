@@ -19,6 +19,14 @@ T CheckedAdd(T a, T b) {
   return static_cast<T>(a + b);
 }
 
+template <typename Items>
+decltype(auto) CheckedAt(const Items& items, std::int64_t index) {
+  if (index < 0 || std::cmp_greater_equal(index, items.size())) {
+    throw std::out_of_range("index out of range");
+  }
+  return items[static_cast<std::size_t>(index)];
+}
+
 std::size_t CodePointCount(std::string_view text) {
   // Every byte except a continuation byte starts a code point.
   return static_cast<std::size_t>(std::ranges::count_if(text, [](char c) {
@@ -380,6 +388,82 @@ Stream<std::vector<std::uint8_t>> BytesParts(
     std::span<const std::uint8_t> data) {
   std::vector<std::uint8_t> twice = Concat1(data, data);
   return BytesPartsItems(data, std::move(twice));
+}
+
+Stream<std::int64_t> WideRange(
+    std::span<const std::int64_t> every_value_of_the_first_long_list) {
+  for (std::size_t item =
+          0; item < every_value_of_the_first_long_list.size(); ++item) {
+    co_yield static_cast<std::int64_t>(item);
+  }
+}
+
+Stream<std::int64_t> WideChoice(
+    std::span<const std::int64_t> every_value_of_a_list) {
+  if (!every_value_of_a_list.empty()) {
+    for (std::int64_t item : every_value_of_a_list) {
+      co_yield item;
+    }
+  } else {
+    for (const auto& item : Ranged(1)) {
+      co_yield item;
+    }
+  }
+}
+
+Stream<std::int64_t> Repeated(std::span<const std::int64_t> values) {
+  for (std::int64_t v : values) {
+    if (v > 0) {
+      if (v > 0) {
+        co_yield v;
+      }
+    }
+  }
+}
+
+Stream<std::string> JoinedText(std::string a_rather_long_prefix_name,
+                               std::span<const std::string> words) {
+  for (const std::string& w : words) {
+    std::string w1 =
+        StrCat(
+            {a_rather_long_prefix_name, w,
+                "-------------------------------------"});
+    co_yield w1;
+  }
+}
+
+Stream<std::string> LongParameter(std::span<const std::string> words) {
+  for (const std::string& a_word_with_a_very_long_name_that_fills_the_line :
+          words) {
+    const std::string_view a_word_with_a_very_long_name_that_fills_the_line1 =
+        CheckedAt(words,
+            static_cast<std::int64_t>(
+                CodePointCount(
+                    a_word_with_a_very_long_name_that_fills_the_line)));
+    co_yield std::string(a_word_with_a_very_long_name_that_fills_the_line1);
+  }
+}
+
+Stream<std::string> ItemFields(Item item) {
+  for (const std::string& t : item.tags) {
+    const std::string_view t1 =
+        CheckedAt(item.tags, static_cast<std::int64_t>(CodePointCount(t)));
+    co_yield std::string(t1);
+  }
+}
+
+Stream<std::int64_t> BranchInList(std::span<const std::int64_t> a,
+                                  std::int64_t x) {
+  for (std::int64_t v : a) {
+    const std::int64_t v1 = CheckedDiv(v, x);
+    co_yield v1;
+  }
+  co_yield 7;
+  co_yield a.size() > 1 ? x : 2;
+  for (std::size_t i = 0; i < 2; ++i) {
+    const std::int64_t i1 = i > 0 ? static_cast<std::int64_t>(i) : x;
+    co_yield i1;
+  }
 }
 
 namespace {

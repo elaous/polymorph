@@ -6,6 +6,7 @@ pub enum Error {
     RequirementFailed(std::borrow::Cow<'static, str>),
     Overflow,
     DivisionByZero,
+    IndexOutOfRange,
     RangeOutOfBounds,
 }
 
@@ -15,6 +16,7 @@ impl std::fmt::Display for Error {
             Error::RequirementFailed(message) => message.as_ref(),
             Error::Overflow => "integer overflow",
             Error::DivisionByZero => "division by zero",
+            Error::IndexOutOfRange => "index out of range",
             Error::RangeOutOfBounds => "range size out of bounds",
         })
     }
@@ -358,11 +360,93 @@ pub fn bytes_parts(data: &[u8]) -> impl Iterator<Item = Vec<u8>> + '_ {
     })
 }
 
+pub fn wide_range(every_value_of_the_first_long_list: &[i64]) -> impl Iterator<Item = i64> + '_ {
+    (0..every_value_of_the_first_long_list.len()).map(|item| item as i64)
+}
+
+pub fn wide_choice(every_value_of_a_list: &[i64]) -> impl Iterator<Item = Result<i64, Error>> + '_ {
+    let items: Box<dyn Iterator<Item = Result<i64, Error>> + '_> =
+        if !every_value_of_a_list.is_empty() {
+            let items = every_value_of_a_list.iter().copied().map(Ok);
+            Box::new(items)
+        } else {
+            Box::new(Box::new(ranged(1)))
+        };
+    until_error(items)
+}
+
+pub fn repeated(values: &[i64]) -> impl Iterator<Item = i64> + '_ {
+    values.iter().filter(|&&v| v > 0).copied()
+}
+
+pub fn joined_text<'a>(
+    a_rather_long_prefix_name: &'a str,
+    words: &'a [String],
+) -> impl Iterator<Item = String> + 'a {
+    words.iter().map(move |w| {
+        [
+            a_rather_long_prefix_name,
+            w,
+            "-------------------------------------",
+        ]
+        .concat()
+    })
+}
+
+pub fn long_parameter(words: &[String]) -> impl Iterator<Item = Result<String, Error>> + '_ {
+    let items = words.iter().map(
+        move |a_word_with_a_very_long_name_that_fills_the_line| -> Result<String, Error> {
+            Ok(item_at(
+                words,
+                a_word_with_a_very_long_name_that_fills_the_line
+                    .chars()
+                    .count() as i64,
+            )?
+            .clone())
+        },
+    );
+    until_error(items)
+}
+
+pub fn item_fields(item: &Item) -> impl Iterator<Item = Result<String, Error>> + '_ {
+    let items = item.tags.iter().map(move |t| -> Result<String, Error> {
+        Ok(item_at(&item.tags, t.chars().count() as i64)?.clone())
+    });
+    until_error(items)
+}
+
+pub fn branch_in_list(a: &[i64], x: i64) -> impl Iterator<Item = Result<i64, Error>> + '_ {
+    let part = a.iter().map(move |&v| div_i64(v, x));
+    let part1 = (0..2).map(move |index| {
+        Ok(match index {
+            0 => 7,
+            _ => {
+                if a.len() > 1 {
+                    x
+                } else {
+                    2
+                }
+            }
+        })
+    });
+    let part2 = (0..2)
+        .map(move |i| if i > 0 { i as i64 } else { x })
+        .map(Ok);
+    until_error(part.chain(part1).chain(part2))
+}
+
 fn div_i64(a: i64, b: i64) -> Result<i64, Error> {
     if b == 0 {
         return Err(Error::DivisionByZero);
     }
     a.checked_div(b).ok_or(Error::Overflow)
+}
+
+fn item_at<T>(items: &[T], index: i64) -> Result<&T, Error> {
+    usize::try_from(index)
+        .ok()
+        .and_then(|i| items.get(i))
+        .ok_or(Error::IndexOutOfRange)
 }
 
 fn range_len(n: i64) -> Result<usize, Error> {

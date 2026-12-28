@@ -6,6 +6,7 @@ import operator
 from collections.abc import Iterator
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import TypeVar
 
 
 @dataclass(frozen=True)
@@ -338,6 +339,108 @@ def bytes_parts(data: bytes) -> Iterator[bytes]:
         yield twice
 
     return items()
+
+
+def wide_range(every_value_of_the_first_long_list: Sequence[int]) -> Iterator[int]:
+    """The iterator can be read once.
+
+    every_value_of_the_first_long_list: int64 items, -2**63 to 2**63 - 1.
+    """
+
+    def items() -> Iterator[int]:
+        for item in range(len(every_value_of_the_first_long_list)):
+            yield item
+
+    return items()
+
+
+def wide_choice(every_value_of_a_list: Sequence[int]) -> Iterator[int]:
+    """The iterator can be read once.
+
+    every_value_of_a_list: int64 items, -2**63 to 2**63 - 1.
+    """
+
+    def items() -> Iterator[int]:
+        if len(every_value_of_a_list) > 0:
+            for item in map(operator.index, every_value_of_a_list):
+                yield item
+        else:
+            yield from ranged(1)
+
+    return items()
+
+
+def repeated(values: Sequence[int]) -> Iterator[int]:
+    """The iterator can be read once.
+
+    values: int64 items, -2**63 to 2**63 - 1.
+    """
+    return (v for v in map(operator.index, values) if v > 0 if v > 0)
+
+
+def joined_text(a_rather_long_prefix_name: str, words: Sequence[str]) -> Iterator[str]:
+    """The iterator can be read once."""
+
+    def items() -> Iterator[str]:
+        for w in words:
+            w1 = a_rather_long_prefix_name + w + "-------------------------------------"
+            yield w1
+
+    return items()
+
+
+def long_parameter(words: Sequence[str]) -> Iterator[str]:
+    """The iterator can be read once."""
+
+    def items() -> Iterator[str]:
+        for a_word_with_a_very_long_name_that_fills_the_line in words:
+            a_word_with_a_very_long_name_that_fills_the_line1 = (
+                _at(words, len(a_word_with_a_very_long_name_that_fills_the_line))
+            )
+            yield a_word_with_a_very_long_name_that_fills_the_line1
+
+    return items()
+
+
+def item_fields(item: Item) -> Iterator[str]:
+    """The iterator can be read once."""
+
+    def items() -> Iterator[str]:
+        for t in item.tags:
+            t1 = _at(item.tags, len(t))
+            yield t1
+
+    return items()
+
+
+def branch_in_list(a: Sequence[int], x: int) -> Iterator[int]:
+    """The iterator can be read once.
+
+    a: int64 items, -2**63 to 2**63 - 1.
+    x: int64, -2**63 to 2**63 - 1.
+    """
+    x = operator.index(x)
+
+    def items() -> Iterator[int]:
+        for v in map(operator.index, a):
+            v1 = _int64(_quotient(v, x))
+            yield v1
+        yield 7
+        yield x if len(a) > 1 else 2
+        for i in range(2):
+            i1 = i if i > 0 else x
+            yield i1
+
+    return items()
+
+
+_T = TypeVar("_T")
+
+
+def _at(items: Sequence[_T], index: int) -> _T:
+    if not 0 <= index < len(items):
+        raise IndexError("index out of range")
+    return items[index]
 
 
 def _bytes(data: bytes) -> bytes:

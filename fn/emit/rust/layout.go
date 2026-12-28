@@ -407,6 +407,9 @@ func renderArgs(open string, args []*node, end string, ind, col, trail int) stri
 		case call:
 			inner := open + a.text + "("
 			if width(joined(a.kids)) > argsWidth || width(a.flat()) > argsWidth {
+				if len(a.kids) == 1 && (a.kids[0].shape == call || a.kids[0].shape == structure) {
+					return renderArgs(inner, a.kids, ")"+question(a.try)+end, ind, col, trail)
+				}
 				return vertical(inner, a.kids, ")"+question(a.try)+end, ind)
 			}
 			return open + a.render(ind, col+width(open), trail+len(end)) + end
@@ -423,7 +426,10 @@ func renderArgs(open string, args []*node, end string, ind, col, trail int) stri
 		case binary, prefix, paren, choice, structure, tuple:
 			return open + a.render(ind, col+width(open), trail+len(end)) + end
 		case chain:
-			if a.kids[0].shape == array {
+			// A clone follows its overflowing call.
+			cloned := len(a.links) == 1 && a.links[0].name == "clone" &&
+				a.kids[0].shape == call && width(joined(a.kids[0].kids)) > argsWidth
+			if a.kids[0].shape == array || cloned {
 				return open + a.render(ind, col+width(open), trail+len(end)) + end
 			}
 		}
@@ -485,16 +491,28 @@ func statement(lhs string, rhs *node, end string, ind int) string {
 		lhs += " "
 		col = column(lhs, col)
 	}
-	if rhs.fits(col, len(end)) {
+	charge := 0
+	if rhs.shape == chain && len(rhs.links) > 1 && rhs.links[len(rhs.links)-1].try {
+		// rustfmt charges a trailing ? beyond its width.
+		charge = 2
+	}
+	if rhs.fits(col, len(end)+charge) {
 		return pad(ind) + lhs + rhs.flat() + end
 	}
-	splits := rhs.shape == chain && (len(rhs.links) > 1 || rhs.kids[0].shape == call)
+	splits := rhs.shape == chain && rhs.kids[0].shape == call
 	if lhs != "" && !splits && rhs.shape != choice && rhs.fits(ind+tab, len(end)) {
 		return pad(ind) + strings.TrimRight(lhs, " ") + "\n" + pad(ind+tab) + rhs.flat() + end
 	}
 	// A callee that cannot start the line moves below.
-	if lhs != "" && rhs.shape == call && col+width(rhs.text)+1 > maxWidth {
+	if lhs != "" && (rhs.shape == call && col+width(rhs.text)+1 > maxWidth ||
+		rhs.shape == chain && col+width(rhs.kids[0].flat()) > maxWidth) {
 		return pad(ind) + strings.TrimRight(lhs, " ") + "\n" + pad(ind+tab) + rhs.render(ind+tab, ind+tab, len(end)) + end
 	}
-	return pad(ind) + lhs + rhs.render(ind, col, len(end)) + end
+	same := rhs.render(ind, col, len(end))
+	if lhs != "" && rhs.shape == binary {
+		if next := rhs.render(ind+tab, ind+tab, len(end)); strings.Count(next, "\n") < strings.Count(same, "\n") {
+			return pad(ind) + strings.TrimRight(lhs, " ") + "\n" + pad(ind+tab) + next + end
+		}
+	}
+	return pad(ind) + lhs + same + end
 }

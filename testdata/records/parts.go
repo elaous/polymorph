@@ -13,6 +13,7 @@ import (
 
 var (
 	errDivisionByZero = errors.New("division by zero")
+	errIndex          = errors.New("index out of range")
 	errOverflow       = errors.New("integer overflow")
 	errRange          = errors.New("range size out of bounds")
 )
@@ -508,6 +509,130 @@ func BytesParts(data []byte) iter.Seq[[]byte] {
 	}
 }
 
+// The sequence is meant to be iterated once.
+func WideRange(everyValueOfTheFirstLongList []int64) iter.Seq[int64] {
+	return func(yield func(int64) bool) {
+		for item := range everyValueOfTheFirstLongList {
+			if !yield(int64(item)) {
+				return
+			}
+		}
+	}
+}
+
+// The sequence is meant to be iterated once.
+func WideChoice(everyValueOfAList []int64) iter.Seq2[int64, error] {
+	return func(yield func(int64, error) bool) {
+		if len(everyValueOfAList) > 0 {
+			for _, item := range everyValueOfAList {
+				if !yield(item, nil) {
+					return
+				}
+			}
+		} else {
+			for item, err := range Ranged(1) {
+				if !yield(item, err) || err != nil {
+					return
+				}
+			}
+		}
+	}
+}
+
+// The sequence is meant to be iterated once.
+func Repeated(values []int64) iter.Seq[int64] {
+	return func(yield func(int64) bool) {
+		for _, v := range values {
+			if v > 0 {
+				if v > 0 {
+					if !yield(v) {
+						return
+					}
+				}
+			}
+		}
+	}
+}
+
+// The sequence is meant to be iterated once.
+func JoinedText(aRatherLongPrefixName string, words []string) iter.Seq[string] {
+	return func(yield func(string) bool) {
+		for _, w := range words {
+			w1 := aRatherLongPrefixName + w + "-------------------------------------"
+			if !yield(w1) {
+				return
+			}
+		}
+	}
+}
+
+// The sequence is meant to be iterated once.
+func LongParameter(words []string) iter.Seq2[string, error] {
+	return func(yield func(string, error) bool) {
+		for _, aWordWithAVeryLongNameThatFillsTheLine := range words {
+			aWordWithAVeryLongNameThatFillsTheLine1, err := at(words, int64(utf8.RuneCountInString(aWordWithAVeryLongNameThatFillsTheLine)))
+			if err != nil {
+				yield("", err)
+				return
+			}
+			if !yield(aWordWithAVeryLongNameThatFillsTheLine1, nil) {
+				return
+			}
+		}
+	}
+}
+
+// The sequence is meant to be iterated once.
+func ItemFields(item Item) iter.Seq2[string, error] {
+	return func(yield func(string, error) bool) {
+		for _, t := range item.Tags {
+			t1, err := at(item.Tags, int64(utf8.RuneCountInString(t)))
+			if err != nil {
+				yield("", err)
+				return
+			}
+			if !yield(t1, nil) {
+				return
+			}
+		}
+	}
+}
+
+// The sequence is meant to be iterated once.
+func BranchInList(a []int64, x int64) iter.Seq2[int64, error] {
+	return func(yield func(int64, error) bool) {
+		for _, v := range a {
+			v1, err := divInt(v, x)
+			if err != nil {
+				yield(0, err)
+				return
+			}
+			if !yield(v1, nil) {
+				return
+			}
+		}
+		if !yield(7, nil) {
+			return
+		}
+		result := int64(2)
+		if len(a) > 1 {
+			result = x
+		}
+		if !yield(result, nil) {
+			return
+		}
+		for i := 0; i < 2; i++ {
+			i1 := x
+			if i > 0 {
+				i1 = int64(i)
+			}
+			if !yield(i1, nil) {
+				return
+			}
+		}
+	}
+}
+
 type signed interface {
 	~int8 | ~int16 | ~int32 | ~int64
 }
@@ -518,6 +643,14 @@ func addInt[T signed](a, b T) (T, error) {
 		return 0, errOverflow
 	}
 	return c, nil
+}
+
+func at[T any](s []T, i int64) (T, error) {
+	if i < 0 || i >= int64(len(s)) {
+		var zero T
+		return zero, errIndex
+	}
+	return s[i], nil
 }
 
 func concat(a, b []byte) []byte {

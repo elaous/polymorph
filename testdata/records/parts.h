@@ -212,6 +212,48 @@ Stream<std::int64_t> Conditions(std::vector<std::int64_t>&& values,
 Stream<std::vector<std::uint8_t>> BytesParts(
     std::vector<std::uint8_t>&& data) = delete;
 
+// The stream reads its list arguments while it is read.
+[[nodiscard]] Stream<std::int64_t> WideRange(
+    std::span<const std::int64_t> every_value_of_the_first_long_list);
+
+Stream<std::int64_t> WideRange(
+    std::vector<std::int64_t>&& every_value_of_the_first_long_list) = delete;
+
+// The stream reads its list arguments while it is read.
+[[nodiscard]] Stream<std::int64_t> WideChoice(
+    std::span<const std::int64_t> every_value_of_a_list);
+
+Stream<std::int64_t> WideChoice(
+    std::vector<std::int64_t>&& every_value_of_a_list) = delete;
+
+// The stream reads its list arguments while it is read.
+[[nodiscard]] Stream<std::int64_t> Repeated(
+    std::span<const std::int64_t> values);
+
+Stream<std::int64_t> Repeated(std::vector<std::int64_t>&& values) = delete;
+
+// The stream reads its list arguments while it is read.
+[[nodiscard]] Stream<std::string> JoinedText(
+    std::string a_rather_long_prefix_name, std::span<const std::string> words);
+
+Stream<std::string> JoinedText(std::string a_rather_long_prefix_name,
+                               std::vector<std::string>&& words) = delete;
+
+// The stream reads its list arguments while it is read.
+[[nodiscard]] Stream<std::string> LongParameter(
+    std::span<const std::string> words);
+
+Stream<std::string> LongParameter(std::vector<std::string>&& words) = delete;
+
+[[nodiscard]] Stream<std::string> ItemFields(Item item);
+
+// The stream reads its list arguments while it is read.
+[[nodiscard]] Stream<std::int64_t> BranchInList(std::span<const std::int64_t> a,
+                                                std::int64_t x);
+
+Stream<std::int64_t> BranchInList(std::vector<std::int64_t>&& a,
+                                  std::int64_t x) = delete;
+
 }  // namespace stream::parts::v1
 
 #endif  // STREAM_PARTS_V1_PARTS_H_
