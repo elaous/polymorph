@@ -11,7 +11,7 @@ import (
 	"github.com/elaous/polymorph/fn/ir"
 )
 
-func init() { emit.Register("python", Emitter{}, ir.Streams, ir.Maps) }
+func init() { emit.Register("python", Emitter{}, ir.Streams, ir.Maps, ir.Sets) }
 
 type Emitter struct{}
 
@@ -145,6 +145,8 @@ func (g *generator) importSource() string {
 	var plain, from, typed []string
 	for name := range g.imports {
 		switch name {
+		case "AbstractSet":
+			from = append(from, "from collections.abc import Set as AbstractSet")
 		case "Iterator", "Mapping", "Sequence":
 			from = append(from, "from collections.abc import "+name)
 		case "dataclass":
@@ -268,6 +270,12 @@ func (g *generator) typeName(t ir.Type, view bool) string {
 			return "Mapping" + entry
 		}
 		return "dict" + entry
+	case ir.Set:
+		if view {
+			g.imports["AbstractSet"] = true
+			return "AbstractSet[" + g.typeName(*t.Elem, true) + "]"
+		}
+		return "set[" + g.typeName(*t.Elem, true) + "]"
 	case ir.Record:
 		return g.types[t.Message]
 	}
@@ -297,7 +305,7 @@ func ranges(names []string, types []ir.Type) []string {
 	}
 	for i, t := range types {
 		switch t.Kind {
-		case ir.List:
+		case ir.List, ir.Set:
 			add(names[i], *t.Elem, " items")
 		case ir.Map:
 			add(names[i], *t.Key, " keys")

@@ -1,6 +1,8 @@
 package python
 
 import (
+	"maps"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -17,7 +19,7 @@ var reserved = set(`abs all any bin bool bytearray bytes chr complex dict dir di
 	filter float format hash hex id input int isinstance iter len list map max memoryview min next object
 	oct open ord pow print range repr reversed round set slice sorted str sum super tuple type vars zip
 	ArithmeticError Exception IndexError LookupError OverflowError UnicodeDecodeError ValueError ZeroDivisionError
-	ctypes math operator re dataclass Iterator Mapping Sequence TypeVar Protocol Final NamedTuple`)
+	ctypes math operator re dataclass AbstractSet Iterator Mapping Sequence TypeVar Protocol Final NamedTuple`)
 
 var fieldReserved = set(`bool bytes dict float int list str dataclass Mapping Sequence`)
 
@@ -74,14 +76,20 @@ func moduleName(name string) string {
 }
 
 func (g *generator) declareNames() {
+	members, results := fieldReserved, tupleReserved
+	// A member named set would shadow the builtin in hints.
+	if slices.Contains(g.file.Features, ir.Sets) {
+		members, results = maps.Clone(members), maps.Clone(results)
+		members["set"], results["set"] = true, true
+	}
 	top := emit.NewNamer()
 	for _, m := range g.file.Messages {
 		g.types[m] = top.Unique(escape(pascal(m.Name), keywords, reserved))
 		fields := emit.NewNamer()
 		for _, f := range m.Fields {
-			reserved := fieldReserved
+			reserved := members
 			if m.Results {
-				reserved = tupleReserved
+				reserved = results
 			}
 			g.fields[f] = fields.Unique(escape(snake(f.Name), keywords, reserved))
 		}
@@ -119,7 +127,7 @@ func (g *generator) declareNames() {
 		g.hosts[h] = top.Unique(escape(pascal(h.Service)+"Host", keywords, reserved))
 		methods := emit.NewNamer()
 		for _, m := range h.Methods {
-			g.methods[m] = methods.Unique(escape(snake(m.Name), keywords, fieldReserved))
+			g.methods[m] = methods.Unique(escape(snake(m.Name), keywords, members))
 		}
 	}
 }

@@ -34,6 +34,8 @@ func (pythonRunner) Program(f *ir.File, generated map[string]string) (Program, e
 		switch t.Kind {
 		case ir.List:
 			return fmt.Sprintf("[%s]", describe(*t.Elem))
+		case ir.Set:
+			return fmt.Sprintf(`{"set": %s}`, describe(*t.Elem))
 		case ir.Map:
 			return fmt.Sprintf(`{"map": (%s, %s)}`, describe(*t.Key), describe(*t.Elem))
 		case ir.Record:

@@ -25,6 +25,9 @@ def decode(kind, tokens):
             entries[name] = decode(item, tokens)
         # A proxy cannot be changed and is never a valid result.
         return types.MappingProxyType(entries)
+    if isinstance(kind, dict) and "set" in kind:
+        # A frozenset cannot be changed and is never a valid result.
+        return frozenset(decode(kind["set"], tokens) for _ in range(int(token)))
     if isinstance(kind, dict):
         return None if token == "0" else decode(kind["optional"], tokens)
     if kind == "bool":
@@ -66,6 +69,13 @@ def encode(kind, value, out):
         for name in sorted(value):
             encode(key, name, out)
             encode(item, value[name], out)
+    elif isinstance(kind, dict) and "set" in kind:
+        # Records hold the decoded frozensets.
+        if type(value) is not frozenset:
+            expect(value, set)
+        out.append(str(len(value)))
+        for item in sorted(value):
+            encode(kind["set"], item, out)
     elif isinstance(kind, dict):
         out.append("0" if value is None else "1")
         if value is not None:
@@ -138,6 +148,8 @@ def main():
             expect(value, list)
         elif isinstance(result, dict) and "map" in result:
             expect(value, dict)
+        elif isinstance(result, dict) and "set" in result:
+            expect(value, set)
         encode(result, value, out)
         print(" ".join(out))
 

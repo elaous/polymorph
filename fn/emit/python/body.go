@@ -51,8 +51,13 @@ func (g *generator) function(f *ir.Function) string {
 		}
 	}
 	ir.Walk(f.All(), func(s ir.Stmt) {
-		if l, ok := s.(*ir.NewList); ok {
-			b.built[l.Var] = true
+		switch s := s.(type) {
+		case *ir.NewList:
+			b.built[s.Var] = true
+		case *ir.Let:
+			if sortedSet(s.Value) {
+				b.built[s.Var] = true
+			}
 		}
 	}, func(e ir.Expr) {
 		switch e := e.(type) {
@@ -385,6 +390,9 @@ func empty(e ir.Expr) bool {
 		return len(e.Items) == 0
 	case *ir.MapValue:
 		return len(e.Keys) == 0
+	case *ir.NewSet:
+		list, ok := e.X.(*ir.ListValue)
+		return ok && len(list.Items) == 0
 	}
 	return false
 }
@@ -398,15 +406,30 @@ func (b *body) put(prefix string, e ir.Expr) {
 	}
 }
 
-// exploded writes a long dict literal, one entry per line.
+// exploded writes a long dict or set display, one entry per line.
 func (b *body) exploded(prefix string, e ir.Expr) bool {
-	m, ok := e.(*ir.MapValue)
-	if !ok || len(m.Keys) == 0 || b.fits(prefix+b.expr(m)) {
+	var entries func() []string
+	switch e := e.(type) {
+	case *ir.MapValue:
+		if len(e.Keys) == 0 {
+			return false
+		}
+		entries = func() []string { return b.entries(e) }
+	case *ir.NewSet:
+		list, ok := e.X.(*ir.ListValue)
+		if !ok || len(list.Items) == 0 {
+			return false
+		}
+		entries = func() []string { return b.elements(list) }
+	default:
+		return false
+	}
+	if b.fits(prefix + b.expr(e)) {
 		return false
 	}
 	b.line("%s{", prefix)
 	b.indent++
-	for _, entry := range b.entries(m) {
+	for _, entry := range entries() {
 		b.line("%s,", entry)
 	}
 	b.indent--

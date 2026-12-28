@@ -106,14 +106,15 @@ func (b *body) print(e ir.Expr) (string, int) {
 		}
 		return b.types[e.Message] + "(" + strings.Join(fields, ", ") + ")", precAtom
 	case *ir.ListValue:
-		items := make([]string, len(e.Items))
-		for i, x := range e.Items {
-			items[i] = b.expr(x)
-		}
-		return "[" + strings.Join(items, ", ") + "]", precAtom
+		return "[" + strings.Join(b.elements(e), ", ") + "]", precAtom
 	case *ir.MapValue:
 		return "{" + strings.Join(b.entries(e), ", ") + "}", precAtom
+	case *ir.NewSet:
+		return b.newSet(e), precAtom
 	case *ir.SortedKeys:
+		if e.X.Type().Kind == ir.Set {
+			return "sorted(" + b.narrowed(e.X) + ")", precAtom
+		}
 		return b.call("sorted", e.X)
 	case *ir.Len:
 		return b.call("len", e.X)
@@ -221,9 +222,39 @@ func (b *body) print(e ir.Expr) (string, int) {
 		if e.Type().Kind == ir.Map {
 			return b.copied(e.X), precAtom
 		}
+		if e.Type().Kind == ir.Set {
+			return "set(" + b.narrowed(e.X) + ")", precAtom
+		}
 		return "list(" + b.each(b.expr(e.X), e.X) + ")", precAtom
 	}
 	panic(fmt.Sprintf("python: expression %T", e))
+}
+
+// newSet writes a display for listed items, else set().
+func (b *body) newSet(e *ir.NewSet) string {
+	if list, ok := e.X.(*ir.ListValue); ok {
+		if len(list.Items) == 0 {
+			return "set()"
+		}
+		return "{" + strings.Join(b.elements(list), ", ") + "}"
+	}
+	return "set(" + b.each(b.expr(e.X), e.X) + ")"
+}
+
+func (b *body) elements(list *ir.ListValue) []string {
+	out := make([]string, len(list.Items))
+	for i, x := range list.Items {
+		out[i] = b.expr(x)
+	}
+	return out
+}
+
+// narrowed iterates a set, its NumPy scalars converted.
+func (b *body) narrowed(set ir.Expr) string {
+	if name := b.converter(*set.Type().Elem); name != "" {
+		return "map(" + name + ", " + b.expr(set) + ")"
+	}
+	return b.expr(set)
 }
 
 // entries prints each key before its value, as evaluated.
@@ -520,9 +551,15 @@ func (b *body) converted(value string, t ir.Type) string {
 	return value
 }
 
+// sortedSet reports items already converted while sorting.
+func sortedSet(e ir.Expr) bool {
+	s, ok := e.(*ir.SortedKeys)
+	return ok && s.X.Type().Kind == ir.Set
+}
+
 // raw reports a list that may hold the caller's own values.
 func (b *body) raw(list ir.Expr) bool {
-	if list.Type().Kind != ir.List {
+	if list.Type().Kind != ir.List || sortedSet(list) {
 		return false
 	}
 	r, ok := list.(*ir.Ref)
