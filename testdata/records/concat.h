@@ -73,6 +73,9 @@ inline constexpr std::string_view kTag = "t";
 
 [[nodiscard]] std::int64_t Per(std::span<const Item> a);
 
+[[nodiscard]] std::vector<std::int64_t> Shadowing(
+    std::span<const std::int64_t> join);
+
 }  // namespace concat::v1
 
 #endif  // CONCAT_V1_CONCAT_H_
