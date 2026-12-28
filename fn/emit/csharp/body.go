@@ -2,6 +2,7 @@ package csharp
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/elaous/polymorph/fn/emit"
@@ -81,12 +82,14 @@ func (b *body) declare(v *ir.Var) string {
 }
 
 func (c *class) function(out *strings.Builder, f *ir.Function) {
+	code, items := accumulate(f.Body), accumulate(f.Items)
 	b := &body{
 		class: c, fn: f, depth: 2, scopes: []*scope{newScope()}, vars: map[*ir.Var]string{},
-		reads: emit.Reads(f.All()), builders: map[*ir.Var]string{}, decided: map[*ir.Var]bool{},
-		memory: map[*ir.Var]bool{}, sorted: map[*ir.Var]bool{},
+		reads: emit.Reads(append(slices.Clone(code), items...)), builders: map[*ir.Var]string{},
+		decided: map[*ir.Var]bool{}, memory: map[*ir.Var]bool{}, sorted: map[*ir.Var]bool{},
 	}
-	b.plan(f)
+	planned := append(slices.Clone(code), items...)
+	b.plan(f, planned)
 	// Async methods cannot take spans.
 	passing := repSpan
 	if f.Host != nil {
@@ -113,7 +116,7 @@ func (c *class) function(out *strings.Builder, f *ir.Function) {
 		}
 		params = append(params, token)
 	}
-	b.stmts(f.Body)
+	b.stmts(code)
 
 	doc := f.Doc
 	var sequence string
@@ -121,7 +124,7 @@ func (c *class) function(out *strings.Builder, f *ir.Function) {
 		c.usings["System.Collections.Generic"] = true
 		sequence = c.framework("IEnumerable") + "<" + c.typeName(*f.Result.Elem, repArray) + ">"
 		if f.Items != nil {
-			b.stream(sequence)
+			b.stream(sequence, items)
 		}
 		doc = strings.TrimLeft(doc+"\n\nThe sequence is meant to be read once.", "\n")
 	}
@@ -144,8 +147,7 @@ func (c *class) function(out *strings.Builder, f *ir.Function) {
 }
 
 // stream writes the items, after what runs at the call.
-func (b *body) stream(sequence string) {
-	items := b.fn.Items
+func (b *body) stream(sequence string, items []ir.Stmt) {
 	switch {
 	case len(items) == 0:
 		b.line("return [];")
@@ -183,7 +185,7 @@ func (b *body) free(hint string) string {
 }
 
 // plan chooses the representation of every list local.
-func (b *body) plan(f *ir.Function) {
+func (b *body) plan(f *ir.Function, planned []ir.Stmt) {
 	b.reps = map[*ir.Var]rep{}
 	for _, p := range f.Params {
 		if isSequence(p.Type) {
@@ -218,12 +220,12 @@ func (b *body) plan(f *ir.Function) {
 			}
 		}
 	}
-	lists(f.All())
-	b.planMaps(f)
+	lists(planned)
+	b.planMaps(planned)
 
 	for changed := true; changed; {
 		changed = false
-		ir.Walk(f.All(), func(s ir.Stmt) {
+		ir.Walk(planned, func(s ir.Stmt) {
 			var v *ir.Var
 			var value ir.Expr
 			switch s := s.(type) {
@@ -248,13 +250,13 @@ func (b *body) plan(f *ir.Function) {
 }
 
 // planMaps finds map and set locals only holding sorted ones.
-func (b *body) planMaps(f *ir.Function) {
+func (b *body) planMaps(planned []ir.Stmt) {
 	declare := func(v *ir.Var) {
 		if v != nil && keyed(v.Type) {
 			b.sorted[v] = true
 		}
 	}
-	ir.Walk(f.All(), func(s ir.Stmt) {
+	ir.Walk(planned, func(s ir.Stmt) {
 		switch s := s.(type) {
 		case *ir.Let:
 			declare(s.Var)
@@ -266,7 +268,7 @@ func (b *body) planMaps(f *ir.Function) {
 	}, func(ir.Expr) {})
 	for changed := true; changed; {
 		changed = false
-		ir.Walk(f.All(), func(s ir.Stmt) {
+		ir.Walk(planned, func(s ir.Stmt) {
 			var v *ir.Var
 			var value ir.Expr
 			switch s := s.(type) {

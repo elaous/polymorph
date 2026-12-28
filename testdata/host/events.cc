@@ -66,7 +66,7 @@ std::string StrCat(std::initializer_list<std::string_view> parts) {
 std::string Publish(EventBusHost& host, std::string_view bus,
                     std::string_view detail) {
   if (EncodeUtf8(detail).size() > 16) {
-    throw std::invalid_argument("the detail is too large");
+    throw RequirementError("the detail is too large");
   }
   return host.PutEvent(bus, detail);
 }
