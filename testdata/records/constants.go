@@ -73,6 +73,8 @@ const Null int64 = 0
 
 const limit int64 = 10
 
+const Below float64 = -1e-300
+
 var sPattern = regexp.MustCompile(`^a*$`)
 
 type Limits struct {
@@ -251,6 +253,10 @@ func Pick(values []int64) (int64, error) {
 		}
 	}
 	return addInt(left, int64(len(out)))
+}
+
+func Underflow() float32 {
+	return float32(math.Copysign(0, -1))
 }
 
 type signed interface {
