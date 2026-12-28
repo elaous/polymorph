@@ -12,7 +12,7 @@ import (
 )
 
 func TestGoldenFiles(t *testing.T) {
-	sources, err := testfiles.Glob("../../../testdata/[fs]*/*")
+	sources, err := testfiles.Glob("../../../testdata/[frs]*/*")
 	if err != nil || len(sources) == 0 {
 		t.Fatal("no test files", err)
 	}

@@ -86,8 +86,7 @@ struct Line {
 - `Line{name: n, unit_cents: 5, quantity: int32(1)}` builds a struct. It is CEL's own syntax. Every field that is not
   optional MUST be given, so adding a field never silently means zero. An optional one left out stays unset.
 
-Optional fields and building a struct already work from `.proto` in Go, Python and TypeScript; the other three reject
-them.
+Optional fields and building a struct also work from `.proto`.
 
 Reserved, and rejected with "not supported yet": `map<K, V>`, `array<T, N>`, `enum`, `float16`, `list<list<T>>` and type
 parameters such as `function f<T>`. All fit the grammar later without changing old files.

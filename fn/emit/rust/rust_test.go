@@ -13,7 +13,7 @@ import (
 )
 
 func TestGoldenFiles(t *testing.T) {
-	sources, err := testfiles.Glob("../../../testdata/[fs]*/*")
+	sources, err := testfiles.Glob("../../../testdata/[frs]*/*")
 	if err != nil || len(sources) == 0 {
 		t.Fatal("no test files", err)
 	}
@@ -53,7 +53,7 @@ func TestGoldenFiles(t *testing.T) {
 
 // Golden files are checked where the Rust tools are installed.
 func TestToolsAccept(t *testing.T) {
-	sources, err := filepath.Glob("../../../testdata/[fs]*/*.rs")
+	sources, err := filepath.Glob("../../../testdata/[frs]*/*.rs")
 	if err != nil || len(sources) == 0 {
 		t.Fatal("no golden files", err)
 	}

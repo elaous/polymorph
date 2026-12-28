@@ -305,6 +305,16 @@ func (b *body) print(e ir.Expr) (string, int) {
 		default:
 			return x + ".value_or(0)", precAtom
 		}
+	case *ir.NewRecord:
+		fields := make([]string, len(e.Fields))
+		for i, f := range e.Message.Fields {
+			value := "std::nullopt"
+			if x := e.Fields[i]; x != nil {
+				value = b.copied(x)
+			}
+			fields[i] = "." + b.fields[f] + " = " + value
+		}
+		return b.types[e.Message] + "{" + strings.Join(fields, ", ") + "}", precAtom
 	case *ir.Has:
 		return b.member(e.X, e.Field) + ".has_value()", precAtom
 	case *ir.Len:

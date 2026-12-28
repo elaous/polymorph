@@ -110,6 +110,8 @@ func (b *body) noexcept() bool {
 			safe = safe && !allocates(e.Type())
 		case *ir.Clone:
 			safe = false
+		case *ir.NewRecord:
+			safe = safe && !slices.ContainsFunc(e.Message.Fields, func(f *ir.Field) bool { return allocates(f.Type) })
 		case *ir.FuncCall:
 			safe = safe && b.newBody(e.Func).noexcept() && !slices.ContainsFunc(e.Args, b.builds)
 		}

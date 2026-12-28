@@ -550,7 +550,6 @@ func (l *lowerer) construct(e ast.Expr, env *scope) ir.Expr {
 			l.fail("%s needs the field %s", message.Name, f.Name)
 		}
 	}
-	l.restrict("message construction")
 	return out
 }
 

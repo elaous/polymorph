@@ -255,6 +255,16 @@ func (b *body) print(e ir.Expr) (string, int) {
 			zero = "false"
 		}
 		return "(" + field + " ?? " + zero + ")", precAtom
+	case *ir.NewRecord:
+		fields := make([]string, len(e.Fields))
+		for i, f := range e.Message.Fields {
+			value := "null"
+			if x := e.Fields[i]; x != nil {
+				value = b.value(x, repArray)
+			}
+			fields[i] = b.fields[f] + ": " + value
+		}
+		return "new " + b.types[e.Message] + "(" + strings.Join(fields, ", ") + ")", precAtom
 	case *ir.Has:
 		return b.operand(e.X, precAtom) + "." + b.fields[e.Field] + " is not null", precRelational
 	case *ir.Len:

@@ -72,8 +72,6 @@ A C# file with an optional string starts with `#nullable enable`.
 
 In Python only the optional fields after the last required one have a default.
 
-Only the Go, Python and TypeScript backends support building a struct.
-
 ## Calls between functions
 
 A body can call another function of the same file, or of the same service in a `.proto` file, by its name:
@@ -549,7 +547,7 @@ In the suggested order. The numbers are stable: a finished item is struck throug
 
 1. ~~**Calls between functions.**~~ Done, with host methods, string operations and `message_cel`, for Go, Python and
    TypeScript. Rust, C++ and C# have all but host methods.
-2. ~~**Several results and message construction.**~~ Done, with `optional` fields, for Go, Python and TypeScript. Rust, C++ and C# have `optional` fields only.
+2. ~~**Several results and message construction.**~~ Done, with `optional` fields, for all six targets.
 3. **Function catalog.** More strings, bytes, math and rounding first; see [catalog.md](catalog.md).
 4. **Unrolled integer sums.** The optimizer takes four elements per step in a fold that only adds.
    - It MUST apply only to integer sums whose overflow check was proven unnecessary. With a check, a reordered
