@@ -172,6 +172,49 @@ public static class Builders
         return results;
     }
 
+    public static string Capped(ReadOnlySpan<string> items)
+    {
+        var acc = "";
+        foreach (var x in items)
+        {
+            if (CodePointCount(acc) < 5)
+            {
+                acc += x;
+            }
+        }
+        return acc;
+    }
+
+    public static byte[] Bounded(ReadOnlySpan<byte[]> parts)
+    {
+        var acc = ""u8;
+        foreach (var p in parts)
+        {
+            if (acc.Length < 5)
+            {
+                acc = Concat(acc, p);
+            }
+        }
+        return acc.ToArray();
+    }
+
+    public static string Marked(ReadOnlySpan<string> items)
+    {
+        var acc = "";
+        for (var i = 0; i < items.Length; i++)
+        {
+            var inner = acc;
+            var innerBuilder = new StringBuilder(inner);
+            foreach (var y in items)
+            {
+                innerBuilder.Append(y).Append(CodePointCount(acc) > 3 ? "!" : "?");
+            }
+            inner = innerBuilder.ToString();
+            acc = inner;
+        }
+        return acc;
+    }
+
     private static int CodePointCount(string s)
     {
         var count = 0;
