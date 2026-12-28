@@ -102,7 +102,7 @@ func (b *body) args(c *ir.Call) string {
 func failingCall(b *body, c *ir.Call) string {
 	switch c.Func {
 	case ir.Abs:
-		return b.helper("absInt") + "(" + b.args(c) + ")"
+		return b.helper("absInt") + "(" + b.inferred(c.Args[0]) + ")"
 	case ir.Least:
 		return b.helper("least") + "(" + b.args(c) + ")"
 	}

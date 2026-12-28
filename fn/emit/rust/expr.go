@@ -110,6 +110,9 @@ func (b *body) owned(e ir.Expr) *node {
 
 // For literals whose type nothing else fixes.
 func (b *body) typed(e ir.Expr) *node {
+	if b.temps[e] != nil {
+		return b.value(e)
+	}
 	switch c := e.(type) {
 	case *ir.Const:
 		if c.T.Kind.Numeric() {
@@ -394,6 +397,10 @@ func (b *body) convert(e *ir.Convert) (*node, form) {
 	}
 	from, to := source.Type().Kind, typeName(e.To)
 	x := b.value(source)
+	// A constant left by folding needs its type.
+	if _, ok := source.(*ir.Const); ok {
+		x = b.typed(source)
+	}
 	if e.Checked {
 		b.errors[ir.ConversionOutOfRange] = true
 		if from.Float() {
@@ -664,7 +671,8 @@ func (b *body) library(c *ir.Call) *node {
 	if inner, ok := c.Args[0].(*ir.Call); ok && (inner.Func == ir.Least || inner.Func == ir.Greatest) && inner.Func != c.Func {
 		b.allow("clippy::manual_clamp")
 	}
-	return method(receiver(b.typed(c.Args[0])), name, b.value(c.Args[1]))
+	// Ord::min and Ord::max do not dereference their receiver.
+	return method(atLeast(b.typed(c.Args[0]), precAtom), name, b.value(c.Args[1]))
 }
 
 func emptyConstant(c *ir.Const) bool {

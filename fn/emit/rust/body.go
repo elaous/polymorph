@@ -722,10 +722,38 @@ func (b *body) hoist(e ir.Expr) {
 		if isCopy(x.Type()) {
 			f = scalar
 		}
+		// Two literals need a suffix where nothing fixes their type.
+		if c, ok := x.(*ir.Cond); ok && literals(c) && untypedUse(e, x) {
+			value = b.typed(x)
+		}
 		name := b.names.Unique(hint(x))
 		b.statement("let "+name+" =", value, ";")
 		b.temps[x] = &binding{name: name, form: f}
 	}
+}
+
+// untypedUse reports a use of x in e that does not fix its type.
+func untypedUse(e, x ir.Expr) bool {
+	var first ir.Expr
+	switch e := e.(type) {
+	case *ir.Call:
+		first = e.Args[0]
+	case *ir.Binary:
+		if e.Checked {
+			first = e.X
+		}
+	case *ir.Unary:
+		first = e.X
+	case *ir.Convert:
+		first = e.X
+	}
+	return first == x || slices.ContainsFunc(ir.Operands(e), func(o ir.Expr) bool { return untypedUse(o, x) })
+}
+
+func literals(c *ir.Cond) bool {
+	_, then := c.Then.(*ir.Const)
+	_, other := c.Else.(*ir.Const)
+	return then && other
 }
 
 func simple(e ir.Expr) bool {

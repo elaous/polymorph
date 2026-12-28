@@ -16,8 +16,50 @@ func (l *lowerer) simplify(body []ir.Stmt) []ir.Stmt {
 		}
 		body = without(body, dead)
 	}
+	body = join(body)
 	trim(body)
 	return body
+}
+
+// join declares a local where its first mention assigns it.
+func join(stmts []ir.Stmt) []ir.Stmt {
+	for i := 0; i < len(stmts); i++ {
+		switch s := stmts[i].(type) {
+		case *ir.If:
+			s.Then, s.Else = join(s.Then), join(s.Else)
+		case *ir.ForEach:
+			s.Body = join(s.Body)
+		case *ir.ForRange:
+			s.Body = join(s.Body)
+		case *ir.Let:
+			if s.Value != nil {
+				continue
+			}
+			next := i + 1 + slices.IndexFunc(stmts[i+1:], func(x ir.Stmt) bool { return mentions(x, s.Var) })
+			if next <= i {
+				continue
+			}
+			if a, ok := stmts[next].(*ir.Assign); ok && a.Var == s.Var {
+				stmts[next] = &ir.Let{Var: s.Var, Value: a.Value}
+				stmts = slices.Delete(stmts, i, i+1)
+				i--
+			}
+		}
+	}
+	return stmts
+}
+
+func mentions(s ir.Stmt, v *ir.Var) bool {
+	found := false
+	ir.Walk([]ir.Stmt{s}, func(x ir.Stmt) {
+		target, _ := written(x)
+		found = found || target == v
+	}, func(e ir.Expr) {
+		if r, ok := e.(*ir.Ref); ok && r.Var == v {
+			found = true
+		}
+	})
+	return found
 }
 
 func (l *lowerer) prune(stmts []ir.Stmt) []ir.Stmt {
