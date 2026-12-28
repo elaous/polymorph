@@ -11,7 +11,7 @@ def dot(a: Sequence[float], b: Sequence[float]) -> float:
     if len(a) != len(b):
         raise ValueError("a and b must have the same length")
     acc = 0.0
-    for a_i, b_i in zip(a, b):
+    for a_i, b_i in zip(map(float, a), map(float, b)):
         acc += a_i * b_i
     return acc
 
@@ -21,16 +21,16 @@ def cosine(a: Sequence[float], b: Sequence[float]) -> float:
     if len(a) != len(b):
         raise ValueError("a and b must have the same length")
     s = 0.0
-    for x in a:
+    for x in map(float, a):
         s += x * x
     t = 0.0
-    for y in b:
+    for y in map(float, b):
         t += y * y
     norms = _sqrt(s) * _sqrt(t)
     if norms == 0.0:
         return 0.0
     acc = 0.0
-    for a_i, b_i in zip(a, b):
+    for a_i, b_i in zip(map(float, a), map(float, b)):
         acc += a_i * b_i
     return _divide(acc, norms)
 

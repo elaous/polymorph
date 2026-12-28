@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import operator
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -88,11 +89,15 @@ def pick(items: Sequence[str], i: int, j: int) -> str:
 
     i, j: int64, -2**63 to 2**63 - 1.
     """
+    i = operator.index(i)
+    j = operator.index(j)
     return _at(items, i) + _at(items, j)
 
 
 def prefixed(items: Sequence[str], i: int, j: int) -> bool:
     """i, j: int64, -2**63 to 2**63 - 1."""
+    i = operator.index(i)
+    j = operator.index(j)
     return _at(items, i).startswith(_at(items, j))
 
 

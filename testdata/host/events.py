@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import operator
 from collections.abc import Sequence
 from typing import Protocol
 
@@ -50,8 +51,10 @@ def sum_(host: EventBusHost, a: int, b: int, values: Sequence[int]) -> int:
     a, b: int64, -2**63 to 2**63 - 1.
     values: int64 items, -2**63 to 2**63 - 1.
     """
+    a = operator.index(a)
+    b = operator.index(b)
     arg = _int64(_quotient(100, a))
-    out = [_int64(v + b) for v in values]
+    out = [_int64(v + b) for v in map(operator.index, values)]
     return host.count(arg, out)
 
 

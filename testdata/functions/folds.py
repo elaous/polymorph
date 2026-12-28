@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import operator
 from collections.abc import Sequence
 from typing import TypeVar
 
@@ -22,7 +23,7 @@ def energy(
     n: int64, -2**63 to 2**63 - 1.
     """
     acc = 0
-    for v in narrow:
+    for v in map(operator.index, narrow):
         y1 = v * v
         acc += y1
     return acc
@@ -43,7 +44,7 @@ def balance(
     n: int64, -2**63 to 2**63 - 1.
     """
     acc = 0
-    for v in narrow:
+    for v in map(operator.index, narrow):
         if v > 0:
             acc += v
         elif v < 0:
@@ -89,7 +90,7 @@ def near_limit(
     n: int64, -2**63 to 2**63 - 1.
     """
     acc = 9187624714812522495
-    for v in narrow:
+    for v in map(operator.index, narrow):
         acc += v
     return acc
 
@@ -109,7 +110,7 @@ def total(
     n: int64, -2**63 to 2**63 - 1.
     """
     acc = 0
-    for v in levels:
+    for v in map(operator.index, levels):
         acc += v
     return acc
 
@@ -128,6 +129,7 @@ def steps(
     wide: int64 items, -2**63 to 2**63 - 1.
     n: int64, -2**63 to 2**63 - 1.
     """
+    n = operator.index(n)
     count = _range_size(n)
     acc = 0
     for _ in range(count):
@@ -149,9 +151,10 @@ def index_then_sum(
     wide: int64 items, -2**63 to 2**63 - 1.
     n: int64, -2**63 to 2**63 - 1.
     """
-    left = _at(wide, n)
+    n = operator.index(n)
+    left = operator.index(_at(wide, n))
     acc = 0
-    for x1 in wide:
+    for x1 in map(operator.index, wide):
         acc = _int64(acc + x1)
     return _int64(left + acc)
 
@@ -170,7 +173,8 @@ def sum_of_quotients(
     wide: int64 items, -2**63 to 2**63 - 1.
     n: int64, -2**63 to 2**63 - 1.
     """
-    out = [_int64(_quotient(100, x1)) for x1 in wide]
+    n = operator.index(n)
+    out = [_int64(_quotient(100, x1)) for x1 in map(operator.index, wide)]
     acc = n
     for y1 in out:
         acc = _int64(acc + y1)
@@ -191,7 +195,8 @@ def halves(
     wide: int64 items, -2**63 to 2**63 - 1.
     n: int64, -2**63 to 2**63 - 1.
     """
-    out = [x1 for x1 in wide if _int64(_quotient(10, x1)) > 0]
+    n = operator.index(n)
+    out = [x1 for x1 in map(operator.index, wide) if _int64(_quotient(10, x1)) > 0]
     out1 = [_int64(y1 + n) for y1 in out]
     return len(out1)
 
@@ -210,7 +215,10 @@ def peak(
     wide: int64 items, -2**63 to 2**63 - 1.
     n: int64, -2**63 to 2**63 - 1.
     """
-    value = _at(values, n)
+    n = operator.index(n)
+    x = float(x)
+    y = float(y)
+    value = float(_at(values, n))
     return _greatest(_greatest(x, y), value)
 
 
@@ -247,6 +255,7 @@ def none(
     wide: int64 items, -2**63 to 2**63 - 1.
     n: int64, -2**63 to 2**63 - 1.
     """
+    n = operator.index(n)
     if len(values) != 0:
         raise ValueError("values must be empty")
     count = _range_size(n)

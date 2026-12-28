@@ -4,51 +4,68 @@ from __future__ import annotations
 
 import ctypes
 import math
+import operator
 from collections.abc import Sequence
 
 
 def add_int8(a: int, b: int) -> int:
     """a, b: int8, -2**7 to 2**7 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return _int8(a + b)
 
 
 def sub_int8(a: int, b: int) -> int:
     """a, b: int8, -2**7 to 2**7 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return _int8(a - b)
 
 
 def mul_int8(a: int, b: int) -> int:
     """a, b: int8, -2**7 to 2**7 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return _int8(a * b)
 
 
 def div_int8(a: int, b: int) -> int:
     """a, b: int8, -2**7 to 2**7 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return _int8(_quotient(a, b))
 
 
 def rem_int8(a: int, b: int) -> int:
     """a, b: int8, -2**7 to 2**7 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return _remainder(a, b, -(2**7))
 
 
 def neg_int8(a: int, b: int) -> int:
     """a, b: int8, -2**7 to 2**7 - 1."""
+    a = operator.index(a)
     return _int8(-a)
 
 
 def abs_int8(a: int, b: int) -> int:
     """a, b: int8, -2**7 to 2**7 - 1."""
+    a = operator.index(a)
     return _int8(abs(a))
 
 
 def least_int8(a: int, b: int) -> int:
     """a, b: int8, -2**7 to 2**7 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return min(a, b)
 
 
 def greatest_int8(a: int, b: int) -> int:
     """a, b: int8, -2**7 to 2**7 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return max(a, b)
 
 
@@ -56,9 +73,9 @@ def least_of_int8(values: Sequence[int]) -> int:
     """values: int8 items, -2**7 to 2**7 - 1."""
     if len(values) == 0:
         raise ValueError("empty list")
-    smallest = values[0]
+    smallest = operator.index(values[0])
     for i in range(1, len(values)):
-        smallest = min(smallest, values[i])
+        smallest = min(smallest, operator.index(values[i]))
     return smallest
 
 
@@ -66,22 +83,24 @@ def greatest_of_int8(values: Sequence[int]) -> int:
     """values: int8 items, -2**7 to 2**7 - 1."""
     if len(values) == 0:
         raise ValueError("empty list")
-    largest = values[0]
+    largest = operator.index(values[0])
     for i in range(1, len(values)):
-        largest = max(largest, values[i])
+        largest = max(largest, operator.index(values[i]))
     return largest
 
 
 def sum_int8(values: Sequence[int]) -> int:
     """values: int8 items, -2**7 to 2**7 - 1."""
     acc = 0
-    for v in values:
+    for v in map(operator.index, values):
         acc = _int8(acc + v)
     return acc
 
 
 def compare_int8(a: int, b: int) -> int:
     """a, b: int8, -2**7 to 2**7 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     if a < b:
         return -1
     if a > b:
@@ -93,11 +112,15 @@ def compare_int8(a: int, b: int) -> int:
 
 def between_int8(a: int, b: int) -> bool:
     """a, b: int8, -2**7 to 2**7 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return a <= b and a != b or not a >= b
 
 
 def limit_int8(a: int, b: int) -> int:
     """a, b: int8, -2**7 to 2**7 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     if a == b:
         return -128
     return min(-128, -128)
@@ -105,46 +128,62 @@ def limit_int8(a: int, b: int) -> int:
 
 def add_int16(a: int, b: int) -> int:
     """a, b: int16, -2**15 to 2**15 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return _int16(a + b)
 
 
 def sub_int16(a: int, b: int) -> int:
     """a, b: int16, -2**15 to 2**15 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return _int16(a - b)
 
 
 def mul_int16(a: int, b: int) -> int:
     """a, b: int16, -2**15 to 2**15 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return _int16(a * b)
 
 
 def div_int16(a: int, b: int) -> int:
     """a, b: int16, -2**15 to 2**15 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return _int16(_quotient(a, b))
 
 
 def rem_int16(a: int, b: int) -> int:
     """a, b: int16, -2**15 to 2**15 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return _remainder(a, b, -(2**15))
 
 
 def neg_int16(a: int, b: int) -> int:
     """a, b: int16, -2**15 to 2**15 - 1."""
+    a = operator.index(a)
     return _int16(-a)
 
 
 def abs_int16(a: int, b: int) -> int:
     """a, b: int16, -2**15 to 2**15 - 1."""
+    a = operator.index(a)
     return _int16(abs(a))
 
 
 def least_int16(a: int, b: int) -> int:
     """a, b: int16, -2**15 to 2**15 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return min(a, b)
 
 
 def greatest_int16(a: int, b: int) -> int:
     """a, b: int16, -2**15 to 2**15 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return max(a, b)
 
 
@@ -152,9 +191,9 @@ def least_of_int16(values: Sequence[int]) -> int:
     """values: int16 items, -2**15 to 2**15 - 1."""
     if len(values) == 0:
         raise ValueError("empty list")
-    smallest = values[0]
+    smallest = operator.index(values[0])
     for i in range(1, len(values)):
-        smallest = min(smallest, values[i])
+        smallest = min(smallest, operator.index(values[i]))
     return smallest
 
 
@@ -162,22 +201,24 @@ def greatest_of_int16(values: Sequence[int]) -> int:
     """values: int16 items, -2**15 to 2**15 - 1."""
     if len(values) == 0:
         raise ValueError("empty list")
-    largest = values[0]
+    largest = operator.index(values[0])
     for i in range(1, len(values)):
-        largest = max(largest, values[i])
+        largest = max(largest, operator.index(values[i]))
     return largest
 
 
 def sum_int16(values: Sequence[int]) -> int:
     """values: int16 items, -2**15 to 2**15 - 1."""
     acc = 0
-    for v in values:
+    for v in map(operator.index, values):
         acc = _int16(acc + v)
     return acc
 
 
 def compare_int16(a: int, b: int) -> int:
     """a, b: int16, -2**15 to 2**15 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     if a < b:
         return -1
     if a > b:
@@ -189,11 +230,15 @@ def compare_int16(a: int, b: int) -> int:
 
 def between_int16(a: int, b: int) -> bool:
     """a, b: int16, -2**15 to 2**15 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return a <= b and a != b or not a >= b
 
 
 def limit_int16(a: int, b: int) -> int:
     """a, b: int16, -2**15 to 2**15 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     if a == b:
         return -32768
     return min(-32768, -32768)
@@ -201,46 +246,62 @@ def limit_int16(a: int, b: int) -> int:
 
 def add_int32(a: int, b: int) -> int:
     """a, b: int32, -2**31 to 2**31 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return _int32(a + b)
 
 
 def sub_int32(a: int, b: int) -> int:
     """a, b: int32, -2**31 to 2**31 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return _int32(a - b)
 
 
 def mul_int32(a: int, b: int) -> int:
     """a, b: int32, -2**31 to 2**31 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return _int32(a * b)
 
 
 def div_int32(a: int, b: int) -> int:
     """a, b: int32, -2**31 to 2**31 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return _int32(_quotient(a, b))
 
 
 def rem_int32(a: int, b: int) -> int:
     """a, b: int32, -2**31 to 2**31 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return _remainder(a, b, -(2**31))
 
 
 def neg_int32(a: int, b: int) -> int:
     """a, b: int32, -2**31 to 2**31 - 1."""
+    a = operator.index(a)
     return _int32(-a)
 
 
 def abs_int32(a: int, b: int) -> int:
     """a, b: int32, -2**31 to 2**31 - 1."""
+    a = operator.index(a)
     return _int32(abs(a))
 
 
 def least_int32(a: int, b: int) -> int:
     """a, b: int32, -2**31 to 2**31 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return min(a, b)
 
 
 def greatest_int32(a: int, b: int) -> int:
     """a, b: int32, -2**31 to 2**31 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return max(a, b)
 
 
@@ -248,9 +309,9 @@ def least_of_int32(values: Sequence[int]) -> int:
     """values: int32 items, -2**31 to 2**31 - 1."""
     if len(values) == 0:
         raise ValueError("empty list")
-    smallest = values[0]
+    smallest = operator.index(values[0])
     for i in range(1, len(values)):
-        smallest = min(smallest, values[i])
+        smallest = min(smallest, operator.index(values[i]))
     return smallest
 
 
@@ -258,22 +319,24 @@ def greatest_of_int32(values: Sequence[int]) -> int:
     """values: int32 items, -2**31 to 2**31 - 1."""
     if len(values) == 0:
         raise ValueError("empty list")
-    largest = values[0]
+    largest = operator.index(values[0])
     for i in range(1, len(values)):
-        largest = max(largest, values[i])
+        largest = max(largest, operator.index(values[i]))
     return largest
 
 
 def sum_int32(values: Sequence[int]) -> int:
     """values: int32 items, -2**31 to 2**31 - 1."""
     acc = 0
-    for v in values:
+    for v in map(operator.index, values):
         acc = _int32(acc + v)
     return acc
 
 
 def compare_int32(a: int, b: int) -> int:
     """a, b: int32, -2**31 to 2**31 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     if a < b:
         return -1
     if a > b:
@@ -285,11 +348,15 @@ def compare_int32(a: int, b: int) -> int:
 
 def between_int32(a: int, b: int) -> bool:
     """a, b: int32, -2**31 to 2**31 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return a <= b and a != b or not a >= b
 
 
 def limit_int32(a: int, b: int) -> int:
     """a, b: int32, -2**31 to 2**31 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     if a == b:
         return -2147483648
     return min(-2147483648, -2147483648)
@@ -297,46 +364,62 @@ def limit_int32(a: int, b: int) -> int:
 
 def add_int64(a: int, b: int) -> int:
     """a, b: int64, -2**63 to 2**63 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return _int64(a + b)
 
 
 def sub_int64(a: int, b: int) -> int:
     """a, b: int64, -2**63 to 2**63 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return _int64(a - b)
 
 
 def mul_int64(a: int, b: int) -> int:
     """a, b: int64, -2**63 to 2**63 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return _int64(a * b)
 
 
 def div_int64(a: int, b: int) -> int:
     """a, b: int64, -2**63 to 2**63 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return _int64(_quotient(a, b))
 
 
 def rem_int64(a: int, b: int) -> int:
     """a, b: int64, -2**63 to 2**63 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return _remainder(a, b, -(2**63))
 
 
 def neg_int64(a: int, b: int) -> int:
     """a, b: int64, -2**63 to 2**63 - 1."""
+    a = operator.index(a)
     return _int64(-a)
 
 
 def abs_int64(a: int, b: int) -> int:
     """a, b: int64, -2**63 to 2**63 - 1."""
+    a = operator.index(a)
     return _int64(abs(a))
 
 
 def least_int64(a: int, b: int) -> int:
     """a, b: int64, -2**63 to 2**63 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return min(a, b)
 
 
 def greatest_int64(a: int, b: int) -> int:
     """a, b: int64, -2**63 to 2**63 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return max(a, b)
 
 
@@ -344,9 +427,9 @@ def least_of_int64(values: Sequence[int]) -> int:
     """values: int64 items, -2**63 to 2**63 - 1."""
     if len(values) == 0:
         raise ValueError("empty list")
-    smallest = values[0]
+    smallest = operator.index(values[0])
     for i in range(1, len(values)):
-        smallest = min(smallest, values[i])
+        smallest = min(smallest, operator.index(values[i]))
     return smallest
 
 
@@ -354,22 +437,24 @@ def greatest_of_int64(values: Sequence[int]) -> int:
     """values: int64 items, -2**63 to 2**63 - 1."""
     if len(values) == 0:
         raise ValueError("empty list")
-    largest = values[0]
+    largest = operator.index(values[0])
     for i in range(1, len(values)):
-        largest = max(largest, values[i])
+        largest = max(largest, operator.index(values[i]))
     return largest
 
 
 def sum_int64(values: Sequence[int]) -> int:
     """values: int64 items, -2**63 to 2**63 - 1."""
     acc = 0
-    for v in values:
+    for v in map(operator.index, values):
         acc = _int64(acc + v)
     return acc
 
 
 def compare_int64(a: int, b: int) -> int:
     """a, b: int64, -2**63 to 2**63 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     if a < b:
         return -1
     if a > b:
@@ -381,11 +466,15 @@ def compare_int64(a: int, b: int) -> int:
 
 def between_int64(a: int, b: int) -> bool:
     """a, b: int64, -2**63 to 2**63 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return a <= b and a != b or not a >= b
 
 
 def limit_int64(a: int, b: int) -> int:
     """a, b: int64, -2**63 to 2**63 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     if a == b:
         return -9223372036854775808
     return min(-9223372036854775808, -9223372036854775808)
@@ -393,41 +482,56 @@ def limit_int64(a: int, b: int) -> int:
 
 def add_uint8(a: int, b: int) -> int:
     """a, b: uint8, 0 to 2**8 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return _uint8(a + b)
 
 
 def sub_uint8(a: int, b: int) -> int:
     """a, b: uint8, 0 to 2**8 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return _uint8(a - b)
 
 
 def mul_uint8(a: int, b: int) -> int:
     """a, b: uint8, 0 to 2**8 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return _uint8(a * b)
 
 
 def div_uint8(a: int, b: int) -> int:
     """a, b: uint8, 0 to 2**8 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return _quotient(a, b)
 
 
 def rem_uint8(a: int, b: int) -> int:
     """a, b: uint8, 0 to 2**8 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return _remainder(a, b)
 
 
 def abs_uint8(a: int, b: int) -> int:
     """a, b: uint8, 0 to 2**8 - 1."""
+    a = operator.index(a)
     return a
 
 
 def least_uint8(a: int, b: int) -> int:
     """a, b: uint8, 0 to 2**8 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return min(a, b)
 
 
 def greatest_uint8(a: int, b: int) -> int:
     """a, b: uint8, 0 to 2**8 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return max(a, b)
 
 
@@ -435,9 +539,9 @@ def least_of_uint8(values: Sequence[int]) -> int:
     """values: uint8 items, 0 to 2**8 - 1."""
     if len(values) == 0:
         raise ValueError("empty list")
-    smallest = values[0]
+    smallest = operator.index(values[0])
     for i in range(1, len(values)):
-        smallest = min(smallest, values[i])
+        smallest = min(smallest, operator.index(values[i]))
     return smallest
 
 
@@ -445,22 +549,24 @@ def greatest_of_uint8(values: Sequence[int]) -> int:
     """values: uint8 items, 0 to 2**8 - 1."""
     if len(values) == 0:
         raise ValueError("empty list")
-    largest = values[0]
+    largest = operator.index(values[0])
     for i in range(1, len(values)):
-        largest = max(largest, values[i])
+        largest = max(largest, operator.index(values[i]))
     return largest
 
 
 def sum_uint8(values: Sequence[int]) -> int:
     """values: uint8 items, 0 to 2**8 - 1."""
     acc = 0
-    for v in values:
+    for v in map(operator.index, values):
         acc = _uint8(acc + v)
     return acc
 
 
 def compare_uint8(a: int, b: int) -> int:
     """a, b: uint8, 0 to 2**8 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     if a < b:
         return -1
     if a > b:
@@ -472,11 +578,15 @@ def compare_uint8(a: int, b: int) -> int:
 
 def between_uint8(a: int, b: int) -> bool:
     """a, b: uint8, 0 to 2**8 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return a <= b and a != b or not a >= b
 
 
 def limit_uint8(a: int, b: int) -> int:
     """a, b: uint8, 0 to 2**8 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     if a == b:
         return 255
     return min(255, 255)
@@ -484,41 +594,56 @@ def limit_uint8(a: int, b: int) -> int:
 
 def add_uint16(a: int, b: int) -> int:
     """a, b: uint16, 0 to 2**16 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return _uint16(a + b)
 
 
 def sub_uint16(a: int, b: int) -> int:
     """a, b: uint16, 0 to 2**16 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return _uint16(a - b)
 
 
 def mul_uint16(a: int, b: int) -> int:
     """a, b: uint16, 0 to 2**16 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return _uint16(a * b)
 
 
 def div_uint16(a: int, b: int) -> int:
     """a, b: uint16, 0 to 2**16 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return _quotient(a, b)
 
 
 def rem_uint16(a: int, b: int) -> int:
     """a, b: uint16, 0 to 2**16 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return _remainder(a, b)
 
 
 def abs_uint16(a: int, b: int) -> int:
     """a, b: uint16, 0 to 2**16 - 1."""
+    a = operator.index(a)
     return a
 
 
 def least_uint16(a: int, b: int) -> int:
     """a, b: uint16, 0 to 2**16 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return min(a, b)
 
 
 def greatest_uint16(a: int, b: int) -> int:
     """a, b: uint16, 0 to 2**16 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return max(a, b)
 
 
@@ -526,9 +651,9 @@ def least_of_uint16(values: Sequence[int]) -> int:
     """values: uint16 items, 0 to 2**16 - 1."""
     if len(values) == 0:
         raise ValueError("empty list")
-    smallest = values[0]
+    smallest = operator.index(values[0])
     for i in range(1, len(values)):
-        smallest = min(smallest, values[i])
+        smallest = min(smallest, operator.index(values[i]))
     return smallest
 
 
@@ -536,22 +661,24 @@ def greatest_of_uint16(values: Sequence[int]) -> int:
     """values: uint16 items, 0 to 2**16 - 1."""
     if len(values) == 0:
         raise ValueError("empty list")
-    largest = values[0]
+    largest = operator.index(values[0])
     for i in range(1, len(values)):
-        largest = max(largest, values[i])
+        largest = max(largest, operator.index(values[i]))
     return largest
 
 
 def sum_uint16(values: Sequence[int]) -> int:
     """values: uint16 items, 0 to 2**16 - 1."""
     acc = 0
-    for v in values:
+    for v in map(operator.index, values):
         acc = _uint16(acc + v)
     return acc
 
 
 def compare_uint16(a: int, b: int) -> int:
     """a, b: uint16, 0 to 2**16 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     if a < b:
         return -1
     if a > b:
@@ -563,11 +690,15 @@ def compare_uint16(a: int, b: int) -> int:
 
 def between_uint16(a: int, b: int) -> bool:
     """a, b: uint16, 0 to 2**16 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return a <= b and a != b or not a >= b
 
 
 def limit_uint16(a: int, b: int) -> int:
     """a, b: uint16, 0 to 2**16 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     if a == b:
         return 65535
     return min(65535, 65535)
@@ -575,41 +706,56 @@ def limit_uint16(a: int, b: int) -> int:
 
 def add_uint32(a: int, b: int) -> int:
     """a, b: uint32, 0 to 2**32 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return _uint32(a + b)
 
 
 def sub_uint32(a: int, b: int) -> int:
     """a, b: uint32, 0 to 2**32 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return _uint32(a - b)
 
 
 def mul_uint32(a: int, b: int) -> int:
     """a, b: uint32, 0 to 2**32 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return _uint32(a * b)
 
 
 def div_uint32(a: int, b: int) -> int:
     """a, b: uint32, 0 to 2**32 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return _quotient(a, b)
 
 
 def rem_uint32(a: int, b: int) -> int:
     """a, b: uint32, 0 to 2**32 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return _remainder(a, b)
 
 
 def abs_uint32(a: int, b: int) -> int:
     """a, b: uint32, 0 to 2**32 - 1."""
+    a = operator.index(a)
     return a
 
 
 def least_uint32(a: int, b: int) -> int:
     """a, b: uint32, 0 to 2**32 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return min(a, b)
 
 
 def greatest_uint32(a: int, b: int) -> int:
     """a, b: uint32, 0 to 2**32 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return max(a, b)
 
 
@@ -617,9 +763,9 @@ def least_of_uint32(values: Sequence[int]) -> int:
     """values: uint32 items, 0 to 2**32 - 1."""
     if len(values) == 0:
         raise ValueError("empty list")
-    smallest = values[0]
+    smallest = operator.index(values[0])
     for i in range(1, len(values)):
-        smallest = min(smallest, values[i])
+        smallest = min(smallest, operator.index(values[i]))
     return smallest
 
 
@@ -627,22 +773,24 @@ def greatest_of_uint32(values: Sequence[int]) -> int:
     """values: uint32 items, 0 to 2**32 - 1."""
     if len(values) == 0:
         raise ValueError("empty list")
-    largest = values[0]
+    largest = operator.index(values[0])
     for i in range(1, len(values)):
-        largest = max(largest, values[i])
+        largest = max(largest, operator.index(values[i]))
     return largest
 
 
 def sum_uint32(values: Sequence[int]) -> int:
     """values: uint32 items, 0 to 2**32 - 1."""
     acc = 0
-    for v in values:
+    for v in map(operator.index, values):
         acc = _uint32(acc + v)
     return acc
 
 
 def compare_uint32(a: int, b: int) -> int:
     """a, b: uint32, 0 to 2**32 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     if a < b:
         return -1
     if a > b:
@@ -654,11 +802,15 @@ def compare_uint32(a: int, b: int) -> int:
 
 def between_uint32(a: int, b: int) -> bool:
     """a, b: uint32, 0 to 2**32 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return a <= b and a != b or not a >= b
 
 
 def limit_uint32(a: int, b: int) -> int:
     """a, b: uint32, 0 to 2**32 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     if a == b:
         return 4294967295
     return min(4294967295, 4294967295)
@@ -666,41 +818,56 @@ def limit_uint32(a: int, b: int) -> int:
 
 def add_uint64(a: int, b: int) -> int:
     """a, b: uint64, 0 to 2**64 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return _uint64(a + b)
 
 
 def sub_uint64(a: int, b: int) -> int:
     """a, b: uint64, 0 to 2**64 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return _uint64(a - b)
 
 
 def mul_uint64(a: int, b: int) -> int:
     """a, b: uint64, 0 to 2**64 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return _uint64(a * b)
 
 
 def div_uint64(a: int, b: int) -> int:
     """a, b: uint64, 0 to 2**64 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return _quotient(a, b)
 
 
 def rem_uint64(a: int, b: int) -> int:
     """a, b: uint64, 0 to 2**64 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return _remainder(a, b)
 
 
 def abs_uint64(a: int, b: int) -> int:
     """a, b: uint64, 0 to 2**64 - 1."""
+    a = operator.index(a)
     return a
 
 
 def least_uint64(a: int, b: int) -> int:
     """a, b: uint64, 0 to 2**64 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return min(a, b)
 
 
 def greatest_uint64(a: int, b: int) -> int:
     """a, b: uint64, 0 to 2**64 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return max(a, b)
 
 
@@ -708,9 +875,9 @@ def least_of_uint64(values: Sequence[int]) -> int:
     """values: uint64 items, 0 to 2**64 - 1."""
     if len(values) == 0:
         raise ValueError("empty list")
-    smallest = values[0]
+    smallest = operator.index(values[0])
     for i in range(1, len(values)):
-        smallest = min(smallest, values[i])
+        smallest = min(smallest, operator.index(values[i]))
     return smallest
 
 
@@ -718,22 +885,24 @@ def greatest_of_uint64(values: Sequence[int]) -> int:
     """values: uint64 items, 0 to 2**64 - 1."""
     if len(values) == 0:
         raise ValueError("empty list")
-    largest = values[0]
+    largest = operator.index(values[0])
     for i in range(1, len(values)):
-        largest = max(largest, values[i])
+        largest = max(largest, operator.index(values[i]))
     return largest
 
 
 def sum_uint64(values: Sequence[int]) -> int:
     """values: uint64 items, 0 to 2**64 - 1."""
     acc = 0
-    for v in values:
+    for v in map(operator.index, values):
         acc = _uint64(acc + v)
     return acc
 
 
 def compare_uint64(a: int, b: int) -> int:
     """a, b: uint64, 0 to 2**64 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     if a < b:
         return -1
     if a > b:
@@ -745,11 +914,15 @@ def compare_uint64(a: int, b: int) -> int:
 
 def between_uint64(a: int, b: int) -> bool:
     """a, b: uint64, 0 to 2**64 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return a <= b and a != b or not a >= b
 
 
 def limit_uint64(a: int, b: int) -> int:
     """a, b: uint64, 0 to 2**64 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     if a == b:
         return 18446744073709551615
     return min(18446744073709551615, 18446744073709551615)
@@ -757,41 +930,55 @@ def limit_uint64(a: int, b: int) -> int:
 
 def add_float32(a: float, b: float) -> float:
     """a, b: float32."""
+    a = float(a)
+    b = float(b)
     return _float32(a + b)
 
 
 def sub_float32(a: float, b: float) -> float:
     """a, b: float32."""
+    a = float(a)
+    b = float(b)
     return _float32(a - b)
 
 
 def mul_float32(a: float, b: float) -> float:
     """a, b: float32."""
+    a = float(a)
+    b = float(b)
     return _float32(a * b)
 
 
 def div_float32(a: float, b: float) -> float:
     """a, b: float32."""
+    a = float(a)
+    b = float(b)
     return _float32(_divide(a, b))
 
 
 def neg_float32(a: float, b: float) -> float:
     """a, b: float32."""
+    a = float(a)
     return -a
 
 
 def abs_float32(a: float, b: float) -> float:
     """a, b: float32."""
+    a = float(a)
     return abs(a)
 
 
 def least_float32(a: float, b: float) -> float:
     """a, b: float32."""
+    a = float(a)
+    b = float(b)
     return _least(a, b)
 
 
 def greatest_float32(a: float, b: float) -> float:
     """a, b: float32."""
+    a = float(a)
+    b = float(b)
     return _greatest(a, b)
 
 
@@ -799,9 +986,9 @@ def least_of_float32(values: Sequence[float]) -> float:
     """values: float32 items."""
     if len(values) == 0:
         raise ValueError("empty list")
-    smallest = values[0]
+    smallest = float(values[0])
     for i in range(1, len(values)):
-        smallest = _least(smallest, values[i])
+        smallest = _least(smallest, float(values[i]))
     return smallest
 
 
@@ -809,22 +996,24 @@ def greatest_of_float32(values: Sequence[float]) -> float:
     """values: float32 items."""
     if len(values) == 0:
         raise ValueError("empty list")
-    largest = values[0]
+    largest = float(values[0])
     for i in range(1, len(values)):
-        largest = _greatest(largest, values[i])
+        largest = _greatest(largest, float(values[i]))
     return largest
 
 
 def sum_float32(values: Sequence[float]) -> float:
     """values: float32 items."""
     acc = 0.0
-    for v in values:
+    for v in map(float, values):
         acc = _float32(acc + v)
     return acc
 
 
 def compare_float32(a: float, b: float) -> int:
     """a, b: float32."""
+    a = float(a)
+    b = float(b)
     if a < b:
         return -1
     if a > b:
@@ -836,74 +1025,94 @@ def compare_float32(a: float, b: float) -> int:
 
 def between_float32(a: float, b: float) -> bool:
     """a, b: float32."""
+    a = float(a)
+    b = float(b)
     return a <= b and a != b or not a >= b
 
 
 def limit_float32(a: float, b: float) -> float:
     """a, b: float32."""
+    a = float(a)
+    b = float(b)
     if a == b:
         return -0.0
     return _least(-0.0, -0.0)
 
 
 def add_float64(a: float, b: float) -> float:
+    a = float(a)
+    b = float(b)
     return a + b
 
 
 def sub_float64(a: float, b: float) -> float:
+    a = float(a)
+    b = float(b)
     return a - b
 
 
 def mul_float64(a: float, b: float) -> float:
+    a = float(a)
+    b = float(b)
     return a * b
 
 
 def div_float64(a: float, b: float) -> float:
+    a = float(a)
+    b = float(b)
     return _divide(a, b)
 
 
 def neg_float64(a: float, b: float) -> float:
+    a = float(a)
     return -a
 
 
 def abs_float64(a: float, b: float) -> float:
+    a = float(a)
     return abs(a)
 
 
 def least_float64(a: float, b: float) -> float:
+    a = float(a)
+    b = float(b)
     return _least(a, b)
 
 
 def greatest_float64(a: float, b: float) -> float:
+    a = float(a)
+    b = float(b)
     return _greatest(a, b)
 
 
 def least_of_float64(values: Sequence[float]) -> float:
     if len(values) == 0:
         raise ValueError("empty list")
-    smallest = values[0]
+    smallest = float(values[0])
     for i in range(1, len(values)):
-        smallest = _least(smallest, values[i])
+        smallest = _least(smallest, float(values[i]))
     return smallest
 
 
 def greatest_of_float64(values: Sequence[float]) -> float:
     if len(values) == 0:
         raise ValueError("empty list")
-    largest = values[0]
+    largest = float(values[0])
     for i in range(1, len(values)):
-        largest = _greatest(largest, values[i])
+        largest = _greatest(largest, float(values[i]))
     return largest
 
 
 def sum_float64(values: Sequence[float]) -> float:
     acc = 0.0
-    for v in values:
+    for v in map(float, values):
         acc += v
     return acc
 
 
 def compare_float64(a: float, b: float) -> int:
+    a = float(a)
+    b = float(b)
     if a < b:
         return -1
     if a > b:
@@ -914,10 +1123,14 @@ def compare_float64(a: float, b: float) -> int:
 
 
 def between_float64(a: float, b: float) -> bool:
+    a = float(a)
+    b = float(b)
     return a <= b and a != b or not a >= b
 
 
 def limit_float64(a: float, b: float) -> float:
+    a = float(a)
+    b = float(b)
     if a == b:
         return -0.0
     return _least(-0.0, -0.0)

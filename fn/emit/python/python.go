@@ -33,6 +33,9 @@ const lineWidth = 88
 
 // Emit writes one module, <package>/<source>.py.
 func (Emitter) Emit(file *ir.File) (map[string]string, error) {
+	if err := checkModule(file); err != nil {
+		return nil, err
+	}
 	g := newGenerator(file)
 	var blocks []string
 	for _, m := range file.Messages {
@@ -65,6 +68,20 @@ func ModulePath(file *ir.File) string {
 		return name
 	}
 	return moduleName(file.Package) + "/" + name
+}
+
+// checkModule rejects a top-level module that imports would miss.
+func checkModule(file *ir.File) error {
+	top, _, _ := strings.Cut(ModulePath(file), "/")
+	if !standard[top] {
+		return nil
+	}
+	if file.Package == "" {
+		return fmt.Errorf("file %s: module %s is in the standard library; rename the file or declare a package",
+			file.Source, top)
+	}
+	return fmt.Errorf("package %s: module %s is in the standard library; rename the package, such as %s.v1",
+		file.Package, top, file.Package)
 }
 
 func newGenerator(file *ir.File) *generator {
