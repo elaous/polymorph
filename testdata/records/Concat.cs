@@ -150,6 +150,11 @@ public static class Concat
         return n;
     }
 
+    public static long[] Shadowing(ReadOnlySpan<long> join)
+    {
+        return [.. join, .. join];
+    }
+
     private static T Add<T>(T x, T y)
         where T : IBinaryInteger<T>
     {
