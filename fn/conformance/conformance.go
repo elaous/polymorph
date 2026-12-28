@@ -35,6 +35,7 @@ type Runner interface {
 	Language() string
 	// Tools are the commands that must be on the path.
 	Tools() []string
+	// Program lists the public functions of f, in order.
 	Program(f *ir.File, generated map[string]string) (Program, error)
 }
 
@@ -70,12 +71,22 @@ func Check(path string, runner Runner, seed uint64, dir string) (*Result, error)
 	if err != nil {
 		return nil, err
 	}
+	// Private functions are tested through their callers.
+	public := *file
+	public.Functions = nil
+	var index []int
+	for i, fn := range file.Functions {
+		if !fn.Private {
+			public.Functions = append(public.Functions, fn)
+			index = append(index, i)
+		}
+	}
 	program, err := runner.Program(file, generated)
 	if err != nil {
 		return nil, err
 	}
 
-	cases := Cases(file, seed)
+	cases := Cases(&public, seed)
 	result := &Result{Cases: len(cases), Succeeded: map[string]int{}}
 	var input strings.Builder
 	expected := make([]outcome, len(cases))
@@ -83,14 +94,17 @@ func Check(path string, runner Runner, seed uint64, dir string) (*Result, error)
 	if err != nil {
 		return nil, err
 	}
+	for _, fn := range public.Functions {
+		result.Succeeded[fn.Name] = 0
+	}
 	for i, c := range cases {
-		fn := file.Functions[c.Function]
+		fn := public.Functions[c.Function]
 		tokens := []string{fmt.Sprint(c.Function)}
 		for j, p := range fn.Params {
 			tokens = encode(tokens, p.Type, c.Args[j])
 		}
 		input.WriteString(strings.Join(tokens, " ") + "\n")
-		expected[i] = references[c.Function].eval(fn, c.Args)
+		expected[i] = references[index[c.Function]].eval(fn, c.Args)
 		if !expected[i].failed {
 			result.Succeeded[fn.Name]++
 		}
@@ -106,7 +120,7 @@ func Check(path string, runner Runner, seed uint64, dir string) (*Result, error)
 	}
 	for i, line := range lines {
 		c := cases[i]
-		fn := file.Functions[c.Function]
+		fn := public.Functions[c.Function]
 		if problem := expected[i].compare(fn, line); problem != "" {
 			sent := strings.SplitN(input.String(), "\n", i+2)[i]
 			result.Mismatches = append(result.Mismatches, fmt.Sprintf("%s: %s\n  input: %.300s", fn.Name, problem, sent))

@@ -1,0 +1,577 @@
+package numbers.arithmetic.v1
+
+function add_int8(a: int8, b: int8) -> int8 {
+  a + b
+}
+
+function sub_int8(a: int8, b: int8) -> int8 {
+  a - b
+}
+
+function mul_int8(a: int8, b: int8) -> int8 {
+  a * b
+}
+
+function div_int8(a: int8, b: int8) -> int8 {
+  a / b
+}
+
+function rem_int8(a: int8, b: int8) -> int8 {
+  a % b
+}
+
+function neg_int8(a: int8, b: int8) -> int8 {
+  -a
+}
+
+function abs_int8(a: int8, b: int8) -> int8 {
+  math.abs(a)
+}
+
+function least_int8(a: int8, b: int8) -> int8 {
+  math.least(a, b)
+}
+
+function greatest_int8(a: int8, b: int8) -> int8 {
+  math.greatest(a, b)
+}
+
+function least_of_int8(values: list<int8>) -> int8 {
+  math.least(values)
+}
+
+function greatest_of_int8(values: list<int8>) -> int8 {
+  math.greatest(values)
+}
+
+function sum_int8(values: list<int8>) -> int8 {
+  reduce(values, v, acc, int8(0), acc + v)
+}
+
+function compare_int8(a: int8, b: int8) -> int32 {
+  a < b ? int32(-1) : a > b ? int32(1) : a == b ? int32(0) : int32(2)
+}
+
+function between_int8(a: int8, b: int8) -> bool {
+  a <= b && a != b || !(a >= b)
+}
+
+function limit_int8(a: int8, b: int8) -> int8 {
+  a == b ? int8(-128) : math.least(int8(-128), int8(-128))
+}
+
+function add_int16(a: int16, b: int16) -> int16 {
+  a + b
+}
+
+function sub_int16(a: int16, b: int16) -> int16 {
+  a - b
+}
+
+function mul_int16(a: int16, b: int16) -> int16 {
+  a * b
+}
+
+function div_int16(a: int16, b: int16) -> int16 {
+  a / b
+}
+
+function rem_int16(a: int16, b: int16) -> int16 {
+  a % b
+}
+
+function neg_int16(a: int16, b: int16) -> int16 {
+  -a
+}
+
+function abs_int16(a: int16, b: int16) -> int16 {
+  math.abs(a)
+}
+
+function least_int16(a: int16, b: int16) -> int16 {
+  math.least(a, b)
+}
+
+function greatest_int16(a: int16, b: int16) -> int16 {
+  math.greatest(a, b)
+}
+
+function least_of_int16(values: list<int16>) -> int16 {
+  math.least(values)
+}
+
+function greatest_of_int16(values: list<int16>) -> int16 {
+  math.greatest(values)
+}
+
+function sum_int16(values: list<int16>) -> int16 {
+  reduce(values, v, acc, int16(0), acc + v)
+}
+
+function compare_int16(a: int16, b: int16) -> int32 {
+  a < b ? int32(-1) : a > b ? int32(1) : a == b ? int32(0) : int32(2)
+}
+
+function between_int16(a: int16, b: int16) -> bool {
+  a <= b && a != b || !(a >= b)
+}
+
+function limit_int16(a: int16, b: int16) -> int16 {
+  a == b ? int16(-32768) : math.least(int16(-32768), int16(-32768))
+}
+
+function add_int32(a: int32, b: int32) -> int32 {
+  a + b
+}
+
+function sub_int32(a: int32, b: int32) -> int32 {
+  a - b
+}
+
+function mul_int32(a: int32, b: int32) -> int32 {
+  a * b
+}
+
+function div_int32(a: int32, b: int32) -> int32 {
+  a / b
+}
+
+function rem_int32(a: int32, b: int32) -> int32 {
+  a % b
+}
+
+function neg_int32(a: int32, b: int32) -> int32 {
+  -a
+}
+
+function abs_int32(a: int32, b: int32) -> int32 {
+  math.abs(a)
+}
+
+function least_int32(a: int32, b: int32) -> int32 {
+  math.least(a, b)
+}
+
+function greatest_int32(a: int32, b: int32) -> int32 {
+  math.greatest(a, b)
+}
+
+function least_of_int32(values: list<int32>) -> int32 {
+  math.least(values)
+}
+
+function greatest_of_int32(values: list<int32>) -> int32 {
+  math.greatest(values)
+}
+
+function sum_int32(values: list<int32>) -> int32 {
+  reduce(values, v, acc, int32(0), acc + v)
+}
+
+function compare_int32(a: int32, b: int32) -> int32 {
+  a < b ? int32(-1) : a > b ? int32(1) : a == b ? int32(0) : int32(2)
+}
+
+function between_int32(a: int32, b: int32) -> bool {
+  a <= b && a != b || !(a >= b)
+}
+
+function limit_int32(a: int32, b: int32) -> int32 {
+  a == b ? int32(-2147483648) : math.least(int32(-2147483648), int32(-2147483648))
+}
+
+function add_int64(a: int64, b: int64) -> int64 {
+  a + b
+}
+
+function sub_int64(a: int64, b: int64) -> int64 {
+  a - b
+}
+
+function mul_int64(a: int64, b: int64) -> int64 {
+  a * b
+}
+
+function div_int64(a: int64, b: int64) -> int64 {
+  a / b
+}
+
+function rem_int64(a: int64, b: int64) -> int64 {
+  a % b
+}
+
+function neg_int64(a: int64, b: int64) -> int64 {
+  -a
+}
+
+function abs_int64(a: int64, b: int64) -> int64 {
+  math.abs(a)
+}
+
+function least_int64(a: int64, b: int64) -> int64 {
+  math.least(a, b)
+}
+
+function greatest_int64(a: int64, b: int64) -> int64 {
+  math.greatest(a, b)
+}
+
+function least_of_int64(values: list<int64>) -> int64 {
+  math.least(values)
+}
+
+function greatest_of_int64(values: list<int64>) -> int64 {
+  math.greatest(values)
+}
+
+function sum_int64(values: list<int64>) -> int64 {
+  reduce(values, v, acc, 0, acc + v)
+}
+
+function compare_int64(a: int64, b: int64) -> int32 {
+  a < b ? int32(-1) : a > b ? int32(1) : a == b ? int32(0) : int32(2)
+}
+
+function between_int64(a: int64, b: int64) -> bool {
+  a <= b && a != b || !(a >= b)
+}
+
+function limit_int64(a: int64, b: int64) -> int64 {
+  a == b ? -9223372036854775808 : math.least(-9223372036854775808, -9223372036854775808)
+}
+
+function add_uint8(a: uint8, b: uint8) -> uint8 {
+  a + b
+}
+
+function sub_uint8(a: uint8, b: uint8) -> uint8 {
+  a - b
+}
+
+function mul_uint8(a: uint8, b: uint8) -> uint8 {
+  a * b
+}
+
+function div_uint8(a: uint8, b: uint8) -> uint8 {
+  a / b
+}
+
+function rem_uint8(a: uint8, b: uint8) -> uint8 {
+  a % b
+}
+
+function abs_uint8(a: uint8, b: uint8) -> uint8 {
+  math.abs(a)
+}
+
+function least_uint8(a: uint8, b: uint8) -> uint8 {
+  math.least(a, b)
+}
+
+function greatest_uint8(a: uint8, b: uint8) -> uint8 {
+  math.greatest(a, b)
+}
+
+function least_of_uint8(values: list<uint8>) -> uint8 {
+  math.least(values)
+}
+
+function greatest_of_uint8(values: list<uint8>) -> uint8 {
+  math.greatest(values)
+}
+
+function sum_uint8(values: list<uint8>) -> uint8 {
+  reduce(values, v, acc, uint8(0), acc + v)
+}
+
+function compare_uint8(a: uint8, b: uint8) -> int32 {
+  a < b ? int32(-1) : a > b ? int32(1) : a == b ? int32(0) : int32(2)
+}
+
+function between_uint8(a: uint8, b: uint8) -> bool {
+  a <= b && a != b || !(a >= b)
+}
+
+function limit_uint8(a: uint8, b: uint8) -> uint8 {
+  a == b ? uint8(255) : math.least(uint8(255), uint8(255))
+}
+
+function add_uint16(a: uint16, b: uint16) -> uint16 {
+  a + b
+}
+
+function sub_uint16(a: uint16, b: uint16) -> uint16 {
+  a - b
+}
+
+function mul_uint16(a: uint16, b: uint16) -> uint16 {
+  a * b
+}
+
+function div_uint16(a: uint16, b: uint16) -> uint16 {
+  a / b
+}
+
+function rem_uint16(a: uint16, b: uint16) -> uint16 {
+  a % b
+}
+
+function abs_uint16(a: uint16, b: uint16) -> uint16 {
+  math.abs(a)
+}
+
+function least_uint16(a: uint16, b: uint16) -> uint16 {
+  math.least(a, b)
+}
+
+function greatest_uint16(a: uint16, b: uint16) -> uint16 {
+  math.greatest(a, b)
+}
+
+function least_of_uint16(values: list<uint16>) -> uint16 {
+  math.least(values)
+}
+
+function greatest_of_uint16(values: list<uint16>) -> uint16 {
+  math.greatest(values)
+}
+
+function sum_uint16(values: list<uint16>) -> uint16 {
+  reduce(values, v, acc, uint16(0), acc + v)
+}
+
+function compare_uint16(a: uint16, b: uint16) -> int32 {
+  a < b ? int32(-1) : a > b ? int32(1) : a == b ? int32(0) : int32(2)
+}
+
+function between_uint16(a: uint16, b: uint16) -> bool {
+  a <= b && a != b || !(a >= b)
+}
+
+function limit_uint16(a: uint16, b: uint16) -> uint16 {
+  a == b ? uint16(65535) : math.least(uint16(65535), uint16(65535))
+}
+
+function add_uint32(a: uint32, b: uint32) -> uint32 {
+  a + b
+}
+
+function sub_uint32(a: uint32, b: uint32) -> uint32 {
+  a - b
+}
+
+function mul_uint32(a: uint32, b: uint32) -> uint32 {
+  a * b
+}
+
+function div_uint32(a: uint32, b: uint32) -> uint32 {
+  a / b
+}
+
+function rem_uint32(a: uint32, b: uint32) -> uint32 {
+  a % b
+}
+
+function abs_uint32(a: uint32, b: uint32) -> uint32 {
+  math.abs(a)
+}
+
+function least_uint32(a: uint32, b: uint32) -> uint32 {
+  math.least(a, b)
+}
+
+function greatest_uint32(a: uint32, b: uint32) -> uint32 {
+  math.greatest(a, b)
+}
+
+function least_of_uint32(values: list<uint32>) -> uint32 {
+  math.least(values)
+}
+
+function greatest_of_uint32(values: list<uint32>) -> uint32 {
+  math.greatest(values)
+}
+
+function sum_uint32(values: list<uint32>) -> uint32 {
+  reduce(values, v, acc, uint32(0), acc + v)
+}
+
+function compare_uint32(a: uint32, b: uint32) -> int32 {
+  a < b ? int32(-1) : a > b ? int32(1) : a == b ? int32(0) : int32(2)
+}
+
+function between_uint32(a: uint32, b: uint32) -> bool {
+  a <= b && a != b || !(a >= b)
+}
+
+function limit_uint32(a: uint32, b: uint32) -> uint32 {
+  a == b ? uint32(4294967295u) : math.least(uint32(4294967295u), uint32(4294967295u))
+}
+
+function add_uint64(a: uint64, b: uint64) -> uint64 {
+  a + b
+}
+
+function sub_uint64(a: uint64, b: uint64) -> uint64 {
+  a - b
+}
+
+function mul_uint64(a: uint64, b: uint64) -> uint64 {
+  a * b
+}
+
+function div_uint64(a: uint64, b: uint64) -> uint64 {
+  a / b
+}
+
+function rem_uint64(a: uint64, b: uint64) -> uint64 {
+  a % b
+}
+
+function abs_uint64(a: uint64, b: uint64) -> uint64 {
+  math.abs(a)
+}
+
+function least_uint64(a: uint64, b: uint64) -> uint64 {
+  math.least(a, b)
+}
+
+function greatest_uint64(a: uint64, b: uint64) -> uint64 {
+  math.greatest(a, b)
+}
+
+function least_of_uint64(values: list<uint64>) -> uint64 {
+  math.least(values)
+}
+
+function greatest_of_uint64(values: list<uint64>) -> uint64 {
+  math.greatest(values)
+}
+
+function sum_uint64(values: list<uint64>) -> uint64 {
+  reduce(values, v, acc, 0u, acc + v)
+}
+
+function compare_uint64(a: uint64, b: uint64) -> int32 {
+  a < b ? int32(-1) : a > b ? int32(1) : a == b ? int32(0) : int32(2)
+}
+
+function between_uint64(a: uint64, b: uint64) -> bool {
+  a <= b && a != b || !(a >= b)
+}
+
+function limit_uint64(a: uint64, b: uint64) -> uint64 {
+  a == b ? 18446744073709551615u : math.least(18446744073709551615u, 18446744073709551615u)
+}
+
+function add_float32(a: float32, b: float32) -> float32 {
+  a + b
+}
+
+function sub_float32(a: float32, b: float32) -> float32 {
+  a - b
+}
+
+function mul_float32(a: float32, b: float32) -> float32 {
+  a * b
+}
+
+function div_float32(a: float32, b: float32) -> float32 {
+  a / b
+}
+
+function neg_float32(a: float32, b: float32) -> float32 {
+  -a
+}
+
+function abs_float32(a: float32, b: float32) -> float32 {
+  math.abs(a)
+}
+
+function least_float32(a: float32, b: float32) -> float32 {
+  math.least(a, b)
+}
+
+function greatest_float32(a: float32, b: float32) -> float32 {
+  math.greatest(a, b)
+}
+
+function least_of_float32(values: list<float32>) -> float32 {
+  math.least(values)
+}
+
+function greatest_of_float32(values: list<float32>) -> float32 {
+  math.greatest(values)
+}
+
+function sum_float32(values: list<float32>) -> float32 {
+  reduce(values, v, acc, float32(0.0), acc + v)
+}
+
+function compare_float32(a: float32, b: float32) -> int32 {
+  a < b ? int32(-1) : a > b ? int32(1) : a == b ? int32(0) : int32(2)
+}
+
+function between_float32(a: float32, b: float32) -> bool {
+  a <= b && a != b || !(a >= b)
+}
+
+function limit_float32(a: float32, b: float32) -> float32 {
+  a == b ? float32(-0.0) : math.least(float32(-0.0), float32(-0.0))
+}
+
+function add_float64(a: float64, b: float64) -> float64 {
+  a + b
+}
+
+function sub_float64(a: float64, b: float64) -> float64 {
+  a - b
+}
+
+function mul_float64(a: float64, b: float64) -> float64 {
+  a * b
+}
+
+function div_float64(a: float64, b: float64) -> float64 {
+  a / b
+}
+
+function neg_float64(a: float64, b: float64) -> float64 {
+  -a
+}
+
+function abs_float64(a: float64, b: float64) -> float64 {
+  math.abs(a)
+}
+
+function least_float64(a: float64, b: float64) -> float64 {
+  math.least(a, b)
+}
+
+function greatest_float64(a: float64, b: float64) -> float64 {
+  math.greatest(a, b)
+}
+
+function least_of_float64(values: list<float64>) -> float64 {
+  math.least(values)
+}
+
+function greatest_of_float64(values: list<float64>) -> float64 {
+  math.greatest(values)
+}
+
+function sum_float64(values: list<float64>) -> float64 {
+  reduce(values, v, acc, 0.0, acc + v)
+}
+
+function compare_float64(a: float64, b: float64) -> int32 {
+  a < b ? int32(-1) : a > b ? int32(1) : a == b ? int32(0) : int32(2)
+}
+
+function between_float64(a: float64, b: float64) -> bool {
+  a <= b && a != b || !(a >= b)
+}
+
+function limit_float64(a: float64, b: float64) -> float64 {
+  a == b ? -0.0 : math.least(-0.0, -0.0)
+}

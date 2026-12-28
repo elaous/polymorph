@@ -19,12 +19,21 @@ type body struct {
 	assigned map[*ir.Var]bool
 	// views may hold a read-only input rather than a new array.
 	views map[*ir.Var]bool
+	// host names the parameter that implements the host methods.
+	host string
 }
 
 func (g *generator) function(out *strings.Builder, f *ir.Function) {
 	b := &body{generator: g, indent: 1, names: emit.NewNamer(g.reserved()...), vars: map[*ir.Var]string{}, reads: emit.Reads(f.Body)}
 	b.analyze(f)
+	for _, called := range emit.Calls(f.Body) {
+		b.names.Unique(g.funcs[called])
+	}
 	var params, tags []string
+	if f.Host != nil {
+		b.host = b.names.Unique("host")
+		params = append(params, b.host+": "+g.hosts[f.Host])
+	}
 	for _, p := range f.Params {
 		name := b.name(p)
 		params = append(params, name+": "+g.typeName(p.Type))
@@ -35,9 +44,17 @@ func (g *generator) function(out *strings.Builder, f *ir.Function) {
 	b.stmts(f.Body)
 
 	out.WriteString("\n")
-	docComment(out, "", f.Doc, tags)
-	head := "export function " + g.funcs[f] + "("
+	docComment(out, "", emit.Doc(f.Doc, f.Name, g.funcs[f]), tags)
+	keyword := "export "
+	if f.Private {
+		keyword = ""
+	}
+	head := keyword + "function " + g.funcs[f] + "("
 	tail := "): " + g.newType(f.Result) + " {"
+	if f.Host != nil {
+		head = keyword + "async function " + g.funcs[f] + "("
+		tail = "): Promise<" + g.newType(f.Result) + "> {"
+	}
 	signature := head + strings.Join(params, ", ") + tail
 	if len(signature) > lineWidth {
 		signature = head + "\n  " + strings.Join(params, ",\n  ") + ",\n" + tail
@@ -154,7 +171,11 @@ func (b *body) stmt(s ir.Stmt) {
 	case *ir.Return:
 		b.line("return %s;", b.expr(s.Value))
 	case *ir.Fail:
-		b.line("throw new %s(%s);", errorClass(s.Kind), quote(s.Message))
+		message := quote(s.Message)
+		if s.Text != nil {
+			message = b.expr(s.Text)
+		}
+		b.line("throw new %s(%s);", errorClass(s.Kind), message)
 	}
 }
 
@@ -173,6 +194,10 @@ func (b *body) let(s *ir.Let) {
 	}
 	value := b.expr(s.Value)
 	keyword, name := "const", b.name(s.Var)
+	// Inference would narrow a message literal to its set fields.
+	if s.Var.Type.Kind == ir.Record {
+		name += ": " + b.annotation(s.Var)
+	}
 	if b.assigned[s.Var] {
 		keyword = "let"
 		// Inference would be too narrow for later assignments.
@@ -197,7 +222,7 @@ func (b *body) assign(s *ir.Assign) {
 		r, self := e.X.(*ir.Ref)
 		k := e.X.Type().Kind
 		op := compound[e.Op]
-		exact := k == ir.Float64 || big(k) || k.Unsigned() || k.Signed() && e.Op != ir.Mul
+		exact := k == ir.Float64 || k == ir.String || big(k) || k.Unsigned() || k.Signed() && e.Op != ir.Mul
 		if self && r.Var == s.Var && !e.Checked && op != "" && exact {
 			if c, ok := e.Y.(*ir.Const); ok && k.Integer() && e.Op != ir.Mul && fmt.Sprint(c.Value) == "1" {
 				b.line("%s%s;", name, op[:1]+op[:1])
@@ -248,7 +273,7 @@ func (b *body) forEach(s *ir.ForEach) {
 		b.line("for (let %s = 0; %s < %s.length; %s++) {", i, i, list, i)
 		b.nest(func() {
 			if used {
-				b.line("const %s = %s[%s];", item, list, i)
+				b.line("const %s = %s[%s]!;", item, list, i)
 			}
 			b.stmts(s.Body)
 		})

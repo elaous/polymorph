@@ -1,0 +1,78 @@
+package records.v1
+
+struct Layout {
+  sort?: string
+  limit?: int64
+  kind: string
+  ttl?: string
+  strict?: bool
+}
+
+struct Path {
+  prefix: string
+  all: bool
+  parts: list<string>
+}
+
+struct Summary {
+  count: int64
+  any: bool
+  last: Layout
+}
+
+struct Pair {
+  a: int64
+  b: int64
+  seen?: int64
+}
+
+// describe names the fields that are set.
+function describe(layout: Layout) -> string {
+  (has(layout.sort) ? 'sort=' + layout.sort : 'no sort') + (has(layout.ttl) && !has(layout.sort) ? ', ttl alone' : '') + (layout.kind == '' ? '' : ', ' + layout.kind)
+}
+
+// count reads unset numbers and flags as zero.
+function count(layout: Layout) -> int64 {
+  require !has(layout.limit) || layout.limit > 0,
+    "the limit starts at 1"
+  has(layout.strict) && layout.strict ? layout.limit : layout.limit + int64(size(layout.sort))
+}
+
+// split_path drops the trailing slashes and a final wildcard.
+function split_path(path: string) -> Path {
+  require path.startsWith('/'),
+    'no leading slash: ' + path
+  checked(path, path.endsWith('/*') ? path.rstrip('*').rstrip('/') : path.rstrip('/'), path.endsWith('/*'))
+}
+
+function checked(path: string, prefix: string, all: bool) -> Path {
+  require prefix != '',
+    'empty path: ' + path
+  Path{prefix: prefix, all: all, parts: prefix.split('/')}
+}
+
+// domain lowers the ASCII letters after the first @.
+function domain(path: string) -> string {
+  size(path.split('@')) == 2 ? path.split('@')[size(path.split('@')) - 1].lowerAscii() : 'NONE'.lowerAscii()
+}
+
+// layouts builds one message for each number.
+function layouts(values: list<int64>) -> Summary {
+  cel.bind(all, values.map(x, Layout{kind: 'n', limit: x}), Summary{count: int64(size(all)), any: all.exists(l, has(l.limit)), last: reduce(values, x, acc, Layout{kind: 'none'}, Layout{kind: acc.kind + 'x', limit: x})})
+}
+
+// swap exchanges the two counts once for each number.
+function swap(values: list<int64>) -> Pair {
+  reduce(values, x, acc, Pair{a: 0, b: 1}, Pair{a: acc.b, b: acc.a, seen: x})
+}
+
+// probe reads fields straight from a literal.
+function probe(layouts: list<Layout>, n: int64) -> string {
+  require size(layouts) > 0,
+    "no layout"
+  cel.bind(pair, Pair{a: n, b: n}, (has(Pair{a: n, b: n}.seen) ? 'seen' : 'unseen') + (Pair{a: n, b: n}.a == pair.b ? ' same' : '') + (!has(layouts[0].sort) ? ' unsorted' : ''))
+}
+
+function default(name: string) -> Layout {
+  name == '' ? Layout{kind: 'string'} : Layout{sort: name, kind: 'string', limit: 100 / int64(size(name)), strict: false}
+}

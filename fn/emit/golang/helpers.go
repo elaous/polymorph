@@ -116,6 +116,23 @@ var helpers = map[string]helper{
 	}
 	return string(b), nil
 }`},
+	"orZero": {source: `func orZero[T any](p *T) T {
+	var zero T
+	if p != nil {
+		return *p
+	}
+	return zero
+}`},
+	"ref": {source: `func ref[T any](v T) *T { return &v }`},
+	"lowerASCII": {imports: []string{"strings"}, source: `// lowerASCII lowers A to Z alone.
+func lowerASCII(s string) string {
+	return strings.Map(func(r rune) rune {
+		if 'A' <= r && r <= 'Z' {
+			return r + 'a' - 'A'
+		}
+		return r
+	}, s)
+}`},
 	"concat": {source: `func concat(a, b []byte) []byte {
 	return append(append(make([]byte, 0, len(a)+len(b)), a...), b...)
 }`},
@@ -185,16 +202,24 @@ func (b *body) call(e ir.Expr) string {
 	case *ir.Count:
 		return b.helper("rangeLen") + "(" + b.expr(e.X) + ")"
 	case *ir.Unary:
-		return b.helper("negInt") + "(" + b.expr(e.X) + ")"
+		return b.helper("negInt") + "(" + b.inferred(e.X) + ")"
 	case *ir.Binary:
 		suffix := "Int"
 		if e.X.Type().Kind.Unsigned() {
 			suffix = "Uint"
 		}
-		x := b.expr(e.X)
+		x := b.inferred(e.X, e.Y)
 		return b.helper(checkedOps[e.Op]+suffix) + "(" + x + ", " + b.expr(e.Y) + ")"
 	case *ir.Call:
 		return failingCall(b, e)
+	case *ir.HostCall:
+		args := []string{"ctx"}
+		for _, a := range e.Args {
+			args = append(args, b.expr(a))
+		}
+		return "host." + b.methods[e.Method] + "(" + strings.Join(args, ", ") + ")"
+	case *ir.FuncCall:
+		return b.funcCall(e)
 	case *ir.Convert:
 		x := b.expr(e.X)
 		from := e.X.Type().Kind
@@ -208,9 +233,23 @@ func (b *body) call(e ir.Expr) string {
 			}
 			return b.helper(name) + "(" + x + ")"
 		}
+		if untyped(e.X) {
+			x = b.typed(e.X)
+		}
 		return b.helper("convert") + "[" + e.To.String() + "](" + x + ")"
 	}
 	panic(fmt.Sprintf("golang: failing expression %T", e))
+}
+
+func (b *body) funcCall(e *ir.FuncCall) string {
+	var args []string
+	if e.Func.Host != nil {
+		args = []string{"ctx", "host"}
+	}
+	for _, a := range e.Args {
+		args = append(args, b.expr(a))
+	}
+	return b.funcs[e.Func] + "(" + strings.Join(args, ", ") + ")"
 }
 
 // helperSource collects the helpers in use and records what they need.

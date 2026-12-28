@@ -1,4 +1,5 @@
 // Reads cases from standard input and writes answers, one per line.
+#include <optional>
 #include <bit>
 #include <cmath>
 #include <concepts>
@@ -44,7 +45,7 @@ struct Storage<std::string_view> {
 };
 
 template <typename T>
-concept Record = requires(T& record) { Fields(record, [](auto&) {}); };
+concept Record = requires(T& record) { PolymorphFields(record, [](auto&) {}); };
 
 inline std::string Next(std::istream& in) {
   std::string token;
@@ -86,9 +87,20 @@ inline void Decode(std::istream& in, std::string& out) {
 template <typename T>
 void Decode(std::istream& in, std::vector<T>& out);
 
+template <typename T>
+void Decode(std::istream& in, std::optional<T>& out);
+
+template <typename T>
+void Decode(std::istream& in, std::optional<T>& out) {
+  out.reset();
+  if (Next(in) == "1") {
+    Decode(in, out.emplace());
+  }
+}
+
 template <Record T>
 void Decode(std::istream& in, T& out) {
-  Fields(out, [&in](auto& field) { Decode(in, field); });
+  PolymorphFields(out, [&in](auto& field) { Decode(in, field); });
 }
 
 template <typename T>
@@ -155,9 +167,20 @@ inline void Encode(std::string& out, const std::string& value) {
 template <typename T>
 void Encode(std::string& out, const std::vector<T>& value);
 
+template <typename T>
+void Encode(std::string& out, const std::optional<T>& value);
+
+template <typename T>
+void Encode(std::string& out, const std::optional<T>& value) {
+  out += value ? " 1" : " 0";
+  if (value) {
+    Encode(out, *value);
+  }
+}
+
 template <Record T>
 void Encode(std::string& out, T value) {
-  Fields(value, [&out](auto& field) { Encode(out, field); });
+  PolymorphFields(value, [&out](auto& field) { Encode(out, field); });
 }
 
 template <typename T>
@@ -182,6 +205,8 @@ std::string Call(Result (*function)(Parameters...), std::istream& in) {
 
 using Handler = std::string (*)(std::istream&);
 
+std::string Message(const std::exception& error);
+
 template <std::size_t Count>
 int Run(const Handler (&functions)[Count]) {
   std::string line;
@@ -192,7 +217,7 @@ int Run(const Handler (&functions)[Count]) {
       std::cout << functions[index](in) << '\n';
     } catch (const std::exception& error) {
       std::string answer = "fail";
-      HexString(answer, error.what());
+      HexString(answer, Message(error));
       std::cout << answer << '\n';
     }
   }

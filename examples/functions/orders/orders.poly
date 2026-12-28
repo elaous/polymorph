@@ -1,0 +1,24 @@
+package orders.v1
+
+// One product in an order.
+struct Line {
+  name: string
+  // Price of one unit in cents.
+  unit_cents: int64
+  quantity: uint32
+}
+
+// total returns the price of the order in cents.
+function total(lines: list<Line>) -> int64 {
+  reduce(lines, l, sum, 0, sum + l.unit_cents * int64(l.quantity))
+}
+
+// item_count returns the number of units in the order.
+function item_count(lines: list<Line>) -> int64 {
+  reduce(lines, l, sum, 0, sum + int64(l.quantity))
+}
+
+// names returns the names of the lines that cost at least min_cents.
+function names(lines: list<Line>, min_cents: int64) -> list<string> {
+  lines.filter(l, l.unit_cents * int64(l.quantity) >= min_cents).map(l, l.name)
+}

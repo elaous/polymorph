@@ -1,0 +1,14 @@
+package similarity.v1
+
+// dot returns the dot product of a and b.
+function dot(a: list<float64>, b: list<float64>) -> float64 {
+  require size(a) == size(b), "a and b must have the same length"
+  reduce(lists.range(size(a)), i, acc, 0.0, acc + a[i] * b[i])
+}
+
+// cosine returns the cosine similarity of a and b, or 0 if either is all zeros.
+function cosine(a: list<float64>, b: list<float64>) -> float64 {
+  require size(a) == size(b), "a and b must have the same length"
+  let norms = math.sqrt(reduce(a, x, s, 0.0, s + x * x)) * math.sqrt(reduce(b, y, t, 0.0, t + y * y))
+  norms == 0.0 ? 0.0 : reduce(lists.range(size(a)), i, acc, 0.0, acc + a[i] * b[i]) / norms
+}

@@ -15,7 +15,8 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-/// Scale returns the quantization step of v.
+/// scale returns the quantization step of v.
+#[must_use]
 pub fn scale(v: &[f32]) -> f32 {
     let mut largest = 0.0_f32;
     for &x in v {
@@ -29,7 +30,8 @@ pub fn scale(v: &[f32]) -> f32 {
     largest / 127.0
 }
 
-/// Dequantize undoes the quantization of q.
+/// dequantize undoes the quantization of q.
+#[must_use]
 pub fn dequantize(q: &[i8], scale: f32) -> Vec<f32> {
     let mut out = Vec::with_capacity(q.len());
     for &x in q {
@@ -38,7 +40,7 @@ pub fn dequantize(q: &[i8], scale: f32) -> Vec<f32> {
     out
 }
 
-/// Dot returns the dot product of a and b.
+/// dot returns the dot product of a and b.
 pub fn dot(a: &[i8], b: &[i8]) -> Result<i64, Error> {
     if a.len() != b.len() {
         return Err(Error::RequirementFailed(
@@ -52,7 +54,8 @@ pub fn dot(a: &[i8], b: &[i8]) -> Result<i64, Error> {
     Ok(acc)
 }
 
-/// Norm returns the Euclidean length of a.
+/// norm returns the Euclidean length of a.
+#[must_use]
 pub fn norm(a: &[i8]) -> f32 {
     let mut acc = 0_i64;
     for &x in a {
@@ -61,7 +64,7 @@ pub fn norm(a: &[i8]) -> f32 {
     (acc as f64).sqrt() as f32
 }
 
-/// Cosine returns the cosine similarity of a and b.
+/// cosine returns the cosine similarity of a and b.
 pub fn cosine(a: &[i8], b: &[i8]) -> Result<f32, Error> {
     if a.len() != b.len() {
         return Err(Error::RequirementFailed(

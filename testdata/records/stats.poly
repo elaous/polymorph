@@ -1,0 +1,14 @@
+package stats.v1
+
+struct Stats {
+  mean: float64
+  variance: float64
+}
+
+// summarize returns the mean and variance of a.
+function summarize(a: list<float64>) -> Stats {
+  require size(a) > 0, "a is empty"
+  let mean = reduce(a, x, acc, 0.0, acc + x) / float64(size(a))
+  let squares = reduce(a, x, acc, 0.0, acc + (x - mean) * (x - mean))
+  Stats{mean: mean, variance: squares / float64(size(a))}
+}

@@ -96,4 +96,6 @@ type Field struct {
 	Name string
 	Doc  string
 	Type Type
+	// Optional fields may be unset and then read as the zero value.
+	Optional bool
 }
