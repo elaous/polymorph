@@ -616,20 +616,9 @@ surrounding functions or classes are sometimes left out. "none" means that the l
 The checks cover the code, not the claims in comments or "none" notes; those are unverified. A block assembled
 from a checked file is not checked again on its own.
 
-`polymorph` blocks compile for Go, Python and TypeScript. Rust, C++ and C# reject some of them:
-
-| Construct | Rust | C++ | C# |
-| --- | --- | --- | --- |
-| literals | no: not supported yet: string concatenation | no: not supported yet: string concatenation | no: not supported yet: string concatenation |
-| optional | no: not supported yet: optional fields | no: not supported yet: optional fields | no: not supported yet: optional fields |
-| struct and record | no: not supported yet: message construction | no: not supported yet: message construction | no: not supported yet: message construction |
-| interface and trait | no: host methods are not supported yet | no: host methods are not supported yet | no: host methods are not supported yet |
-| parameters | no: not supported yet: string concatenation, calls between functions | no: not supported yet: string concatenation, calls between functions | no: not supported yet: string concatenation, calls between functions |
-| returns and destructuring | no: not supported yet: message construction | no: not supported yet: message construction | no: not supported yet: message construction |
-| errors | no: not supported yet: message_cel, string concatenation | no: not supported yet: message_cel, string concatenation | no: not supported yet: message_cel, string concatenation |
-| modifiers | no: not supported yet: string concatenation, calls between functions | no: not supported yet: string concatenation, calls between functions | no: not supported yet: string concatenation, calls between functions |
-
-A `polymorph` block that is not listed compiles for all six targets.
+Every `polymorph` block that declares a function compiles for all six targets; the package block alone declares none.
+The Rust output of the [literals](#56-literals) block fails `clippy -D warnings` (`const_is_empty`): it tests a constant
+for emptiness.
 
 ### 5.1 Package and module
 
@@ -3483,7 +3472,8 @@ int run() {
 }
 ```
 
-**polymorph**: None in source. TypeScript functions that reach a host are generated `async`.
+**polymorph**: None in source. TypeScript, Rust and C# functions that reach a host are generated `async`; Python and C++ host calls
+are blocking.
 
 ### 5.29 Modifiers
 
@@ -3713,7 +3703,7 @@ Suggestions only. None is decided, and a row marked "proposal" is not built.
 | if, match | `a ? b : c`; `match` only with `enum` | `match` is a proposal |
 | loops, comprehension | `reduce`, `filter`, `map`, `all`, `exists` | built |
 | errors | `require condition, message`; nothing declares failure | built |
-| async | derived by the compiler | built for TypeScript |
+| async | derived by the compiler | built for TypeScript, Rust and C# |
 | modifiers | `private` only | built |
 | annotations | `tune` blocks for per-language choices | proposal in `syntax.md` |
 | logic | `&&`, `\|\|`, `!` | built |
