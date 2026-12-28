@@ -65,20 +65,31 @@ func (g *generator) function(out *strings.Builder, f *ir.Function) {
 		b.host = b.names.Unique("host")
 	}
 	b.stmts(f.Body, true)
-	result := g.typeName(f.Result)
+	result, wide := g.typeName(f.Result), g.wideResults(f.Result.Message)
 	switch {
 	case f.Host != nil:
 		result = "Result<" + result + ", " + g.generic + "::Error>"
 		params = append([]string{b.host + ": &" + g.generic}, params...)
+	case wide && f.Fails:
+		result = "Result<\n    " + g.tupleType(f.Result.Message, tab) + ",\n    Error,\n>"
+	case wide:
+		result = g.tupleType(f.Result.Message, 0)
 	case f.Fails:
 		result = "Result<" + result + ", Error>"
 	}
 	if len(params) > 7 {
 		b.allow("clippy::too_many_arguments")
 	}
+	if complexResults(f.Result.Message) {
+		b.allow("clippy::type_complexity")
+	}
 
 	out.WriteString("\n")
-	docComment(out, emit.Doc(f.Doc, f.Name, g.funcs[f]), "")
+	doc := emit.Doc(f.Doc, f.Name, g.funcs[f])
+	if m := f.Result.Message; m != nil && m.Results {
+		doc = strings.TrimPrefix(doc+"\n\nReturns "+resultOrder(m)+".", "\n\n")
+	}
+	docComment(out, doc, "")
 	if len(b.allows) > 0 {
 		var lints []string
 		for l := range b.allows {
@@ -98,7 +109,7 @@ func (g *generator) function(out *strings.Builder, f *ir.Function) {
 		head = "pub " + head
 	}
 	line := head + strings.Join(params, ", ") + ") -> " + result + " {"
-	if width(line) > maxWidth && len(params) > 0 {
+	if (wide || width(line) > maxWidth) && len(params) > 0 {
 		line = head + "\n"
 		for _, p := range params {
 			line += pad(tab) + p + ",\n"
@@ -108,6 +119,36 @@ func (g *generator) function(out *strings.Builder, f *ir.Function) {
 	out.WriteString(line + "\n")
 	out.WriteString(b.out.String())
 	out.WriteString("}\n")
+}
+
+func complexResults(m *ir.Message) bool {
+	return m != nil && m.Results && (len(m.Fields) > 3 ||
+		slices.ContainsFunc(m.Fields, func(f *ir.Field) bool { return f.Type.Kind == ir.List || f.Type.Kind == ir.Bytes }))
+}
+
+// wideResults reports a result tuple that rustfmt splits.
+func (g *generator) wideResults(m *ir.Message) bool {
+	if m == nil || !m.Results {
+		return false
+	}
+	return width(strings.TrimSuffix(strings.TrimPrefix(g.typeName(ir.RecordOf(m)), "("), ")")) > argsWidth
+}
+
+func (g *generator) tupleType(m *ir.Message, ind int) string {
+	out := "(\n"
+	for _, f := range m.Fields {
+		out += pad(ind+tab) + g.typeName(f.Type) + ",\n"
+	}
+	return out + pad(ind) + ")"
+}
+
+// resultOrder names a result tuple, which loses the names.
+func resultOrder(m *ir.Message) string {
+	names := make([]string, len(m.Fields))
+	for i, f := range m.Fields {
+		names[i] = f.Name
+	}
+	return "`(" + strings.Join(names, ", ") + ")`"
 }
 
 func attribute(name string, items []string) string {

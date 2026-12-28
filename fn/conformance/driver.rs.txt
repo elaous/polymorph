@@ -89,6 +89,22 @@ impl<T: Token> Token for Vec<T> {
     }
 }
 
+macro_rules! tuples {
+    ($(($($part:ident $index:tt),+))*) => {$(
+        impl<$($part: Token),+> Token for ($($part,)+) {
+            fn decode(tokens: &mut Tokens) -> Self {
+                ($($part::decode(tokens),)+)
+            }
+
+            fn encode(&self, out: &mut String) {
+                $(self.$index.encode(out);)+
+            }
+        }
+    )*};
+}
+
+tuples!((A 0, B 1) (A 0, B 1, C 2) (A 0, B 1, C 2, D 3) (A 0, B 1, C 2, D 3, E 4, F 5));
+
 impl<T: Token> Token for Option<T> {
     fn decode(tokens: &mut Tokens) -> Self {
         bool::decode(tokens).then(|| T::decode(tokens))

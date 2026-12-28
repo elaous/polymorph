@@ -3724,23 +3724,14 @@ function fits(detail: string) -> bool {
 - A constant SHOULD be public by default, and `private const` SHOULD hide it, as with functions.
 - `const` is already rejected as a name, so no existing file breaks.
 
-### Named multiple results (proposal, does not compile)
+### Named multiple results
 
 ```text
 function div_mod(a: int64, b: int64) -> (quotient: int64, remainder: int64) {
   require b != 0, "b is zero"
   (quotient: a / b, remainder: a % b)
 }
-
-function digits(n: int64) -> int64 {
-  let (quotient, remainder) = div_mod(n, 10)
-  quotient + remainder
-}
 ```
 
-- `-> (name: type, ...)` is the form that `syntax.md` reserves. Every result MUST be named.
-- The result list `(name: value, ...)` is not CEL, so the parser would have to split it, and `?:` could not choose between
-  two lists without more work. A struct already can.
-- The caller's `let (a, b) = f(x)` needs calls inside `let`, which are rejected today.
-- Possible targets: named results in Go, a `NamedTuple` in Python, an object type in TypeScript, a named tuple in C#, a
-  struct in Rust and C++.
+`-> (name: type, ...)` is described in [functions.md](functions.md#named-results). `let (quotient, remainder) = ...`
+does not compile yet.

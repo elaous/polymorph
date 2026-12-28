@@ -1,6 +1,6 @@
 # Next language features
 
-Status: proposal. Only list values (section 2), constants (section 7), reserved words (section 8), the feature gate and calls in `let` are built. It extends [syntax.md](syntax.md) and [functions.md](functions.md). The owner's
+Status: proposal. Only list values (section 2), constants (section 7), reserved words (section 8), the feature gate, calls in `let` and named results without `let (...)` are built. It extends [syntax.md](syntax.md) and [functions.md](functions.md). The owner's
 decisions are in [section 14](#14-decisions).
 
 | # | Feature | Source | Decision |

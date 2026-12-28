@@ -45,6 +45,7 @@ const (
 	// structure is a struct literal; its kids are bindings.
 	structure
 	initializer
+	tuple
 )
 
 type node struct {
@@ -102,6 +103,8 @@ func structOf(name string, fields []*node) *node {
 	return &node{shape: structure, text: name, prec: precAtom, kids: fields}
 }
 
+func tupleOf(items []*node) *node { return &node{shape: tuple, prec: precAtom, kids: items} }
+
 func initialize(name string, value *node) *node {
 	if value.flat() == name {
 		return leaf(name)
@@ -147,6 +150,8 @@ func (n *node) flat() string {
 		return out
 	case call:
 		return n.text + "(" + joined(n.kids) + ")" + question(n.try)
+	case tuple:
+		return "(" + joined(n.kids) + ")"
 	case array:
 		return n.text + joined(n.kids) + "]"
 	case choice:
@@ -181,6 +186,19 @@ func joined(nodes []*node) string {
 	return strings.Join(parts, ", ")
 }
 
+// simple is rustfmt's test for items that tuples may pack.
+func (n *node) simple() bool {
+	switch n.shape {
+	case atom:
+		return !strings.ContainsAny(n.text, "([ ") || strings.HasPrefix(n.text, `"`)
+	case prefix, cast:
+		return n.kids[0].simple()
+	case chain:
+		return n.kids[0].simple() && !slices.ContainsFunc(n.links, func(l link) bool { return l.args != nil })
+	}
+	return false
+}
+
 // East Asian characters take two columns.
 func width(s string) int {
 	n := 0
@@ -198,7 +216,7 @@ func width(s string) int {
 }
 
 func unbreakable(args []*node) bool {
-	return len(args) == 1 && (args[0].shape == atom || args[0].shape == cast || args[0].shape == chain && len(args[0].links) == 1)
+	return len(args) == 1 && (args[0].shape == atom || args[0].shape == tuple || args[0].shape == cast || args[0].shape == chain && len(args[0].links) == 1)
 }
 
 func (n *node) tooWide() bool {
@@ -220,6 +238,10 @@ func (n *node) tooWide() bool {
 		}
 	case array:
 		if width(joined(n.kids)) > argsWidth && !unbreakable(n.kids) {
+			return true
+		}
+	case tuple:
+		if width(joined(n.kids)) > argsWidth {
 			return true
 		}
 	case choice:
@@ -281,6 +303,11 @@ func (n *node) render(ind, col, trail int) string {
 		return renderArgs(n.text+"(", n.kids, ")"+question(n.try), ind, col, trail)
 	case array:
 		return n.opened(ind, col, trail)
+	case tuple:
+		if short(n.kids) && !slices.ContainsFunc(n.kids, func(k *node) bool { return !k.simple() }) {
+			return packed("(", n.kids, ")", ind)
+		}
+		return vertical("(", n.kids, ")", ind)
 	case choice:
 		return n.renderChoice(ind, col)
 	case structure:
@@ -368,7 +395,7 @@ func (n *node) opened(ind, col, trail int) string {
 		return n.text + n.kids[0].render(ind, col+len(n.text), trail+1) + "]"
 	}
 	if short(n.kids) {
-		return packed(n.text, n.kids, ind)
+		return packed(n.text, n.kids, "]", ind)
 	}
 	return vertical(n.text, n.kids, "]", ind)
 }
@@ -393,7 +420,7 @@ func renderArgs(open string, args []*node, end string, ind, col, trail int) stri
 				return open + a.opened(ind, col+width(open), trail+len(end)) + end
 			}
 			return open + a.render(ind, col+width(open), trail+len(end)) + end
-		case binary, prefix, paren, choice, structure:
+		case binary, prefix, paren, choice, structure, tuple:
 			return open + a.render(ind, col+width(open), trail+len(end)) + end
 		case chain:
 			if a.kids[0].shape == array {
@@ -412,7 +439,7 @@ func short(args []*node) bool {
 }
 
 // packed fills each line with as many short elements as fit.
-func packed(open string, args []*node, ind int) string {
+func packed(open string, args []*node, end string, ind int) string {
 	items := make([]string, len(args))
 	for i, a := range args {
 		items[i] = a.flat() + ","
@@ -433,7 +460,7 @@ func packed(open string, args []*node, ind int) string {
 	for _, line := range lines {
 		open += "\n" + pad(ind+tab) + line
 	}
-	return open + "\n" + pad(ind) + "]"
+	return open + "\n" + pad(ind) + end
 }
 
 func vertical(open string, args []*node, end string, ind int) string {

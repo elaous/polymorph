@@ -73,6 +73,9 @@ func (g *generator) declareNames() {
 	// Private functions are unexported, so they share the lower-case names.
 	top := emit.NewNamer(slices.Concat(helperNames, predeclared, privateReserved)...)
 	for _, m := range g.file.Messages {
+		if m.Results {
+			continue
+		}
 		g.types[m] = top.Unique(camel(m.Name, true))
 		fields := emit.NewNamer()
 		for _, f := range m.Fields {

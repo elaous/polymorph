@@ -461,3 +461,39 @@ func TestPolyConstantsAlone(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+func TestPolyNamedResults(t *testing.T) {
+	const head = "struct Pair { a: int64 }\nfunction g(a: int64) -> (x: int64, y: int64) { (x: a, y: a) }\n"
+	const f = "function f(a: int64) -> (x: int64, y: int64) {\n"
+	for source, want := range map[string]string{
+		f + "(x: a, y: a)\n}": "",
+		f + "a > 0 ? g(a) : (x: a,\n  // why\n  y: (a > 0 ? a : 0))\n}": "",
+		f + "(y: a, x: a)\n}":                                               "name each result once, in the order x, y",
+		f + "(x: a)\n}":                                                     "name each result once, in the order x, y",
+		f + "(x: a, y: a, z: a)\n}":                                         "name each result once",
+		f + "size([(x: a, y: a)]) > 0 ? g(a) : g(a)\n}":                     "can only be the whole result or a branch of ?:",
+		f + "cel.bind(q, a, (x: q, y: q))\n}":                               "can only be the whole result or a branch of ?:",
+		f + "let p = (x: a, y: a)\n g(p)\n}":                                "(name: value) can only be the result",
+		f + "(x: 1.0, y: a)\n}":                                             "expected type of field 'x' is 'int' but provided type is 'double'",
+		"function f(a: int64) -> int64 { (x: a, y: a) }":                    "(name: value) needs a function with named results",
+		f + "{x: a, y: a}\n}":                                               "undeclared reference to 'x'",
+		f + "a\n}":                                                          "body has type int64, not (x: int64, y: int64)",
+		"function h(a: int64) -> (y: int64, x: int64) { g(a) }":             "body has type (x: int64, y: int64), not (y: int64, x: int64)",
+		"function f(a: int64) -> (x: int64) { (x: a) }":                     "name two or more results",
+		"function f(a: int64) -> (x: int64, x: int64) { (x: a, x: a) }":     "result x is declared twice",
+		"function f(a: int64) -> (x: int64, loop: int64) { g(a) }":          "loop is a CEL reserved word",
+		"function f(a: int64) -> (x: int64, match: int64) { g(a) }":         "match is a reserved word",
+		"function f(a: int64) -> (X: int64, y: int64) { g(a) }":             "a result name is snake_case",
+		"host H { function h() -> (x: int64, y: int64) }\n" + f + "g(a)\n}": "h: a host method returns one value",
+		"struct FResult { a: int64 }\n" + f + "g(a)\n}":                     "the same name as struct FResult",
+	} {
+		_, err := one(t, head+source+"\n")
+		got := ""
+		if err != nil {
+			got = err.Error()
+		}
+		if (want == "") != (got == "") || !strings.Contains(got, want) {
+			t.Errorf("%q: got %q, want %q", source, got, want)
+		}
+	}
+}

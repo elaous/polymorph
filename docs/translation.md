@@ -784,6 +784,9 @@ C++ adds `noexcept` here because nothing throws or allocates. The C++ header als
 Every C# file starts with `#nullable enable`. Python converts each number it reads from the caller (`operator.index`,
 `float`), so NumPy scalars do not wrap, and a float given where an integer is declared raises `TypeError`.
 
+Two or more results are named: `-> (quotient: int64, remainder: int64)`, returned as
+`(quotient: a / b, remainder: a % b)`. See [named results](functions.md#named-results) for the form in each language.
+
 ## private and calls
 
 ```
@@ -2476,6 +2479,10 @@ The same for every target, before any output:
 | `optional<T>` | `there is no optional<T>, mark the field: name?: type` |
 | `map<K, V>`, `array`, `enum` as a type, `float16` | `map is not supported yet` |
 | `list<list<T>>` | `a list of lists is not supported yet` |
+| `-> (x: int64)` | `name two or more results, or write one type without a name` |
+| `(y: 1, x: 2)` where `x` comes first | `name each result once, in the order x, y` |
+| `(x: a, y: b)` inside a larger expression | `(name: value) can only be the whole result or a branch of ?:` |
+| `let p = f(a)`, where `f` has named results | `f returns several results, so a let cannot hold it` |
 | `function f<T>` | `type parameters are not supported yet` |
 | `enum`, `public`, `async` declarations | `expected struct, host, function or const, found "enum"` |
 | `/* */` | `expected struct, host, function or const, found "/"` |

@@ -97,66 +97,18 @@ parameters such as `function f<T>`. All fit the grammar later without changing o
 ## 3. Functions
 
 - Parameters are `name: type`. No defaults, overloads or variable argument lists.
-- `-> T` is REQUIRED. **A function has one result; several values are a struct:**
+- `-> T` or `-> (name: T, ...)` is REQUIRED. **One result is a type; two or more are named:**
 
   ```
-  struct Stats { mean: float64, variance: float64 }
-
-  function summarize(a: list<float64>) -> Stats {
+  function summarize(a: list<float64>) -> (mean: float64, variance: float64) {
     require size(a) > 0, "a is empty"
     let mean = reduce(a, x, acc, 0.0, acc + x) / float64(size(a))
     let squares = reduce(a, x, acc, 0.0, acc + (x - mean) * (x - mean))
-    Stats{mean: mean, variance: squares / float64(size(a))}
+    (mean: mean, variance: squares / float64(size(a)))
   }
   ```
 
-  A `.proto` response with several fields works the same way today. Tuples would need a second construct with a
-  different shape in every target, and would not work in the branches of `?:`. `-> (mean: float64, variance: float64)`
-  stays reserved.
-
-- `require condition, message` checks before the body. The message is a CEL string: a literal is today's `message`,
-  anything else is today's `message_cel`, such as `"invalid name: " + name`. Without a message, the failure shows the
-  source of the condition.
-
-- `let name = expression` names a value, because `cel.bind` turns three steps into three nested calls. It adds no new
-  kind of expression. The rules:
-  - `let` and `require` run in the order written, and a `require` can use an earlier `let`.
-  - A `let` is evaluated where it stands, even if it fails: after `let q = a / b`, the result `b == 0 ? 0 : q` still
-    fails when `b` is 0. Write `let q = b == 0 ? 0 : a / b` instead. CEL evaluates a `cel.bind` value at first use, so
-    the compiler rejects one that can fail and is not always used; `let` needs no such rule. The reference evaluator
-    MUST evaluate it the same way.
-  - An unused `let`, or one that reuses a parameter's or an earlier `let`'s name, MUST be rejected.
-  - A `let` that can fail MUST still be read once constants are folded: `let q = a / b` before `true ? 0 : q` is
-    rejected, since no target could use `q`.
-
-- The last expression is the result. There is no `return`, `if`, loop or assignment: `?:`, `reduce`, `map` and
-  `filter` cover them, and every function still terminates.
-
-- A function calls others in the same file by name: `name == "" ? "" : path(region, name)`. Today's rule stays: a call
-  MUST be the whole result, a whole branch of `?:`, `&&`, `||` or `cel.bind`, or the whole value of a `let`, never part
-  of a `require` or larger expression. A `let` MUST NOT call a function that reaches a host method. Recursion MUST be
-  rejected.
-
-### Host methods
-
-A `host` block lists what the caller of the generated code implements. The name gives the interface, here
-`EventBusHost`.
-
-```
-host EventBus {
-  // Sends one event and returns its id.
-  function put_event(bus: string, detail: string) -> string
-}
-
-function publish(bus: string, detail: string) -> string {
-  require size(bytes(detail)) <= 262144, "the detail is too large"
-  put_event(bus, detail)
-}
-```
-
-The rules of [functions.md](functions.md#host-methods) stay: a host call follows the rule for calls above, and a
-function that reaches one takes the host as its first argument. A file MAY have several blocks, but a function MUST NOT
-reach more than one. Host method and function names share one scope.
+  The rules are in [functions.md](functions.md#named-results).
 
 ## 4. Grammar
 
@@ -176,7 +128,8 @@ sep       = "," | NL ;
 
 host      = "host" UPPER "{" signature { NL signature } "}" ;
 function  = signature "{" { statement NL } X "}" ;
-signature = "function" name "(" [ param { "," param } [ "," ] ] ")" "->" type ;
+signature = "function" name "(" [ param { "," param } [ "," ] ] ")" "->" ( type | results ) ;
+results   = "(" param "," param { "," param } [ "," ] ")" ;   (* not in a host block *)
 param     = name ":" type ;
 statement = "require" X [ "," X ]
           | "let" name "=" X ;
@@ -384,7 +337,7 @@ Steps 1 to 5 are a usable first version. A formatter and editor highlighting com
 Taken by the owner on 2026-12-27.
 
 1. The extension is `.poly`.
-2. A function has one result; several values are a struct.
+2. A function has one result, or two or more named ones.
 3. `let` is added, and is evaluated where it is written.
 4. `private` is the only modifier; public is the default.
 5. `host Name { ... }` blocks declare what the caller implements.

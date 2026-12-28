@@ -25,6 +25,16 @@ func Register(language string, e Emitter, features ...ir.Feature) {
 	backends[language] = backend{e, features}
 }
 
+// Alias returns the first named results with the signature of m.
+func Alias(messages []*ir.Message, m *ir.Message) *ir.Message {
+	for _, first := range messages {
+		if first.Results && first.FullName == m.FullName {
+			return first
+		}
+	}
+	return m
+}
+
 func Lookup(language string) (Emitter, bool) {
 	b, ok := backends[language]
 	return b.emitter, ok

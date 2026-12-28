@@ -14,6 +14,7 @@ import (
 
 	"cel.dev/cel-go/cel"
 	"cel.dev/cel-go/common/ast"
+	"cel.dev/cel-go/common/operators"
 	"cel.dev/cel-go/common/types"
 	"github.com/elaous/polymorph/fn/ir"
 	"github.com/elaous/polymorph/fn/syntax"
@@ -146,6 +147,12 @@ func loadPoly(dir string, names []string) (*File, error) {
 	}
 	for _, fn := range functions {
 		p.file.Functions = append(p.file.Functions, fn.Function)
+		if m := fn.Result.Message; m != nil && m.Results {
+			for _, field := range m.Fields {
+				p.emit(element(field.Type).Message)
+			}
+			p.file.Messages = append(p.file.Messages, m)
+		}
 	}
 	if len(p.file.Problems) == 0 {
 		p.collisions(functions)
@@ -257,7 +264,12 @@ func (p *polyLoader) records(inputs []*polyFile) {
 		for _, param := range s.Params {
 			use(f, param.Type)
 		}
-		use(f, s.Result)
+		if s.Result != nil {
+			use(f, s.Result)
+		}
+		for _, r := range s.Results {
+			use(f, r.Type)
+		}
 	}
 	for _, f := range inputs {
 		for _, h := range f.tree.Hosts {
@@ -377,8 +389,58 @@ func (p *polyLoader) signature(f *polyFile, s *syntax.Signature) (params []Param
 		ok = ok && found
 		params = append(params, Param{param.Name, t})
 	}
-	result, found := p.typeOf(f, s.Result)
+	if s.Results == nil {
+		result, found := p.typeOf(f, s.Result)
+		return params, result, ok && found
+	}
+	result, found := p.resultType(f, s)
 	return params, result, ok && found
+}
+
+// resultType builds the message that stands for named results.
+func (p *polyLoader) resultType(f *polyFile, s *syntax.Signature) (ir.Type, bool) {
+	m := &ir.Message{Name: resultName(s.Name), Results: true}
+	ok, seen := true, map[string]bool{}
+	var shape []string
+	for _, r := range s.Results {
+		if seen[plain(r.Name)] {
+			p.fail(f.name, r.Pos, "%s: result %s is declared twice", s.Name, r.Name)
+			ok = false
+		}
+		seen[plain(r.Name)] = true
+		ok = p.name(f, r.Pos, s.Name, r.Name) && ok
+		t, found := p.typeOf(f, r.Type)
+		if !found {
+			ok = false
+			continue
+		}
+		m.Fields = append(m.Fields, &ir.Field{Name: r.Name, Type: t})
+		shape = append(shape, r.Name+": "+p.shown(t))
+	}
+	// Equal signatures share one CEL type, so calls can be returned.
+	m.FullName = "(" + strings.Join(shape, ", ") + ")"
+	return ir.RecordOf(m), ok
+}
+
+func (p *polyLoader) shown(t ir.Type) string {
+	switch t.Kind {
+	case ir.List:
+		return "list<" + p.shown(*t.Elem) + ">"
+	case ir.Record:
+		return t.Message.Name
+	}
+	return t.Kind.String()
+}
+
+// resultName is the type that C++ and Python declare for named results.
+func resultName(function string) string {
+	var b strings.Builder
+	for _, word := range strings.Split(function, "_") {
+		if word != "" {
+			b.WriteString(strings.ToUpper(word[:1]) + word[1:])
+		}
+	}
+	return b.String() + "Result"
 }
 
 // name reports a parameter or let name that is reserved.
@@ -542,7 +604,11 @@ func (p *polyLoader) define(fn *polyFunction) {
 		p.loader.add(fn.Problem(Position{}, err.Error()))
 		return
 	}
-	provide := &provider{Registry: registry, pkg: p.file.Package, messages: p.visibleMessages(fn.file)}
+	messages := p.visibleMessages(fn.file)
+	if m := fn.Result.Message; m != nil && m.Results {
+		messages[m.FullName] = m
+	}
+	provide := &provider{Registry: registry, pkg: p.file.Package, messages: messages}
 	env, err := newEnv(provide, fn.Function, cel.ParserExpressionSizeLimit(-1))
 	if err != nil {
 		p.loader.add(fn.Problem(Position{}, err.Error()))
@@ -551,7 +617,7 @@ func (p *polyLoader) define(fn *polyFunction) {
 	fn.Env = env
 	tree := fn.file.tree
 	compile := func(label string, x syntax.Expr, want string) *cel.Ast {
-		out := p.compile(fn.Function, env, label, tree.Padded(x))
+		out := p.compileNamed(fn, env, label, x)
 		if out == nil {
 			return nil
 		}
@@ -691,7 +757,7 @@ func (p *polyLoader) emitBuilt(fn *polyFunction, provide *provider, a *cel.Ast) 
 	root := ast.NavigateAST(a.NativeRep())
 	for _, e := range ast.MatchDescendants(root, ast.KindMatcher(ast.StructKind)) {
 		m, found := provide.message(e.AsStruct().TypeName())
-		if !found {
+		if !found || m.Results {
 			continue
 		}
 		if fn.file.visible[m.Name] == nil {
@@ -768,6 +834,9 @@ func (p *polyLoader) collisions(functions []*polyFunction) {
 		taken[plain(name)] = kind + " " + name
 	}
 	for _, m := range p.file.Messages {
+		if m.Results {
+			continue
+		}
 		s := p.structs[m.Name]
 		claim(s.file.name, s.decl.Pos, "struct", m.Name)
 	}
@@ -781,10 +850,107 @@ func (p *polyLoader) collisions(functions []*polyFunction) {
 	for _, fn := range functions {
 		claim(fn.file.name, fn.decl.Pos, "function", fn.Name)
 	}
+	for _, fn := range functions {
+		if m := fn.Result.Message; m != nil && m.Results {
+			claim(fn.file.name, fn.decl.Pos, "result type", m.Name)
+		}
+	}
 	for _, c := range p.file.Constants {
 		if first, ok := taken[plain(c.Name)]; ok {
 			p.loader.add(c.Problem(Position{}, "the same name as "+first+" once case and _ are ignored"))
 		}
 		taken[plain(c.Name)] = "constant " + c.Name
 	}
+}
+
+// compileNamed compiles x, reading "(name: value)" as named results.
+func (p *polyLoader) compileNamed(fn *polyFunction, env *cel.Env, label string, x syntax.Expr) *cel.Ast {
+	tree := fn.file.tree
+	text, opens := syntax.Braced(tree.Text(x))
+	if len(opens) == 0 {
+		return p.compile(fn.Function, env, label, tree.Padded(x))
+	}
+	at := func(line, column int, message string) *cel.Ast {
+		p.loader.add(fn.Problem(Position{Label: label, Line: line, Column: column}, message))
+		return nil
+	}
+	m := fn.Result.Message
+	switch {
+	case m == nil || !m.Results:
+		return at(x.Start.Line, x.Start.Column, "(name: value) needs a function with named results")
+	case label != "body":
+		return at(x.Start.Line, x.Start.Column, "(name: value) can only be the result")
+	}
+	padded := tree.Padded(x)
+	start := len(padded) - len(tree.Text(x))
+	parsed, issues := env.Parse(padded[:start] + text)
+	if issues.Err() != nil {
+		return p.compile(fn.Function, env, label, padded[:start]+text)
+	}
+	skipped := utf8.RuneCountInString(padded[:start])
+	for i := range opens {
+		opens[i] += skipped
+	}
+	native := parsed.NativeRep()
+	tail := map[int64]bool{}
+	resultPositions(native.Expr(), tail)
+	var problem *cel.Ast
+	ok := true
+	ast.PostOrderVisit(native.Expr(), ast.NewExprVisitor(func(e ast.Expr) {
+		offsets, found := native.SourceInfo().GetOffsetRange(e.ID())
+		if !ok || !found || e.Kind() != ast.MapKind || !slices.Contains(opens, int(offsets.Start)) {
+			return
+		}
+		where := native.SourceInfo().GetStartLocation(e.ID())
+		fields, matched := namedFields(e, m)
+		switch {
+		case !tail[e.ID()]:
+			ok, problem = false, at(where.Line(), where.Column()+1, "(name: value) can only be the whole result or a branch of ?:")
+		case !matched:
+			var names []string
+			for _, f := range m.Fields {
+				names = append(names, f.Name)
+			}
+			ok, problem = false, at(where.Line(), where.Column()+1, "name each result once, in the order "+strings.Join(names, ", "))
+		default:
+			e.SetKindCase(ast.NewExprFactory().NewStruct(e.ID(), m.FullName, fields))
+		}
+	}))
+	if !ok {
+		return problem
+	}
+	checked, issues := env.Check(parsed)
+	if issues.Err() != nil {
+		p.loader.issues(fn.Function, label, issues)
+		return nil
+	}
+	return checked
+}
+
+// resultPositions marks e and the branches of ?: below it.
+func resultPositions(e ast.Expr, out map[int64]bool) {
+	out[e.ID()] = true
+	if e.Kind() == ast.CallKind && e.AsCall().FunctionName() == operators.Conditional {
+		for _, branch := range e.AsCall().Args()[1:] {
+			resultPositions(branch, out)
+		}
+	}
+}
+
+// namedFields turns map entries into the fields of m, in order.
+func namedFields(e ast.Expr, m *ir.Message) ([]ast.EntryExpr, bool) {
+	entries := e.AsMap().Entries()
+	if len(entries) != len(m.Fields) {
+		return nil, false
+	}
+	factory := ast.NewExprFactory()
+	out := make([]ast.EntryExpr, len(entries))
+	for i, entry := range entries {
+		pair := entry.AsMapEntry()
+		if pair.IsOptional() || pair.Key().Kind() != ast.IdentKind || pair.Key().AsIdent() != m.Fields[i].Name {
+			return nil, false
+		}
+		out[i] = factory.NewStructField(entry.ID(), m.Fields[i].Name, pair.Value(), false)
+	}
+	return out, true
 }

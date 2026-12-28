@@ -439,6 +439,9 @@ func (p *parser) host(pos Pos, doc string) *Host {
 		doc := p.doc()
 		t := p.expect("function")
 		s := p.signature(t.pos, doc)
+		if s.Results != nil {
+			p.fail(t, "%s: a host method returns one value", s.Name)
+		}
 		out.Methods = append(out.Methods, &s)
 		if next := p.peek(); next.kind != newline && p.lit(next) != "}" {
 			p.fail(next, "expected a new line, found %s", p.found(next))
@@ -464,7 +467,29 @@ func (p *parser) signature(pos Pos, doc string) Signature {
 		}
 	}
 	p.expect("->")
+	if p.accept("(") {
+		out.Results = p.results()
+		return out
+	}
 	out.Result = p.fieldType()
+	return out
+}
+
+func (p *parser) results() []*Param {
+	var out []*Param
+	for !p.accept(")") {
+		t, name := p.valueName("result")
+		p.expect(":")
+		out = append(out, &Param{t.pos, name, p.fieldType()})
+		if !p.accept(",") {
+			p.expect(")")
+			break
+		}
+	}
+	if len(out) < 2 {
+		t := p.tokens[p.i-1]
+		p.fail(t, "name two or more results, or write one type without a name")
+	}
 	return out
 }
 

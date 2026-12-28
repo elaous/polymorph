@@ -17,9 +17,12 @@ var reserved = set(`abs all any bin bool bytearray bytes chr complex dict dir di
 	filter float format hash hex id input int isinstance iter len list map max memoryview min next object
 	oct open ord pow print range repr reversed round set slice sorted str sum super tuple type vars zip
 	ArithmeticError Exception IndexError OverflowError UnicodeDecodeError ValueError ZeroDivisionError
-	ctypes math operator re dataclass Sequence TypeVar Protocol Final`)
+	ctypes math operator re dataclass Sequence TypeVar Protocol Final NamedTuple`)
 
 var fieldReserved = set(`bool bytes float int list str dataclass Sequence`)
+
+// A NamedTuple field cannot replace a tuple method.
+var tupleReserved = set(`bool bytes float int list str dataclass Sequence count index`)
 
 func set(words string) map[string]bool {
 	out := map[string]bool{}
@@ -76,7 +79,11 @@ func (g *generator) declareNames() {
 		g.types[m] = top.Unique(escape(pascal(m.Name), keywords, reserved))
 		fields := emit.NewNamer()
 		for _, f := range m.Fields {
-			g.fields[f] = fields.Unique(escape(snake(f.Name), keywords, fieldReserved))
+			reserved := fieldReserved
+			if m.Results {
+				reserved = tupleReserved
+			}
+			g.fields[f] = fields.Unique(escape(snake(f.Name), keywords, reserved))
 		}
 	}
 	count := map[string]int{}

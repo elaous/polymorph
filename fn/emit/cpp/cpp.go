@@ -246,6 +246,10 @@ func newGenerator(file *ir.File) *generator {
 }
 
 func (g *generator) message(out *strings.Builder, m *ir.Message) {
+	if first := emit.Alias(g.file.Messages, m); m.Results && first != m {
+		fmt.Fprintf(out, "using %s = %s;\n\n", g.types[m], g.types[first])
+		return
+	}
 	comment(out, "", emit.Doc(m.Doc, m.Name, g.types[m]))
 	fmt.Fprintf(out, "struct %s {\n", g.types[m])
 	for _, f := range m.Fields {

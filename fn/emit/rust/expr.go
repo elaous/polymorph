@@ -364,7 +364,14 @@ func (b *body) natural(e ir.Expr) (*node, form) {
 					value = callOf("Some", value)
 				}
 			}
+			if e.Message.Results {
+				fields[i] = value
+				continue
+			}
 			fields[i] = initialize(b.fields[f], value)
+		}
+		if e.Message.Results {
+			return tupleOf(fields), temp
 		}
 		return structOf(b.types[e.Message], fields), temp
 	case *ir.Has:
