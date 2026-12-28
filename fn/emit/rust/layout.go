@@ -293,11 +293,19 @@ func (n *node) render(ind, col, trail int) string {
 
 func (n *node) renderChoice(ind, col int) string {
 	head := n.kids[0].header("if ", ind, col)
-	out := head + "\n" + pad(ind+tab) + n.kids[1].render(ind+tab, ind+tab, 0) + "\n" + pad(ind) + "} else "
+	out := head + "\n" + pad(ind+tab) + n.kids[1].tail(ind+tab) + "\n" + pad(ind) + "} else "
 	if n.kids[2].shape == choice {
 		return out + n.kids[2].renderChoice(ind, ind+len("} else "))
 	}
-	return out + "{\n" + pad(ind+tab) + n.kids[2].render(ind+tab, ind+tab, 0) + "\n" + pad(ind) + "}"
+	return out + "{\n" + pad(ind+tab) + n.kids[2].tail(ind+tab) + "\n" + pad(ind) + "}"
+}
+
+// An if that is a block's value is never on one line.
+func (n *node) tail(ind int) string {
+	if n.shape == choice {
+		return n.renderChoice(ind, ind)
+	}
+	return n.render(ind, ind, 0)
 }
 
 func (n *node) renderBinary(ind, col, trail int) string {
@@ -305,7 +313,7 @@ func (n *node) renderBinary(ind, col, trail int) string {
 	var operators []string
 	var flatten func(x *node)
 	flatten = func(x *node) {
-		if x.shape == binary && x.prec == n.prec {
+		if x.shape == binary && x.text == n.text {
 			flatten(x.kids[0])
 			operators = append(operators, x.text)
 			flatten(x.kids[1])
@@ -314,23 +322,54 @@ func (n *node) renderBinary(ind, col, trail int) string {
 		operands = append(operands, x)
 	}
 	flatten(n)
-	out := operands[0].render(ind, col, 0)
+	// A closing delimiter narrows every line, not only the last.
+	out := operands[0].render(ind, col, trail)
 	for i, op := range operators {
-		after := 0
-		if i == len(operators)-1 {
-			after = trail
+		after := trail
+		// rustfmt keeps a short head on its line.
+		last := column(out, col)
+		if last <= ind+tab {
+			next := " " + op + " " + operands[i+1].render(ind, last+len(op)+2, after)
+			if fitsAfter(next, last, after) {
+				out += next
+				continue
+			}
 		}
 		out += "\n" + pad(ind+tab) + op + " " + operands[i+1].render(ind+tab, ind+tab+len(op)+1, after)
 	}
 	return out
 }
 
+// fitsAfter reports whether text stays within the width from col.
+func fitsAfter(text string, col, trail int) bool {
+	lines := strings.Split(text, "\n")
+	lines[0] = pad(col) + lines[0]
+	lines[len(lines)-1] += pad(trail)
+	return !slices.ContainsFunc(lines, func(l string) bool { return width(l) > maxWidth })
+}
+
+// blockLike follows rustfmt's is_block_expr.
+func (n *node) blockLike() bool {
+	switch n.shape {
+	case call, structure, choice, array:
+		return true
+	case chain:
+		return slices.ContainsFunc(n.links, func(l link) bool { return l.args != nil })
+	case paren, prefix, binary, index:
+		return n.kids[len(n.kids)-1].blockLike()
+	}
+	return false
+}
+
 func (n *node) renderChain(ind, col, trail int) string {
-	out := n.kids[0].render(ind, col, 0)
+	out := n.kids[0].render(ind, col, trail)
 	links, at := n.links, ind+tab
 	switch {
 	case strings.Contains(out, "\n"):
-		out, at = out+"\n"+pad(ind), ind
+		if n.kids[0].blockLike() {
+			at = ind
+		}
+		out += "\n" + pad(at)
 	case col-ind+width(out) <= tab:
 		// A link on the root's line indents from the statement.
 		out += links[0].render(ind, col+width(out))
@@ -371,7 +410,17 @@ func renderArgs(open string, args []*node, end string, ind, col, trail int) stri
 				return vertical(inner, a.kids, ")"+question(a.try)+end, ind)
 			}
 			return open + a.render(ind, col+width(open), trail+len(end)) + end
-		case binary, prefix, paren, choice, structure:
+		case binary:
+			return open + a.render(ind, col+width(open), trail+len(end)) + end
+		case paren, prefix:
+			if a.shape == prefix && a.kids[0].shape != paren {
+				return open + a.render(ind, col+width(open), trail+len(end)) + end
+			}
+			// Kept only when the sole argument stays on the line.
+			if flat := open + a.flat() + end; !a.tooWide() && col+width(flat)+trail <= maxWidth {
+				return flat
+			}
+		case choice, structure:
 			return open + a.render(ind, col+width(open), trail+len(end)) + end
 		case chain:
 			if a.kids[0].shape == array {
@@ -393,23 +442,37 @@ func vertical(open string, args []*node, end string, ind int) string {
 func (n *node) header(keyword string, ind, col int) string {
 	s := n.render(ind, col+len(keyword), 2)
 	if strings.Contains(s, "\n") {
+		// The brace moves to its own line and takes no width.
+		s = n.render(ind, col+len(keyword), 0)
 		return keyword + s + "\n" + pad(ind) + "{"
 	}
 	return keyword + s + " {"
 }
 
 func statement(lhs string, rhs *node, end string, ind int) string {
-	col := ind
+	col, trail := ind, len(end)
+	// rustfmt reserves one more column after return.
+	if lhs == "return" && rhs.shape == binary {
+		trail++
+	}
 	if lhs != "" {
 		lhs += " "
 		col += width(lhs)
 	}
-	if rhs.fits(col, len(end)) {
+	if rhs.fits(col, trail) {
 		return pad(ind) + lhs + rhs.flat() + end
 	}
 	splits := rhs.shape == chain && (len(rhs.links) > 1 || rhs.kids[0].shape == call)
-	if lhs != "" && !splits && rhs.shape != choice && rhs.fits(ind+tab, len(end)) {
+	assigns := strings.HasSuffix(lhs, "= ")
+	if assigns && !splits && rhs.shape != choice && rhs.fits(ind+tab, len(end)) {
 		return pad(ind) + strings.TrimRight(lhs, " ") + "\n" + pad(ind+tab) + rhs.flat() + end
 	}
-	return pad(ind) + lhs + rhs.render(ind, col, len(end)) + end
+	same := rhs.render(ind, col, trail)
+	if assigns && rhs.shape == binary {
+		next := rhs.render(ind+tab, ind+tab, len(end))
+		if strings.Count(same, "\n") > strings.Count(next, "\n")+1 {
+			return pad(ind) + strings.TrimRight(lhs, " ") + "\n" + pad(ind+tab) + next + end
+		}
+	}
+	return pad(ind) + lhs + same + end
 }

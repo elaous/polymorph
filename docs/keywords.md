@@ -617,8 +617,6 @@ The checks cover the code, not the claims in comments or "none" notes; those are
 from a checked file is not checked again on its own.
 
 Every `polymorph` block that declares a function compiles for all six targets; the package block alone declares none.
-The Rust output of the [literals](#56-literals) block fails `clippy -D warnings` (`const_is_empty`): it tests a constant
-for emptiness.
 
 ### 5.1 Package and module
 
