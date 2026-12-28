@@ -129,7 +129,8 @@ can have. One named result MUST be rejected.
 
 - Rust loses the names, so the documentation comment lists them in order.
 - In Go, a top-level `let` with the name and type of a result assigns it. A failure returns zero values.
-- A Python result named `count` or `index`, and a C# one that a tuple cannot use, is renamed.
+- A result of a public function MUST NOT have a name that a target cannot keep, such as `count` or `item1`; see
+  [names](syntax.md#6-names).
 
 ## Maps
 
@@ -449,7 +450,8 @@ These are not guarded, and the build MUST NOT use them:
 ## Names that clash
 
 A name that a target cannot use MUST be rejected for that target; nothing is renamed to avoid it, so a public name
-never changes without an error.
+never changes without an error. [syntax.md, section 6](syntax.md#6-names) lists the built-in names that are
+rejected for every target.
 
 - C++: the first segment of a package is a global namespace. It MUST NOT be a name that the C, POSIX or glibc
   headers declare, such as `log`, `system`, `abs`, `exit` or `div`, or the macros `linux` and `unix`. Names with

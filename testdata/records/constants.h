@@ -68,8 +68,6 @@ inline constexpr std::string_view kErr = "err";
 
 inline constexpr std::int64_t kLen = 3;
 
-inline constexpr std::int64_t kMath = 2;
-
 inline constexpr std::string_view kString = "s";
 
 inline constexpr std::int64_t kJson = 7;

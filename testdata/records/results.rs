@@ -142,7 +142,7 @@ pub fn chosen(a: i64, b: i64) -> Result<(i64, i64), Error> {
     Ok((a, quotient))
 }
 
-/// Returns `(total, count)`.
+/// Returns `(total, tally)`.
 pub fn shadow(total: i64, a: &[i64]) -> Result<(i64, i64), Error> {
     let mut count = 0_i64;
     for &x in a {
@@ -162,7 +162,7 @@ pub fn typed(a: &[i64]) -> Result<(String, i64), Error> {
     Ok((result.to_string(), sum.len() as i64 + size_of as i64))
 }
 
-/// Returns `(errors, math, len, index)`.
+/// Returns `(errors, math, len, position)`.
 #[allow(clippy::type_complexity)]
 pub fn hidden(err: i64, ctx: i64) -> Result<(i64, i64, i64, i64), Error> {
     let len = err.checked_add(ctx).ok_or(Error::Overflow)?;
@@ -173,16 +173,32 @@ pub fn hidden(err: i64, ctx: i64) -> Result<(i64, i64, i64, i64), Error> {
 
 /// Returns `(item1, rest, equals, to_string, item3, count)`.
 #[allow(clippy::type_complexity)]
-#[must_use]
-pub fn members(a: i64) -> (i64, i64, i64, String, i64, i64) {
+fn members(a: i64) -> (i64, i64, i64, String, i64, i64) {
     (a, a, a, "x".to_string(), a, a)
+}
+
+pub fn member_sum(a: i64) -> Result<i64, Error> {
+    let (item1, rest, equals, to_string, item3, count) = members(a);
+    let sum = item1.checked_add(rest).ok_or(Error::Overflow)?;
+    let sum1 = sum.checked_add(equals).ok_or(Error::Overflow)?;
+    let sum2 = sum1
+        .checked_add(to_string.chars().count() as i64)
+        .ok_or(Error::Overflow)?;
+    let sum3 = sum2.checked_add(item3).ok_or(Error::Overflow)?;
+    sum3.checked_add(count).ok_or(Error::Overflow)
 }
 
 /// Returns `(from, type, int, class)`.
 #[allow(clippy::type_complexity)]
-#[must_use]
-pub fn keywords(a: i64) -> (i64, i64, i64, i64) {
+fn keywords(a: i64) -> (i64, i64, i64, i64) {
     (a, a, a, a)
+}
+
+pub fn keyword_sum(a: i64) -> Result<i64, Error> {
+    let (from, r#type, whole, class) = keywords(a);
+    let sum = from.checked_add(r#type).ok_or(Error::Overflow)?;
+    let sum1 = sum.checked_add(whole).ok_or(Error::Overflow)?;
+    sum1.checked_add(class).ok_or(Error::Overflow)
 }
 
 /// Returns `(acc, out)`.
@@ -219,7 +235,7 @@ pub fn hoisted(a: i64) -> Result<(i64, i64, i64, i64), Error> {
     Ok((arg, arg1, arg2, sum))
 }
 
-/// Returns `(total, count)`.
+/// Returns `(total, tally)`.
 pub fn rebound(a: i64) -> Result<(i64, i64), Error> {
     let total = a.checked_add(1).ok_or(Error::Overflow)?;
     let total1 = a.checked_mul(2).ok_or(Error::Overflow)?;

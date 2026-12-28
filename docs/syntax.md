@@ -262,12 +262,30 @@ The source has one style, and the compiler MUST reject others: `snake_case` for 
 | `private const MAX_ITEMS` | `maxItems` | `_MAX_ITEMS` | `MAX_ITEMS`, not exported | `MAX_ITEMS`, no `pub` | `kMaxItems`, in the `.cc` | `private const MaxItems` |
 | parameter `type` | `type1` | `type_` | `type` | `r#type` | `type` | `type` |
 
-- **Reserved words are the generator's problem.** Any valid source name MUST work in all six languages. The escapes
-  exist today: a number in Go and TypeScript, `_` in Python and C++, `r#` in Rust, `@` in C#.
+- **Public built-in names are errors.** A name in the public API that a target would have to rename, because a
+  built-in or framework name has it, MUST be rejected in every target. The error names the clash, and the author
+  renames. The list below is what is enforced; older escapes of public names still apply.
+- **Local and private names are the generator's problem.** They MAY be renamed: a number in Go and TypeScript, `_` in
+  Python and C++, `r#` in Rust, `@` in C#.
 - **Collisions between public names become errors.** Today they get a number without a warning: a message `Total` and a
   function `total` make Go's function `Total1`. A new declaration can then rename an existing API.
   Two names of constants, functions, structs and host interfaces (`<Name>Host`) in one output, two fields of one struct, or two
   methods of one host, MUST be rejected when they are equal after removing `_` and ignoring case, whatever `--lang` says. Local names keep getting numbers.
+
+| Public name | Rejected | Target |
+| --- | --- | --- |
+| named result | `count`, `index`, `dict`, `int`, `list`, `str`, `bytes`, `bool`, `float` and keywords | Python |
+| named result | keywords | C++ |
+| named result | `item1`, `item2`, ..., `equals`, `rest`, `to_string`, `compare_to`, `deconstruct`, `get_hash_code` | C# |
+| struct | `Final`, `Iterator`, `LookupError`, `Mapping`, `NamedTuple` | Python |
+| struct | `Generator`, `Map`, `ReadonlyMap` | TypeScript |
+| struct or service | `IEnumerable`, `KeyNotFoundException`, `ReadOnlyMemory` | C# |
+| struct, in a file with streams | `Iterator`, `FnOnce` in Rust; `Stream` in C++ | |
+| struct, in a file with maps | `BTreeMap` | Rust |
+| struct field | `dict` | Python |
+| function, in a file with streams | `started`, `until_error` | Rust |
+| constant | a type or `object` member that C# generated code names, such as `MATH`, `TASK` or `TO_STRING` | C# |
+
 - **Package names** that C++ or Python cannot use are rejected for that target only: see
   [names that clash](functions.md#names-that-clash).
 - **CEL names.** A function cannot take the name of a CEL function or macro. With `snake_case` this bites more often:

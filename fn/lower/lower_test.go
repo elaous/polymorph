@@ -740,3 +740,32 @@ function f(a: list<int64>) -> stream<int64> {
 		}
 	}
 }
+
+func TestPublicClashes(t *testing.T) {
+	for _, c := range []struct{ source, want string }{
+		{"struct Iterator { n: int64 }\nfunction f(a: Iterator) -> int64 { a.n }", "type Iterator clashes with a built-in name in Python; rename it"},
+		{"struct IEnumerable { n: int64 }\nfunction f(a: IEnumerable) -> int64 { a.n }", "type IEnumerable clashes with a built-in name in C#"},
+		{"struct Generator { n: int64 }\nfunction f(a: Generator) -> int64 { a.n }", "name in TypeScript"},
+		{"struct S { dict: int64 }\nfunction f(a: S) -> int64 { a.dict }", "S: field dict clashes"},
+		{"function f(a: int64) -> (count: int64, item1: int64) { (count: a, item1: a) }", "result item1 clashes with a built-in name in C#"},
+		{"function f(a: int64) -> (class: int64, b: int64) { (class: a, b: a) }", "name in C++ and Python"},
+		{"const MATH = 1\nfunction f() -> int64 { MATH }", "constant MATH clashes"},
+		{"private const MATH = 1\nfunction f() -> int64 { MATH }", ""},
+		{"struct Stream { n: int64 }\nfunction f(a: Stream) -> int64 { a.n }", ""},
+		{"struct Stream { n: int64 }\nfunction f(a: Stream) -> stream<int64> { [a.n] }", "name in C++"},
+		{"private function g(a: int64) -> (count: int64, n: int64) { (count: a, n: a) }\nfunction f(a: int64) -> int64 {\n  let (count) = g(a)\n  count\n}", ""},
+	} {
+		path := filepath.Join(t.TempDir(), "t.poly")
+		if err := os.WriteFile(path, []byte("package t.v1\n\n"+c.source+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		loaded, err := load.Load(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = lower.File(loaded)
+		if c.want == "" && err != nil || c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)) {
+			t.Errorf("%s: got %v, want %q", c.source, err, c.want)
+		}
+	}
+}

@@ -68,10 +68,10 @@ ChosenResult = DividedResult
 
 
 class ShadowResult(NamedTuple):
-    """total, count_: int64, -2**63 to 2**63 - 1."""
+    """total, tally: int64, -2**63 to 2**63 - 1."""
 
     total: int
-    count_: int
+    tally: int
 
 
 class TypedResult(NamedTuple):
@@ -82,12 +82,12 @@ class TypedResult(NamedTuple):
 
 
 class HiddenResult(NamedTuple):
-    """errors, math, len, index_: int64, -2**63 to 2**63 - 1."""
+    """errors, math, len, position: int64, -2**63 to 2**63 - 1."""
 
     errors: int
     math: int
     len: int
-    index_: int
+    position: int
 
 
 class MembersResult(NamedTuple):
@@ -220,7 +220,7 @@ def shadow(total: int, a: Sequence[int]) -> ShadowResult:
     count = 0
     for x in map(operator.index, a):
         count = _int64(count + x)
-    return ShadowResult(total=total, count_=count)
+    return ShadowResult(total=total, tally=count)
 
 
 def typed(a: Sequence[int]) -> TypedResult:
@@ -239,20 +239,34 @@ def hidden(err: int, ctx: int) -> HiddenResult:
     len_ = _int64(err + ctx)
     errors = _int64(len_ * 2)
     return (
-        HiddenResult(errors=errors, math=ctx, len=len_, index_=_int64(_quotient(err, ctx)))
+        HiddenResult(errors=errors, math=ctx, len=len_, position=_int64(_quotient(err, ctx)))
     )
 
 
-def members(a: int) -> MembersResult:
+def _members(a: int) -> MembersResult:
     """a: int64, -2**63 to 2**63 - 1."""
     a = operator.index(a)
     return MembersResult(item1=a, rest=a, equals=a, to_string="x", item3=a, count_=a)
 
 
-def keywords(a: int) -> KeywordsResult:
+def member_sum(a: int) -> int:
+    """a: int64, -2**63 to 2**63 - 1."""
+    item1, rest, equals, to_string, item3, count = _members(a)
+    return (
+        _int64(_int64(_int64(_int64(_int64(item1 + rest) + equals) + len(to_string)) + item3) + count)
+    )
+
+
+def _keywords(a: int) -> KeywordsResult:
     """a: int64, -2**63 to 2**63 - 1."""
     a = operator.index(a)
     return KeywordsResult(from_=a, type=a, int_=a, class_=a)
+
+
+def keyword_sum(a: int) -> int:
+    """a: int64, -2**63 to 2**63 - 1."""
+    from_, type_, whole, class_ = _keywords(a)
+    return _int64(_int64(_int64(from_ + type_) + whole) + class_)
 
 
 def accumulate(a: Sequence[int]) -> AccumulateResult:
@@ -292,7 +306,7 @@ def rebound(a: int) -> ReboundResult:
     total = _int64(a + 1)
     total1 = _int64(a * 2)
     count = _int64(_int64(total1 + 1) + total)
-    return ReboundResult(total=total, count_=count)
+    return ReboundResult(total=total, tally=count)
 
 
 def _bytes(data: bytes) -> bytes:

@@ -45,7 +45,7 @@ func File(f *load.File) (*ir.File, error) {
 		}
 	}
 	if len(problems) == 0 {
-		problems = uncalled(f, out)
+		problems = append(uncalled(f, out), clashes(f, out)...)
 	}
 	if len(problems) > 0 {
 		return nil, problems

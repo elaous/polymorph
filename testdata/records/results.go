@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"errors"
 	"slices"
+	"unicode/utf8"
 )
 
 var (
@@ -127,8 +128,8 @@ func Chosen(a, b int64) (quotient, remainder int64, err error) {
 	return a, quotient1, nil
 }
 
-func Shadow(total int64, a []int64) (total1, count int64, err error) {
-	count = int64(0)
+func Shadow(total int64, a []int64) (total1, tally int64, err error) {
+	count := int64(0)
 	for _, x := range a {
 		count, err = addInt(count, x)
 		if err != nil {
@@ -155,7 +156,7 @@ func Typed(a []int64) (sizeOf string, sum int64, err error) {
 	return result, int64(len(sum1)) + int64(sizeOf1), nil
 }
 
-func Hidden(err1, ctx int64) (errors1, math1, len1, index int64, err error) {
+func Hidden(err1, ctx int64) (errors1, math1, len1, position int64, err error) {
 	len2, err := addInt(err1, ctx)
 	if err != nil {
 		return 0, 0, 0, 0, err
@@ -171,12 +172,46 @@ func Hidden(err1, ctx int64) (errors1, math1, len1, index int64, err error) {
 	return errors2, ctx, len2, quotient, nil
 }
 
-func Members(a int64) (item1, rest, equals int64, toString string, item3, count int64) {
+func members(a int64) (item1, rest, equals int64, toString string, item3, count int64) {
 	return a, a, a, "x", a, a
 }
 
-func Keywords(a int64) (from, type1, int1, class int64) {
+func MemberSum(a int64) (int64, error) {
+	item1, rest, equals, toString, item3, count := members(a)
+	sum, err := addInt(item1, rest)
+	if err != nil {
+		return 0, err
+	}
+	sum1, err := addInt(sum, equals)
+	if err != nil {
+		return 0, err
+	}
+	sum2, err := addInt(sum1, int64(utf8.RuneCountInString(toString)))
+	if err != nil {
+		return 0, err
+	}
+	sum3, err := addInt(sum2, item3)
+	if err != nil {
+		return 0, err
+	}
+	return addInt(sum3, count)
+}
+
+func keywords(a int64) (from, type1, int1, class int64) {
 	return a, a, a, a
+}
+
+func KeywordSum(a int64) (int64, error) {
+	from, type1, whole, class := keywords(a)
+	sum, err := addInt(from, type1)
+	if err != nil {
+		return 0, err
+	}
+	sum1, err := addInt(sum, whole)
+	if err != nil {
+		return 0, err
+	}
+	return addInt(sum1, class)
 }
 
 func Accumulate(a []int64) (acc, out int64, err error) {
@@ -234,7 +269,7 @@ func Hoisted(a int64) (arg, sum, acc, out int64, err error) {
 	return arg, arg1, arg2, sum1, nil
 }
 
-func Rebound(a int64) (total, count int64, err error) {
+func Rebound(a int64) (total, tally int64, err error) {
 	total, err = addInt(a, 1)
 	if err != nil {
 		return 0, 0, err
@@ -247,7 +282,7 @@ func Rebound(a int64) (total, count int64, err error) {
 	if err != nil {
 		return 0, 0, err
 	}
-	count, err = addInt(sum, total)
+	count, err := addInt(sum, total)
 	if err != nil {
 		return 0, 0, err
 	}

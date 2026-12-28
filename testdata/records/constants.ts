@@ -59,7 +59,7 @@ export const ERR = "err";
 
 export const LEN = 3n;
 
-export const MATH = 2n;
+const MATH = 2n;
 
 export const STRING = "s";
 
