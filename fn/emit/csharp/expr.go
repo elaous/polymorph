@@ -99,7 +99,7 @@ func (b *body) rep(e ir.Expr) rep {
 	case *ir.Ref:
 		return b.reps[e.Var]
 	case *ir.Const:
-		if utf8.Valid(e.Value.([]byte)) && b.host == "" {
+		if utf8.Valid(e.Value.([]byte)) && b.fn.Host == nil {
 			return repSpan
 		}
 	case *ir.Cond:
@@ -176,7 +176,7 @@ func (b *body) constant(c *ir.Const, typed bool) (string, int) {
 		return quote(v), precAtom
 	case []byte:
 		if utf8.Valid(v) {
-			if b.host != "" {
+			if b.fn.Host != nil {
 				return quote(string(v)) + "u8.ToArray()", precAtom
 			}
 			return quote(string(v)) + "u8", precAtom

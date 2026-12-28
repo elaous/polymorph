@@ -285,3 +285,22 @@ func (b *body) concatenation(e *ir.Binary) string {
 	// Braced lists evaluate left to right.
 	return b.helper("strCat") + "({" + strings.Join(parts, ", ") + "})"
 }
+
+// UsesRequirementError reports whether what() would lose part of a message.
+func UsesRequirementError(f *ir.File) bool {
+	if emit.Computed(f) {
+		return true
+	}
+	found := false
+	for _, fn := range f.Functions {
+		ir.Walk(fn.Body, func(s ir.Stmt) {
+			fail, ok := s.(*ir.Fail)
+			found = found || ok && cutShort(fail)
+		}, func(ir.Expr) {})
+	}
+	return found
+}
+
+func cutShort(fail *ir.Fail) bool {
+	return fail.Kind == ir.RequireFailed && strings.ContainsRune(fail.Message, 0)
+}

@@ -41,6 +41,9 @@ type class struct {
 
 // Emit writes one file, <Source>.cs.
 func (Emitter) Emit(file *ir.File) (map[string]string, error) {
+	if err := asyncClash(file); err != nil {
+		return nil, err
+	}
 	g := newGenerator(file)
 	var types, classes strings.Builder
 	for _, m := range file.Messages {
@@ -77,6 +80,23 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 	out.WriteString(types.String())
 	out.WriteString(classes.String())
 	return map[string]string{pascal(baseName(file)) + ".cs": out.String()}, nil
+}
+
+// asyncClash finds a method that the Async suffix would rename.
+func asyncClash(file *ir.File) error {
+	taken := map[[2]string]string{}
+	for _, f := range file.Functions {
+		if f.Host == nil {
+			taken[[2]string{f.Service, pascal(f.Name)}] = f.Name
+		}
+	}
+	for _, f := range file.Functions {
+		name := pascal(f.Name) + "Async"
+		if other := taken[[2]string{f.Service, name}]; f.Host != nil && other != "" {
+			return fmt.Errorf("functions %s and %s are both %s in C#; rename one", f.Name, other, name)
+		}
+	}
+	return nil
 }
 
 func baseName(file *ir.File) string {
@@ -154,7 +174,7 @@ func (g *generator) service(out *strings.Builder, service string) {
 	c.helperSource(&body)
 	modifiers := "public static"
 	// The Regex source generator completes the class.
-	if slices.ContainsFunc(c.used, func(s string) bool { return exact(emit.Atoms(s)) }) {
+	if slices.ContainsFunc(c.used, func(s string) bool { return exact(s) }) {
 		modifiers += " partial"
 	}
 	fmt.Fprintf(out, "\n%s class %s\n{\n%s}\n", modifiers, c.name, body.String())
@@ -348,11 +368,30 @@ func newGenerator(file *ir.File) *generator {
 
 // framework qualifies a System type that the file's names would hide.
 func (g *generator) framework(name string) string {
-	g.usings["System"] = true
-	if slices.Contains(strings.Split(g.namespace, "."), name) {
-		return "global::System." + name
+	if namespaceOf[name] == "" {
+		g.usings["System"] = true
+	}
+	if g.segment(name) {
+		return qualified(name)
 	}
 	return name
+}
+
+// segment reports whether the namespace hides name.
+func (g *generator) segment(name string) bool {
+	return slices.Contains(strings.Split(g.namespace, "."), name)
+}
+
+// namespaceOf lists the types that System does not hold itself.
+var namespaceOf = map[string]string{
+	"Encoding": "Text", "Rune": "Text", "Utf8": "Text.Unicode", "RegexOptions": "Text.RegularExpressions",
+}
+
+func qualified(name string) string {
+	if ns := namespaceOf[name]; ns != "" {
+		return "global::System." + ns + "." + name
+	}
+	return "global::System." + name
 }
 
 // Names are the qualified C# names of a file's declarations.

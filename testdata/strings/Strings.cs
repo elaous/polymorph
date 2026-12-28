@@ -308,7 +308,7 @@ public static partial class Patterns
 
     public static bool Unprintable(string text)
     {
-        return TextPattern7().IsMatch(text);
+        return MatchesPattern(text, TextPattern7);
     }
 
     public static bool Wide(string text)
@@ -369,8 +369,12 @@ public static partial class Patterns
     [GeneratedRegex("\\A[&|~\\[\\]\\^\\\\\"+-/]+\\z", RegexOptions.CultureInvariant)]
     private static partial Regex TextPattern6();
 
-    [GeneratedRegex("\\A[\u0000-\u001f\u2028\ufeff]+[^\u0000-\U0010ffff]?\t?\\z", RegexOptions.CultureInvariant)]
-    private static partial Regex TextPattern7();
+    private static readonly (Func<int, bool> Contains, int Min, int Max)[] TextPattern7 =
+    [
+        (static c => c is >= 0x0 and <= 0x1F or 0x2028 or 0xFEFF, 1, int.MaxValue),
+        (static _ => false, 0, 1),
+        (static c => c is 0x9, 0, 1),
+    ];
 
     private static readonly (Func<int, bool> Contains, int Min, int Max)[] TextPattern8 =
     [

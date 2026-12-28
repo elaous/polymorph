@@ -97,6 +97,22 @@ func (b *body) signature(definition bool) string {
 
 // noexcept reports whether nothing in the function throws or allocates.
 func (b *body) noexcept() bool {
+	if quiet, ok := b.quiet[b.fn]; ok {
+		return quiet
+	}
+	b.quiet[b.fn] = b.inspect()
+	return b.quiet[b.fn]
+}
+
+// calls reports whether calling f may throw.
+func (b *body) calls(f *ir.Function) bool {
+	if quiet, ok := b.quiet[f]; ok {
+		return !quiet
+	}
+	return !b.newBody(f).noexcept()
+}
+
+func (b *body) inspect() bool {
 	if b.fn.Fails || allocates(b.fn.Result) {
 		return false
 	}
@@ -125,7 +141,7 @@ func (b *body) noexcept() bool {
 		case *ir.NewRecord:
 			safe = safe && !slices.ContainsFunc(e.Message.Fields, func(f *ir.Field) bool { return allocates(f.Type) })
 		case *ir.FuncCall:
-			safe = safe && b.newBody(e.Func).noexcept() && !slices.ContainsFunc(e.Args, b.builds)
+			safe = safe && !b.calls(e.Func) && !slices.ContainsFunc(e.Args, b.builds)
 		}
 	})
 	return safe
@@ -304,6 +320,8 @@ func (b *body) stmt(s ir.Stmt) {
 		switch {
 		case s.Text != nil:
 			b.line("throw %s(%s);", b.renamed["RequirementError"], b.copied(s.Text))
+		case cutShort(s):
+			b.line("throw %s(std::string(%s, %d));", b.renamed["RequirementError"], quote(s.Message), len(s.Message))
 		case s.Kind == ir.RequireFailed && emit.ComputesMessage(b.fn.Body):
 			b.line("throw %s(%s);", b.renamed["RequirementError"], quote(s.Message))
 		default:
