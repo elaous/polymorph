@@ -24,7 +24,7 @@ type body struct {
 }
 
 func (g *generator) function(out *strings.Builder, f *ir.Function) {
-	b := &body{generator: g, indent: 1, names: emit.NewNamer(g.reserved()...), vars: map[*ir.Var]string{}, reads: emit.Reads(f.Body)}
+	b := &body{generator: g, indent: 1, names: g.namer(), vars: map[*ir.Var]string{}, reads: emit.Reads(f.Body)}
 	b.analyze(f)
 	for _, called := range emit.Calls(f.Body) {
 		b.names.Unique(g.funcs[called])

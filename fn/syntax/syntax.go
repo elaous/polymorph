@@ -99,20 +99,6 @@ type Expr struct {
 // Text returns the expression as written.
 func (f *File) Text(x Expr) string { return f.Source[x.Start.Offset:x.End] }
 
-// Padded blanks what precedes x, so CEL positions match the file.
-func (f *File) Padded(x Expr) string {
-	var b strings.Builder
-	b.Grow(x.End)
-	for _, r := range f.Source[:x.Start.Offset] {
-		if r != '\n' && r != '\t' {
-			r = ' '
-		}
-		b.WriteRune(r)
-	}
-	b.WriteString(f.Text(x))
-	return b.String()
-}
-
 type Error struct {
 	Line, Column int
 	Message      string

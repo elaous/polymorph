@@ -49,6 +49,11 @@ func NewNamer(reserved ...string) *Namer {
 	return n
 }
 
+// Fork returns a Namer that shares the reserved names of n unchanged.
+func (n *Namer) Fork() *Namer {
+	return &Namer{scopes: []map[string]bool{n.scopes[0], {}}}
+}
+
 func (n *Namer) Push() { n.scopes = append(n.scopes, map[string]bool{}) }
 
 func (n *Namer) Pop() { n.scopes = n.scopes[:len(n.scopes)-1] }

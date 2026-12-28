@@ -30,6 +30,8 @@ type generator struct {
 	patterns map[string]string
 	// packages are imports that a local name must not hide.
 	packages []string
+	// reserved is what every function body avoids.
+	reserved *emit.Namer
 }
 
 // Emit writes one file, <package>/<source>.go.

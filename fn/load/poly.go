@@ -90,6 +90,8 @@ type polyLoader struct {
 	// opened holds the parsed files in the order read.
 	opened  []*polyFile
 	structs map[string]*polyStruct
+	// visible caches visibleMessages by file.
+	visible map[*polyFile]map[string]*ir.Message
 }
 
 func (p *polyLoader) fail(file string, at syntax.Pos, format string, args ...any) {
@@ -105,6 +107,7 @@ func loadPoly(dir string, names []string) (*File, error) {
 		roots:   []string{dir, "."},
 		read:    map[string]*polyFile{},
 		structs: map[string]*polyStruct{},
+		visible: map[*polyFile]map[string]*ir.Message{},
 	}
 	var inputs []*polyFile
 	for _, name := range names {
@@ -514,16 +517,28 @@ func (p *polyLoader) define(fn *polyFunction) {
 		p.loader.add(fn.Problem(Position{}, err.Error()))
 		return
 	}
-	provide := &provider{Registry: registry, pkg: p.file.Package, messages: p.visibleMessages(fn.file)}
-	env, err := newEnv(provide, fn.Function, cel.ParserExpressionSizeLimit(-1))
+	messages := p.visible[fn.file]
+	if messages == nil {
+		messages = p.visibleMessages(fn.file)
+		p.visible[fn.file] = messages
+	}
+	provide := &provider{Registry: registry, pkg: p.file.Package, messages: messages}
+	tree := fn.file.tree
+	sources := []string{tree.Text(fn.decl.Body)}
+	for _, s := range fn.decl.Statements {
+		sources = append(sources, tree.Text(s.Value))
+		if s.Message != nil {
+			sources = append(sources, tree.Text(*s.Message))
+		}
+	}
+	env, err := newEnv(provide, fn.Function, sources, cel.ParserExpressionSizeLimit(-1))
 	if err != nil {
 		p.loader.add(fn.Problem(Position{}, err.Error()))
 		return
 	}
 	fn.Env = env
-	tree := fn.file.tree
 	compile := func(label string, x syntax.Expr, want string) *cel.Ast {
-		out := p.compile(fn.Function, env, label, tree.Padded(x))
+		out := p.compile(fn.Function, env, label, tree.Text(x), Position{Line: x.Start.Line, Column: x.Start.Column})
 		if out == nil {
 			return nil
 		}
@@ -644,8 +659,8 @@ func (p *polyLoader) emitBuilt(fn *polyFunction, provide *provider, a *cel.Ast) 
 			continue
 		}
 		if fn.file.visible[m.Name] == nil {
-			at := a.NativeRep().SourceInfo().GetStartLocation(e.ID())
-			p.loader.add(fn.Problem(Position{Line: at.Line(), Column: at.Column() + 1},
+			line, column := fn.Locate(a.NativeRep(), e.ID())
+			p.loader.add(fn.Problem(Position{Line: line, Column: column},
 				fmt.Sprintf("there is no struct %s here", m.Name)))
 			ok = false
 			continue
@@ -667,34 +682,38 @@ func (p *polyLoader) collectHosts(fn *polyFunction, a *cel.Ast) {
 
 // reach gives each function the one host it calls, itself or through peers.
 func (p *polyLoader) reach(functions []*polyFunction) {
-	byFunction := map[*Function]*polyFunction{}
+	callers := map[*Function][]*polyFunction{}
 	for _, fn := range functions {
-		byFunction[fn.Function] = fn
-	}
-	found := map[*polyFunction][]*ir.HostService{}
-	for _, fn := range functions {
-		seen := map[*polyFunction]bool{}
-		var visit func(*polyFunction)
-		visit = func(at *polyFunction) {
-			if seen[at] {
-				return
-			}
-			seen[at] = true
-			for _, h := range p.file.Hosts {
-				if at.hosts[h] && !slices.Contains(found[fn], h) {
-					found[fn] = append(found[fn], h)
-				}
-			}
-			if at.Body == nil {
-				return
-			}
-			for _, name := range calls(at.Body) {
-				if peer := at.Peers[name]; peer != nil {
-					visit(byFunction[peer])
-				}
+		if fn.Body == nil {
+			continue
+		}
+		for _, name := range calls(fn.Body) {
+			if peer := fn.Peers[name]; peer != nil {
+				callers[peer] = append(callers[peer], fn)
 			}
 		}
-		visit(fn)
+	}
+	found := map[*polyFunction][]*ir.HostService{}
+	for _, h := range p.file.Hosts {
+		seen := map[*polyFunction]bool{}
+		var queue []*polyFunction
+		visit := func(fn *polyFunction) {
+			if !seen[fn] {
+				seen[fn] = true
+				queue = append(queue, fn)
+				found[fn] = append(found[fn], h)
+			}
+		}
+		for _, fn := range functions {
+			if fn.hosts[h] {
+				visit(fn)
+			}
+		}
+		for i := 0; i < len(queue); i++ {
+			for _, caller := range callers[queue[i].Function] {
+				visit(caller)
+			}
+		}
 	}
 	for _, fn := range functions {
 		switch hosts := found[fn]; {

@@ -144,6 +144,8 @@ func TestPolyProblems(t *testing.T) {
 	for source, want := range map[string]string{
 		"function f() -> int64 {\n  missing }":                       "t.poly:3:3: f: undeclared reference",
 		"function f() -> int64 {\n  true }":                          "t.poly:3:3: f: body has type bool, not int64",
+		"function f(a: int64) -> int64 {\n  a +\n\t\tmissing }":      "t.poly:4:3: f: undeclared reference",
+		"function f(a: string) -> int64 {\n  size('é') + size(b) }":  "t.poly:3:20: f: undeclared reference",
 		"function f(a: int64) -> int64 {\n  require a\n  a }":        "t.poly:3:11: f: require 1 has type int64, not bool",
 		"function f(a: int64) -> int64 {\n  require a > 0, a\n  a }": "t.poly:3:18: f: require 1 message_cel has type int64, not string",
 		"function f(a: int8) -> int8 { a + int8(1) }\n" +
