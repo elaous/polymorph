@@ -456,7 +456,15 @@ func (b *body) stmt(s ir.Stmt, tail bool) {
 	case *ir.Fail:
 		variant := leaf("Error::" + variants[s.Kind])
 		if s.Kind == ir.RequireFailed {
-			variant = callOf("Error::"+variants[s.Kind], leaf(quote(s.Message)))
+			message := leaf(quote(s.Message))
+			switch {
+			case s.Text != nil:
+				b.hoist(s.Text)
+				message = method(b.owned(s.Text), "into")
+			case b.computed:
+				message = method(message, "into")
+			}
+			variant = callOf("Error::"+variants[s.Kind], message)
 		}
 		b.errors[s.Kind] = true
 		failure := callOf("Err", variant)
@@ -504,6 +512,19 @@ func (b *body) assign(v *ir.Var, value ir.Expr) {
 	is := func(e ir.Expr) bool {
 		r, ok := e.(*ir.Ref)
 		return ok && r.Var == v
+	}
+	if parts, ok := emit.Appended(value, v); ok {
+		for _, part := range parts {
+			b.hoist(part)
+			if c, ok := part.(*ir.Const); ok {
+				if r := []rune(c.Value.(string)); len(r) == 1 {
+					b.statement("", method(leaf(name), "push", leaf(charLiteral(r[0]))), ";")
+					continue
+				}
+			}
+			b.statement("", method(leaf(name), "push_str", b.coerced(part)), ";")
+		}
+		return
 	}
 	if e, ok := value.(*ir.Binary); ok && !e.Checked && compound[e.Op] != "" {
 		k := e.X.Type().Kind
@@ -682,7 +703,7 @@ func hint(e ir.Expr) string {
 	case *ir.Unary:
 		return "negated"
 	case *ir.Call:
-		return map[string]string{ir.Abs: "magnitude", ir.Least: "smallest", ir.Greatest: "largest"}[e.Func]
+		return map[string]string{ir.Split: "parts", ir.Abs: "magnitude", ir.Least: "smallest", ir.Greatest: "largest"}[e.Func]
 	case *ir.Convert:
 		if e.To == ir.String {
 			return "text"
@@ -711,7 +732,9 @@ func (b *body) hoist(e ir.Expr) {
 		}
 		// A conditional inside another expression reads better named.
 		_, conditional := x.(*ir.Cond)
-		if x != e && (conditional || ir.Failure(x) != ir.NoFailure) {
+		call, _ := x.(*ir.Call)
+		split := call != nil && call.Func == ir.Split
+		if x != e && (conditional || split || ir.Failure(x) != ir.NoFailure) {
 			nested = append(nested, x)
 		}
 	}

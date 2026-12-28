@@ -85,9 +85,6 @@ A body can call another function of the same file, or of the same service in a `
   names that CEL calls without a receiver, so `split` is free there.
 - A private function is a non-`pub` `fn` in Rust, sits in an anonymous namespace in the C++ `.cc` file and is
   `private static` in C#.
-- Only the Go, Python and TypeScript backends support computed `require` messages and the [string
-  operations](#string-operations); the others reject the file.
-
 ## Host methods
 
 A `host` block lists what the caller of the generated code implements, for example with a cloud SDK. A host method
@@ -206,8 +203,18 @@ RE2, Python and ECMAScript read alike:
 - `*`, `+`, `?`, `{m}`, `{m,}` and `{m,n}` after a character or class, with counts up to 1000.
 
 Groups, `|`, an unescaped `.`, `\d` and similar classes, lazy quantifiers and everything else MUST be rejected.
-Python and JavaScript backtrack: a pattern SHOULD NOT put quantifiers side by side on overlapping classes, as in
+Python, JavaScript and .NET backtrack: a pattern SHOULD NOT put quantifiers side by side on overlapping classes, as in
 `^a*a*a*b$`, when the text is untrusted and long.
+
+No target needs a package at run time:
+
+- Rust and C++ have no regular expression that fits, so the output carries a matcher for this grammar. It takes time
+  linear in the text for each atom.
+- C# uses `[GeneratedRegex]`, which makes the class `partial`. A pattern that can take a code point above U+FFFF,
+  such as `^[^/]*$`, uses the same matcher instead, because `Regex` counts UTF-16 units.
+- A computed `require` message changes the failure types: Rust holds `Cow<'static, str>` in
+  `Error::RequirementFailed`, which then is not `Copy`; C++ throws `RequirementError`, an `std::invalid_argument`
+  whose `message()` keeps the text after a NUL, where `what()` stops.
 
 ## Expressions
 
@@ -503,7 +510,7 @@ reconsidered. The measured times are 1.00 to 1.06 times handwritten Go.
 In the suggested order. The numbers are stable: a finished item is struck through, not removed.
 
 1. ~~**Calls between functions.**~~ Done, with host methods, string operations and `message_cel`, for Go, Python and
-   TypeScript. Calls are also done for Rust, C++ and C#, which still lack the other three.
+   TypeScript. Rust, C++ and C# have all but host methods.
 2. ~~**Several results and message construction.**~~ Done, with `optional` fields, for Go, Python and TypeScript.
 3. **Function catalog.** More strings, bytes, math and rounding first; see [catalog.md](catalog.md).
 4. **Unrolled integer sums.** The optimizer takes four elements per step in a fold that only adds.

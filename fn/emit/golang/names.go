@@ -97,7 +97,7 @@ func (g *generator) declareNames() {
 		g.patterns[p.Source] = top.Unique(camel(p.Subject, false) + "Pattern")
 		g.packages = []string{"regexp"}
 	}
-	if len(g.file.Restricted) > 0 {
+	if len(g.file.Restricted) > 0 || usesText(g.file) {
 		g.packages = append(g.packages, "strings")
 	}
 	for _, h := range g.file.Hosts {
@@ -134,4 +134,22 @@ func FunctionNames(file *ir.File) []string {
 		names[i] = g.funcs[f]
 	}
 	return names
+}
+
+// usesText reports whether names must leave the strings package free.
+func usesText(file *ir.File) bool {
+	found := emit.Computed(file)
+	for _, f := range file.Functions {
+		ir.Walk(f.Body, func(ir.Stmt) {}, func(e ir.Expr) {
+			switch e := e.(type) {
+			case *ir.FuncCall:
+				found = true
+			case *ir.Call:
+				found = found || !strings.HasPrefix(e.Func, "math.")
+			case *ir.Binary:
+				found = found || e.Op == ir.Add && e.Type().Kind == ir.String
+			}
+		})
+	}
+	return found
 }

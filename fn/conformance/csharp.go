@@ -3,9 +3,11 @@ package conformance
 import (
 	_ "embed"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
+	"github.com/elaous/polymorph/fn/emit"
 	"github.com/elaous/polymorph/fn/emit/csharp"
 	"github.com/elaous/polymorph/fn/ir"
 )
@@ -41,7 +43,7 @@ func (csharpRunner) Program(f *ir.File, generated map[string]string) (Program, e
 		// No package is needed, so restore stays offline.
 		"NuGet.config": "<configuration><packageSources><clear /></packageSources></configuration>\n",
 		"Driver.cs":    csharpDriver,
-		"Calls.cs":     csharpCalls(f),
+		"Dispatch.cs":  csharpCalls(f),
 	}
 	for name, content := range generated {
 		files[name] = content
@@ -59,6 +61,11 @@ var csharpReaders = map[ir.Kind]string{
 	ir.Bool: "ReadBool", ir.Int8: "ReadSByte", ir.Int16: "ReadInt16", ir.Int32: "ReadInt32",
 	ir.Int64: "ReadInt64", ir.Uint8: "ReadByte", ir.Uint16: "ReadUInt16", ir.Uint32: "ReadUInt32",
 	ir.Uint64: "ReadUInt64", ir.Float32: "ReadSingle", ir.Float64: "ReadDouble", ir.String: "ReadString",
+}
+
+// computes reports whether fn may fail with a computed message.
+func computes(fn *ir.Function) bool {
+	return emit.ComputesMessage(fn.Body) || slices.ContainsFunc(emit.Calls(fn.Body), computes)
 }
 
 // csharpCalls decodes, calls and encodes each function with static types.
@@ -115,6 +122,7 @@ func csharpCalls(f *ir.File) string {
 	out.WriteString("internal static partial class Driver\n{\n")
 	out.WriteString("    private static void Call(int function)\n    {\n        switch (function)\n        {\n")
 	public := 0
+	var computed []string
 	for i, fn := range f.Functions {
 		ir.Walk(fn.Body, func(s ir.Stmt) {
 			if fail, ok := s.(*ir.Fail); ok {
@@ -123,6 +131,9 @@ func csharpCalls(f *ir.File) string {
 		}, func(ir.Expr) {})
 		if fn.Private {
 			continue
+		}
+		if computes(fn) {
+			computed = append(computed, strconv.Itoa(public))
 		}
 		fmt.Fprintf(&out, "            case %d:\n            {\n", public)
 		public++
@@ -135,6 +146,7 @@ func csharpCalls(f *ir.File) string {
 		fmt.Fprintf(&out, "                %s\n                break;\n            }\n", write(fn.Result, "result", 0))
 	}
 	out.WriteString("        }\n    }\n\n")
-	fmt.Fprintf(&out, "    private static readonly HashSet<string> Messages = [%s];\n}\n", strings.Join(list, ", "))
+	fmt.Fprintf(&out, "    private static readonly HashSet<string> Messages = [%s];\n", strings.Join(list, ", "))
+	fmt.Fprintf(&out, "    private static readonly HashSet<int> Computed = [%s];\n}\n", strings.Join(computed, ", "))
 	return "using System.Collections.Generic;\n\n" + out.String()
 }

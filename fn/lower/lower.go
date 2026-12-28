@@ -262,7 +262,6 @@ func (l *lowerer) failure(r load.Statement, env *scope, label string) func() []i
 	if r.MessageAST == nil {
 		return func() []ir.Stmt { return []ir.Stmt{&ir.Fail{Kind: ir.RequireFailed, Message: r.Message}} }
 	}
-	l.restrict("message_cel")
 	return func() []ir.Stmt {
 		outer, outerLabel := l.ast, l.label
 		defer func() { l.ast, l.label = outer, outerLabel }()

@@ -306,7 +306,7 @@ equivalent `.poly` file MUST give the same output apart from the source name in 
 
 | Item | Effect |
 | --- | --- |
-| 1 Calls | unchanged. Rust, C++ and C# still lack hosts, string operations and `message_cel`, so also computed `require` messages |
+| 1 Calls | unchanged. Rust, C++ and C# still lack hosts |
 | 2 Several results | done for Go, Python and TypeScript; `.poly` writes the result as a struct. The other three still lack it |
 | 3 Catalog | entries are written in `.poly`; `native` is reserved for their mappings |
 | 6 Tuning | gets its place: `tune` blocks |

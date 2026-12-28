@@ -6,6 +6,7 @@ import (
 	"path"
 	"strings"
 
+	"github.com/elaous/polymorph/fn/emit"
 	"github.com/elaous/polymorph/fn/emit/cpp"
 	"github.com/elaous/polymorph/fn/ir"
 )
@@ -64,7 +65,7 @@ func (cppRunner) Program(f *ir.File, generated map[string]string) (Program, erro
 		fmt.Fprintf(&main, "namespace %s {\n", names.Namespace)
 	}
 	for _, m := range f.Messages {
-		fmt.Fprintf(&main, "template <typename Visit>\nvoid Fields(%s& record, Visit visit) {\n", names.Types[m])
+		fmt.Fprintf(&main, "template <typename Visit>\nvoid PolymorphFields(%s& record, Visit visit) {\n", names.Types[m])
 		for _, field := range m.Fields {
 			fmt.Fprintf(&main, "  visit(record.%s);\n", names.Fields[field])
 		}
@@ -73,6 +74,12 @@ func (cppRunner) Program(f *ir.File, generated map[string]string) (Program, erro
 	if names.Namespace != "" {
 		main.WriteString("}\n")
 	}
+	main.WriteString("\nstd::string driver::Message(const std::exception& error) {\n")
+	if emit.Computed(f) {
+		fmt.Fprintf(&main, "  if (auto* failed = dynamic_cast<const %sRequirementError*>(&error)) {\n", scope)
+		main.WriteString("    return failed->message();\n  }\n")
+	}
+	main.WriteString("  return error.what();\n}\n")
 	main.WriteString("\nint main() {\n  static constexpr driver::Handler functions[] = {\n")
 	for i, name := range names.Functions {
 		if f.Functions[i].Private {

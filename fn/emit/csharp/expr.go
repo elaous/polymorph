@@ -3,6 +3,7 @@ package csharp
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -279,6 +280,9 @@ func (b *body) print(e ir.Expr) (string, int) {
 		}
 		return b.cond(e, b.print, b.print)
 	case *ir.Call:
+		if slices.Contains(library, e.Func) {
+			return b.stringCall(e)
+		}
 		return b.call(e)
 	case *ir.FuncCall:
 		args := make([]string, len(e.Args))
