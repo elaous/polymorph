@@ -434,6 +434,16 @@ def branch_in_list(a: Sequence[int], x: int) -> Iterator[int]:
     return items()
 
 
+def ignored(a: Sequence[int], k: int) -> Iterator[int]:
+    """The iterator can be read once.
+
+    a: int64 items, -2**63 to 2**63 - 1.
+    k: int64, -2**63 to 2**63 - 1.
+    """
+    k = operator.index(k)
+    return (x for x in map(operator.index, a) if k > 0)
+
+
 _T = TypeVar("_T")
 
 

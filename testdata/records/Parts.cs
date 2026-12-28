@@ -548,6 +548,21 @@ public static class Parts
         }
     }
 
+    /// <summary>
+    /// The sequence is meant to be read once.
+    /// </summary>
+    public static IEnumerable<long> Ignored(ReadOnlyMemory<long> a, long k)
+    {
+        for (var i = 0; i < a.Span.Length; i++)
+        {
+            var x = a.Span[i];
+            if (k > 0)
+            {
+                yield return x;
+            }
+        }
+    }
+
     private static T Add<T>(T x, T y)
         where T : IBinaryInteger<T>
     {

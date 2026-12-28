@@ -437,6 +437,21 @@ export function* branchInList(a: ArrayLike<bigint>, x: bigint): Generator<bigint
   }
 }
 
+/**
+ * The generator can be read once.
+ *
+ * @param a int64 values, -(2^63) to 2^63 - 1
+ * @param k int64, -(2^63) to 2^63 - 1
+ */
+export function* ignored(a: ArrayLike<bigint>, k: bigint): Generator<bigint, void, undefined> {
+  for (let i = 0; i < a.length; i++) {
+    const x = a[i]!;
+    if (k > 0n) {
+      yield x;
+    }
+  }
+}
+
 function checkInt64(value: bigint): bigint {
   if (value < -(1n << 63n) || value > (1n << 63n) - 1n) {
     throw new RangeError("integer overflow");
