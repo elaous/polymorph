@@ -270,6 +270,15 @@ func (b *body) stmt(s ir.Stmt) {
 			return
 		}
 		b.line("%s = append(%s, %s)", out, out, value)
+	case *ir.Insert:
+		key := b.expr(s.Key)
+		value := b.expr(s.Value)
+		out := b.vars[s.Var]
+		b.line("if _, found := %s[%s]; found {", out, key)
+		b.errors[ir.DuplicateKey] = true
+		b.failure("errDuplicate")
+		b.line("}")
+		b.line("%s[%s] = %s", out, key, value)
 	case *ir.Break:
 		b.line("break")
 	case *ir.Return:

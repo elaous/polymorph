@@ -56,6 +56,12 @@ type Append struct {
 	At *Var
 }
 
+// Insert adds to a map; a present key fails with DuplicateKey.
+type Insert struct {
+	Var        *Var
+	Key, Value Expr
+}
+
 // Yield gives the next item of a stream.
 type Yield struct{ Value Expr }
 
@@ -82,6 +88,7 @@ func (*ForEach) stmt()    {}
 func (*ForRange) stmt()   {}
 func (*NewList) stmt()    {}
 func (*Append) stmt()     {}
+func (*Insert) stmt()     {}
 func (*Break) stmt()      {}
 func (*Yield) stmt()      {}
 func (*YieldAll) stmt()   {}

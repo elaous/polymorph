@@ -628,7 +628,7 @@ func (p *polyLoader) define(fn *polyFunction) {
 		if out == nil {
 			return nil
 		}
-		if got := out.OutputType().String(); want != "" && got != want && !emptyList(got, want) {
+		if got := out.OutputType().String(); want != "" && got != want && !emptyValue(got, want) {
 			shown := strings.ReplaceAll(typeName(got), p.file.Package+".", "")
 			expected := strings.ReplaceAll(typeName(want), p.file.Package+".", "")
 			p.loader.add(fn.Problem(Position{Line: x.Start.Line, Column: x.Start.Column},

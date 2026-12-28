@@ -186,6 +186,13 @@ func (b *body) print(e ir.Expr) (string, int) {
 			items[i] = b.expr(x)
 		}
 		return b.typeName(e.T) + "{" + strings.Join(items, ", ") + "}", precAtom
+	case *ir.MapValue:
+		entries := make([]string, len(e.Keys))
+		for i, k := range e.Keys {
+			key := b.expr(k)
+			entries[i] = key + ": " + b.expr(e.Values[i])
+		}
+		return b.typeName(e.T) + "{" + strings.Join(entries, ", ") + "}", precAtom
 	case *ir.HasKey:
 		key := b.expr(e.Key)
 		return b.helper("hasKey") + "(" + b.expr(e.X) + ", " + key + ")", precAtom

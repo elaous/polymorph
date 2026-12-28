@@ -111,12 +111,14 @@ const (
 	HostFailed
 	CallFailed
 	KeyNotFound
+	DuplicateKey
 )
 
 var failMessages = [...]string{
 	"", "requirement failed", "integer overflow", "division by zero", "modulus by zero",
 	"index out of range", "range size out of bounds", "value out of range for conversion",
 	"NaN values cannot be ordered", "empty list", "invalid UTF-8", "host call failed", "function call failed", "key not found",
+	"duplicate key",
 }
 
 // Message is every backend's text, except for RequireFailed.

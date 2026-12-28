@@ -41,6 +41,12 @@ type ListValue struct {
 	Items []Expr
 }
 
+// MapValue builds a map whose keys differ; Keys pair with Values.
+type MapValue struct {
+	T            Type
+	Keys, Values []Expr
+}
+
 // HasKey tests whether a map holds Key, evaluated before X.
 type HasKey struct{ X, Key Expr }
 
@@ -181,6 +187,7 @@ func (e *Const) Type() Type        { return e.T }
 func (e *Ref) Type() Type          { return e.Var.Type }
 func (e *Select) Type() Type       { return e.Field.Type }
 func (e *ListValue) Type() Type    { return e.T }
+func (e *MapValue) Type() Type     { return e.T }
 func (e *Len) Type() Type          { return Scalar(Index) }
 func (e *HasKey) Type() Type       { return Scalar(Bool) }
 func (e *Lookup) Type() Type       { return *e.X.Type().Elem }
@@ -216,6 +223,7 @@ func elem(t Type) Type {
 func (*Const) expr()        {}
 func (*Ref) expr()          {}
 func (*ListValue) expr()    {}
+func (*MapValue) expr()     {}
 func (*Select) expr()       {}
 func (*Len) expr()          {}
 func (*HasKey) expr()       {}

@@ -660,7 +660,7 @@ func (l *lowerer) lower(e ast.Expr, env *scope) ir.Expr {
 	case ast.ListKind:
 		return l.list(e, env)
 	case ast.MapKind:
-		l.fail("map literals are not supported")
+		return l.mapLiteral(e, env)
 	case ast.StructKind:
 		return l.construct(e, env)
 	}
@@ -695,6 +695,111 @@ func (l *lowerer) list(e ast.Expr, env *scope) ir.Expr {
 		l.fail("a list of maps is not supported yet")
 	}
 	return &ir.ListValue{T: ir.ListOf(item), Items: items}
+}
+
+// mapLiteral computes entries in the order written.
+func (l *lowerer) mapLiteral(e ast.Expr, env *scope) ir.Expr {
+	entries := e.AsMap().Entries()
+	keys := make([]ast.Expr, len(entries))
+	seen := map[any]bool{}
+	fixed := true
+	for i, entry := range entries {
+		m := entry.AsMapEntry()
+		if m.IsOptional() {
+			l.fail("the optional syntax ? is not supported in a map")
+		}
+		keys[i] = m.Key()
+		value, ok := fixedValue(m.Key(), env)
+		if !ok {
+			fixed = false
+			continue
+		}
+		if seen[value] {
+			l.at = m.Key().ID()
+			l.fail("a map literal repeats a key")
+		}
+		seen[value] = true
+	}
+	var key, item ir.Type
+	check := func(k, v ir.Expr, first bool) {
+		l.at = e.ID()
+		if first {
+			key, item = k.Type(), v.Type()
+			l.mapOf(key, item)
+			return
+		}
+		if !same(key, k.Type()) {
+			l.fail("the keys of a map must have one type, found %s and %s", key, k.Type())
+		}
+		if !same(item, v.Type()) {
+			l.fail("the values of a map must have one type, found %s and %s", item, v.Type())
+		}
+	}
+	// Keys known to differ need no check.
+	if fixed || len(entries) < 2 {
+		var parts []ast.Expr
+		for i, entry := range entries {
+			parts = append(parts, keys[i], entry.AsMapEntry().Value())
+		}
+		lowered := l.arguments(parts, env)
+		out := &ir.MapValue{}
+		for i := range entries {
+			k, v := lowered[2*i], lowered[2*i+1]
+			check(k, v, i == 0)
+			out.Keys, out.Values = append(out.Keys, l.owned(k)), append(out.Values, l.owned(v))
+		}
+		l.at = e.ID()
+		if len(entries) == 0 {
+			out.T = l.emptyMap(e)
+		} else {
+			out.T = ir.MapOf(key, item)
+		}
+		return out
+	}
+	var out *ir.Var
+	for i, entry := range entries {
+		pair := l.arguments([]ast.Expr{keys[i], entry.AsMapEntry().Value()}, env)
+		check(pair[0], pair[1], i == 0)
+		if i == 0 {
+			// The entry runs before the map is made.
+			t := ir.MapOf(key, item)
+			out = &ir.Var{Name: "entries", Type: t}
+			l.emit(&ir.Let{Var: out, Value: &ir.MapValue{T: t}})
+		}
+		l.emit(&ir.Insert{Var: out, Key: l.owned(pair[0]), Value: l.owned(pair[1])})
+	}
+	l.at = e.ID()
+	return &ir.Ref{Var: out}
+}
+
+// mapOf holds a literal to the types that a map may have.
+func (l *lowerer) mapOf(key, value ir.Type) {
+	if !key.Kind.Integer() && key.Kind != ir.String {
+		l.fail("a map key is a string or an integer, not %s", key)
+	}
+	switch value.Kind {
+	case ir.List:
+		l.fail("a map of lists is not supported yet")
+	case ir.Map:
+		l.fail("a map of maps is not supported yet")
+	}
+}
+
+// emptyMap is the type that the context gives {}.
+func (l *lowerer) emptyMap(e ast.Expr) ir.Type {
+	if t := l.ast.GetType(e.ID()); t.Kind() == types.MapKind && len(t.Parameters()) == 2 {
+		key, okKey := l.program.typeOf(t.Parameters()[0])
+		value, okValue := l.program.typeOf(t.Parameters()[1])
+		if okKey && okValue {
+			l.mapOf(key, value)
+			return ir.MapOf(key, value)
+		}
+	}
+	if t, ok := l.results[e.ID()]; ok && t.Kind == ir.Map {
+		return t
+	}
+	l.fail("the type of this empty map cannot be told")
+	return ir.Type{}
 }
 
 // buildsList reports a list made where it stands.

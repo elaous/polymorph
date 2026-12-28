@@ -146,6 +146,7 @@ func csharpCalls(f *ir.File) string {
 		message(k.Message())
 	}
 	message(ir.KeyNotFound.Message())
+	message(ir.DuplicateKey.Message())
 
 	var out strings.Builder
 	out.WriteString("internal static partial class Driver\n{\n")

@@ -92,6 +92,8 @@ func (l *lowerer) prune(stmts []ir.Stmt) []ir.Stmt {
 			}
 		case *ir.Append:
 			s.Value = fold(s.Value)
+		case *ir.Insert:
+			s.Key, s.Value = fold(s.Key), fold(s.Value)
 		case *ir.Yield:
 			if s.Value != nil {
 				s.Value = fold(s.Value)
@@ -217,6 +219,10 @@ func fold(e ir.Expr) ir.Expr {
 		for i, x := range e.Items {
 			e.Items[i] = fold(x)
 		}
+	case *ir.MapValue:
+		for i := range e.Keys {
+			e.Keys[i], e.Values[i] = fold(e.Keys[i]), fold(e.Values[i])
+		}
 	case *ir.CheckedAt:
 		e.X, e.Index = fold(e.X), fold(e.Index)
 	case *ir.HasKey:
@@ -282,7 +288,7 @@ func effective(body []ir.Stmt) bool {
 	found := ir.CanFail(body)
 	ir.Walk(body, func(s ir.Stmt) {
 		switch s.(type) {
-		case *ir.Assign, *ir.Append, *ir.Return, *ir.Yield, *ir.YieldAll:
+		case *ir.Assign, *ir.Append, *ir.Insert, *ir.Return, *ir.Yield, *ir.YieldAll:
 			found = true
 		}
 	}, func(ir.Expr) {})
@@ -377,6 +383,9 @@ func consumed(body []ir.Stmt) map[*ir.Var]bool {
 	used := map[*ir.Var]bool{}
 	ir.Walk(body, func(s ir.Stmt) {
 		target, _ := written(s)
+		if in, ok := s.(*ir.Insert); ok {
+			used[in.Var] = true
+		}
 		for _, e := range ir.Exprs(s) {
 			ir.Walk([]ir.Stmt{&ir.Return{Value: e}}, func(ir.Stmt) {}, func(e ir.Expr) {
 				if r, ok := e.(*ir.Ref); ok && r.Var != target {

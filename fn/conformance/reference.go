@@ -179,6 +179,7 @@ var celFailures = []struct {
 	{regexp.MustCompile(`^empty list$|^math\.@(min|max)\(list\) argument must not be empty$`), ir.EmptyList},
 	{regexp.MustCompile(`^invalid UTF-8( in bytes, cannot convert to string)?$`), ir.InvalidUTF8},
 	{regexp.MustCompile(`^key not found$`), ir.KeyNotFound},
+	{regexp.MustCompile(`^duplicate key$`), ir.DuplicateKey},
 }
 
 func failure(err error) outcome {

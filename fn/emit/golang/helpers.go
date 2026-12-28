@@ -327,7 +327,7 @@ func (g *generator) helperSource() string {
 
 var errorNames = map[ir.FailKind]string{
 	ir.Overflow: "errOverflow", ir.DivisionByZero: "errDivisionByZero", ir.ModulusByZero: "errModulusByZero",
-	ir.IndexOutOfRange: "errIndex", ir.KeyNotFound: "errKey", ir.RangeOutOfBounds: "errRange", ir.ConversionOutOfRange: "errConversion",
+	ir.IndexOutOfRange: "errIndex", ir.KeyNotFound: "errKey", ir.DuplicateKey: "errDuplicate", ir.RangeOutOfBounds: "errRange", ir.ConversionOutOfRange: "errConversion",
 	ir.NaNComparison: "errNaN", ir.InvalidUTF8: "errUTF8",
 }
 

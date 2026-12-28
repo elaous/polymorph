@@ -17,11 +17,15 @@ import (
 const (
 	lookupName = "polymorph_lookup"
 	hasName    = "polymorph_has"
+	putName    = "polymorph_put"
 )
 
 func mapFunctions() []cel.EnvOption {
 	key, value := cel.TypeParamType("K"), cel.TypeParamType("V")
 	return []cel.EnvOption{
+		// put fails on a repeated key, where cel-go keeps the last.
+		cel.Function(putName, cel.Overload(putName, []*cel.Type{cel.MapType(key, value), key, value},
+			cel.MapType(key, value), cel.FunctionBinding(put))),
 		cel.Function(lookupName, cel.Overload(lookupName, []*cel.Type{cel.MapType(key, value), key}, value,
 			cel.BinaryBinding(func(m, k ref.Val) ref.Val {
 				if v, ok := find(m.(traits.Mapper), k); ok {
@@ -37,6 +41,19 @@ func mapFunctions() []cel.EnvOption {
 	}
 }
 
+func put(args ...ref.Val) ref.Val {
+	m, key := args[0].(traits.Mapper), args[1]
+	if _, ok := find(m, key); ok {
+		return types.NewErr("%s", ir.DuplicateKey.Message())
+	}
+	out := map[ref.Val]ref.Val{key: args[2]}
+	for it := m.Iterator(); it.HasNext() == types.True; {
+		k := it.Next()
+		out[k] = m.Get(k)
+	}
+	return types.NewRefValMap(types.DefaultTypeAdapter, out)
+}
+
 func find(m traits.Mapper, key ref.Val) (ref.Val, bool) {
 	for it := m.Iterator(); it.HasNext() == types.True; {
 		if k := it.Next(); k.Equal(key) == types.True {
@@ -46,12 +63,33 @@ func find(m traits.Mapper, key ref.Val) (ref.Val, bool) {
 	return nil, false
 }
 
-// replaced is a, with map lookups and `in` calling the functions above.
+// replaced is a, with map operations calling the functions above.
 func replaced(a *cel.Ast) (*cel.Ast, error) {
 	native := ast.Copy(a.NativeRep())
 	factory := ast.NewExprFactory()
 	changed := false
+	id := ast.MaxID(native)
+	next := func() int64 {
+		id++
+		return id
+	}
 	ast.PostOrderVisit(native.Expr(), ast.NewExprVisitor(func(e ast.Expr) {
+		if e.Kind() == ast.MapKind && len(e.AsMap().Entries()) > 0 {
+			changed = true
+			out := factory.NewMap(next(), nil)
+			entries := e.AsMap().Entries()
+			for i, entry := range entries {
+				pair := entry.AsMapEntry()
+				callID := e.ID()
+				if i < len(entries)-1 {
+					callID = next()
+				}
+				out = factory.NewCall(callID, putName, out, pair.Key(), pair.Value())
+				native.SetReference(callID, ast.NewFunctionReference(putName))
+			}
+			e.SetKindCase(out)
+			return
+		}
 		if e.Kind() != ast.CallKind {
 			return
 		}

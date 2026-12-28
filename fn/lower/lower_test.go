@@ -102,7 +102,6 @@ func TestRejectedBodies(t *testing.T) {
 		{"int64", "size(reduce(a, x, acc, a, x > 0.0 ? [x] + acc : acc))", "the step of reduce cannot use + on a list"},
 		{"int64", "size(reduce(a, x, acc, a, cel.bind(q, acc, q + [x])))", "the step of reduce cannot use + on a list"},
 		{"int64", "size(reduce(a, x, acc, a, acc.map(y, y) + [x]))", "the step of reduce cannot use + on a list"},
-		{"int64", "size({1: 2})", "map literals are not supported"},
 		{"double", "t.v1.Point{}.x", "Point needs the field x"},
 		{"bool", "has(p.x)", "has needs an optional field"},
 		{"bool", "a == b", "comparing list(float64) values is not supported"},
@@ -682,7 +681,6 @@ function f(m: map<string, int64>, a: list<string>, s: string) -> int64 {
 		"s in a ? 1 : 0":                   "in needs a map, not list(string)",
 		"size([m])":                        "a list of maps is not supported yet",
 		"s in m ? m[s] : m[s + s] + 1":     "",
-		"let n = {s: 1}\n  size(n) + m[s]": "map literals are not supported",
 	} {
 		path := filepath.Join(t.TempDir(), "a.poly")
 		if err := os.WriteFile(path, []byte(strings.Replace(source, "BODY", strings.ReplaceAll(body, `\n`, "\n"), 1)), 0o600); err != nil {
@@ -765,6 +763,29 @@ func TestPublicClashes(t *testing.T) {
 		}
 		_, err = lower.File(loaded)
 		if c.want == "" && err != nil || c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)) {
+			t.Errorf("%s: got %v, want %q", c.source, err, c.want)
+		}
+	}
+}
+
+func TestRejectedMapLiterals(t *testing.T) {
+	for _, c := range []struct{ source, want string }{
+		{"function f() -> map<string, int64> { {\"a\": 1, \"a\": 2} }", "a map literal repeats a key"},
+		{"const A = \"a\"\nfunction f() -> map<string, int64> { {A: 1, \"a\": 2} }", "a map literal repeats a key"},
+		{"function f() -> map<string, int64> { {\"a\": 1, \"b\": \"c\"} }", "body has type"},
+		{"function f(x: bool) -> int64 { size({x: 1}) }", "a map key is a string or an integer"},
+		{"function f() -> int64 { size({}) }", "the type of this empty map cannot be told"},
+		{"function f(a: list<int64>) -> int64 { size({\"a\": a}) }", "a map of lists is not supported yet"},
+	} {
+		path := filepath.Join(t.TempDir(), "t.poly")
+		if err := os.WriteFile(path, []byte("package t.v1\n\n"+c.source+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		loaded, err := load.Load(path)
+		if err == nil {
+			_, err = lower.File(loaded)
+		}
+		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: got %v, want %q", c.source, err, c.want)
 		}
 	}

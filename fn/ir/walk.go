@@ -17,6 +17,12 @@ func Operands(e Expr) []Expr {
 		return out
 	case *ListValue:
 		return e.Items
+	case *MapValue:
+		out := make([]Expr, 0, 2*len(e.Keys))
+		for i, k := range e.Keys {
+			out = append(out, k, e.Values[i])
+		}
+		return out
 	case *Len:
 		return []Expr{e.X}
 	case *HasKey:
@@ -74,6 +80,9 @@ func Exprs(s Stmt) []Expr {
 		add(s.List)
 	case *ForRange:
 		add(s.Count)
+	case *Insert:
+		add(s.Key)
+		add(s.Value)
 	case *NewList:
 		add(s.Cap)
 	case *Append:
@@ -182,7 +191,7 @@ func CanFail(body []Stmt) bool {
 	found := false
 	Walk(body, func(s Stmt) {
 		switch s := s.(type) {
-		case *Fail:
+		case *Fail, *Insert:
 			found = true
 		case *YieldAll:
 			found = found || s.Value.Func.ItemsFail

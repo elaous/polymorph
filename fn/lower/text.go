@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"cel.dev/cel-go/common/ast"
-	"cel.dev/cel-go/common/types"
 	"github.com/elaous/polymorph/fn/ir"
 )
 
@@ -49,25 +48,31 @@ func (l *lowerer) isSplit(x ir.Expr) bool {
 	return false
 }
 
-// fixedString reads a string literal or constant.
-func fixedString(e ast.Expr, env *scope) (string, bool) {
+// fixedValue reads a literal or a constant.
+func fixedValue(e ast.Expr, env *scope) (any, bool) {
 	switch e.Kind() {
 	case ast.LiteralKind:
-		s, ok := e.AsLiteral().(types.String)
-		return string(s), ok
+		return e.AsLiteral().Value(), true
 	case ast.IdentKind:
 		for s := env; s != nil; s = s.parent {
 			if s.name != e.AsIdent() {
 				continue
 			}
-			if c, ok := s.value.(*ir.Const); ok && c.Named != nil {
-				text, ok := c.Value.(string)
-				return text, ok
+			c, ok := s.value.(*ir.Const)
+			if !ok || c.Named == nil {
+				break
 			}
-			break
+			return c.Value, true
 		}
 	}
-	return "", false
+	return nil, false
+}
+
+// fixedString reads a string literal or constant.
+func fixedString(e ast.Expr, env *scope) (string, bool) {
+	value, _ := fixedValue(e, env)
+	text, ok := value.(string)
+	return text, ok
 }
 
 // replace lowers s.replace(old, new), both literals or constants.
