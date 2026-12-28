@@ -15,6 +15,8 @@ type binding struct {
 }
 
 type body struct {
+	// host names the parameter that implements the host.
+	host string
 	*generator
 	fn     *ir.Function
 	out    strings.Builder
@@ -59,11 +61,18 @@ func (g *generator) function(out *strings.Builder, f *ir.Function) {
 		b.vars[p] = v
 		params = append(params, v.name+": "+g.borrowedType(p.Type))
 	}
-	result := g.typeName(f.Result)
-	if f.Fails {
-		result = "Result<" + result + ", Error>"
+	if f.Host != nil {
+		b.host = b.names.Unique("host")
 	}
 	b.stmts(f.Body, true)
+	result := g.typeName(f.Result)
+	switch {
+	case f.Host != nil:
+		result = "Result<" + result + ", " + g.generic + "::Error>"
+		params = append([]string{b.host + ": &" + g.generic}, params...)
+	case f.Fails:
+		result = "Result<" + result + ", Error>"
+	}
 	if len(params) > 7 {
 		b.allow("clippy::too_many_arguments")
 	}
@@ -79,6 +88,9 @@ func (g *generator) function(out *strings.Builder, f *ir.Function) {
 		out.WriteString(attribute("allow", lints))
 	}
 	head := "fn " + g.funcs[f] + "("
+	if f.Host != nil {
+		head = "async fn " + g.funcs[f] + "<" + g.generic + ": " + g.hosts[f.Host] + ">("
+	}
 	if !f.Private {
 		head = "pub " + head
 	}
@@ -467,6 +479,15 @@ func (b *body) stmt(s ir.Stmt, tail bool) {
 			variant = callOf("Error::"+variants[s.Kind], message)
 		}
 		b.errors[s.Kind] = true
+		if b.fn.Host != nil {
+			// Converting in place defeats the rustfmt layout.
+			if s.Kind == ir.RequireFailed {
+				name := b.names.Unique("error")
+				b.statement("let "+name+" =", variant, ";")
+				variant = leaf(name)
+			}
+			variant = method(variant, "into")
+		}
 		failure := callOf("Err", variant)
 		// The nested call breaks before the outer one gives up.
 		if tail {
@@ -631,19 +652,49 @@ func (b *body) ret(value ir.Expr, tail bool) {
 		}
 	}
 	b.hoist(value)
+	if x, ok := b.hosted(value); ok {
+		b.finish(x, tail)
+		return
+	}
 	x := b.result(value)
 	if b.fn.Fails {
-		if direct(value) && b.temps[value] == nil {
+		if direct(value) && b.temps[value] == nil && b.fn.Host == nil {
 			x = untried(x)
 		} else {
 			x = callOf("Ok", x)
 		}
 	}
+	b.finish(x, tail)
+}
+
+func (b *body) finish(x *node, tail bool) {
 	if tail {
 		b.statement("", x, "")
 	} else {
 		b.statement("return", x, ";")
 	}
+}
+
+// hosted is a call whose failure is the host's.
+func (b *body) hosted(value ir.Expr) (*node, bool) {
+	switch c := value.(type) {
+	case *ir.HostCall:
+		args := make([]*node, len(c.Args))
+		for i, a := range c.Args {
+			args[i] = b.coerced(a)
+		}
+		return field(method(leaf(b.host), b.methods[c.Method], args...), "await"), true
+	case *ir.FuncCall:
+		if c.Func.Host == nil {
+			return nil, false
+		}
+		args := []*node{leaf(b.host)}
+		for _, a := range c.Args {
+			args = append(args, b.coerced(a))
+		}
+		return field(callOf(b.funcs[c.Func], args...), "await"), true
+	}
+	return nil, false
 }
 
 func untried(x *node) *node {

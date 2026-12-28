@@ -272,7 +272,6 @@ function summarize(lines: list<Line>) -> Summary {
 - The last expression is the result.
 - `private function` stays out of the public API, and `host Name { ... }` declares what the caller implements.
 
-The example builds a struct, so it compiles to Go, Python and TypeScript only.
 [docs/syntax.md](docs/syntax.md) has the full rules.
 
 ## Types
@@ -329,7 +328,7 @@ The reference is [`cel-go`](https://github.com/google/cel-go), CEL's Go implemen
   exception elsewhere.
 - What the compiler cannot translate faithfully, it rejects, with the position in the source file.
 
-This is checked by tests, not proven: conformance runs the functions in `testdata/functions/` in all six
+This is checked by tests, not proven: conformance runs the functions under `testdata/` in all six
 languages on edge cases and seeded random inputs and compares each result with `cel-go`. In two cases where
 two different operations would both fail, `cel-go` reports the other one; see
 [which failure is reported](docs/functions.md#which-failure-is-reported).
@@ -350,7 +349,6 @@ Inside a full vector search the ratio is about 1.00. The other languages are not
 - A function can call others of its file, only as its whole result.
 - No maps, enums, oneofs, `google.protobuf` types or recursive structs.
 - Only part of CEL: see [expressions](docs/functions.md#expressions).
-- Rust, C++ and C# lack host methods.
 - A package name that C++ or Python cannot use is [rejected](docs/functions.md#names-that-clash).
 - Python and TypeScript output does not check that an argument is within its declared integer range.
 - An overflow check stays where the compiler cannot prove the range, even if no real input overflows.

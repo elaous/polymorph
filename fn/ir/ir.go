@@ -17,8 +17,6 @@ type File struct {
 	// Hosts are the services with rpcs the caller implements.
 	Hosts     []*HostService
 	Functions []*Function
-	// Restricted names the features in use that some backends lack.
-	Restricted []string
 }
 
 // Base is the base name of the outputs.

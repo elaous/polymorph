@@ -307,8 +307,8 @@ equivalent `.poly` file MUST give the same output apart from the source name in 
 
 | Item | Effect |
 | --- | --- |
-| 1 Calls | unchanged. Rust, C++ and C# still lack hosts |
-| 2 Several results | done for Go, Python and TypeScript; `.poly` writes the result as a struct. The other three still lack it |
+| 1 Calls | unchanged |
+| 2 Several results | done; `.poly` writes the result as a struct |
 | 3 Catalog | entries are written in `.poly`; `native` is reserved for their mappings |
 | 6 Tuning | gets its place: `tune` blocks |
 | 7 Packages | files of one package compile together, in `.poly` as in `.proto`. `import` brings in structs only; calls across packages are not built |

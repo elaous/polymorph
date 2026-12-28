@@ -576,12 +576,8 @@ func TestRejectedConstructionAndPresence(t *testing.T) {
 			t.Errorf("%s: got %v", body, err)
 		}
 	}
-	file, err := compile(t, source("has(r.b) ? r : Res{a: n, b: 2}"))
-	if err != nil {
+	if _, err := compile(t, source("has(r.b) ? r : Res{a: n, b: 2}")); err != nil {
 		t.Fatal(err)
-	}
-	if len(file.Restricted) != 0 {
-		t.Errorf("restricted %v", file.Restricted)
 	}
 }
 

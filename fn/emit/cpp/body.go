@@ -37,6 +37,8 @@ type body struct {
 	// hoisted holds operands already evaluated into locals.
 	hoisted map[ir.Expr]string
 	params  []string
+	// host names the parameter that implements the host.
+	host string
 	// typing is positive inside arithmetic on literals alone.
 	typing int
 }
@@ -57,6 +59,9 @@ func (g *generator) newBody(f *ir.Function) *body {
 			b.reprs[p] = asView
 		}
 	}
+	if f.Host != nil {
+		b.host = b.names.Unique("host")
+	}
 	b.analyze()
 	return b
 }
@@ -74,6 +79,9 @@ func (b *body) signature(definition bool) string {
 			name = "/*" + name + "*/"
 		}
 		params[i] = t + " " + name
+	}
+	if b.fn.Host != nil {
+		params = append([]string{b.hosts[b.fn.Host] + "& " + b.host}, params...)
 	}
 	head := b.owned(b.fn.Result) + " " + b.funcs[b.fn] + "("
 	tail := ")"

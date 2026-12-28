@@ -99,7 +99,7 @@ func (b *body) rep(e ir.Expr) rep {
 	case *ir.Ref:
 		return b.reps[e.Var]
 	case *ir.Const:
-		if utf8.Valid(e.Value.([]byte)) {
+		if utf8.Valid(e.Value.([]byte)) && b.host == "" {
 			return repSpan
 		}
 	case *ir.Cond:
@@ -176,6 +176,9 @@ func (b *body) constant(c *ir.Const, typed bool) (string, int) {
 		return quote(v), precAtom
 	case []byte:
 		if utf8.Valid(v) {
+			if b.host != "" {
+				return quote(string(v)) + "u8.ToArray()", precAtom
+			}
 			return quote(string(v)) + "u8", precAtom
 		}
 		parts := make([]string, len(v))
@@ -308,11 +311,16 @@ func (b *body) print(e ir.Expr) (string, int) {
 		}
 		return b.call(e)
 	case *ir.FuncCall:
+		if e.Func.Host != nil {
+			return b.awaited(b.methods[e.Func], []string{b.host}, e.Args)
+		}
 		args := make([]string, len(e.Args))
 		for i, a := range e.Args {
 			args[i] = b.value(a, parameterRep(a.Type()))
 		}
 		return b.methods[e.Func] + "(" + strings.Join(args, ", ") + ")", precAtom
+	case *ir.HostCall:
+		return b.awaited(b.host+"."+b.hostMethods[e.Method], nil, e.Args)
 	case *ir.Clone:
 		x := b.operand(e.X, precAtom)
 		if b.rep(e.X) == repArray {
@@ -515,4 +523,12 @@ func (b *body) exception(k ir.FailKind, message string) string {
 		args = "null, " + args
 	}
 	return "new " + b.framework(exceptions[k]) + "(" + args + ")"
+}
+
+func (b *body) awaited(method string, args []string, values []ir.Expr) (string, int) {
+	for _, a := range values {
+		args = append(args, b.value(a, sequenceRep(a.Type())))
+	}
+	args = append(args, b.token)
+	return "await " + method + "(" + strings.Join(args, ", ") + ").ConfigureAwait(false)", precUnary
 }

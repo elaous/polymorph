@@ -373,7 +373,16 @@ func (b *body) print(e ir.Expr) (string, int) {
 		for i, a := range e.Args {
 			args[i] = b.argument(a)
 		}
+		if e.Func.Host != nil {
+			args = append([]string{b.host}, args...)
+		}
 		return b.funcs[e.Func] + "(" + strings.Join(args, ", ") + ")", precAtom
+	case *ir.HostCall:
+		args := make([]string, len(e.Args))
+		for i, a := range e.Args {
+			args[i] = b.argument(a)
+		}
+		return b.host + "." + b.methods[e.Method] + "(" + strings.Join(args, ", ") + ")", precAtom
 	}
 	panic(fmt.Sprintf("cpp: expression %T", e))
 }
