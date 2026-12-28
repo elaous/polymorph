@@ -411,6 +411,8 @@ func (p *parser) fieldType() *Type {
 		return p.listOf(t)
 	case name == "map":
 		return p.mapOf(t)
+	case name == "set":
+		return p.setOf(t)
 	case name == "stream":
 		p.fail(t, "only a function's result can be a stream")
 	case renamed[name] != "":
@@ -434,6 +436,8 @@ func (p *parser) listOf(t token) *Type {
 		p.fail(t, "a list of lists is not supported yet")
 	case "map":
 		p.fail(t, "a list of maps is not supported yet")
+	case "set":
+		p.fail(t, "a list of sets is not supported yet")
 	}
 	p.expect(">")
 	return &Type{Pos: t.pos, Name: "list", Elem: elem}
@@ -442,6 +446,18 @@ func (p *parser) listOf(t token) *Type {
 var keys = map[string]bool{
 	"string": true, "int8": true, "int16": true, "int32": true, "int64": true,
 	"uint8": true, "uint16": true, "uint32": true, "uint64": true,
+}
+
+// setOf reads "<T>" after set.
+func (p *parser) setOf(t token) *Type {
+	p.expect("<")
+	at := p.peek()
+	elem := p.fieldType()
+	if !keys[elem.Name] {
+		p.fail(at, "a set item is a string or an integer, not %s", elem.Name)
+	}
+	p.expect(">")
+	return &Type{Pos: t.pos, Name: "set", Elem: elem}
 }
 
 // mapOf reads "<K, V>" after map.
@@ -459,6 +475,8 @@ func (p *parser) mapOf(t token) *Type {
 		p.fail(t, "a map of lists is not supported yet")
 	case "map":
 		p.fail(t, "a map of maps is not supported yet")
+	case "set":
+		p.fail(t, "a map of sets is not supported yet")
 	}
 	p.expect(">")
 	return &Type{t.pos, "map", key, value}

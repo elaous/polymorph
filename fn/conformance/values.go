@@ -25,9 +25,9 @@ func encode(tokens []string, t ir.Type, v any) []string {
 		return append(tokens, fmt.Sprintf("%016x", math.Float64bits(v.(float64))))
 	case ir.String:
 		return append(tokens, "s"+hex.EncodeToString([]byte(v.(string))))
-	case ir.Bytes, ir.List:
+	case ir.Bytes, ir.List, ir.Set:
 		elem := ir.Scalar(ir.Uint8)
-		if t.Kind == ir.List {
+		if t.Kind != ir.Bytes {
 			elem = *t.Elem
 		}
 		items := v.([]any)
@@ -95,9 +95,9 @@ func canonical(t ir.Type, tokens []string) (out, rest []string, ok bool) {
 		if bits, err := strconv.ParseUint(token, 16, 64); err == nil && math.IsNaN(math.Float64frombits(bits)) {
 			token = "nan"
 		}
-	case ir.Bytes, ir.List:
+	case ir.Bytes, ir.List, ir.Set:
 		elem := ir.Scalar(ir.Uint8)
-		if t.Kind == ir.List {
+		if t.Kind != ir.Bytes {
 			elem = *t.Elem
 		}
 		count, err := strconv.Atoi(token)

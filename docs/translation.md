@@ -2493,7 +2493,7 @@ The same for every target, before any output:
 | `{"a": 1, "a": 2}`; `size({})` | `a map literal repeats a key`; `the type of this empty map cannot be told` |
 | `[1, 2.0]`; `[?x]`; `[[1]]` | `the elements of a list must have one type, found ...`; `unsupported syntax '?'`; `a list of lists is not supported yet` |
 | `size([])` | `the type of this empty list cannot be told` |
-| `x in a`, `a.exists_one(...)` | `in needs a map, not list(int64)`, `function exists_one is not supported` |
+| `x in a`, `a.exists_one(...)` | `in needs a map or a set, not list(int64)`, `function exists_one is not supported` |
 | `a == a` on lists | `comparing list(int64) values is not supported` |
 | `a + b` on lists in a `reduce` step, with the accumulator | `the step of reduce cannot use + on a list: it copies the list each time` |
 | `-a` on `uint32`, `int32 + int64` | `found no matching overload for ...` |

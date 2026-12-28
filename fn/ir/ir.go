@@ -28,6 +28,7 @@ type Feature string
 const (
 	Streams Feature = "streams"
 	Maps    Feature = "maps"
+	Sets    Feature = "sets"
 )
 
 type Constant struct {

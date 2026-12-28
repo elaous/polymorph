@@ -165,6 +165,13 @@ func lowerASCII(s string) string {
 	_, ok := m[key]
 	return ok
 }`},
+	"toSet": {source: `func toSet[T comparable](items []T) map[T]struct{} {
+	set := make(map[T]struct{}, len(items))
+	for _, item := range items {
+		set[item] = struct{}{}
+	}
+	return set
+}`},
 	"sortedKeys": {imports: []string{"cmp", "slices"}, source: `func sortedKeys[K cmp.Ordered, V any](m map[K]V) []K {
 	keys := make([]K, 0, len(m))
 	for k := range m {

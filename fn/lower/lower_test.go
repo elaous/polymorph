@@ -86,7 +86,7 @@ func TestRejectedBodies(t *testing.T) {
 		{"int64", "size(s.split(',', 2))", "split with a limit is not supported"},
 		{"string", "s.strip('')", "the cutset of strip must be a non-empty string literal"},
 		{"string", "s.strip(s)", "the cutset of strip must be a non-empty string literal"},
-		{"bool", "n in [1, 2]", "in needs a map, not list(int64)"},
+		{"bool", "n in [1, 2]", "in needs a map or a set, not list(int64)"},
 		{"string", "string(n)", "function string on int64 is not supported"},
 		{"string", "s - s", "no matching overload"},
 		{"int64", "size([1, 2.0])", "the elements of a list must have one type, found int64 and float64"},
@@ -678,7 +678,7 @@ function f(m: map<string, int64>, a: list<string>, s: string) -> int64 {
 		"m == m ? 1 : 0":               "comparing map(string, int64) values is not supported",
 		"m.name":                       `a map is read with m["name"], not m.name`,
 		"m[1]":                         "found no matching overload",
-		"s in a ? 1 : 0":               "in needs a map, not list(string)",
+		"s in a ? 1 : 0":               "in needs a map or a set, not list(string)",
 		"size([m])":                    "a list of maps is not supported yet",
 		"s in m ? m[s] : m[s + s] + 1": "",
 	} {
@@ -776,6 +776,34 @@ func TestRejectedMapLiterals(t *testing.T) {
 		{"function f(x: bool) -> int64 { size({x: 1}) }", "a map key is a string or an integer"},
 		{"function f() -> int64 { size({}) }", "the type of this empty map cannot be told"},
 		{"function f(a: list<int64>) -> int64 { size({\"a\": a}) }", "a map of lists is not supported yet"},
+	} {
+		path := filepath.Join(t.TempDir(), "t.poly")
+		if err := os.WriteFile(path, []byte("package t.v1\n\n"+c.source+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		loaded, err := load.Load(path)
+		if err == nil {
+			_, err = lower.File(loaded)
+		}
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: got %v, want %q", c.source, err, c.want)
+		}
+	}
+}
+
+func TestRejectedSets(t *testing.T) {
+	for _, c := range []struct{ source, want string }{
+		{"function f(s: set<bool>) -> int64 { size(s) }", "a set item is a string or an integer, not bool"},
+		{"function f(s: list<set<int64>>) -> int64 { size(s) }", "a list of sets is not supported yet"},
+		{"function f(s: map<int64, set<int64>>) -> int64 { size(s) }", "a map of sets is not supported yet"},
+		{"function f(x: double) -> int64 { size(set([x])) }", "there is no double"},
+		{"function f(x: float64) -> int64 { size(set([x])) }", "a set item is a string or an integer"},
+		{"function f() -> int64 { size(set([])) }", "the type of this empty set cannot be told"},
+		{"function f(s: set<int64>) -> list<int64> { s.map(x, x) }", "expression of type 'set"},
+		{"function f(s: set<int64>) -> bool { s == s }", "comparing set(int64) values is not supported"},
+		{"function f(s: set<int64>) -> bool { \"a\" in s }", "found no matching overload"},
+		{"function f(a: list<int64>) -> int64 { size(list(a)) }", "found no matching overload"},
+		{"struct Set { n: int64 }\nfunction f(a: Set, s: set<int64>) -> int64 { a.n + size(s) }", "type Set clashes"},
 	} {
 		path := filepath.Join(t.TempDir(), "t.poly")
 		if err := os.WriteFile(path, []byte("package t.v1\n\n"+c.source+"\n"), 0o600); err != nil {

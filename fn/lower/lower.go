@@ -37,8 +37,13 @@ func File(f *load.File) (*ir.File, error) {
 			problems = append(problems, fn.Problem(r.at, r.message))
 		}
 		out.Functions = append(out.Functions, p.function(fn))
-		if usesMaps(fn) && !slices.Contains(out.Features, ir.Maps) {
-			out.Features = append(out.Features, ir.Maps)
+		for _, f := range []struct {
+			kind    ir.Kind
+			feature ir.Feature
+		}{{ir.Map, ir.Maps}, {ir.Set, ir.Sets}} {
+			if uses(fn, f.kind) && !slices.Contains(out.Features, f.feature) {
+				out.Features = append(out.Features, f.feature)
+			}
 		}
 		if fn.Stream && !slices.Contains(out.Features, ir.Streams) {
 			out.Features = append(out.Features, ir.Streams)
@@ -304,8 +309,9 @@ func (p *program) define(fn *load.Function) (failed *rejection) {
 		l.tail(l.ast.Expr(), env)
 		out.Body = l.simplify(l.out)
 	}
-	if out.Result.Kind == ir.Map {
-		out.Doc = strings.TrimPrefix(out.Doc+"\n\nThe returned map has no guaranteed order.", "\n\n")
+	if k := out.Result.Kind; k == ir.Map || k == ir.Set {
+		note := "\n\nThe returned " + k.String() + " has no guaranteed order."
+		out.Doc = strings.TrimPrefix(out.Doc+note, "\n\n")
 	}
 	l.checkRead(out.All(), lets)
 	l.checkResults(results)
@@ -577,7 +583,7 @@ func (l *lowerer) arguments(args []ast.Expr, env *scope) []ir.Expr {
 // owned copies a buffer that would otherwise alias an input.
 func (l *lowerer) owned(x ir.Expr) ir.Expr {
 	k := x.Type().Kind
-	if (k == ir.List || k == ir.Bytes || k == ir.Map) && l.aliases(x) {
+	if (k == ir.List || k == ir.Bytes || k == ir.Map || k == ir.Set) && l.aliases(x) {
 		return &ir.Clone{X: x}
 	}
 	return x
@@ -695,8 +701,41 @@ func (l *lowerer) list(e ast.Expr, env *scope) ir.Expr {
 		l.fail("a list of lists is not supported yet")
 	case ir.Map:
 		l.fail("a list of maps is not supported yet")
+	case ir.Set:
+		l.fail("a list of sets is not supported yet")
 	}
 	return &ir.ListValue{T: ir.ListOf(item), Items: items}
+}
+
+// newSet lowers set(items).
+func (l *lowerer) newSet(e ast.Expr, args []ast.Expr, env *scope) ir.Expr {
+	var t ir.Type
+	// A literal [] takes its item type from the set.
+	if args[0].Kind() == ast.ListKind && len(args[0].AsList().Elements()) == 0 {
+		t = l.emptySet(e)
+		l.results[args[0].ID()] = ir.ListOf(*t.Elem)
+	}
+	x := l.lower(args[0], env)
+	l.at = e.ID()
+	item := *x.Type().Elem
+	if !item.Kind.Integer() && item.Kind != ir.String {
+		l.fail("a set item is a string or an integer, not %s", item)
+	}
+	return &ir.NewSet{T: ir.SetOf(item), X: x}
+}
+
+// emptySet is the type that the context gives set([]).
+func (l *lowerer) emptySet(e ast.Expr) ir.Type {
+	if t := l.ast.GetType(e.ID()); t.Kind() == types.OpaqueKind && len(t.Parameters()) == 1 {
+		if item, ok := l.program.typeOf(t.Parameters()[0]); ok {
+			return ir.SetOf(item)
+		}
+	}
+	if t, ok := l.results[e.ID()]; ok && t.Kind == ir.Set {
+		return t
+	}
+	l.fail("the type of this empty set cannot be told")
+	return ir.Type{}
 }
 
 // mapLiteral computes entries in the order written.
@@ -784,6 +823,8 @@ func (l *lowerer) mapOf(key, value ir.Type) {
 		l.fail("a map of lists is not supported yet")
 	case ir.Map:
 		l.fail("a map of maps is not supported yet")
+	case ir.Set:
+		l.fail("a map of sets is not supported yet")
 	}
 }
 
@@ -964,6 +1005,14 @@ func (l *lowerer) call(e ast.Expr, env *scope) ir.Expr {
 		return l.compare(op, x, y)
 	}
 	switch name {
+	case "set":
+		return l.newSet(e, args, env)
+	case "list":
+		x := operand(0)
+		if x.Type().Kind != ir.Set {
+			l.fail("list() on %s is not supported", x.Type())
+		}
+		return &ir.SortedKeys{X: x}
 	case operators.LogicalAnd, operators.LogicalOr:
 		return l.logical(name, args, env)
 	case operators.Conditional:
@@ -994,7 +1043,7 @@ func (l *lowerer) call(e ast.Expr, env *scope) ir.Expr {
 			x = l.stable("items", x)
 		}
 		switch x.Type().Kind {
-		case ir.List, ir.Bytes, ir.Map:
+		case ir.List, ir.Bytes, ir.Map, ir.Set:
 			return &ir.IndexToInt64{X: &ir.Len{X: x}}
 		case ir.String:
 			return &ir.IndexToInt64{X: &ir.RuneCount{X: x}}
@@ -1023,10 +1072,16 @@ func (l *lowerer) call(e ast.Expr, env *scope) ir.Expr {
 	}
 	if name == operators.In {
 		k, m := both()
-		if m.Type().Kind != ir.Map {
-			l.fail("in needs a map, not %s", m.Type())
+		switch m.Type().Kind {
+		case ir.Map:
+			l.key(m, k)
+		case ir.Set:
+			if !same(*m.Type().Elem, k.Type()) {
+				l.fail("%s cannot hold %s", m.Type(), k.Type())
+			}
+		default:
+			l.fail("in needs a map or a set, not %s", m.Type())
 		}
-		l.key(m, k)
 		return &ir.HasKey{X: m, Key: k}
 	}
 	if symbol, ok := operators.FindReverse(name); ok && symbol != "" {
@@ -1299,6 +1354,9 @@ func (l *lowerer) source(e ast.Expr, env *scope, fuse bool) loop {
 		v := l.declare("keys", &ir.SortedKeys{X: x})
 		l.keys[v] = x
 		return loop{list: &ir.Ref{Var: v}}
+	}
+	if x.Type().Kind == ir.Set {
+		l.fail("loop over list(s), not the set itself")
 	}
 	if x.Type().Kind != ir.List {
 		l.fail("iterating %s is not supported", x.Type())
@@ -1880,8 +1938,8 @@ func (l *lowerer) assume(cond ir.Expr, truth bool, lower func()) {
 	}
 }
 
-// usesMaps reports a map in the signature, its records or the host.
-func usesMaps(fn *load.Function) bool {
+// uses reports a kind in the signature, its records or the host.
+func uses(fn *load.Function, kind ir.Kind) bool {
 	types := []ir.Type{fn.Result}
 	for _, p := range fn.Params {
 		types = append(types, p.Type)
@@ -1899,7 +1957,7 @@ func usesMaps(fn *load.Function) bool {
 		t := types[len(types)-1]
 		types = types[:len(types)-1]
 		switch {
-		case t.Kind == ir.Map:
+		case t.Kind == kind:
 			return true
 		case t.Elem != nil:
 			types = append(types, *t.Elem)

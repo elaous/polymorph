@@ -33,7 +33,7 @@ func bounded(t ir.Type, v any) any {
 		out := make([]any, len(x))
 		for i, item := range x {
 			switch t.Kind {
-			case ir.List:
+			case ir.List, ir.Set:
 				out[i] = bounded(*t.Elem, item)
 			case ir.Record:
 				out[i] = bounded(t.Message.Fields[i].Type, item)
@@ -196,6 +196,13 @@ func (g *generator) edges(t ir.Type) []any {
 		}
 		last := edges[len(edges)-1]
 		return append(out, []any{last, last, last}, edges)
+	case ir.Set:
+		out := []any{[]any{}}
+		edges := g.edges(*t.Elem)
+		for _, e := range edges {
+			out = append(out, []any{e})
+		}
+		return append(out, distinct(edges))
 	case ir.Map:
 		out := []any{[]any{}}
 		keys, values := g.edges(*t.Key), g.edges(*t.Elem)
@@ -262,6 +269,12 @@ func (g *generator) small(t ir.Type) any {
 			out[i] = g.small(*t.Elem)
 		}
 		return out
+	case k == ir.Set:
+		var out []any
+		for range g.length {
+			out = append(out, g.small(*t.Elem))
+		}
+		return distinct(out)
 	case k == ir.Map:
 		var out []any
 		for range g.length {
@@ -283,6 +296,8 @@ func (g *generator) random(t ir.Type) any {
 	switch t.Kind {
 	case ir.List:
 		return g.list(t, g.length)
+	case ir.Set:
+		return distinct(g.list(t, g.length))
 	case ir.Map:
 		var out []any
 		for range g.length {
@@ -335,6 +350,18 @@ func (g *generator) random(t ir.Type) any {
 }
 
 // unique keeps the first entry of each key.
+// distinct drops repeated scalar items.
+func distinct(items []any) []any {
+	out, seen := []any{}, map[any]bool{}
+	for _, item := range items {
+		if !seen[item] {
+			seen[item] = true
+			out = append(out, item)
+		}
+	}
+	return out
+}
+
 func unique(entries []any) []any {
 	out, seen := []any{}, map[any]bool{}
 	for _, entry := range entries {

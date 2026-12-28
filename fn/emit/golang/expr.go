@@ -193,6 +193,8 @@ func (b *body) print(e ir.Expr) (string, int) {
 			entries[i] = key + ": " + b.expr(e.Values[i])
 		}
 		return b.typeName(e.T) + "{" + strings.Join(entries, ", ") + "}", precAtom
+	case *ir.NewSet:
+		return b.helper("toSet") + "(" + b.expr(e.X) + ")", precAtom
 	case *ir.SortedKeys:
 		return b.helper("sortedKeys") + "(" + b.expr(e.X) + ")", precAtom
 	case *ir.HasKey:
@@ -250,7 +252,7 @@ func (b *body) print(e ir.Expr) (string, int) {
 			b.imports["bytes"] = true
 			return "bytes.Clone(" + b.expr(e.X) + ")", precAtom
 		}
-		if e.Type().Kind == ir.Map {
+		if k := e.Type().Kind; k == ir.Map || k == ir.Set {
 			b.imports["maps"] = true
 			return "maps.Clone(" + b.expr(e.X) + ")", precAtom
 		}

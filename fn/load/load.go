@@ -560,6 +560,7 @@ func (l *loader) define(fn *Function, m protoreflect.MethodDescriptor, option pr
 // emptyValue reports a [] or {} that only lowering can type.
 func emptyValue(got, want string) bool {
 	return got == "list(dyn)" && strings.HasPrefix(want, "list(") ||
+		got == "set(dyn)" && strings.HasPrefix(want, "set(") ||
 		got == "map(dyn, dyn)" && strings.HasPrefix(want, "map(")
 }
 

@@ -341,7 +341,7 @@ func (p *polyLoader) record(s *polyStruct) *ir.Message {
 		if !ok {
 			continue
 		}
-		if f.Optional && (t.Kind == ir.List || t.Kind == ir.Record || t.Kind == ir.Bytes || t.Kind == ir.Map) {
+		if f.Optional && (t.Kind == ir.List || t.Kind == ir.Record || t.Kind == ir.Bytes || t.Kind == ir.Map || t.Kind == ir.Set) {
 			p.fail(s.file.name, f.Pos, "%s: only a number, bool or string field can be optional", f.Name)
 		}
 		m.Fields = append(m.Fields, &ir.Field{Name: f.Name, Doc: f.Doc, Type: t, Optional: f.Optional})
@@ -361,6 +361,10 @@ func (p *polyLoader) typeOf(f *polyFile, t *syntax.Type) (ir.Type, bool) {
 		key, found := p.typeOf(f, t.Key)
 		value, ok := p.typeOf(f, t.Elem)
 		return ir.MapOf(key, value), ok && found
+	}
+	if t.Name == "set" {
+		elem, ok := p.typeOf(f, t.Elem)
+		return ir.SetOf(elem), ok
 	}
 	if t.Elem != nil {
 		elem, ok := p.typeOf(f, t.Elem)
@@ -431,6 +435,8 @@ func (p *polyLoader) shown(t ir.Type) string {
 	switch t.Kind {
 	case ir.List:
 		return "list<" + p.shown(*t.Elem) + ">"
+	case ir.Set:
+		return "set<" + p.shown(*t.Elem) + ">"
 	case ir.Map:
 		return "map<" + p.shown(*t.Key) + ", " + p.shown(*t.Elem) + ">"
 	case ir.Record:

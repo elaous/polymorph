@@ -235,6 +235,8 @@ func toCEL(t ir.Type, v any) ref.Val {
 			items = append(items, toCEL(*t.Elem, item))
 		}
 		return types.NewRefValList(types.DefaultTypeAdapter, items)
+	case ir.Set:
+		return load.NewSet(toCEL(ir.ListOf(*t.Elem), v).(traits.Lister))
 	case ir.Map:
 		entries := map[ref.Val]ref.Val{}
 		for _, entry := range v.([]any) {
@@ -273,6 +275,9 @@ func fromCEL(tokens []string, t ir.Type, v ref.Val) []string {
 			tokens = fromCEL(tokens, *t.Elem, list.Get(types.Int(i)))
 		}
 		return tokens
+	case ir.Set:
+		items := v.(*load.Set).Items
+		return fromCEL(tokens, ir.ListOf(*t.Elem), types.NewRefValList(types.DefaultTypeAdapter, items))
 	case ir.Map:
 		m := v.(traits.Mapper)
 		keys := sortedKeys(m)

@@ -23,10 +23,14 @@ type taken struct {
 var (
 	takenTypes = []taken{
 		{"C#", "", []string{"IEnumerable", "KeyNotFoundException", "ReadOnlyMemory"}},
+		{"C#", ir.Sets, []string{"IReadOnlySet", "SortedSet"}},
 		{"C++", ir.Streams, []string{"Stream"}},
+		{"Python", ir.Sets, []string{"AbstractSet"}},
 		{"Python", "", []string{"Final", "Iterator", "LookupError", "Mapping", "NamedTuple"}},
+		{"Rust", ir.Sets, []string{"BTreeSet"}},
 		{"Rust", ir.Maps, []string{"BTreeMap"}},
 		{"Rust", ir.Streams, []string{"FnOnce", "Iterator"}},
+		{"TypeScript", ir.Sets, []string{"ReadonlySet", "Set"}},
 		{"TypeScript", "", []string{"Generator", "Map", "ReadonlyMap"}},
 	}
 	takenFields    = []taken{{"Python", "", []string{"dict"}}}
