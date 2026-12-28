@@ -129,7 +129,7 @@ Stream<std::int64_t> SharesItems(std::int64_t total,
 Stream<std::int64_t> Shares(std::int64_t total,
                             std::span<const std::int64_t> parts) {
   if (total < 0) {
-    throw std::invalid_argument("total is negative");
+    throw RequirementError("total is negative");
   }
   return SharesItems(total, parts);
 }
@@ -174,7 +174,7 @@ Stream<bool> NothingItems() {
 
 Stream<bool> Nothing(std::int64_t a) {
   if (a == 0) {
-    throw std::invalid_argument("requirement failed: a != 0");
+    throw RequirementError("requirement failed: a != 0");
   }
   return NothingItems();
 }
