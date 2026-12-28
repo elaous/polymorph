@@ -345,8 +345,9 @@ Inside a full vector search the ratio is about 1.00. The other languages are not
 
 ## Limits
 
-- A function returns one value: a scalar, a list or a struct.
-- A function can call others of its file, only as its whole result.
+- A function returns one scalar, list or struct, or two or more named results.
+- A function can call others of its file, only as its whole result or the whole value of a `let`. `let (name, ...)`
+  reads named results.
 - No maps, enums, oneofs, `google.protobuf` types or recursive structs.
 - Only part of CEL: see [expressions](docs/functions.md#expressions).
 - A package name that C++ or Python cannot use is [rejected](docs/functions.md#names-that-clash).

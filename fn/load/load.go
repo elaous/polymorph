@@ -61,6 +61,8 @@ type File struct {
 	Package  string
 	Messages []*ir.Message
 	Hosts    []*ir.HostService
+	// Constants are in the order declared.
+	Constants []*Constant
 	// Functions holds those without problems.
 	Functions []*Function
 	Problems  Problems
@@ -72,6 +74,8 @@ type Function struct {
 	Private bool
 	Params  []Param
 	Result  ir.Type
+	// Constants are those its CEL can name.
+	Constants []*Constant
 	// Statements are in the order they run.
 	Statements []Statement
 	Body       *cel.Ast
@@ -109,13 +113,33 @@ type Param struct {
 	Type ir.Type
 }
 
-// Statement is a let when Name is set, else a require.
+// Statement is a let when Name or Bindings is set, else a require.
 type Statement struct {
-	Name            string
+	Name string
+	// Bindings take results of the call that AST is.
+	Bindings        []Binding
 	Source, Message string
 	AST             *cel.Ast
 	// MessageAST gives the message instead, or is nil.
 	MessageAST *cel.Ast
+}
+
+// Binding names the local that holds the result at Index.
+type Binding struct {
+	Index int
+	Name  string
+}
+
+// Names are the locals a let declares.
+func (s Statement) Names() []string {
+	if s.Name != "" {
+		return []string{s.Name}
+	}
+	var out []string
+	for _, b := range s.Bindings {
+		out = append(out, b.Name)
+	}
+	return out
 }
 
 // Load reads files of one directory and one package as one.
@@ -507,7 +531,7 @@ func (l *loader) define(fn *Function, m protoreflect.MethodDescriptor, option pr
 		fn.Statements = append(fn.Statements, Statement{Source: source, Message: message, AST: ast})
 	}
 	if ast := l.compile(fn, env, "body", field(option, "body").String()); ast != nil {
-		if got, want := ast.OutputType().String(), CELType(fn.Result).String(); got != want {
+		if got, want := ast.OutputType().String(), CELType(fn.Result).String(); got != want && !emptyList(got, want) {
 			what := "the response field is"
 			if fn.Result.Kind == ir.Record && m.Output().Fields().Len() > 1 {
 				what = "the response is"
@@ -516,6 +540,11 @@ func (l *loader) define(fn *Function, m protoreflect.MethodDescriptor, option pr
 		}
 		fn.Body = ast
 	}
+}
+
+// emptyList reports a [] that only lowering can type.
+func emptyList(got, want string) bool {
+	return got == "list(dyn)" && strings.HasPrefix(want, "list(")
 }
 
 var (
@@ -542,6 +571,11 @@ func (l *loader) compile(fn *Function, env *cel.Env, label, source string) *cel.
 	if issues.Err() == nil {
 		return ast
 	}
+	l.issues(fn, label, issues)
+	return nil
+}
+
+func (l *loader) issues(fn *Function, label string, issues *cel.Issues) {
 	for _, e := range issues.Errors() {
 		msg := e.Message
 		switch {
@@ -555,7 +589,6 @@ func (l *loader) compile(fn *Function, env *cel.Env, label, source string) *cel.
 		}
 		l.add(fn.Problem(Position{label, e.Location.Line(), e.Location.Column() + 1}, msg))
 	}
-	return nil
 }
 
 func (l *loader) env(fn *Function) (*cel.Env, error) {
@@ -577,6 +610,9 @@ func newEnv(p *provider, fn *Function, extra ...cel.EnvOption) (*cel.Env, error)
 	opts := append([]cel.EnvOption{cel.CustomTypeProvider(p)}, baseOptions()...)
 	for _, param := range fn.Params {
 		opts = append(opts, cel.Variable(param.Name, CELType(param.Type)))
+	}
+	for _, c := range fn.Constants {
+		opts = append(opts, cel.Variable(c.Name, CELType(c.Type)))
 	}
 	for _, peer := range fn.Peers {
 		opts = append(opts, peer.Declare())

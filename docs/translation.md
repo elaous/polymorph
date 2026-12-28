@@ -19,6 +19,7 @@ The code blocks are copied from real output of `go run ./cmd/polymorph compile`,
   - [Types](#types)
   - [Functions, parameters and results](#functions-parameters-and-results)
   - [private and calls](#private-and-calls)
+  - [Constants](#constants)
   - [require](#require)
   - [let](#let)
   - [Conditionals](#conditionals)
@@ -783,6 +784,9 @@ C++ adds `noexcept` here because nothing throws or allocates. The C++ header als
 Every C# file starts with `#nullable enable`. Python converts each number it reads from the caller (`operator.index`,
 `float`), so NumPy scalars do not wrap, and a float given where an integer is declared raises `TypeError`.
 
+Two or more results are named: `-> (quotient: int64, remainder: int64)`, returned as
+`(quotient: a / b, remainder: a % b)`. See [named results](functions.md#named-results) for the form in each language.
+
 ## private and calls
 
 ```
@@ -944,7 +948,23 @@ private static string Join(string region, string name)
 
 - A private function is unexported in Go, `_name` in Python, not exported in TypeScript, a non-`pub` `fn` in Rust, in an
   anonymous namespace in the C++ `.cc` file and `private static` in C#.
-- A call MUST be the whole result, or a whole branch of `?:`, `&&`, `||` or `cel.bind`. Recursion is rejected.
+- A call MUST be the whole result, a whole branch of `?:`, `&&`, `||` or `cel.bind`, or the whole value of a `let`.
+  Recursion is rejected.
+
+## Constants
+
+`const MAX_ITEMS = 100`, then `private const`:
+
+| Go | Python | TypeScript | Rust | C++ | C# |
+| --- | --- | --- | --- | --- | --- |
+| `const MaxItems int64 = 100` | `MAX_ITEMS: Final[int] = 100` | `export const MAX_ITEMS = 100n;` | `pub const MAX_ITEMS: i64 = 100;` | `inline constexpr std::int64_t kMaxItems = 100;` | `public const long MaxItems = 100;` |
+| `const maxItems int64 = 100` | `_MAX_ITEMS: Final[int] = 100` | `const MAX_ITEMS = 100n;` | `const MAX_ITEMS: i64 = 100;` | `constexpr` in an anonymous namespace | `private const long MaxItems = 100;` |
+
+- The value written is the result, not the expression.
+- A body reads the constant by name. An expression that the compiler can evaluate becomes its value.
+- A private constant that no generated line reads is left out.
+- A string is `&str` in Rust and `std::string_view` in C++; a result or field copies it.
+- In C#, a constant whose name is a framework type or a member of `object` gets a number, such as `String1`.
 
 ## require
 
@@ -1417,6 +1437,18 @@ public static double Norm(ReadOnlySpan<double> a)
 ## Lists, comprehensions and reduce
 
 Indexing is checked unless the index is proven. `size` of a list is its length.
+
+`a + b` joins two lists of one element type into a new list:
+
+| Go | Python | TypeScript | Rust | C++ | C# |
+| --- | --- | --- | --- | --- | --- |
+| `join(a, b)` | `[*a, *b]` | `[...a, ...b]` | `[a, b].concat()` | `Join<T>(a, b)` | `[.. a, .. b]` |
+
+A list value such as `[x + y, x]` has one element type and computes its elements left to right:
+
+| Go | Python | TypeScript | Rust | C++ | C# |
+| --- | --- | --- | --- | --- | --- |
+| `[]int32{sum, x}` | `[_int32(x + y), x]` | `[checkInt32(x + y), x]` | `vec![sum, x]`, or `&[sum, x]` as an argument | `std::vector<std::int32_t>{CheckedAdd(x, y), x}` | `[Add(x, y), x]` as a result, else `new int[] { ... }` |
 
 ```
 // first_line returns the first line.
@@ -2407,7 +2439,7 @@ struct Type { ... }
 
 ## Names and reserved words
 
-Source names are `snake_case`; structs and hosts are `PascalCase`.
+Source names are `snake_case`; structs and hosts are `PascalCase`; constants are `UPPER_SNAKE_CASE`.
 
 | Source | Go | Python | TypeScript | Rust | C++ | C# |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -2431,6 +2463,8 @@ python: package math: module math is in the standard library; rename the package
 
 - The source MUST NOT use CEL reserved words (`if`, `for`, `in`, `let`, `const`, `var`, ...) for functions, parameters or
   `let`, or a CEL global such as `size` for a function.
+- A `.poly` name of a function, host method, parameter, `let` or loop variable MUST NOT be `await`, `case`, `catch`,
+  `defer`, `guard`, `match`, `mut`, `switch`, `throw`, `try` or `yield`, nor a function or host method `list` or `set`.
 - Two public names that differ only in case or `_` are rejected:
   `function total: the same name as struct Total once case and _ are ignored`.
 - `require` cannot name a parameter, `let` or function.
@@ -2445,13 +2479,21 @@ The same for every target, before any output:
 | `optional<T>` | `there is no optional<T>, mark the field: name?: type` |
 | `map<K, V>`, `array`, `enum` as a type, `float16` | `map is not supported yet` |
 | `list<list<T>>` | `a list of lists is not supported yet` |
+| `-> (x: int64)` | `name two or more results, or write one type without a name` |
+| `(y: 1, x: 2)` where `x` comes first | `name each result once, in the order x, y` |
+| `(x: a, y: b)` inside a larger expression | `(name: value) can only be the whole result or a branch of ?:` |
+| `let p = f(a)`, where `f` has named results | `f returns several results, so a let cannot hold it` |
+| `let (p) = a` | `let (...) needs a call to a function with named results` |
+| `let (p) = f(a)`, where `f` has no result `p` | `there is no result p in (x: int64, y: int64)` |
 | `function f<T>` | `type parameters are not supported yet` |
-| `enum`, `const`, `public`, `async` declarations | `expected struct, host or function, found "enum"` |
-| `/* */` | `expected struct, host or function, found "/"` |
-| `[1, 2]`, `{"a": 1}` | `list literals are not supported`, `map literals are not supported` |
+| `enum`, `public`, `async` declarations | `expected struct, host, function or const, found "enum"` |
+| `/* */` | `expected struct, host, function or const, found "/"` |
+| `{"a": 1}` | `map literals are not supported` |
+| `[1, 2.0]`; `[?x]`; `[[1]]` | `the elements of a list must have one type, found ...`; `unsupported syntax '?'`; `a list of lists is not supported yet` |
+| `size([])` | `the type of this empty list cannot be told` |
 | `x in a`, `a.exists_one(...)` | `operator in is not supported`, `function exists_one is not supported` |
 | `a == a` on lists | `comparing list(int64) values is not supported` |
-| `a + a` on lists | `arithmetic on list(int64) is not supported` |
+| `a + b` on lists in a `reduce` step, with the accumulator | `the step of reduce cannot use + on a list: it copies the list each time` |
 | `-a` on `uint32`, `int32 + int64` | `found no matching overload for ...` |
 | `b[0]` on bytes | `bytes cannot be indexed with [], use b.at(i)` |
 | `has(s.a)` on a required field | `has needs an optional field, a is not one` |
@@ -2459,7 +2501,8 @@ The same for every target, before any output:
 | `math.ceil`, `upperAscii`, `string(int64)` | `function math.ceil is not supported` |
 | non-literal `split` separator, unanchored pattern | `the separator of split must be a non-empty string literal`, `the pattern of matches must start with ^` |
 | recursion | `recursion is not supported: f calls f` |
-| `g(a) + 1` | `the function g can only be the whole result of a body` |
+| `g(a) + 1` | `the function g can only be the whole result of a body or a let` |
+| `let x = g(a)`, where `g` reaches a host | `a let cannot call g: it reaches a host method` |
 | private function never called; unused `let` | `a private function that nothing calls`; `x is not used` |
 | `a / b > 0 \|\| b == 0`; `a.all(x, 10 / x > 0)` | `the left side of \|\| can fail ...`; `the predicate of all() can fail ...` |
 | constant `1 / 0` | `constant expression always fails: division by zero` |

@@ -1,6 +1,7 @@
 package syntax
 
 import (
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -22,6 +23,40 @@ type token struct {
 	kind kind
 	pos  Pos
 	end  int
+}
+
+// Braced turns each "(name:" group into "{name:", keeping widths.
+// It also returns the code point offset of each new "{".
+func Braced(src string) (string, []int) {
+	tokens := slices.DeleteFunc(scan(src), func(t token) bool { return t.kind == newline || t.kind == comment })
+	lit := func(i int) string { return src[tokens[i].pos.Offset:tokens[i].end] }
+	out := []byte(src)
+	var opens []int
+	var stack []bool
+	for i, t := range tokens {
+		if t.kind != punct {
+			continue
+		}
+		switch lit(i) {
+		case "(":
+			named := tokens[i+1].kind == identifier && tokens[i+2].kind != eof && lit(i+2) == ":"
+			if named {
+				out[t.pos.Offset] = '{'
+				opens = append(opens, utf8.RuneCountInString(src[:t.pos.Offset]))
+			}
+			stack = append(stack, named)
+		case "[", "{":
+			stack = append(stack, false)
+		case ")", "]", "}":
+			if n := len(stack); n > 0 {
+				if stack[n-1] && lit(i) == ")" {
+					out[t.pos.Offset] = '}'
+				}
+				stack = stack[:n-1]
+			}
+		}
+	}
+	return string(out), opens
 }
 
 var pairs = []string{"->", "||", "&&", "==", "!=", "<=", ">="}

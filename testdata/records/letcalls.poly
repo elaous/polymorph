@@ -1,0 +1,119 @@
+package let.calls.v1
+
+struct Point {
+  x: int32
+  label: string
+}
+
+const STEP: int64 = 3
+
+function quotient(a: int64, b: int64) -> int64 {
+  a / b
+}
+
+function twice(a: int64) -> int64 {
+  a > 1000 || a < -1000 ? a : a * 2
+}
+
+function tag(name: string) -> string {
+  name + "!"
+}
+
+function raw(data: bytes) -> bytes {
+  data
+}
+
+function flag(a: int64) -> bool {
+  a > 0
+}
+
+function numbers(a: int32) -> list<int32> {
+  [a, a + int32(1)]
+}
+
+function same(values: list<int64>) -> list<int64> {
+  values
+}
+
+function at_point(x: int32, label: string) -> Point {
+  Point{x: x, label: label}
+}
+
+function ratio(a: float64, b: float64) -> float64 {
+  a / b
+}
+
+function narrow(a: float32) -> float32 {
+  a * a
+}
+
+function quiet(a: int64) -> int64 {
+  let q = twice(a)
+  q
+}
+
+function chained(a: int64, b: int64, c: int64) -> int64 {
+  let q = quotient(a, b)
+  let r = quotient(q, c)
+  require r != 7, "seven"
+  let t = twice(r)
+  t > 0 ? q : r
+}
+
+function arguments(a: int64, b: int64) -> int64 {
+  let one = quotient(a, 1)
+  let q = quotient(a + STEP, one == 0 ? 1 : a % b)
+  q
+}
+
+function words(name: string, data: bytes) -> string {
+  let t = tag(name)
+  let u = tag(t)
+  let d = raw(data)
+  require size(d) < 100, "long"
+  size(d) > 2 ? t : u
+}
+
+function positive(a: int64) -> bool {
+  let f = flag(a)
+  let g = flag(-1)
+  f && !g
+}
+
+function total(a: int32, i: int64) -> int32 {
+  let all = numbers(a)
+  let first = all[i]
+  all[0] + first
+}
+
+function mapped(values: list<int64>) -> list<int64> {
+  let v = same(values)
+  v.map(x, x + size(v))
+}
+
+function returned(values: list<int64>) -> list<int64> {
+  let v = same(values)
+  v
+}
+
+function labelled(x: int32, label: string) -> Point {
+  let p = at_point(x, label)
+  require p.x != int32(0), "zero"
+  p
+}
+
+function relabelled(p: Point) -> string {
+  let q = at_point(p.x, p.label)
+  let t = tag(q.label)
+  t
+}
+
+function mean(a: float64, b: float64) -> float64 {
+  let r = ratio(a, b)
+  r + r
+}
+
+function squared(a: float32) -> float32 {
+  let n = narrow(a)
+  n + a
+}

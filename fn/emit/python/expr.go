@@ -105,6 +105,12 @@ func (b *body) print(e ir.Expr) (string, int) {
 			fields = append(fields, b.fields[f]+"="+value)
 		}
 		return b.types[e.Message] + "(" + strings.Join(fields, ", ") + ")", precAtom
+	case *ir.ListValue:
+		items := make([]string, len(e.Items))
+		for i, x := range e.Items {
+			items[i] = b.expr(x)
+		}
+		return "[" + strings.Join(items, ", ") + "]", precAtom
 	case *ir.Len:
 		return b.call("len", e.X)
 	case *ir.RuneCount:
@@ -162,6 +168,13 @@ func (b *body) print(e ir.Expr) (string, int) {
 		}
 		return "-" + x, precUnary
 	case *ir.Binary:
+		if e.Type().Kind == ir.List {
+			var parts []string
+			for _, p := range emit.Joined(e) {
+				parts = append(parts, "*"+b.operand(p, precAtom))
+			}
+			return "[" + strings.Join(parts, ", ") + "]", precAtom
+		}
 		return b.binary(e)
 	case *ir.Cond:
 		then := b.operand(e.Then, precOr)
@@ -373,6 +386,10 @@ func (b *body) library(c *ir.Call) (string, int) {
 }
 
 func (b *body) constant(c *ir.Const) (string, int) {
+	if c.Named != nil {
+		b.named[c.Named] = true
+		return b.consts[c.Named], precAtom
+	}
 	switch v := c.Value.(type) {
 	case int64:
 		if v < 0 {

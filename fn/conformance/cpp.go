@@ -6,6 +6,7 @@ import (
 	"path"
 	"strings"
 
+	"github.com/elaous/polymorph/fn/emit"
 	"github.com/elaous/polymorph/fn/emit/cpp"
 	"github.com/elaous/polymorph/fn/ir"
 )
@@ -64,6 +65,9 @@ func (cppRunner) Program(f *ir.File, generated map[string]string) (Program, erro
 		fmt.Fprintf(&main, "namespace %s {\n", names.Namespace)
 	}
 	for _, m := range f.Messages {
+		if m.Results && emit.Alias(f.Messages, m) != m {
+			continue
+		}
 		fmt.Fprintf(&main, "template <typename Visit>\nvoid PolymorphFields(%s& record, Visit visit) {\n", names.Types[m])
 		for _, field := range m.Fields {
 			fmt.Fprintf(&main, "  visit(record.%s);\n", names.Fields[field])

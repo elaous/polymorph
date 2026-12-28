@@ -157,6 +157,27 @@ func Appended(x ir.Expr, v *ir.Var) ([]ir.Expr, bool) {
 	return parts[1:], true
 }
 
+// Joined lists the parts of a chain of list additions.
+func Joined(e *ir.Binary) []ir.Expr {
+	var parts []ir.Expr
+	for _, x := range []ir.Expr{e.X, e.Y} {
+		if sum, ok := x.(*ir.Binary); ok && sum.Op == ir.Add {
+			parts = append(parts, Joined(sum)...)
+			continue
+		}
+		parts = append(parts, x)
+	}
+	return parts
+}
+
+// Uncloned skips a copy that a concatenation makes anyway.
+func Uncloned(x ir.Expr) ir.Expr {
+	if c, ok := x.(*ir.Clone); ok {
+		return c.X
+	}
+	return x
+}
+
 // Computed reports whether a require message of the file is computed.
 func Computed(f *ir.File) bool {
 	return slices.ContainsFunc(f.Functions, func(f *ir.Function) bool { return ComputesMessage(f.Body) })

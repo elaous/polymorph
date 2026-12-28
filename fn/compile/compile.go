@@ -3,7 +3,6 @@ package compile
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/elaous/polymorph/fn/emit"
 	_ "github.com/elaous/polymorph/fn/emit/cpp"
@@ -33,13 +32,9 @@ func Files(paths []string, languages ...string) (map[string]string, error) {
 	}
 	sources := map[string]string{}
 	for _, language := range languages {
-		emitter, ok := emit.Lookup(language)
-		if !ok {
-			return nil, fmt.Errorf("unknown language %q; choose from %s", language, strings.Join(emit.Languages(), ", "))
-		}
-		files, err := emitter.Emit(file)
+		files, err := emit.Translate(language, file)
 		if err != nil {
-			return nil, fmt.Errorf("%s: %w", language, err)
+			return nil, err
 		}
 		for name, source := range files {
 			key := language + "/" + name

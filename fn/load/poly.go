@@ -14,6 +14,7 @@ import (
 
 	"cel.dev/cel-go/cel"
 	"cel.dev/cel-go/common/ast"
+	"cel.dev/cel-go/common/operators"
 	"cel.dev/cel-go/common/types"
 	"github.com/elaous/polymorph/fn/ir"
 	"github.com/elaous/polymorph/fn/syntax"
@@ -23,6 +24,11 @@ const polyExt = ".poly"
 
 var reserved = words("as break const continue else false for function if import in let loop",
 	"namespace null package return true var void while")
+
+// reservedHere are not CEL words; .proto still takes them.
+var reservedHere = words("await case catch defer guard match mut switch throw try yield")
+
+var reservedFunctions = words("list set")
 
 var unreadable = words("in true false null")
 
@@ -129,20 +135,29 @@ func loadPoly(dir string, names []string) (*File, error) {
 		p.file.Name = packageSegment(p.file.Package)
 	}
 	p.records(inputs)
+	constants := p.constants(inputs)
 	functions := p.declarations(inputs)
 	if len(p.file.Problems) == 0 {
 		for _, fn := range functions {
+			fn.Constants = constants[fn.file]
 			p.define(fn)
 		}
 		p.reach(functions)
+		p.unused(functions, constants)
 	}
 	for _, fn := range functions {
 		p.file.Functions = append(p.file.Functions, fn.Function)
+		if m := fn.Result.Message; m != nil && m.Results {
+			for _, field := range m.Fields {
+				p.emit(element(field.Type).Message)
+			}
+			p.file.Messages = append(p.file.Messages, m)
+		}
 	}
 	if len(p.file.Problems) == 0 {
 		p.collisions(functions)
 	}
-	if len(functions) == 0 && len(p.file.Problems) == 0 {
+	if len(functions) == 0 && len(p.file.Constants) == 0 && len(p.file.Problems) == 0 {
 		p.loader.add(Problem{File: inputs[0].name, Message: "the files declare no function"})
 	}
 	if len(p.file.Problems) > 0 {
@@ -249,7 +264,12 @@ func (p *polyLoader) records(inputs []*polyFile) {
 		for _, param := range s.Params {
 			use(f, param.Type)
 		}
-		use(f, s.Result)
+		if s.Result != nil {
+			use(f, s.Result)
+		}
+		for _, r := range s.Results {
+			use(f, r.Type)
+		}
 	}
 	for _, f := range inputs {
 		for _, h := range f.tree.Hosts {
@@ -364,15 +384,76 @@ func (p *polyLoader) signature(f *polyFile, s *syntax.Signature) (params []Param
 			p.fail(f.name, param.Pos, "%s: parameter %s is declared twice", s.Name, param.Name)
 		}
 		seen[param.Name] = true
-		if reserved[param.Name] {
-			p.fail(f.name, param.Pos, "%s: %s is a CEL reserved word", s.Name, param.Name)
-		}
+		p.name(f, param.Pos, s.Name, param.Name)
 		t, found := p.typeOf(f, param.Type)
 		ok = ok && found
 		params = append(params, Param{param.Name, t})
 	}
-	result, found := p.typeOf(f, s.Result)
+	if s.Results == nil {
+		result, found := p.typeOf(f, s.Result)
+		return params, result, ok && found
+	}
+	result, found := p.resultType(f, s)
 	return params, result, ok && found
+}
+
+// resultType builds the message that stands for named results.
+func (p *polyLoader) resultType(f *polyFile, s *syntax.Signature) (ir.Type, bool) {
+	m := &ir.Message{Name: resultName(s.Name), Results: true}
+	ok, seen := true, map[string]bool{}
+	var shape []string
+	for _, r := range s.Results {
+		if seen[plain(r.Name)] {
+			p.fail(f.name, r.Pos, "%s: result %s is declared twice", s.Name, r.Name)
+			ok = false
+		}
+		seen[plain(r.Name)] = true
+		ok = p.name(f, r.Pos, s.Name, r.Name) && ok
+		t, found := p.typeOf(f, r.Type)
+		if !found {
+			ok = false
+			continue
+		}
+		m.Fields = append(m.Fields, &ir.Field{Name: r.Name, Type: t})
+		shape = append(shape, r.Name+": "+p.shown(t))
+	}
+	// Equal signatures share one CEL type, so calls can be returned.
+	m.FullName = "(" + strings.Join(shape, ", ") + ")"
+	return ir.RecordOf(m), ok
+}
+
+func (p *polyLoader) shown(t ir.Type) string {
+	switch t.Kind {
+	case ir.List:
+		return "list<" + p.shown(*t.Elem) + ">"
+	case ir.Record:
+		return t.Message.Name
+	}
+	return t.Kind.String()
+}
+
+// resultName is the type that C++ and Python declare for named results.
+func resultName(function string) string {
+	var b strings.Builder
+	for _, word := range strings.Split(function, "_") {
+		if word != "" {
+			b.WriteString(strings.ToUpper(word[:1]) + word[1:])
+		}
+	}
+	return b.String() + "Result"
+}
+
+// name reports a parameter or let name that is reserved.
+func (p *polyLoader) name(f *polyFile, at syntax.Pos, owner, name string) bool {
+	switch {
+	case reserved[name]:
+		p.fail(f.name, at, "%s: %s is a CEL reserved word", owner, name)
+	case reservedHere[name]:
+		p.fail(f.name, at, "%s: %s is a reserved word", owner, name)
+	default:
+		return true
+	}
+	return false
 }
 
 // className names the C# class of the functions, as an identifier.
@@ -401,7 +482,8 @@ func (p *polyLoader) declared(inputs []*polyFile, name string) bool {
 		}
 	}
 	for _, f := range inputs {
-		if slices.ContainsFunc(f.tree.Functions, func(fn *syntax.Function) bool { return strings.EqualFold(plain(fn.Name), name) }) {
+		if slices.ContainsFunc(f.tree.Functions, func(fn *syntax.Function) bool { return strings.EqualFold(plain(fn.Name), name) }) ||
+			slices.ContainsFunc(f.tree.Constants, func(c *syntax.Constant) bool { return strings.EqualFold(plain(c.Name), name) }) {
 			return true
 		}
 	}
@@ -439,6 +521,10 @@ func (p *polyLoader) declarations(inputs []*polyFile) []*polyFunction {
 					p.fail(f.name, m.Pos, "%s: a host method cannot take the name of a CEL function, macro or reserved word", m.Name)
 					continue
 				}
+				if reservedHere[m.Name] || reservedFunctions[m.Name] {
+					p.fail(f.name, m.Pos, "%s: a host method cannot take a reserved word as its name", m.Name)
+					continue
+				}
 				params, result, ok := p.signature(f, m)
 				if !ok {
 					continue
@@ -460,6 +546,10 @@ func (p *polyLoader) declarations(inputs []*polyFile) []*polyFunction {
 			}
 			if reserved[decl.Name] || called(decl.Name) {
 				p.fail(f.name, decl.Pos, "%s: a function cannot take the name of a CEL function, macro or reserved word", decl.Name)
+				continue
+			}
+			if reservedHere[decl.Name] || reservedFunctions[decl.Name] {
+				p.fail(f.name, decl.Pos, "%s: a function cannot take a reserved word as its name", decl.Name)
 				continue
 			}
 			params, result, ok := p.signature(f, &decl.Signature)
@@ -514,7 +604,11 @@ func (p *polyLoader) define(fn *polyFunction) {
 		p.loader.add(fn.Problem(Position{}, err.Error()))
 		return
 	}
-	provide := &provider{Registry: registry, pkg: p.file.Package, messages: p.visibleMessages(fn.file)}
+	messages := p.visibleMessages(fn.file)
+	if m := fn.Result.Message; m != nil && m.Results {
+		messages[m.FullName] = m
+	}
+	provide := &provider{Registry: registry, pkg: p.file.Package, messages: messages}
 	env, err := newEnv(provide, fn.Function, cel.ParserExpressionSizeLimit(-1))
 	if err != nil {
 		p.loader.add(fn.Problem(Position{}, err.Error()))
@@ -523,11 +617,11 @@ func (p *polyLoader) define(fn *polyFunction) {
 	fn.Env = env
 	tree := fn.file.tree
 	compile := func(label string, x syntax.Expr, want string) *cel.Ast {
-		out := p.compile(fn.Function, env, label, tree.Padded(x))
+		out := p.compileNamed(fn, env, label, x)
 		if out == nil {
 			return nil
 		}
-		if got := out.OutputType().String(); want != "" && got != want {
+		if got := out.OutputType().String(); want != "" && got != want && !emptyList(got, want) {
 			shown := strings.ReplaceAll(typeName(got), p.file.Package+".", "")
 			expected := strings.ReplaceAll(typeName(want), p.file.Package+".", "")
 			p.loader.add(fn.Problem(Position{Line: x.Start.Line, Column: x.Start.Column},
@@ -535,7 +629,7 @@ func (p *polyLoader) define(fn *polyFunction) {
 			return nil
 		}
 		p.collectHosts(fn, out)
-		if !p.emitBuilt(fn, provide, out) {
+		if !p.bindings(fn, out) || !p.emitBuilt(fn, provide, out) {
 			return nil
 		}
 		return out
@@ -549,8 +643,7 @@ func (p *polyLoader) define(fn *polyFunction) {
 			p.fail(fn.file.name, s.Pos, "%s: let %s: a %s already has this name", fn.Name, s.Name, kind)
 			return false
 		}
-		if reserved[s.Name] {
-			p.fail(fn.file.name, s.Pos, "%s: %s is a CEL reserved word", fn.Name, s.Name)
+		if !p.name(fn.file, s.Pos, fn.Name, s.Name) {
 			return false
 		}
 		named[s.Name] = "let"
@@ -571,8 +664,55 @@ func (p *polyLoader) define(fn *polyFunction) {
 		fn.Statements = append(fn.Statements, Statement{Name: s.Name, Source: tree.Text(s.Value), AST: value})
 		return true
 	}
+	letResults := func(s *syntax.Statement) bool {
+		value := compile("let (...)", s.Value, "")
+		if value == nil {
+			return false
+		}
+		m := calledResults(fn.Function, value)
+		if m == nil {
+			p.fail(fn.file.name, s.Pos, "%s: let (...) needs a call to a function with named results", fn.Name)
+			return false
+		}
+		out := Statement{Source: tree.Text(s.Value), AST: value}
+		var variables []cel.EnvOption
+		taken := map[int]bool{}
+		for _, b := range s.Bindings {
+			i := slices.IndexFunc(m.Fields, func(f *ir.Field) bool { return f.Name == b.Result })
+			switch kind := named[b.Name]; {
+			case i < 0:
+				p.fail(fn.file.name, b.Pos, "%s: there is no result %s in %s", fn.Name, b.Result, m.FullName)
+				return false
+			case taken[i]:
+				p.fail(fn.file.name, b.Pos, "%s: result %s is bound twice", fn.Name, b.Result)
+				return false
+			case kind != "":
+				p.fail(fn.file.name, b.Pos, "%s: let %s: a %s already has this name", fn.Name, b.Name, kind)
+				return false
+			case !p.name(fn.file, b.Pos, fn.Name, b.Name):
+				return false
+			}
+			taken[i], named[b.Name] = true, "let"
+			out.Bindings = append(out.Bindings, Binding{i, b.Name})
+			variables = append(variables, cel.Variable(b.Name, CELType(m.Fields[i].Type)))
+		}
+		next, err := env.Extend(variables...)
+		if err != nil {
+			p.fail(fn.file.name, s.Pos, "%s: let (...): %v", fn.Name, err)
+			return false
+		}
+		env, fn.Env = next, next
+		fn.Statements = append(fn.Statements, out)
+		return true
+	}
 	requires := 0
 	for _, s := range fn.decl.Statements {
+		if s.Bindings != nil {
+			if !letResults(s) {
+				return
+			}
+			continue
+		}
 		if s.Name != "" {
 			// What follows cannot be checked without the name.
 			if !let(s) {
@@ -602,6 +742,18 @@ func (p *polyLoader) define(fn *polyFunction) {
 		fn.Statements = append(fn.Statements, r)
 	}
 	fn.Body = compile("body", fn.decl.Body, CELType(fn.Result).String())
+}
+
+// calledResults returns the named results of the peer that a calls.
+func calledResults(fn *Function, a *cel.Ast) *ir.Message {
+	e := a.NativeRep().Expr()
+	if e.Kind() != ast.CallKind || e.AsCall().IsMemberFunction() {
+		return nil
+	}
+	if peer := fn.Peers[e.AsCall().FunctionName()]; peer != nil && peer.Result.Message != nil && peer.Result.Message.Results {
+		return peer.Result.Message
+	}
+	return nil
 }
 
 // vague reports a type that CEL left open.
@@ -634,13 +786,37 @@ func calls(a *cel.Ast) []string {
 	return out
 }
 
+// bindings rejects reserved loop and cel.bind names.
+func (p *polyLoader) bindings(fn *polyFunction, a *cel.Ast) bool {
+	ok := true
+	root := ast.NavigateAST(a.NativeRep())
+	for _, e := range ast.MatchDescendants(root, ast.KindMatcher(ast.ComprehensionKind)) {
+		c := e.AsComprehension()
+		for _, name := range []string{c.IterVar(), c.IterVar2(), c.AccuVar()} {
+			taken := ""
+			if reservedHere[name] {
+				taken = " is a reserved word"
+			}
+			if slices.ContainsFunc(fn.Constants, func(c *Constant) bool { return c.Name == name }) {
+				taken = " is a constant, so it cannot name a loop variable"
+			}
+			if taken != "" {
+				at := a.NativeRep().SourceInfo().GetStartLocation(e.ID())
+				p.loader.add(fn.Problem(Position{Line: at.Line(), Column: at.Column() + 1}, name+taken))
+				ok = false
+			}
+		}
+	}
+	return ok
+}
+
 // emitBuilt writes out structs that only a body names.
 func (p *polyLoader) emitBuilt(fn *polyFunction, provide *provider, a *cel.Ast) bool {
 	ok := true
 	root := ast.NavigateAST(a.NativeRep())
 	for _, e := range ast.MatchDescendants(root, ast.KindMatcher(ast.StructKind)) {
 		m, found := provide.message(e.AsStruct().TypeName())
-		if !found {
+		if !found || m.Results {
 			continue
 		}
 		if fn.file.visible[m.Name] == nil {
@@ -717,6 +893,9 @@ func (p *polyLoader) collisions(functions []*polyFunction) {
 		taken[plain(name)] = kind + " " + name
 	}
 	for _, m := range p.file.Messages {
+		if m.Results {
+			continue
+		}
 		s := p.structs[m.Name]
 		claim(s.file.name, s.decl.Pos, "struct", m.Name)
 	}
@@ -730,4 +909,107 @@ func (p *polyLoader) collisions(functions []*polyFunction) {
 	for _, fn := range functions {
 		claim(fn.file.name, fn.decl.Pos, "function", fn.Name)
 	}
+	for _, fn := range functions {
+		if m := fn.Result.Message; m != nil && m.Results {
+			claim(fn.file.name, fn.decl.Pos, "result type", m.Name)
+		}
+	}
+	for _, c := range p.file.Constants {
+		if first, ok := taken[plain(c.Name)]; ok {
+			p.loader.add(c.Problem(Position{}, "the same name as "+first+" once case and _ are ignored"))
+		}
+		taken[plain(c.Name)] = "constant " + c.Name
+	}
+}
+
+// compileNamed compiles x, reading "(name: value)" as named results.
+func (p *polyLoader) compileNamed(fn *polyFunction, env *cel.Env, label string, x syntax.Expr) *cel.Ast {
+	tree := fn.file.tree
+	text, opens := syntax.Braced(tree.Text(x))
+	if len(opens) == 0 {
+		return p.compile(fn.Function, env, label, tree.Padded(x))
+	}
+	at := func(line, column int, message string) *cel.Ast {
+		p.loader.add(fn.Problem(Position{Label: label, Line: line, Column: column}, message))
+		return nil
+	}
+	m := fn.Result.Message
+	switch {
+	case m == nil || !m.Results:
+		return at(x.Start.Line, x.Start.Column, "(name: value) needs a function with named results")
+	case label != "body":
+		return at(x.Start.Line, x.Start.Column, "(name: value) can only be the result")
+	}
+	padded := tree.Padded(x)
+	start := len(padded) - len(tree.Text(x))
+	parsed, issues := env.Parse(padded[:start] + text)
+	if issues.Err() != nil {
+		return p.compile(fn.Function, env, label, padded[:start]+text)
+	}
+	skipped := utf8.RuneCountInString(padded[:start])
+	for i := range opens {
+		opens[i] += skipped
+	}
+	native := parsed.NativeRep()
+	tail := map[int64]bool{}
+	resultPositions(native.Expr(), tail)
+	var problem *cel.Ast
+	ok := true
+	ast.PostOrderVisit(native.Expr(), ast.NewExprVisitor(func(e ast.Expr) {
+		offsets, found := native.SourceInfo().GetOffsetRange(e.ID())
+		if !ok || !found || e.Kind() != ast.MapKind || !slices.Contains(opens, int(offsets.Start)) {
+			return
+		}
+		where := native.SourceInfo().GetStartLocation(e.ID())
+		fields, matched := namedFields(e, m)
+		switch {
+		case !tail[e.ID()]:
+			ok, problem = false, at(where.Line(), where.Column()+1, "(name: value) can only be the whole result or a branch of ?:")
+		case !matched:
+			var names []string
+			for _, f := range m.Fields {
+				names = append(names, f.Name)
+			}
+			ok, problem = false, at(where.Line(), where.Column()+1, "name each result once, in the order "+strings.Join(names, ", "))
+		default:
+			e.SetKindCase(ast.NewExprFactory().NewStruct(e.ID(), m.FullName, fields))
+		}
+	}))
+	if !ok {
+		return problem
+	}
+	checked, issues := env.Check(parsed)
+	if issues.Err() != nil {
+		p.loader.issues(fn.Function, label, issues)
+		return nil
+	}
+	return checked
+}
+
+// resultPositions marks e and the branches of ?: below it.
+func resultPositions(e ast.Expr, out map[int64]bool) {
+	out[e.ID()] = true
+	if e.Kind() == ast.CallKind && e.AsCall().FunctionName() == operators.Conditional {
+		for _, branch := range e.AsCall().Args()[1:] {
+			resultPositions(branch, out)
+		}
+	}
+}
+
+// namedFields turns map entries into the fields of m, in order.
+func namedFields(e ast.Expr, m *ir.Message) ([]ast.EntryExpr, bool) {
+	entries := e.AsMap().Entries()
+	if len(entries) != len(m.Fields) {
+		return nil, false
+	}
+	factory := ast.NewExprFactory()
+	out := make([]ast.EntryExpr, len(entries))
+	for i, entry := range entries {
+		pair := entry.AsMapEntry()
+		if pair.IsOptional() || pair.Key().Kind() != ast.IdentKind || pair.Key().AsIdent() != m.Fields[i].Name {
+			return nil, false
+		}
+		out[i] = factory.NewStructField(entry.ID(), m.Fields[i].Name, pair.Value(), false)
+	}
+	return out, true
 }

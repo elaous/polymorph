@@ -63,11 +63,7 @@ func Check(path string, runner Runner, seed uint64, dir string) (*Result, error)
 	if err != nil {
 		return nil, err
 	}
-	emitter, ok := emit.Lookup(runner.Language())
-	if !ok {
-		return nil, fmt.Errorf("no emitter for %s", runner.Language())
-	}
-	generated, err := emitter.Emit(file)
+	generated, err := emit.Translate(runner.Language(), file)
 	if err != nil {
 		return nil, err
 	}

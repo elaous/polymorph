@@ -10,6 +10,8 @@ type Expr interface {
 type Const struct {
 	T     Type
 	Value any
+	// Named is the declared constant this reads, or nil.
+	Named *Constant
 }
 
 // Ref reads a parameter or local.
@@ -31,6 +33,12 @@ type Has struct {
 type NewRecord struct {
 	Message *Message
 	Fields  []Expr
+}
+
+// ListValue builds a list from items of one type.
+type ListValue struct {
+	T     Type
+	Items []Expr
 }
 
 // Len is the Index-typed element count of a list, or byte count of bytes.
@@ -163,6 +171,7 @@ type Clone struct{ X Expr }
 func (e *Const) Type() Type        { return e.T }
 func (e *Ref) Type() Type          { return e.Var.Type }
 func (e *Select) Type() Type       { return e.Field.Type }
+func (e *ListValue) Type() Type    { return e.T }
 func (e *Len) Type() Type          { return Scalar(Index) }
 func (e *Has) Type() Type          { return Scalar(Bool) }
 func (e *NewRecord) Type() Type    { return RecordOf(e.Message) }
@@ -195,6 +204,7 @@ func elem(t Type) Type {
 
 func (*Const) expr()        {}
 func (*Ref) expr()          {}
+func (*ListValue) expr()    {}
 func (*Select) expr()       {}
 func (*Len) expr()          {}
 func (*Has) expr()          {}

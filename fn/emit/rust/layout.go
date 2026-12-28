@@ -45,6 +45,7 @@ const (
 	// structure is a struct literal; its kids are bindings.
 	structure
 	initializer
+	tuple
 )
 
 type node struct {
@@ -102,6 +103,8 @@ func structOf(name string, fields []*node) *node {
 	return &node{shape: structure, text: name, prec: precAtom, kids: fields}
 }
 
+func tupleOf(items []*node) *node { return &node{shape: tuple, prec: precAtom, kids: items} }
+
 func initialize(name string, value *node) *node {
 	if value.flat() == name {
 		return leaf(name)
@@ -147,6 +150,8 @@ func (n *node) flat() string {
 		return out
 	case call:
 		return n.text + "(" + joined(n.kids) + ")" + question(n.try)
+	case tuple:
+		return "(" + joined(n.kids) + ")"
 	case array:
 		return n.text + joined(n.kids) + "]"
 	case choice:
@@ -181,6 +186,19 @@ func joined(nodes []*node) string {
 	return strings.Join(parts, ", ")
 }
 
+// simple is rustfmt's test for items that tuples may pack.
+func (n *node) simple() bool {
+	switch n.shape {
+	case atom:
+		return !strings.ContainsAny(n.text, "([ ") || strings.HasPrefix(n.text, `"`)
+	case prefix, cast:
+		return n.kids[0].simple()
+	case chain:
+		return n.kids[0].simple() && !slices.ContainsFunc(n.links, func(l link) bool { return l.args != nil })
+	}
+	return false
+}
+
 // East Asian characters take two columns.
 func width(s string) int {
 	n := 0
@@ -198,7 +216,7 @@ func width(s string) int {
 }
 
 func unbreakable(args []*node) bool {
-	return len(args) == 1 && (args[0].shape == atom || args[0].shape == cast || args[0].shape == chain && len(args[0].links) == 1)
+	return len(args) == 1 && (args[0].shape == atom || args[0].shape == tuple || args[0].shape == cast || args[0].shape == chain && len(args[0].links) == 1)
 }
 
 func (n *node) tooWide() bool {
@@ -219,6 +237,10 @@ func (n *node) tooWide() bool {
 			return true
 		}
 	case array:
+		if width(joined(n.kids)) > argsWidth && !unbreakable(n.kids) {
+			return true
+		}
+	case tuple:
 		if width(joined(n.kids)) > argsWidth {
 			return true
 		}
@@ -280,7 +302,12 @@ func (n *node) render(ind, col, trail int) string {
 	case call:
 		return renderArgs(n.text+"(", n.kids, ")"+question(n.try), ind, col, trail)
 	case array:
-		return vertical(n.text, n.kids, "]", ind)
+		return n.opened(ind, col, trail)
+	case tuple:
+		if short(n.kids) && !slices.ContainsFunc(n.kids, func(k *node) bool { return !k.simple() }) {
+			return packed("(", n.kids, ")", ind)
+		}
+		return vertical("(", n.kids, ")", ind)
 	case choice:
 		return n.renderChoice(ind, col)
 	case structure:
@@ -400,6 +427,18 @@ func (l link) render(ind, col int) string {
 	return renderArgs("."+l.name+"(", l.args, ")"+question(l.try), ind, col, 0)
 }
 
+// opened writes an array over several lines.
+func (n *node) opened(ind, col, trail int) string {
+	// rustfmt overflows a sole struct.
+	if len(n.kids) == 1 && n.kids[0].shape == structure {
+		return n.text + n.kids[0].render(ind, col+len(n.text), trail+1) + "]"
+	}
+	if short(n.kids) {
+		return packed(n.text, n.kids, "]", ind)
+	}
+	return vertical(n.text, n.kids, "]", ind)
+}
+
 // rustfmt overflows a sole breakable argument.
 func renderArgs(open string, args []*node, end string, ind, col, trail int) string {
 	if len(args) == 1 {
@@ -408,6 +447,16 @@ func renderArgs(open string, args []*node, end string, ind, col, trail int) stri
 			inner := open + a.text + "("
 			if width(joined(a.kids)) > argsWidth || width(a.flat()) > argsWidth {
 				return vertical(inner, a.kids, ")"+question(a.try)+end, ind)
+			}
+			return open + a.render(ind, col+width(open), trail+len(end)) + end
+		case array:
+			// As an argument, the array as a whole has the limit.
+			if width(a.flat()) > argsWidth {
+				// A sole unbreakable element takes no trailing comma.
+				if unbreakable(a.kids) {
+					return open + a.text + "\n" + pad(ind+tab) + a.kids[0].render(ind+tab, ind+tab, 0) + "\n" + pad(ind) + "]" + end
+				}
+				return open + a.opened(ind, col+width(open), trail+len(end)) + end
 			}
 			return open + a.render(ind, col+width(open), trail+len(end)) + end
 		case binary:
@@ -420,7 +469,7 @@ func renderArgs(open string, args []*node, end string, ind, col, trail int) stri
 			if flat := open + a.flat() + end; !a.tooWide() && col+width(flat)+trail <= maxWidth {
 				return flat
 			}
-		case choice, structure:
+		case choice, structure, tuple:
 			return open + a.render(ind, col+width(open), trail+len(end)) + end
 		case chain:
 			if a.kids[0].shape == array {
@@ -429,6 +478,38 @@ func renderArgs(open string, args []*node, end string, ind, col, trail int) stri
 		}
 	}
 	return vertical(open, args, end, ind)
+}
+
+// shortElement is rustfmt's short_array_element_width_threshold.
+const shortElement = 10
+
+func short(args []*node) bool {
+	return !slices.ContainsFunc(args, func(a *node) bool { return width(a.flat()) > shortElement })
+}
+
+// packed fills each line with as many short elements as fit.
+func packed(open string, args []*node, end string, ind int) string {
+	items := make([]string, len(args))
+	for i, a := range args {
+		items[i] = a.flat() + ","
+	}
+	// A sole line may take the last column.
+	lines := []string{strings.Join(items, " ")}
+	if ind+tab+width(lines[0]) > maxWidth {
+		lines = lines[:1]
+		lines[0] = items[0]
+		for _, next := range items[1:] {
+			if last := len(lines) - 1; ind+tab+width(lines[last])+1+width(next) < maxWidth {
+				lines[last] += " " + next
+			} else {
+				lines = append(lines, next)
+			}
+		}
+	}
+	for _, line := range lines {
+		open += "\n" + pad(ind+tab) + line
+	}
+	return open + "\n" + pad(ind) + end
 }
 
 func vertical(open string, args []*node, end string, ind int) string {
@@ -457,7 +538,7 @@ func statement(lhs string, rhs *node, end string, ind int) string {
 	}
 	if lhs != "" {
 		lhs += " "
-		col += width(lhs)
+		col = column(lhs, col)
 	}
 	if rhs.fits(col, trail) {
 		return pad(ind) + lhs + rhs.flat() + end
@@ -466,6 +547,10 @@ func statement(lhs string, rhs *node, end string, ind int) string {
 	assigns := strings.HasSuffix(lhs, "= ")
 	if assigns && !splits && rhs.shape != choice && rhs.fits(ind+tab, len(end)) {
 		return pad(ind) + strings.TrimRight(lhs, " ") + "\n" + pad(ind+tab) + rhs.flat() + end
+	}
+	// A callee that cannot start the line moves below.
+	if lhs != "" && rhs.shape == call && col+width(rhs.text)+1 > maxWidth {
+		return pad(ind) + strings.TrimRight(lhs, " ") + "\n" + pad(ind+tab) + rhs.render(ind+tab, ind+tab, len(end)) + end
 	}
 	same := rhs.render(ind, col, trail)
 	if assigns && rhs.shape == binary {

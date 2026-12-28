@@ -86,6 +86,8 @@ func (t Type) String() string {
 
 // Message is a protobuf message used as a value.
 type Message struct {
+	// Results marks the named results of one function.
+	Results bool
 	// FullName includes the protobuf package; Name omits it and keeps nesting dots.
 	FullName, Name string
 	Doc            string

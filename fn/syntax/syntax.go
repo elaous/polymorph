@@ -22,6 +22,7 @@ type File struct {
 	Structs   []*Struct
 	Hosts     []*Host
 	Functions []*Function
+	Constants []*Constant
 }
 
 type Import struct {
@@ -63,7 +64,9 @@ type Signature struct {
 	Doc    string
 	Name   string
 	Params []*Param
-	Result *Type
+	// Result is nil when Results names two or more.
+	Result  *Type
+	Results []*Param
 }
 
 type Param struct {
@@ -80,14 +83,31 @@ type Function struct {
 	Body       Expr
 }
 
-// Statement is a let when Name is set, else a require.
+type Constant struct {
+	Pos       Pos
+	Doc, Name string
+	Private   bool
+	// Type is nil when not written.
+	Type  *Type
+	Value Expr
+}
+
+// Statement is a let when Name or Bindings is set, else a require.
 type Statement struct {
 	Pos  Pos
 	Name string
+	// Bindings are those of "let (...)".
+	Bindings []*Binding
 	// Value is the let value or the require condition.
 	Value Expr
 	// Message is the require message, or nil.
 	Message *Expr
+}
+
+// Binding names the local that holds one result.
+type Binding struct {
+	Pos          Pos
+	Result, Name string
 }
 
 // Expr is the span of one CEL expression.
