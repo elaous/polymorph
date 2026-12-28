@@ -91,6 +91,7 @@ func csharpCalls(f *ir.File) string {
 		}
 		return csharpReaders[t.Kind] + "()"
 	}
+	sets := 0
 	var write func(t ir.Type, value string, depth int) string
 	write = func(t ir.Type, value string, depth int) string {
 		switch t.Kind {
@@ -108,9 +109,10 @@ func csharpCalls(f *ir.File) string {
 					fields = append(fields, write(field.Type, member, depth))
 					continue
 				}
-				set := "o" + strconv.Itoa(depth)
+				set := "o" + strconv.Itoa(sets)
+				sets++
 				fields = append(fields, "if ("+member+" is { } "+set+") { Write(true); "+
-					write(field.Type, set, depth+1)+" } else { Write(false); }")
+					write(field.Type, set, depth)+" } else { Write(false); }")
 			}
 			return strings.Join(fields, " ")
 		}

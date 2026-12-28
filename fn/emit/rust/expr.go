@@ -318,6 +318,19 @@ func (b *body) natural(e ir.Expr) (*node, form) {
 			return method(method(x, "as_deref"), "unwrap_or_default"), ref
 		}
 		return method(x, "unwrap_or_default"), scalar
+	case *ir.NewRecord:
+		fields := make([]*node, len(e.Fields))
+		for i, f := range e.Message.Fields {
+			value := leaf("None")
+			if x := e.Fields[i]; x != nil {
+				value = b.owned(x)
+				if f.Optional {
+					value = callOf("Some", value)
+				}
+			}
+			fields[i] = initialize(b.fields[f], value)
+		}
+		return structOf(b.types[e.Message], fields), temp
 	case *ir.Has:
 		return method(field(receiver(b.value(e.X)), b.fields[e.Field]), "is_some"), scalar
 	case *ir.Len:

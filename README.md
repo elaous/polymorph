@@ -350,7 +350,7 @@ Inside a full vector search the ratio is about 1.00. The other languages are not
 - A function can call others of its file, only as its whole result.
 - No maps, enums, oneofs, `google.protobuf` types or recursive structs.
 - Only part of CEL: see [expressions](docs/functions.md#expressions).
-- Rust, C++ and C# lack host methods and building a struct.
+- Rust, C++ and C# lack host methods.
 - A package name that C++ or Python cannot use is [rejected](docs/functions.md#names-that-clash).
 - Python and TypeScript output does not check that an argument is within its declared integer range.
 - An overflow check stays where the compiler cannot prove the range, even if no real input overflows.

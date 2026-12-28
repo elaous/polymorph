@@ -4,7 +4,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strings"
 	"testing"
 
@@ -581,7 +580,7 @@ func TestRejectedConstructionAndPresence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"message construction"}; !slices.Equal(file.Restricted, want) {
+	if len(file.Restricted) != 0 {
 		t.Errorf("restricted %v", file.Restricted)
 	}
 }

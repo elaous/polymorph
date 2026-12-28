@@ -25,13 +25,10 @@ func TestConformance(t *testing.T) {
 	if err != nil || len(records) == 0 {
 		t.Fatal("no record test files", err)
 	}
-	restricted := slices.Concat(strings, records)
+	checked := slices.Concat(strings, records)
 	for _, runner := range Runners() {
 		t.Run(runner.Language(), func(t *testing.T) {
-			files := slices.Concat(files, strings)
-			if slices.Contains([]string{"go", "python", "typescript"}, runner.Language()) {
-				files = slices.Concat(files, records)
-			}
+			files := slices.Concat(files, strings, records)
 			for _, tool := range runner.Tools() {
 				if _, err := exec.LookPath(tool); err != nil {
 					if os.Getenv("POLYMORPH_REQUIRE_TOOLCHAINS") == "1" {
@@ -56,7 +53,7 @@ func TestConformance(t *testing.T) {
 					}
 					for name, n := range result.Succeeded {
 						t.Logf("%s: %d cases succeed", name, n)
-						if n == 0 && slices.Contains(restricted, file) {
+						if n == 0 && slices.Contains(checked, file) {
 							t.Errorf("%s: every case fails", name)
 						}
 					}
