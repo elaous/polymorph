@@ -24,6 +24,11 @@ const polyExt = ".poly"
 var reserved = words("as break const continue else false for function if import in let loop",
 	"namespace null package return true var void while")
 
+// reservedHere are not CEL words; .proto still takes them.
+var reservedHere = words("await case catch defer guard match mut switch throw try yield")
+
+var reservedFunctions = words("list set")
+
 var unreadable = words("in true false null")
 
 func words(lists ...string) map[string]bool {
@@ -364,15 +369,26 @@ func (p *polyLoader) signature(f *polyFile, s *syntax.Signature) (params []Param
 			p.fail(f.name, param.Pos, "%s: parameter %s is declared twice", s.Name, param.Name)
 		}
 		seen[param.Name] = true
-		if reserved[param.Name] {
-			p.fail(f.name, param.Pos, "%s: %s is a CEL reserved word", s.Name, param.Name)
-		}
+		p.name(f, param.Pos, s.Name, param.Name)
 		t, found := p.typeOf(f, param.Type)
 		ok = ok && found
 		params = append(params, Param{param.Name, t})
 	}
 	result, found := p.typeOf(f, s.Result)
 	return params, result, ok && found
+}
+
+// name reports a parameter or let name that is reserved.
+func (p *polyLoader) name(f *polyFile, at syntax.Pos, owner, name string) bool {
+	switch {
+	case reserved[name]:
+		p.fail(f.name, at, "%s: %s is a CEL reserved word", owner, name)
+	case reservedHere[name]:
+		p.fail(f.name, at, "%s: %s is a reserved word", owner, name)
+	default:
+		return true
+	}
+	return false
 }
 
 // className names the C# class of the functions, as an identifier.
@@ -439,6 +455,10 @@ func (p *polyLoader) declarations(inputs []*polyFile) []*polyFunction {
 					p.fail(f.name, m.Pos, "%s: a host method cannot take the name of a CEL function, macro or reserved word", m.Name)
 					continue
 				}
+				if reservedHere[m.Name] || reservedFunctions[m.Name] {
+					p.fail(f.name, m.Pos, "%s: a host method cannot take a reserved word as its name", m.Name)
+					continue
+				}
 				params, result, ok := p.signature(f, m)
 				if !ok {
 					continue
@@ -460,6 +480,10 @@ func (p *polyLoader) declarations(inputs []*polyFile) []*polyFunction {
 			}
 			if reserved[decl.Name] || called(decl.Name) {
 				p.fail(f.name, decl.Pos, "%s: a function cannot take the name of a CEL function, macro or reserved word", decl.Name)
+				continue
+			}
+			if reservedHere[decl.Name] || reservedFunctions[decl.Name] {
+				p.fail(f.name, decl.Pos, "%s: a function cannot take a reserved word as its name", decl.Name)
 				continue
 			}
 			params, result, ok := p.signature(f, &decl.Signature)
@@ -535,7 +559,7 @@ func (p *polyLoader) define(fn *polyFunction) {
 			return nil
 		}
 		p.collectHosts(fn, out)
-		if !p.emitBuilt(fn, provide, out) {
+		if !p.bindings(fn, out) || !p.emitBuilt(fn, provide, out) {
 			return nil
 		}
 		return out
@@ -549,8 +573,7 @@ func (p *polyLoader) define(fn *polyFunction) {
 			p.fail(fn.file.name, s.Pos, "%s: let %s: a %s already has this name", fn.Name, s.Name, kind)
 			return false
 		}
-		if reserved[s.Name] {
-			p.fail(fn.file.name, s.Pos, "%s: %s is a CEL reserved word", fn.Name, s.Name)
+		if !p.name(fn.file, s.Pos, fn.Name, s.Name) {
 			return false
 		}
 		named[s.Name] = "let"
@@ -632,6 +655,23 @@ func calls(a *cel.Ast) []string {
 		}
 	}
 	return out
+}
+
+// bindings rejects reserved loop and cel.bind names.
+func (p *polyLoader) bindings(fn *polyFunction, a *cel.Ast) bool {
+	ok := true
+	root := ast.NavigateAST(a.NativeRep())
+	for _, e := range ast.MatchDescendants(root, ast.KindMatcher(ast.ComprehensionKind)) {
+		c := e.AsComprehension()
+		for _, name := range []string{c.IterVar(), c.IterVar2(), c.AccuVar()} {
+			if reservedHere[name] {
+				at := a.NativeRep().SourceInfo().GetStartLocation(e.ID())
+				p.loader.add(fn.Problem(Position{Line: at.Line(), Column: at.Column() + 1}, name+" is a reserved word"))
+				ok = false
+			}
+		}
+	}
+	return ok
 }
 
 // emitBuilt writes out structs that only a body names.

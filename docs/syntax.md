@@ -193,6 +193,10 @@ and `return` are already reserved in CEL. A parameter, `let` or function MUST NO
 cannot read it. `require` MUST NOT name a parameter, `let` or function. `struct`, `host` and
 `private` are keywords only where a declaration starts, so fields and parameters MAY use them.
 
+A parameter, `let`, function, host method or loop variable MUST NOT be `await`, `case`, `catch`, `defer`, `guard`,
+`match`, `mut`, `switch`, `throw`, `try` or `yield`. These are kept for later features. A function or host method
+MUST NOT be `list` or `set` either. Fields MAY use all of these words, and `.proto` files still accept them.
+
 ### Finding and parsing the CEL
 
 One scanner reads the whole file. It uses CEL's rules for strings (`'`, `"`, triple, `r` and `b` prefixes) and comments,

@@ -1,6 +1,6 @@
 # Next language features
 
-Status: proposal. Nothing here is built. It extends [syntax.md](syntax.md) and [functions.md](functions.md). The owner's
+Status: proposal. Only the reserved words (section 8) are built. It extends [syntax.md](syntax.md) and [functions.md](functions.md). The owner's
 decisions are in [section 14](#14-decisions).
 
 | # | Feature | Source | Decision |

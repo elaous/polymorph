@@ -2431,6 +2431,8 @@ python: package math: module math is in the standard library; rename the package
 
 - The source MUST NOT use CEL reserved words (`if`, `for`, `in`, `let`, `const`, `var`, ...) for functions, parameters or
   `let`, or a CEL global such as `size` for a function.
+- A `.poly` name of a function, host method, parameter, `let` or loop variable MUST NOT be `await`, `case`, `catch`,
+  `defer`, `guard`, `match`, `mut`, `switch`, `throw`, `try` or `yield`, nor a function or host method `list` or `set`.
 - Two public names that differ only in case or `_` are rejected:
   `function total: the same name as struct Total once case and _ are ignored`.
 - `require` cannot name a parameter, `let` or function.
