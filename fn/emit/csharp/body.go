@@ -130,6 +130,12 @@ func (b *body) plan(f *ir.Function, code []ir.Stmt) {
 	lists = func(stmts []ir.Stmt) {
 		for _, s := range stmts {
 			switch s := s.(type) {
+			case *ir.LetResults:
+				for _, v := range s.Vars {
+					if v != nil && isSequence(v.Type) {
+						b.reps[v] = repArray
+					}
+				}
 			case *ir.NewList:
 				b.reps[s.Var] = repList
 				if s.Cap != nil {
@@ -212,6 +218,16 @@ func (b *body) stmt(s ir.Stmt) {
 	switch s := s.(type) {
 	case *ir.Let:
 		b.let(s)
+	case *ir.LetResults:
+		value := b.expr(s.Value)
+		names := make([]string, len(s.Vars))
+		for i, v := range s.Vars {
+			names[i] = "_"
+			if v != nil {
+				names[i] = b.declare(v)
+			}
+		}
+		b.line("var (%s) = %s;", strings.Join(names, ", "), value)
 	case *ir.Assign:
 		b.assign(s)
 	case *ir.If:
@@ -233,6 +249,14 @@ func (b *body) stmt(s ir.Stmt) {
 	case *ir.Break:
 		b.line("break;")
 	case *ir.Return:
+		if list, ok := s.Value.(*ir.ListValue); ok {
+			b.line("return [%s];", b.items(list))
+			return
+		}
+		if sum, ok := s.Value.(*ir.Binary); ok && sum.Type().Kind == ir.List {
+			b.line("return [%s];", b.spread(sum))
+			return
+		}
 		b.line("return %s;", b.value(s.Value, sequenceRep(b.fn.Result)))
 	case *ir.Fail:
 		if s.Text != nil {

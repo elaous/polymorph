@@ -123,20 +123,23 @@ func (b *body) inspect() bool {
 			safe = false
 		case *ir.Let:
 			safe = safe && (!allocates(s.Var.Type) || b.rooted[s.Var])
+		case *ir.LetResults:
+			// The callee's strings and lists are built here.
+			safe = safe && !slices.ContainsFunc(s.Value.Func.Result.Message.Fields, func(f *ir.Field) bool { return allocates(f.Type) })
 		}
 	}, func(e ir.Expr) {
 		switch e := e.(type) {
 		case *ir.Const:
 			safe = safe && e.T.Kind != ir.Bytes
 		case *ir.Binary:
-			safe = safe && !(e.Op == ir.Add && (e.X.Type().Kind == ir.Bytes || e.X.Type().Kind == ir.String))
+			safe = safe && !(e.Op == ir.Add && allocates(e.X.Type()))
 		case *ir.Call:
 			// Testing a prefix, suffix or substring allocates nothing.
 			safe = safe && (!slices.Contains(library, e.Func) ||
 				e.Func == ir.StartsWith || e.Func == ir.EndsWith || e.Func == ir.Contains)
 		case *ir.Convert:
 			safe = safe && !allocates(e.Type())
-		case *ir.Clone:
+		case *ir.Clone, *ir.ListValue:
 			safe = false
 		case *ir.NewRecord:
 			safe = safe && !slices.ContainsFunc(e.Message.Fields, func(f *ir.Field) bool { return allocates(f.Type) })
@@ -270,6 +273,21 @@ func (b *body) stmt(s ir.Stmt) {
 	switch s := s.(type) {
 	case *ir.Let:
 		b.let(s)
+	case *ir.LetResults:
+		value := b.expr(s.Value)
+		keyword := "const auto"
+		names := make([]string, len(s.Vars))
+		for i, v := range s.Vars {
+			if v == nil {
+				names[i] = b.names.Unique("unused")
+				continue
+			}
+			if allocates(v.Type) {
+				keyword = "auto"
+			}
+			names[i] = b.name(v, snake(v.Name))
+		}
+		b.line("%s [%s] = %s;", keyword, strings.Join(names, ", "), value)
 	case *ir.Assign:
 		b.assign(s)
 	case *ir.If:

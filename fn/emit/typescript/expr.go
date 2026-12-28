@@ -96,6 +96,10 @@ func signed(s string) (string, int) {
 }
 
 func (b *body) constant(c *ir.Const) (string, int) {
+	if c.Named != nil {
+		b.named[c.Named] = true
+		return b.consts[c.Named], precAtom
+	}
 	switch v := c.Value.(type) {
 	case int64:
 		if big(c.T.Kind) {
@@ -187,6 +191,12 @@ func (b *body) print(e ir.Expr) (string, int) {
 			return "{}", precAtom
 		}
 		return "{ " + strings.Join(fields, ", ") + " }", precAtom
+	case *ir.ListValue:
+		items := make([]string, len(e.Items))
+		for i, x := range e.Items {
+			items[i] = b.expr(x)
+		}
+		return "[" + strings.Join(items, ", ") + "]", precAtom
 	case *ir.Len:
 		return b.operand(e.X, precAtom) + ".length", precAtom
 	case *ir.RuneCount:
@@ -344,6 +354,12 @@ var checkedNames = map[ir.BinaryOp]string{ir.Div: "divide", ir.Rem: "remainder"}
 func (b *body) binary(e *ir.Binary) (string, int) {
 	k := e.X.Type().Kind
 	switch {
+	case k == ir.List:
+		var parts []string
+		for _, p := range emit.Joined(e) {
+			parts = append(parts, "..."+b.operand(p, precAtom))
+		}
+		return "[" + strings.Join(parts, ", ") + "]", precAtom
 	case k == ir.Bytes:
 		switch e.Op {
 		case ir.Add:

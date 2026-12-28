@@ -9,6 +9,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/elaous/polymorph/fn/emit"
 	"github.com/elaous/polymorph/fn/ir"
 )
 
@@ -53,13 +54,31 @@ func wrap(s string, have, want int) string {
 	return s
 }
 
+func (b *body) items(e *ir.ListValue) string {
+	items := make([]string, len(e.Items))
+	for i, x := range e.Items {
+		items[i] = b.value(x, sequenceRep(x.Type()))
+	}
+	return strings.Join(items, ", ")
+}
+
+func (b *body) spread(e *ir.Binary) string {
+	var parts []string
+	for _, p := range emit.Joined(e) {
+		parts = append(parts, ".. "+b.expr(emit.Uncloned(p)))
+	}
+	return strings.Join(parts, ", ")
+}
+
 // narrow integers promote to int in C# arithmetic.
 func narrow(k ir.Kind) bool { return k.Integer() && k.Bits() < 32 }
 
 // natural reports whether e already has its own C# type.
 func natural(e ir.Expr) bool {
-	switch e.(type) {
-	case *ir.Const, *ir.IndexToInt64:
+	switch e := e.(type) {
+	case *ir.Const:
+		return e.Named != nil
+	case *ir.IndexToInt64:
 		return false
 	}
 	return true
@@ -160,6 +179,10 @@ func (b *body) integer(k ir.Kind, digits string, small, typed bool) (string, int
 }
 
 func (b *body) constant(c *ir.Const, typed bool) (string, int) {
+	if c.Named != nil {
+		b.named[c.Named] = true
+		return b.consts[c.Named], precAtom
+	}
 	switch v := c.Value.(type) {
 	case int64:
 		if c.T.Kind == ir.Int64 && v == math.MinInt64 {
@@ -269,8 +292,16 @@ func (b *body) print(e ir.Expr) (string, int) {
 				value = b.value(x, repArray)
 			}
 			fields[i] = b.fields[f] + ": " + value
+			if e.Message.Results {
+				fields[i] = value
+			}
+		}
+		if e.Message.Results {
+			return "(" + strings.Join(fields, ", ") + ")", precAtom
 		}
 		return "new " + b.types[e.Message] + "(" + strings.Join(fields, ", ") + ")", precAtom
+	case *ir.ListValue:
+		return "new " + b.typeName(e.T, repArray) + " { " + b.items(e) + " }", precAtom
 	case *ir.Has:
 		return b.operand(e.X, precAtom) + "." + b.fields[e.Field] + " is not null", precRelational
 	case *ir.Len:
@@ -299,6 +330,9 @@ func (b *body) print(e ir.Expr) (string, int) {
 	case *ir.Unary:
 		return b.unary(e)
 	case *ir.Binary:
+		if e.Type().Kind == ir.List {
+			return "(" + b.typeName(e.Type(), repArray) + ")[" + b.spread(e) + "]", precUnary
+		}
 		return b.binary(e)
 	case *ir.Cond:
 		// Two literals need their type spelled out.

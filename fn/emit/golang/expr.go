@@ -8,6 +8,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/elaous/polymorph/fn/emit"
 	"github.com/elaous/polymorph/fn/ir"
 )
 
@@ -64,7 +65,7 @@ func (b *body) typed(e ir.Expr) string {
 func untyped(e ir.Expr) bool {
 	switch e := e.(type) {
 	case *ir.Const:
-		return true
+		return e.Named == nil
 	case *ir.Unary:
 		return !e.Checked && untyped(e.X)
 	case *ir.Binary:
@@ -82,6 +83,10 @@ func (b *body) inferred(x ir.Expr, rest ...ir.Expr) string {
 }
 
 func (b *body) constant(c *ir.Const) (string, int) {
+	if c.Named != nil {
+		b.named[c.Named] = true
+		return b.consts[c.Named], precAtom
+	}
 	switch v := c.Value.(type) {
 	case int64:
 		if c.T.Kind == ir.Int64 && v == math.MinInt64 {
@@ -175,6 +180,12 @@ func (b *body) print(e ir.Expr) (string, int) {
 			fields = append(fields, b.fields[f]+": "+value)
 		}
 		return b.types[e.Message] + "{" + strings.Join(fields, ", ") + "}", precAtom
+	case *ir.ListValue:
+		items := make([]string, len(e.Items))
+		for i, x := range e.Items {
+			items[i] = b.expr(x)
+		}
+		return b.typeName(e.T) + "{" + strings.Join(items, ", ") + "}", precAtom
 	case *ir.Len:
 		return "len(" + b.expr(e.X) + ")", precAtom
 	case *ir.RuneCount:
@@ -231,6 +242,13 @@ func (b *body) print(e ir.Expr) (string, int) {
 func (b *body) binary(e *ir.Binary) (string, int) {
 	k := e.X.Type().Kind
 	op := operators[e.Op]
+	if k == ir.List {
+		var parts []string
+		for _, p := range emit.Joined(e) {
+			parts = append(parts, b.expr(emit.Uncloned(p)))
+		}
+		return b.helper("join") + "(" + strings.Join(parts, ", ") + ")", precAtom
+	}
 	if k == ir.Bytes {
 		x, y := b.expr(e.X), b.expr(e.Y)
 		if e.Op == ir.Add {

@@ -89,7 +89,19 @@ func TestRejectedBodies(t *testing.T) {
 		{"bool", "n in [1, 2]", "operator in is not supported"},
 		{"string", "string(n)", "function string on int64 is not supported"},
 		{"string", "s - s", "no matching overload"},
-		{"int64", "size([1, 2])", "list literals are not supported"},
+		{"int64", "size([1, 2.0])", "the elements of a list must have one type, found int64 and float64"},
+		{"int64", "size([n, int32(1)])", "the elements of a list must have one type"},
+		{"int64", "size([])", "the type of this empty list cannot be told"},
+		{"int64", "size([].map(x, x))", "the type of this empty list cannot be told"},
+		{"int64", "size([[1]])", "a list of lists is not supported yet"},
+		{"int64", "size([?n])", "unsupported syntax"},
+		{"int64", "size(a + [n])", "no matching overload"},
+		{"int64", "size([n] + [1.0])", "no matching overload"},
+		{"int64", "size(a.map(x, a + a))", "a list of lists is not supported yet"},
+		{"int64", "size(reduce(a, x, acc, a, acc + [x]))", "the step of reduce cannot use + on a list"},
+		{"int64", "size(reduce(a, x, acc, a, x > 0.0 ? [x] + acc : acc))", "the step of reduce cannot use + on a list"},
+		{"int64", "size(reduce(a, x, acc, a, cel.bind(q, acc, q + [x])))", "the step of reduce cannot use + on a list"},
+		{"int64", "size(reduce(a, x, acc, a, acc.map(y, y) + [x]))", "the step of reduce cannot use + on a list"},
 		{"int64", "size({1: 2})", "map literals are not supported"},
 		{"double", "t.v1.Point{}.x", "Point needs the field x"},
 		{"bool", "has(p.x)", "has needs an optional field"},
@@ -120,7 +132,7 @@ func TestRejectedBodies(t *testing.T) {
 		{"int64", "size(lists.range(-1))", "range size out of bounds"},
 		{"int64", "reduce(a, x, x, 0, x)", "two different names"},
 		{"int64", "reduce(a, 1, acc, 0, acc)", "simple name"},
-		{"int64", "size(a.map(x, [x]))", "list literals are not supported"},
+		{"int64", "size(a.map(x, [x]))", "a list of lists is not supported yet"},
 		{"int64", "", "body is empty"},
 	} {
 		_, err := compile(t, function(c.result, c.body))
@@ -604,5 +616,51 @@ func TestProblemsCarryExpressionPositions(t *testing.T) {
 	}
 	if len(got) != 1 || got[0].Label != "body" || got[0].Line != 1 || got[0].Column < 1 {
 		t.Errorf("got %+v, want one position in the body", got)
+	}
+}
+
+func TestCallsInLet(t *testing.T) {
+	const source = `package a.v1
+host Bus { function put(a: int64) -> int64 }
+function g(a: int64) -> int64 { a }
+function h(a: int64) -> int64 { put(a) }
+function pair(a: int64) -> (x: int64, y: int64) { (x: a, y: a) }
+function divided(a: int64) -> (x: int64, y: int64) { (x: 1 / a, y: a) }
+function f(a: int64) -> int64 {
+  BODY
+}
+`
+	for body, want := range map[string]string{
+		"let x = g(a)\n  x":                     "",
+		"let x = g(a) + 1\n  x":                 "the function g can only be the whole result of a body or a let",
+		"let x = g(g(a))\n  x":                  "the function g can only be the whole result",
+		"let x = a > 0 ? g(a) : a\n  x":         "the function g can only be the whole result",
+		"require g(a) > 0\n  a":                 "the function g can only be the whole result",
+		"let x = pair(a)\n  x == x ? a : 0":     "pair returns several results, so a let cannot hold it",
+		"size([pair(a)])":                       "the function pair can only be the whole result",
+		"let x = h(a)\n  x":                     "a let cannot call h: it reaches a host method",
+		"let x = put(a)\n  x":                   "the host method put can only be the whole result",
+		"let x = f(a)\n  x":                     "recursion is not supported: f calls f",
+		"let (x, y) = pair(a)\n  x + y":         "",
+		"let (x, y) = pair(a)\n  x":             "y is not used",
+		"let (x) = pair(a)\n  true ? a : x":     "",
+		"let (x) = divided(a)\n  true ? a : x":  "x can fail, and nothing reads it",
+		"let (x) = pair(1 / a)\n  true ? a : x": "x can fail, and nothing reads it",
+	} {
+		path := filepath.Join(t.TempDir(), "a.poly")
+		if err := os.WriteFile(path, []byte(strings.Replace(source, "BODY", body, 1)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		loaded, err := load.Load(path)
+		if err == nil {
+			_, err = lower.File(loaded)
+		}
+		got := ""
+		if err != nil {
+			got = err.Error()
+		}
+		if (want == "") != (got == "") || !strings.Contains(got, want) {
+			t.Errorf("%q: got %q, want %q", body, got, want)
+		}
 	}
 }

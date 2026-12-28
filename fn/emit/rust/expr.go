@@ -78,6 +78,12 @@ func (b *body) coerced(e ir.Expr) *node {
 	if c, ok := e.(*ir.Cond); ok && b.temps[e] == nil && b.borrowable(c) {
 		return choose(b.value(c.If), b.borrowed(c.Then), b.borrowed(c.Else))
 	}
+	if l, ok := e.(*ir.ListValue); ok && b.temps[e] == nil {
+		if len(l.Items) == 1 && !isCopy(*l.T.Elem) {
+			b.allow("clippy::cloned_ref_to_slice_refs")
+		}
+		return borrow(&node{shape: array, text: "[", prec: precAtom, kids: b.items(l)})
+	}
 	x, f := b.natural(e)
 	if f == place || f == temp {
 		return borrow(x)
@@ -108,6 +114,19 @@ func (b *body) owned(e ir.Expr) *node {
 		return method(receiver(x), "to_string")
 	}
 	return method(receiver(x), "to_vec")
+}
+
+// items suffixes the first literal, which fixes the element type.
+func (b *body) items(e *ir.ListValue) []*node {
+	items := make([]*node, len(e.Items))
+	for i, x := range e.Items {
+		if i == 0 && isCopy(x.Type()) {
+			items[i] = b.typed(x)
+			continue
+		}
+		items[i] = b.owned(x)
+	}
+	return items
 }
 
 // For literals whose type nothing else fixes.
@@ -159,6 +178,10 @@ var limits = map[ir.Kind][2]int64{
 }
 
 func (b *body) constant(c *ir.Const, suffixed bool) *node {
+	if c.Named != nil {
+		b.named[c.Named] = true
+		return leaf(b.consts[c.Named])
+	}
 	k := c.T.Kind
 	suffixed = suffixed || b.typing > 0
 	suffix := func(s string) string {
@@ -210,6 +233,26 @@ func (b *body) float(k ir.Kind, v float64, suffixed bool) *node {
 	case math.IsInf(v, -1):
 		return leaf(name + "::NEG_INFINITY")
 	}
+	s := floatText(k, v)
+	if nearNamed(v) {
+		b.allow("clippy::approx_constant")
+	}
+	if suffixed {
+		s += "_" + name
+	}
+	x := leaf(s)
+	if math.Signbit(v) {
+		x.prec = precUnary
+	}
+	return x
+}
+
+func nearNamed(v float64) bool {
+	a := math.Abs(v)
+	return a > 2e-1 && slices.ContainsFunc(named, func(c float64) bool { return math.Abs(a-c) < 5e-3 })
+}
+
+func floatText(k ir.Kind, v float64) string {
 	format := byte('f')
 	if a := math.Abs(v); a != 0 && (a < 1e-5 || a >= 1e16) {
 		format = 'e'
@@ -221,19 +264,7 @@ func (b *body) float(k ir.Kind, v float64, suffixed bool) *node {
 	} else if !strings.Contains(s, ".") {
 		s += ".0"
 	}
-	for _, c := range named {
-		if a := math.Abs(v); a > 2e-1 && math.Abs(a-c) < 5e-3 {
-			b.allow("clippy::approx_constant")
-		}
-	}
-	if suffixed {
-		s += "_" + name
-	}
-	x := leaf(s)
-	if math.Signbit(v) {
-		x.prec = precUnary
-	}
-	return x
+	return s
 }
 
 func escape(out *strings.Builder, r rune) {
@@ -318,6 +349,11 @@ func (b *body) natural(e ir.Expr) (*node, form) {
 			return method(method(x, "as_deref"), "unwrap_or_default"), ref
 		}
 		return method(x, "unwrap_or_default"), scalar
+	case *ir.ListValue:
+		if len(e.Items) == 0 {
+			return callOf("Vec::<" + b.typeName(*e.T.Elem) + ">::new"), temp
+		}
+		return &node{shape: array, text: "vec![", prec: precAtom, kids: b.items(e)}, temp
 	case *ir.NewRecord:
 		fields := make([]*node, len(e.Fields))
 		for i, f := range e.Message.Fields {
@@ -328,7 +364,14 @@ func (b *body) natural(e ir.Expr) (*node, form) {
 					value = callOf("Some", value)
 				}
 			}
+			if e.Message.Results {
+				fields[i] = value
+				continue
+			}
 			fields[i] = initialize(b.fields[f], value)
+		}
+		if e.Message.Results {
+			return tupleOf(fields), temp
 		}
 		return structOf(b.types[e.Message], fields), temp
 	case *ir.Has:
@@ -368,7 +411,7 @@ func (b *body) natural(e ir.Expr) (*node, form) {
 	case *ir.Unary:
 		return b.unary(e), scalar
 	case *ir.Binary:
-		if e.Op == ir.Add && (e.X.Type().Kind == ir.Bytes || e.X.Type().Kind == ir.String) {
+		if k := e.X.Type().Kind; e.Op == ir.Add && (k == ir.Bytes || k == ir.String || k == ir.List) {
 			return b.concat(e), temp
 		}
 		return b.binary(e), scalar
@@ -503,6 +546,12 @@ func (b *body) concat(e *ir.Binary) *node {
 				flatten(sum.X)
 				flatten(sum.Y)
 				return
+			}
+		}
+		if x.Type().Kind == ir.List {
+			x = emit.Uncloned(x)
+			if l, ok := x.(*ir.ListValue); ok && len(l.Items) == 1 && !isCopy(*l.T.Elem) {
+				b.allow("clippy::cloned_ref_to_slice_refs")
 			}
 		}
 		parts = append(parts, x)

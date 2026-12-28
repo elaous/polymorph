@@ -140,7 +140,7 @@ func TestErrors(t *testing.T) {
 		head + "import money\n":                 "2:8: expected a file name",
 		head + `import "a\b"`:                   "2:8: expected a file name",
 		head + "struct A {}\nimport \"b.poly\"": "3:1: imports come before declarations",
-		head + "enum A {}":                      "2:1: expected struct, host or function",
+		head + "enum A {}":                      "2:1: expected struct, host, function or const",
 		head + "struct a {}":                    "2:8: a struct name is PascalCase",
 		head + "struct A { X: int64 }":          "2:12: a field name is snake_case",
 		head + "function f(require: int64) -> int64 { 1 }":              `2:12: "require" cannot name a parameter`,
@@ -171,7 +171,7 @@ func TestErrors(t *testing.T) {
 		head + "function f() -> int64 { 1":                              `2:23: "{" is not closed`,
 		body("  let x = 1\nfunction g() -> int64 { 1 }"):                `2:23: "{" is not closed`,
 		head + "package u":                                              "2:1: the package comes first",
-		head + "}":                                                      "2:1: expected struct, host or function",
+		head + "}":                                                      "2:1: expected struct, host, function or const",
 		head + "\xff":                                                   "2:1: the file is not valid UTF-8",
 		head + strings.Repeat(" ", syntax.MaxSize):                      "larger than 1 MiB",
 	} {
@@ -270,6 +270,40 @@ func TestLargeFilesStayLinear(t *testing.T) {
 		_, _ = syntax.Parse(source)
 		if took := time.Since(start); took > 5*time.Second {
 			t.Errorf("%.30q took %v", source, took)
+		}
+	}
+}
+
+func TestConstants(t *testing.T) {
+	f, err := syntax.Parse("package t\n// A is one.\nconst A = 1\nprivate const B: int8 = A +\n  2\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(f.Constants) != 2 {
+		t.Fatalf("got %d constants", len(f.Constants))
+	}
+	a, b := f.Constants[0], f.Constants[1]
+	if a.Name != "A" || a.Doc != "A is one." || a.Private || a.Type != nil || f.Text(a.Value) != "1" {
+		t.Errorf("A %+v", a)
+	}
+	if b.Name != "B" || !b.Private || b.Type.Name != "int8" || f.Text(b.Value) != "A +\n  2" {
+		t.Errorf("B %+v", b)
+	}
+}
+
+func TestBraced(t *testing.T) {
+	for src, want := range map[string]string{
+		"(a: 1, b: (c))":             "{a: 1, b: (c)}",
+		"x ? (a: 1, b: 2) : f(x)":    "x ? {a: 1, b: 2} : f(x)",
+		"( // c\n a\n : (b: 1) )":    "{ // c\n a\n : {b: 1} }",
+		`"(a: 1)" + (x ? (a) : "")`:  `"(a: 1)" + (x ? (a) : "")`,
+		"(a ? b : c) + {'(': d}[e]":  "(a ? b : c) + {'(': d}[e]",
+		"(a: [1, (b)], c: {d: (e)})": "{a: [1, (b)], c: {d: (e)}}",
+		"(a: 1":                      "{a: 1",
+	} {
+		got, opens := syntax.Braced(src)
+		if got != want || len(opens) != strings.Count(got, "{")-strings.Count(src, "{") {
+			t.Errorf("%q: got %q %v, want %q", src, got, opens, want)
 		}
 	}
 }
