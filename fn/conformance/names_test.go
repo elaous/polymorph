@@ -175,3 +175,25 @@ function x(a: list<bytes>) -> bytes { reduce(a, s, acc, b'', acc + s) }`,
 		})
 	}
 }
+
+// A hex digit after an escaped NUL must stay separate.
+func TestCSharpDriverKeepsMessagesExact(t *testing.T) {
+	requireTools(t, "dotnet")
+	path := filepath.Join(t.TempDir(), "a.poly")
+	source := `package a.v1
+function x(a: string) -> string {
+  require a != "", "x\u00001"
+  a
+}
+`
+	if err := os.WriteFile(path, []byte(source), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	result, err := Check(path, csharpRunner{}, 1, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, mismatch := range result.Mismatches {
+		t.Error(mismatch)
+	}
+}

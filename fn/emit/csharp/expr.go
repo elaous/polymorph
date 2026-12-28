@@ -213,6 +213,9 @@ func float(k ir.Kind, v float64) (string, int) {
 	return s + suffix, precAtom
 }
 
+// Quote returns s as a C# string literal.
+func Quote(s string) string { return quote(s) }
+
 func quote(s string) string {
 	var out strings.Builder
 	out.WriteByte('"')
