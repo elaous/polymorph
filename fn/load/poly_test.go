@@ -1,6 +1,7 @@
 package load_test
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -190,7 +191,6 @@ func TestPolyLet(t *testing.T) {
 		"let b = c\n let c = a\n b + c": "undeclared reference to 'c'",
 		"let b = b\n b":                 "undeclared reference to 'b'",
 		"let b = []\n a + size(b)":      "f: let b has no single type",
-		"let b = g(a)\n b":              "the function g can only be the whole result",
 		"let b = a / a\n true ? 0 : b":  "b can fail, and nothing reads it once constants are folded",
 		"let b = a > 0\n a":             "b is not used",
 		"let b = a > 0\n require b\n b": "body has type bool, not int64",
@@ -368,5 +368,162 @@ func TestPolyClassAvoidsAFunction(t *testing.T) {
 	}
 	if got := f.Functions[0].Service; got != "t_functions" {
 		t.Errorf("class %q", got)
+	}
+}
+
+func TestPolyReservedWords(t *testing.T) {
+	const f = "function f() -> int64 { 1 }\n"
+	for _, word := range strings.Fields("await case catch defer guard match mut switch throw try yield") {
+		for source, want := range map[string]string{
+			"function " + word + "() -> int64 { 1 }":                                                   "a function cannot take a reserved word",
+			"private function " + word + "() -> int64 { 1 }\n" + f:                                     "a function cannot take a reserved word",
+			"host H { function " + word + "() -> bool }\n" + f:                                         "a host method cannot take a reserved word",
+			"host H { function g(" + word + ": int8) -> bool }\n" + f:                                  word + " is a reserved word",
+			"function g(" + word + ": int8) -> int8 { int8(1) }":                                       "t.poly:2:12: g: " + word + " is a reserved word",
+			"function g() -> int64 {\n  let " + word + " = 1\n  " + word + "\n}":                       "g: " + word + " is a reserved word",
+			"function g(a: list<int64>) -> list<int64> { a.map(" + word + ", 1) }":                     word + " is a reserved word",
+			"function g(a: list<int64>) -> list<int64> { a.filter(" + word + ", true) }":               word + " is a reserved word",
+			"function g(a: list<int64>) -> bool { a.all(" + word + ", true) }":                         word + " is a reserved word",
+			"function g(a: list<int64>) -> bool { a.exists(" + word + ", true) }":                      word + " is a reserved word",
+			"function g(a: list<int64>) -> int64 { reduce(a, " + word + ", acc, 0, acc) }":             word + " is a reserved word",
+			"function g(a: list<int64>) -> int64 { reduce(a, x, " + word + ", 0, x) }":                 word + " is a reserved word",
+			"function g() -> int64 { cel.bind(" + word + ", 1, " + word + " + " + word + ") }":         word + " is a reserved word",
+			"function g(a: list<int64>) -> int64 {\n  require a.all(" + word + ", true)\n  1\n}":       word + " is a reserved word",
+			"function g(a: bool) -> int64 {\n  require a, [\"x\"].map(" + word + ", \"y\")[0]\n  1\n}": word + " is a reserved word",
+		} {
+			_, err := one(t, source)
+			if err == nil || !strings.Contains(err.Error(), want) {
+				t.Errorf("%q: got %v, want %q", source, err, want)
+			}
+		}
+	}
+	for _, name := range []string{"set", "list"} {
+		for _, source := range []string{
+			"function " + name + "() -> int64 { 1 }",
+			"host H { function " + name + "() -> bool }\n" + f,
+		} {
+			if _, err := one(t, source); err == nil || !strings.Contains(err.Error(), "reserved word") {
+				t.Errorf("%q: got %v", source, err)
+			}
+		}
+	}
+	if _, err := one(t, "struct S { match: int8 }\nfunction g(set: S, list: int8) -> int8 {\n  let yields = set.match\n  yields + list\n}\n"); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestPolyConstantErrors(t *testing.T) {
+	const f = "function f() -> int64 { 1 }\n"
+	for source, want := range map[string]string{
+		"const bad = 1":                                                "a constant name is UPPER_SNAKE_CASE",
+		"const A = 1\nconst A = 1":                                     "this name is already declared",
+		"const A = B\nconst B = 1":                                     "undeclared reference to 'B'",
+		"const A_B = 1\nconst AB = 2":                                  "the same name as constant A_B",
+		"const MAX_F = 1\nfunction max_f() -> int64 { 1 }":             "the same name as function max_f",
+		"struct S { a: int8 }\nconst S = 1":                            "the same name as struct S",
+		"private const A = 1\n" + f:                                    "a private constant that nothing reads",
+		"const A = [1]":                                                "a constant cannot build a list, map or struct",
+		"const A = lists.range(1)":                                     "a constant cannot build a list, map or struct",
+		"const A: bytes = b\"x\"":                                      "a constant is a number, bool or string",
+		"const A = b\"x\"":                                             "a constant is a number, bool or string",
+		"const A: float64 = 1":                                         "an integer literal is not a float: write 1.0",
+		"const A: uint32 = -1":                                         "uint32 does not hold the value",
+		"const A: int8 = 128":                                          "int8 does not hold the value",
+		"const A: int32 = int64(1)":                                    "the value has type int64, not int32",
+		"const A = 0.0\nconst B = -A":                                  "a constant cannot be NaN, infinite or -0.0",
+		"const A = 1.0 / 0.0":                                          "a constant cannot be NaN, infinite or -0.0",
+		"const A = 1 / 0":                                              "constant expression always fails",
+		"const A: int8 = 100\nconst B = A * A":                         "constant expression always fails",
+		"const A: int8 = 100\nfunction g() -> int8 { A * A }":          "constant expression always fails",
+		"const A = 1\nfunction g(a: int32) -> int32 { a + A }":         "no matching overload",
+		"const A = -1\nfunction g() -> list<int64> { lists.range(A) }": "range size out of bounds",
+		"const X = 1\nfunction g(a: list<int64>) -> list<int64> { a.map(X, X) }": "X is a constant",
+		"const A = \"a\"\nfunction g(s: string) -> bool { s.matches(A) }":        "non-empty string literal",
+	} {
+		_, err := one(t, source)
+		if err == nil {
+			_, err = one(t, source+"\n"+f)
+		}
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%q: got %v, want %q", source, err, want)
+		}
+	}
+}
+
+func TestPolyConstantsAlone(t *testing.T) {
+	f, err := one(t, "private const A = 5u\nconst B = A\nconst C = 18446744073709551615u\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, c := range f.Constants {
+		got = append(got, fmt.Sprintf("%s %s %v", c.Name, c.Type, c.Value))
+	}
+	if want := "A int64 5, B int64 5, C uint64 18446744073709551615"; strings.Join(got, ", ") != want {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestPolyLetResults(t *testing.T) {
+	const head = "function g(a: int64) -> (x: int64, y: int64) { (x: a, y: a) }\n"
+	const f = "function f(a: int64) -> int64 {\n"
+	for source, want := range map[string]string{
+		f + "let (y, x: z) = g(a)\n y + z\n}":           "",
+		f + "let (\n  x,\n  y: b,\n) = g(a)\n x + b\n}": "",
+		f + "let (z) = g(a)\n z\n}":                     "there is no result z in (x: int64, y: int64)",
+		f + "let (x, x: b) = g(a)\n x + b\n}":           "result x is bound twice",
+		f + "let (x, y: x) = g(a)\n x\n}":               "let x: a let already has this name",
+		f + "let (x: a) = g(a)\n a\n}":                  "let a: a parameter already has this name",
+		f + "let (x: loop) = g(a)\n a\n}":               "loop is a CEL reserved word",
+		f + "let (x: B) = g(a)\n a\n}":                  "a let name is snake_case",
+		f + "let () = g(a)\n a\n}":                      "a result name is snake_case",
+		f + "let (x) = a\n x\n}":                        "needs a call to a function with named results",
+		f + "let (x) = a > 0 ? g(a) : g(a)\n x\n}":      "needs a call to a function with named results",
+		f + "let (x) = (x: a, y: a)\n x\n}":             "(name: value) needs a function with named results",
+	} {
+		_, err := one(t, head+source+"\n")
+		got := ""
+		if err != nil {
+			got = err.Error()
+		}
+		if (want == "") != (got == "") || !strings.Contains(got, want) {
+			t.Errorf("%q: got %q, want %q", source, got, want)
+		}
+	}
+}
+
+func TestPolyNamedResults(t *testing.T) {
+	const head = "struct Pair { a: int64 }\nfunction g(a: int64) -> (x: int64, y: int64) { (x: a, y: a) }\n"
+	const f = "function f(a: int64) -> (x: int64, y: int64) {\n"
+	for source, want := range map[string]string{
+		f + "(x: a, y: a)\n}": "",
+		f + "a > 0 ? g(a) : (x: a,\n  // why\n  y: (a > 0 ? a : 0))\n}": "",
+		f + "(y: a, x: a)\n}":                                               "name each result once, in the order x, y",
+		f + "(x: a)\n}":                                                     "name each result once, in the order x, y",
+		f + "(x: a, y: a, z: a)\n}":                                         "name each result once",
+		f + "size([(x: a, y: a)]) > 0 ? g(a) : g(a)\n}":                     "can only be the whole result or a branch of ?:",
+		f + "cel.bind(q, a, (x: q, y: q))\n}":                               "can only be the whole result or a branch of ?:",
+		f + "let p = (x: a, y: a)\n g(p)\n}":                                "(name: value) can only be the result",
+		f + "(x: 1.0, y: a)\n}":                                             "expected type of field 'x' is 'int' but provided type is 'double'",
+		"function f(a: int64) -> int64 { (x: a, y: a) }":                    "(name: value) needs a function with named results",
+		f + "{x: a, y: a}\n}":                                               "undeclared reference to 'x'",
+		f + "a\n}":                                                          "body has type int64, not (x: int64, y: int64)",
+		"function h(a: int64) -> (y: int64, x: int64) { g(a) }":             "body has type (x: int64, y: int64), not (y: int64, x: int64)",
+		"function f(a: int64) -> (x: int64) { (x: a) }":                     "name two or more results",
+		"function f(a: int64) -> (x: int64, x: int64) { (x: a, x: a) }":     "result x is declared twice",
+		"function f(a: int64) -> (x: int64, loop: int64) { g(a) }":          "loop is a CEL reserved word",
+		"function f(a: int64) -> (x: int64, match: int64) { g(a) }":         "match is a reserved word",
+		"function f(a: int64) -> (X: int64, y: int64) { g(a) }":             "a result name is snake_case",
+		"host H { function h() -> (x: int64, y: int64) }\n" + f + "g(a)\n}": "h: a host method returns one value",
+		"struct FResult { a: int64 }\n" + f + "g(a)\n}":                     "the same name as struct FResult",
+	} {
+		_, err := one(t, head+source+"\n")
+		got := ""
+		if err != nil {
+			got = err.Error()
+		}
+		if (want == "") != (got == "") || !strings.Contains(got, want) {
+			t.Errorf("%q: got %q, want %q", source, got, want)
+		}
 	}
 }

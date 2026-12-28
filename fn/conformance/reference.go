@@ -17,14 +17,16 @@ import (
 
 type reference struct {
 	params     []load.Param
+	constants  []*load.Constant
 	statements []statement
 	body       cel.Program
 }
 
 // statement is a let when name is set, else a requirement.
 type statement struct {
-	name  string
-	value cel.Program
+	name     string
+	bindings []load.Binding
+	value    cel.Program
 	// text gives the message instead, when set.
 	text    cel.Program
 	message string
@@ -39,7 +41,7 @@ func references(f *load.File) ([]*reference, error) {
 	out := make([]*reference, len(f.Functions))
 	byFunction := map[*load.Function]*reference{}
 	for i, fn := range f.Functions {
-		out[i] = &reference{params: fn.Params}
+		out[i] = &reference{params: fn.Params, constants: fn.Constants}
 		byFunction[fn] = out[i]
 	}
 	for i, fn := range f.Functions {
@@ -52,7 +54,7 @@ func references(f *load.File) ([]*reference, error) {
 			return nil, err
 		}
 		for _, r := range fn.Statements {
-			next := statement{name: r.Name, message: r.Message}
+			next := statement{name: r.Name, bindings: r.Bindings, message: r.Message}
 			if next.value, err = env.Program(r.AST); err != nil {
 				return nil, err
 			}
@@ -83,6 +85,9 @@ func (r *reference) call(args ...ref.Val) ref.Val {
 }
 
 func (r *reference) run(activation map[string]any) (ref.Val, error) {
+	for _, c := range r.constants {
+		activation[c.Name] = load.Value(c.Type.Kind, c.Value)
+	}
 	for _, s := range r.statements {
 		v, _, err := s.value.Eval(activation)
 		if err != nil {
@@ -90,6 +95,13 @@ func (r *reference) run(activation map[string]any) (ref.Val, error) {
 		}
 		if s.name != "" {
 			activation[s.name] = v
+			continue
+		}
+		if s.bindings != nil {
+			record := v.(*load.Record)
+			for _, b := range s.bindings {
+				activation[b.Name] = record.Fields[b.Index]
+			}
 			continue
 		}
 		if v == types.True {

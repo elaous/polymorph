@@ -37,12 +37,17 @@ The rules below hold for both unless they name one.
 
 ## Declarations
 
-- `function name(a: type) -> type { ... }` declares a function. It has one result; several values are a struct.
+- `function name(a: type) -> type { ... }` declares a function with one result.
+  `-> (name: type, name: type)` declares [named results](#named-results).
 - `require condition, message` is checked in order before the body. A message that is not a literal is evaluated only
   when its `require` is false, and one that can fail MUST be rejected. Without a message, the failure shows the source
   of the condition.
-- `let name = expression` names a value, evaluated where it is written.
+- `let name = expression` names a value, evaluated where it is written. `let (name, ...) = f(x)` reads
+  [named results](#named-results).
 - `private function` is left out of the public API. One that nothing calls MUST be rejected.
+- `const NAME = expression`, or `const NAME: type = expression`, declares a number, `bool` or `string` that is
+  evaluated when the file is compiled; see [syntax.md, section 4](syntax.md#constants). `private const` leaves it out
+  of the public API.
 - Types in this version: the numbers under "Numbers", `bool`, `string`, `bytes`, `list` of those, and structs made of
   those (read by field, singly or in a list). Everything else MUST be rejected with its position.
 - `name?: type` marks a struct field that MAY be absent. It MUST be a number, `bool` or `string`.
@@ -76,8 +81,9 @@ In Python only the optional fields after the last required one have a default.
 A body can call another function of the same file, or of the same service in a `.proto` file, by its name:
 `name == '' ? '' : path(region, name)`.
 
-- A call MUST be the whole result of a body, or of a branch of `?:`, `&&`, `||` or `cel.bind`. It cannot appear in a
-  `require`, a `let`, an argument or a larger expression.
+- A call MUST be the whole result of a body, or of a branch of `?:`, `&&`, `||` or `cel.bind`, or the whole value of
+  a `let`. It cannot appear in a `require`, an argument or a larger expression.
+- A `let` MUST NOT call a function that reaches a host method.
 - Arguments are evaluated left to right. The `require` entries of the callee run, and its failure reaches the caller
   unchanged.
 - Direct and indirect recursion MUST be rejected, even in a branch that never runs.
@@ -87,6 +93,44 @@ A body can call another function of the same file, or of the same service in a `
   names that CEL calls without a receiver, so `split` is free there.
 - A private function is a non-`pub` `fn` in Rust, sits in an anonymous namespace in the C++ `.cc` file and is
   `private static` in C#.
+## Named results
+
+`-> (mean: float64, variance: float64)` declares two or more results, each `snake_case` and of a type that a parameter
+can have. One named result MUST be rejected.
+
+- `(mean: a, variance: b)` MUST be the whole body or a whole branch of `?:`, and MUST name every result once, in the
+  declared order. It is not a value: a `let`, argument, field or list cannot hold it.
+- A function MAY return a call to another one whose result names, types and order are the same. A plain `let` MUST NOT
+  hold such a call.
+- `let (mean, variance) = summarize(a)` binds results **by name**, in any order. A result that is not needed is left
+  out, and `let (mean: m) = summarize(a)` names the local `m`. The value MUST be the call alone. The rules for unused and
+  repeated `let` names apply to each name.
+- A host method returns one value.
+- The type `<Function>Result` MUST NOT clash with another name, whatever the languages generated.
+
+| | Signature | Return |
+| --- | --- | --- |
+| Go | `func Summarize(a []float64) (mean, variance float64, err error)` | `return mean, variance, nil` |
+| Python | `def summarize(a: Sequence[float]) -> SummarizeResult:`, a `NamedTuple` | `return SummarizeResult(mean=mean, variance=variance)` |
+| TypeScript | `summarize(a: ArrayLike<number>): { readonly mean: number; readonly variance: number }` | `return { mean, variance };` |
+| Rust | `pub fn summarize(a: &[f64]) -> Result<(f64, f64), Error>` | `Ok((mean, variance))` |
+| C++ | `SummarizeResult Summarize(std::span<const double> a);`, a `struct` | `return SummarizeResult{.mean = mean, .variance = variance};` |
+| C# | `(double Mean, double Variance) Summarize(ReadOnlySpan<double> a)` | `return (mean, variance);` |
+
+- Functions with the same results share one type in Python and C++: the later name is an alias.
+| | `let (mean, variance: spread) = summarize(a)` |
+| --- | --- |
+| Go | `mean, spread, err := Summarize(a)` |
+| Python | `mean, spread = summarize(a)` |
+| TypeScript | `const { mean, variance: spread } = summarize(a);` |
+| Rust | `let (mean, spread) = summarize(a)?;` |
+| C++ | `const auto [mean, spread] = Summarize(a);` |
+| C# | `var (mean, spread) = Summarize(a);` |
+
+- Rust loses the names, so the documentation comment lists them in order.
+- In Go, a top-level `let` with the name and type of a result assigns it. A failure returns zero values.
+- A Python result named `count` or `index`, and a C# one that a tuple cannot use, is renamed.
+
 ## Host methods
 
 A `host` block lists what the caller of the generated code implements, for example with a cloud SDK. A host method
@@ -233,7 +277,7 @@ No target needs a package at run time:
 
 ## Expressions
 
-Supported: literals, parameters, field access, indexing, `size`, arithmetic, comparisons, `&&`, `||`, `!`,
+Supported: literals, list values, parameters, field access, indexing, `size`, arithmetic, comparisons, `&&`, `||`, `!`,
 `?:`, the conversions above, the [string operations](#string-operations), `math.sqrt`, `math.abs`, `math.least`,
 `math.greatest`, `lists.range(n)`, `cel.bind`, the `all`, `exists`, `filter` and `map` macros, and
 `reduce(list, item, acc, initial, step)`, a left fold.
@@ -244,8 +288,13 @@ Functions beyond operators, sizes and conversions are one kind of IR node, a cal
 - `math.sqrt` takes a float, `int64` or `uint64`; other integers MUST be converted first. `math.abs`,
   `math.least` and `math.greatest` take every width. `least` and `greatest` also take one list.
 - `==` and `!=` take numbers, `bool`, `string` and `bytes`; ordering excludes `bool`. Comparing lists or
-  messages, `in`, list and map literals and `exists_one` MUST be rejected. [`has`](#structs) takes an
+  messages, `in`, map literals and `exists_one` MUST be rejected. [`has`](#structs) takes an
   optional field.
+- `[x + y, x]` is a list value. All elements MUST have one type: `[1, 2.0]` MUST be rejected. They are computed left to
+  right, and the first failure is reported. `[?x]` and a list of lists MUST be rejected. `[]` takes the type that its
+  place gives it; where nothing does, as in `size([])`, it MUST be rejected.
+- `a + b` joins two lists of one element type into a new list. The step of a `reduce` MUST NOT use it on the
+  accumulator, or on a value made from it: it would copy the list each time.
 
 Any other function that CEL knows MUST be reported as unsupported at compile time, naming it. It MUST NOT
 reach an emitter.
@@ -329,6 +378,8 @@ never changes without an error.
   `_` are not checked. A C++ keyword gets a trailing `_` as before.
 - Python: the top-level module, `math` for `package math` and `math_v1` for `package math.v1`, MUST NOT be a
   standard library module of Python 3.9 to 3.14, which also covers the modules that generated code imports.
+
+A `.poly` file also rejects some words that are not CEL's as names; see [syntax.md, section 4](syntax.md#4-grammar).
 
 ## Protobuf input
 
@@ -481,7 +532,9 @@ Protobuf has no 8 or 16 bit integers. The field option `(polymorph.v1.type)` nar
 - `Fail.Text`, when set, is the message. Neither it nor the statements before it fail.
 - `FuncCall` is the value of a `Return`, or its lazy right operand when the callee cannot fail. The callee can come
   later in the file. `Function.Host` is also set when only a callee needs the host.
-- `File.Restricted` names the features in use that a backend may lack. Such a backend MUST reject the file.
+- `File.Features` names what the file uses that a backend may lack. A backend lists what it translates when it
+  registers, and `emit.Translate` rejects the file for a language that lacks one, as
+  `rust: <feature> is not supported yet`. No feature is gated today.
 
 ## Output
 

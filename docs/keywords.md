@@ -581,17 +581,16 @@ are not free for functions.
 So `if`, `else`, `for`, `while`, `loop`, `break`, `continue`, `return`, `var`, `const`, `let`, `import` and
 `namespace` are safe already.
 
-**Suggestion:** polymorph SHOULD also reject these 11 as parameter, `let` and function names now:
+**Built:** polymorph also rejects these 11 as parameter, `let`, function, host method and loop variable names:
 `match`, `switch`, `case`, `yield`, `await`, `try`, `catch`, `throw`, `defer`, `guard`, `mut`.
 
-- None of them is a name in a `.poly` file under `testdata/` or `examples/` today.
-- Fields SHOULD stay free.
+- `set` and `list` are rejected as function and host method names too.
+- Fields stay free.
 - `case` and `match` are plausible parameter names. Reserving them costs a little now and more later.
 - `default` is left out: `testdata/records/records.poly` has a function of that name. A later `match` MAY use `else`
   for its fallback.
 - `type`, `value`, `where`, `is`, `self` and `of` SHOULD NOT be reserved: they are common names, and each can be a
   contextual keyword.
-- Host method names share the function scope, so the same rule SHOULD cover them.
 - `syntax.md` calls `tune` and `native` reserved. No code reserves them as names, and by the table above none needs it.
 
 ## 5. Syntax by construct
@@ -1368,7 +1367,7 @@ void lists() {
 }
 ```
 
-**polymorph**: No list literals: a list comes from a parameter, `lists.range`, `filter`, `map` or `split`.
+**polymorph**: A list comes from a value such as `[a, b]`, a parameter, `lists.range`, `filter`, `map` or `split`.
 
 ```text
 function pick(xs: list<int64>, at: int64) -> int64 {
@@ -3725,23 +3724,14 @@ function fits(detail: string) -> bool {
 - A constant SHOULD be public by default, and `private const` SHOULD hide it, as with functions.
 - `const` is already rejected as a name, so no existing file breaks.
 
-### Named multiple results (proposal, does not compile)
+### Named multiple results
 
 ```text
 function div_mod(a: int64, b: int64) -> (quotient: int64, remainder: int64) {
   require b != 0, "b is zero"
   (quotient: a / b, remainder: a % b)
 }
-
-function digits(n: int64) -> int64 {
-  let (quotient, remainder) = div_mod(n, 10)
-  quotient + remainder
-}
 ```
 
-- `-> (name: type, ...)` is the form that `syntax.md` reserves. Every result MUST be named.
-- The result list `(name: value, ...)` is not CEL, so the parser would have to split it, and `?:` could not choose between
-  two lists without more work. A struct already can.
-- The caller's `let (a, b) = f(x)` needs calls inside `let`, which are rejected today.
-- Possible targets: named results in Go, a `NamedTuple` in Python, an object type in TypeScript, a named tuple in C#, a
-  struct in Rust and C++.
+`-> (name: type, ...)` is described in [functions.md](functions.md#named-results). `let (quotient, remainder) = ...`
+does not compile yet.

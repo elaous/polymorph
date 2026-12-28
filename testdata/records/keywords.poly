@@ -1,0 +1,39 @@
+package words.v1
+
+// Fields may use words that names may not.
+struct Words {
+  match: int32
+  switch: int32
+  case: int32
+  yield: int32
+  await: int32
+  try: int32
+  catch: int32
+  throw: int32
+  defer: int32
+  guard: int32
+  mut: int32
+  set: int32
+  list: list<int32>
+  note?: string
+}
+
+function total(set: Words) -> int32 {
+  let list = set.match + set.switch + set.case + set.yield + set.await
+  let sets = set.try + set.catch + set.throw + set.defer + set.guard
+  list + sets + set.mut + set.set
+}
+
+function first(list: Words) -> int32 {
+  require size(list.list) > 0, "list is empty"
+  list.list[0]
+}
+
+function swapped(set: Words, list: list<int32>) -> Words {
+  Words{
+    match: set.switch, switch: set.match, case: set.yield, yield: set.case,
+    await: set.try, try: set.await, catch: set.throw, throw: set.catch,
+    defer: set.guard, guard: set.defer, mut: set.set, set: set.mut,
+    list: list.map(set, set), note: "swapped"
+  }
+}

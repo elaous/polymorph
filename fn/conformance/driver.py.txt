@@ -45,8 +45,9 @@ def encode(kind, value, out):
     elif isinstance(kind, tuple):
         cls, fields = kind
         expect(value, cls)
-        for field, description in zip(fields, dataclasses.fields(value)):
-            encode(field, getattr(value, description.name), out)
+        names = getattr(cls, "_fields", None) or [f.name for f in dataclasses.fields(value)]
+        for field, name in zip(fields, names):
+            encode(field, getattr(value, name), out)
     elif isinstance(kind, dict):
         out.append("0" if value is None else "1")
         if value is not None:

@@ -136,6 +136,17 @@ func lowerASCII(s string) string {
 	"concat": {source: `func concat(a, b []byte) []byte {
 	return append(append(make([]byte, 0, len(a)+len(b)), a...), b...)
 }`},
+	"join": {source: `func join[T any](parts ...[]T) []T {
+	n := 0
+	for _, p := range parts {
+		n += len(p)
+	}
+	out := make([]T, 0, n)
+	for _, p := range parts {
+		out = append(out, p...)
+	}
+	return out
+}`},
 	"at": {errors: []ir.FailKind{ir.IndexOutOfRange}, source: `func at[T any](s []T, i int64) (T, error) {
 	if i < 0 || i >= int64(len(s)) {
 		var zero T

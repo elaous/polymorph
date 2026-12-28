@@ -79,10 +79,12 @@ func (b *body) copied(e ir.Expr) string {
 			return cond + " ? " + b.copied(e.Then) + " : " + b.copied(e.Else)
 		}
 	case *ir.Const:
-		if s, ok := e.Value.(string); ok && strings.ContainsRune(s, 0) {
+		if s, ok := e.Value.(string); ok && e.Named == nil && strings.ContainsRune(s, 0) {
 			return fmt.Sprintf("%s(%s, %d)", b.owned(t), quote(s), len(s))
 		}
-		return b.expr(e)
+		if e.Named == nil {
+			return b.expr(e)
+		}
 	}
 	if !b.isView(e) {
 		return b.expr(e)
@@ -165,6 +167,10 @@ func hint(e ir.Expr) string {
 }
 
 func (b *body) constant(c *ir.Const) (string, int) {
+	if c.Named != nil {
+		b.named[c.Named] = true
+		return b.consts[c.Named], precAtom
+	}
 	switch v := c.Value.(type) {
 	case int64:
 		if c.T.Kind.Signed() && c.T.Kind.Bits() >= 32 && v == math.MinInt64>>(64-c.T.Kind.Bits()) {
@@ -315,6 +321,12 @@ func (b *body) print(e ir.Expr) (string, int) {
 			fields[i] = "." + b.fields[f] + " = " + value
 		}
 		return b.types[e.Message] + "{" + strings.Join(fields, ", ") + "}", precAtom
+	case *ir.ListValue:
+		items := make([]string, len(e.Items))
+		for i, x := range e.Items {
+			items[i] = b.copied(x)
+		}
+		return b.owned(e.T) + "{" + strings.Join(items, ", ") + "}", precAtom
 	case *ir.Has:
 		return b.member(e.X, e.Field) + ".has_value()", precAtom
 	case *ir.Len:
@@ -459,6 +471,18 @@ var checkedOps = map[ir.BinaryOp]string{ir.Add: "add", ir.Sub: "sub", ir.Mul: "m
 func (b *body) binary(e *ir.Binary) (string, int) {
 	if e.Op == ir.Add && e.X.Type().Kind == ir.String {
 		return b.concatenation(e), precAtom
+	}
+	if e.Type().Kind == ir.List {
+		parts := emit.Joined(e)
+		for i := range parts {
+			parts[i] = emit.Uncloned(parts[i])
+		}
+		b.ordered(parts...)
+		out := make([]string, len(parts))
+		for i, p := range parts {
+			out[i] = b.expr(p)
+		}
+		return b.helper("join") + "<" + b.owned(*e.Type().Elem) + ">(" + strings.Join(out, ", ") + ")", precAtom
 	}
 	b.ordered(e.X, e.Y)
 	k := e.X.Type().Kind

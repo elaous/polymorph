@@ -30,6 +30,9 @@ func (rustRunner) Program(f *ir.File, generated map[string]string) (Program, err
 	fmt.Fprintf(&main, "#[path = \"%s.rs\"]\n#[allow(dead_code)]\nmod generated;\n\n", names.Module)
 	main.WriteString(rustDriver)
 	for _, m := range f.Messages {
+		if m.Results {
+			continue
+		}
 		kind := "generated::" + names.Types[m]
 		fmt.Fprintf(&main, "\nimpl Token for %s {\n    fn decode(_tokens: &mut Tokens) -> Self {\n        %s {\n", kind, kind)
 		for _, field := range m.Fields {

@@ -62,6 +62,8 @@ type File struct {
 	Package  string
 	Messages []*ir.Message
 	Hosts    []*ir.HostService
+	// Constants are in the order declared.
+	Constants []*Constant
 	// Functions holds those without problems.
 	Functions []*Function
 	Problems  Problems
@@ -73,6 +75,8 @@ type Function struct {
 	Private bool
 	Params  []Param
 	Result  ir.Type
+	// Constants are those its CEL can name.
+	Constants []*Constant
 	// Statements are in the order they run.
 	Statements []Statement
 	Body       *cel.Ast
@@ -89,6 +93,13 @@ type Function struct {
 	owner   map[*ir.HostMethod]*ir.HostService
 	// origins are where the sources of the ASTs start in their file.
 	origins map[*ast.AST]Position
+}
+
+func (f *Function) record(a *cel.Ast, origin Position) {
+	if f.origins == nil {
+		f.origins = map[*ast.AST]Position{}
+	}
+	f.origins[a.NativeRep()] = origin
 }
 
 // Locate returns the line and column of a node of a.
@@ -129,13 +140,33 @@ type Param struct {
 	Type ir.Type
 }
 
-// Statement is a let when Name is set, else a require.
+// Statement is a let when Name or Bindings is set, else a require.
 type Statement struct {
-	Name            string
+	Name string
+	// Bindings take results of the call that AST is.
+	Bindings        []Binding
 	Source, Message string
 	AST             *cel.Ast
 	// MessageAST gives the message instead, or is nil.
 	MessageAST *cel.Ast
+}
+
+// Binding names the local that holds the result at Index.
+type Binding struct {
+	Index int
+	Name  string
+}
+
+// Names are the locals a let declares.
+func (s Statement) Names() []string {
+	if s.Name != "" {
+		return []string{s.Name}
+	}
+	var out []string
+	for _, b := range s.Bindings {
+		out = append(out, b.Name)
+	}
+	return out
 }
 
 // Load reads files of one directory and one package as one.
@@ -533,7 +564,7 @@ func (l *loader) define(fn *Function, m protoreflect.MethodDescriptor, option pr
 		fn.Statements = append(fn.Statements, Statement{Source: source, Message: message, AST: ast})
 	}
 	if ast := l.compile(fn, env, "body", field(option, "body").String(), Position{}); ast != nil {
-		if got, want := ast.OutputType().String(), CELType(fn.Result).String(); got != want {
+		if got, want := ast.OutputType().String(), CELType(fn.Result).String(); got != want && !emptyList(got, want) {
 			what := "the response field is"
 			if fn.Result.Kind == ir.Record && m.Output().Fields().Len() > 1 {
 				what = "the response is"
@@ -542,6 +573,11 @@ func (l *loader) define(fn *Function, m protoreflect.MethodDescriptor, option pr
 		}
 		fn.Body = ast
 	}
+}
+
+// emptyList reports a [] that only lowering can type.
+func emptyList(got, want string) bool {
+	return got == "list(dyn)" && strings.HasPrefix(want, "list(")
 }
 
 var (
@@ -566,12 +602,14 @@ func (l *loader) compile(fn *Function, env *cel.Env, label, source string, origi
 	}
 	out, issues := env.Compile(source)
 	if issues.Err() == nil {
-		if fn.origins == nil {
-			fn.origins = map[*ast.AST]Position{}
-		}
-		fn.origins[out.NativeRep()] = origin
+		fn.record(out, origin)
 		return out
 	}
+	l.issues(fn, label, issues, origin)
+	return nil
+}
+
+func (l *loader) issues(fn *Function, label string, issues *cel.Issues, origin Position) {
 	for _, e := range issues.Errors() {
 		msg := e.Message
 		switch {
@@ -586,7 +624,6 @@ func (l *loader) compile(fn *Function, env *cel.Env, label, source string, origi
 		line, column := shift(origin, e.Location.Line(), e.Location.Column()+1)
 		l.add(fn.Problem(Position{label, line, column}, msg))
 	}
-	return nil
 }
 
 func (l *loader) env(fn *Function, sources []string) (*cel.Env, error) {
@@ -606,19 +643,30 @@ func (l *loader) env(fn *Function, sources []string) (*cel.Env, error) {
 
 var identifier = regexp.MustCompile(`[A-Za-z_][A-Za-z0-9_]*`)
 
-// newEnv declares only the peers the sources name, to stay linear.
+// newEnv declares only what the sources name, to stay linear.
 func newEnv(p *provider, fn *Function, sources []string, extra ...cel.EnvOption) (*cel.Env, error) {
 	opts := append([]cel.EnvOption{cel.CustomTypeProvider(p)}, baseOptions()...)
 	for _, param := range fn.Params {
 		opts = append(opts, cel.Variable(param.Name, CELType(param.Type)))
 	}
-	declared := map[string]bool{}
+	mentioned := map[string]bool{}
+	var names []string
 	for _, source := range sources {
 		for _, name := range identifier.FindAllString(source, -1) {
-			if peer := fn.Peers[name]; peer != nil && !declared[name] {
-				declared[name] = true
-				opts = append(opts, peer.Declare())
+			if !mentioned[name] {
+				mentioned[name] = true
+				names = append(names, name)
 			}
+		}
+	}
+	for _, c := range fn.Constants {
+		if mentioned[c.Name] {
+			opts = append(opts, cel.Variable(c.Name, CELType(c.Type)))
+		}
+	}
+	for _, name := range names {
+		if peer := fn.Peers[name]; peer != nil {
+			opts = append(opts, peer.Declare())
 		}
 	}
 	for _, m := range fn.methods {

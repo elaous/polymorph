@@ -23,6 +23,15 @@ type body struct {
 	errScopes []bool
 	// errTop declares err at the function's top.
 	errTop bool
+	// results are the named results, in order.
+	results []result
+}
+
+type result struct {
+	name string
+	t    ir.Type
+	// taken is set once a local is this result.
+	taken bool
 }
 
 func (g *generator) function(out *strings.Builder, f *ir.Function) {
@@ -44,8 +53,10 @@ func (g *generator) function(out *strings.Builder, f *ir.Function) {
 		}
 		params = append(params, name+" "+g.typeName(p.Type))
 	}
-	result := g.typeName(f.Result)
-	if f.Fails {
+	var result string
+	if m := f.Result.Message; m != nil && m.Results {
+		result = b.namedResults(m)
+	} else if result = g.typeName(f.Result); f.Fails {
 		result = "(" + result + ", error)"
 	}
 	b.stmts(f.Body)
@@ -58,6 +69,45 @@ func (g *generator) function(out *strings.Builder, f *ir.Function) {
 	}
 	out.WriteString(b.out.String())
 	out.WriteString("}\n")
+}
+
+// namedResults claims the result names and returns their declaration.
+func (b *body) namedResults(m *ir.Message) string {
+	var parts []string
+	for i, f := range m.Fields {
+		name := b.names.Unique(camel(f.Name, false))
+		b.results = append(b.results, result{name: name, t: f.Type})
+		if i+1 < len(m.Fields) && m.Fields[i+1].Type.Equal(f.Type) {
+			parts = append(parts, name)
+			continue
+		}
+		parts = append(parts, name+" "+b.typeName(f.Type))
+	}
+	if b.fn.Fails {
+		parts = append(parts, "err error")
+		b.errScopes[0] = true
+	}
+	return "(" + strings.Join(parts, ", ") + ")"
+}
+
+// local names v; a top-level local can be the result it is named for.
+func (b *body) local(v *ir.Var) (name, define string) {
+	if len(b.errScopes) == 1 {
+		for i, r := range b.results {
+			if !r.taken && r.name == camel(v.Name, false) && r.t.Equal(v.Type) {
+				b.results[i].taken = true
+				b.vars[v] = r.name
+				return r.name, "="
+			}
+		}
+	}
+	return b.name(v, v.Name), ":="
+}
+
+func (b *body) declare(v *ir.Var) {
+	if name, define := b.local(v); define == ":=" {
+		b.line("var %s %s", name, b.typeName(v.Type))
+	}
 }
 
 func (b *body) name(v *ir.Var, hint string) string {
@@ -92,7 +142,14 @@ func (b *body) stmts(stmts []ir.Stmt) {
 }
 
 func (b *body) failure(value string) {
-	b.line("return %s, %s", b.zero(b.fn.Result), value)
+	zeros := []string{}
+	if len(b.results) == 0 {
+		zeros = append(zeros, b.zero(b.fn.Result))
+	}
+	for _, r := range b.results {
+		zeros = append(zeros, b.zero(r.t))
+	}
+	b.line("return %s, %s", strings.Join(zeros, ", "), value)
 }
 
 func (b *body) check() {
@@ -113,6 +170,8 @@ func (b *body) stmt(s ir.Stmt) {
 	switch s := s.(type) {
 	case *ir.Let:
 		b.let(s)
+	case *ir.LetResults:
+		b.letResults(s)
 	case *ir.Assign:
 		b.assign(b.vars[s.Var], s.Var, s.Value)
 	case *ir.If:
@@ -140,11 +199,12 @@ func (b *body) stmt(s ir.Stmt) {
 		b.forRange(s)
 	case *ir.NewList:
 		if s.Cap == nil {
-			b.line("var %s %s", b.name(s.Var, s.Var.Name), b.typeName(s.Var.Type))
+			b.declare(s.Var)
 			return
 		}
 		size := b.expr(s.Cap)
-		b.line("%s := make(%s, %s)", b.name(s.Var, s.Var.Name), b.typeName(s.Var.Type), size)
+		name, define := b.local(s.Var)
+		b.line("%s %s make(%s, %s)", name, define, b.typeName(s.Var.Type), size)
 	case *ir.Append:
 		value := b.expr(s.Value)
 		out := b.vars[s.Var]
@@ -173,20 +233,19 @@ func (b *body) stmt(s ir.Stmt) {
 
 func (b *body) let(s *ir.Let) {
 	if s.Value == nil {
-		b.line("var %s %s", b.name(s.Var, s.Var.Name), b.typeName(s.Var.Type))
+		b.declare(s.Var)
 		return
 	}
 	if c, ok := s.Value.(*ir.Cond); ok {
 		if _, nested := c.Else.(*ir.Cond); nested {
-			name := b.name(s.Var, s.Var.Name)
-			b.line("var %s %s", name, b.typeName(s.Var.Type))
-			b.assign(name, s.Var, c)
+			b.declare(s.Var)
+			b.assign(b.vars[s.Var], s.Var, c)
 			return
 		}
 		cond := b.expr(c.If)
 		other := b.typed(c.Else)
-		name := b.name(s.Var, s.Var.Name)
-		b.line("%s := %s", name, other)
+		name, define := b.local(s.Var)
+		b.line("%s %s %s", name, define, other)
 		b.line("if %s {", cond)
 		b.open()
 		b.assign(name, s.Var, c.Then)
@@ -196,13 +255,41 @@ func (b *body) let(s *ir.Let) {
 	}
 	if ir.Failure(s.Value) != ir.NoFailure {
 		call := b.call(s.Value)
-		b.line("%s, err := %s", b.name(s.Var, s.Var.Name), call)
+		name, define := b.local(s.Var)
+		b.line("%s, err %s %s", name, define, call)
 		b.errScopes[len(b.errScopes)-1] = true
 		b.check()
 		return
 	}
 	value := b.typed(s.Value)
-	b.line("%s := %s", b.name(s.Var, s.Var.Name), value)
+	name, define := b.local(s.Var)
+	b.line("%s %s %s", name, define, value)
+}
+
+func (b *body) letResults(s *ir.LetResults) {
+	names, define := make([]string, len(s.Vars)), "="
+	for i, v := range s.Vars {
+		names[i] = "_"
+		if v == nil {
+			continue
+		}
+		var op string
+		if names[i], op = b.local(v); op == ":=" {
+			define = op
+		}
+	}
+	fails := s.Value.Func.Fails
+	if fails {
+		if !slices.Contains(b.errScopes, true) {
+			define = ":="
+		}
+		names = append(names, "err")
+	}
+	b.line("%s %s %s", strings.Join(names, ", "), define, b.funcCall(s.Value))
+	if fails {
+		b.errScopes[len(b.errScopes)-1] = true
+		b.check()
+	}
 }
 
 var compound = map[ir.BinaryOp]string{ir.Add: "+=", ir.Sub: "-=", ir.Mul: "*="}
@@ -244,6 +331,10 @@ func (b *body) assign(name string, v *ir.Var, value ir.Expr) {
 
 // choose assigns a conditional, chaining nested ones as else-if.
 func (b *body) choose(name string, v *ir.Var, e *ir.Cond) {
+	// go vet rejects self-assignment.
+	if keeps(e.Then, v) && !keeps(e.Else, v) {
+		e = &ir.Cond{If: &ir.Unary{Op: ir.Not, X: e.If}, Then: e.Else, Else: e.Then}
+	}
 	b.line("if %s {", b.expr(e.If))
 	b.open()
 	b.assign(name, v, e.Then)
@@ -253,11 +344,18 @@ func (b *body) choose(name string, v *ir.Var, e *ir.Cond) {
 		b.choose(name, v, next)
 		return
 	}
-	b.line("} else {")
-	b.open()
-	b.assign(name, v, e.Else)
-	b.close()
+	if !keeps(e.Else, v) {
+		b.line("} else {")
+		b.open()
+		b.assign(name, v, e.Else)
+		b.close()
+	}
 	b.line("}")
+}
+
+func keeps(e ir.Expr, v *ir.Var) bool {
+	r, ok := e.(*ir.Ref)
+	return ok && r.Var == v
 }
 
 func (b *body) ifStmt(keyword string, s *ir.If) {
@@ -307,6 +405,10 @@ func (b *body) ret(value ir.Expr) {
 		b.ret(c.Else)
 		return
 	}
+	if len(b.results) > 0 {
+		b.retNamed(value)
+		return
+	}
 	switch {
 	case !b.fn.Fails:
 		b.line("return %s", b.expr(value))
@@ -315,4 +417,30 @@ func (b *body) ret(value ir.Expr) {
 	default:
 		b.line("return %s, nil", b.expr(value))
 	}
+}
+
+func (b *body) retNamed(value ir.Expr) {
+	var values []string
+	switch e := value.(type) {
+	case *ir.NewRecord:
+		for _, x := range e.Fields {
+			values = append(values, b.expr(x))
+		}
+	case *ir.FuncCall:
+		// The call already returns the error, if it has one.
+		if !b.fn.Fails || e.Func.Fails {
+			b.line("return %s", b.funcCall(e))
+			return
+		}
+		for _, r := range b.results {
+			values = append(values, r.name)
+		}
+		b.line("%s = %s", strings.Join(values, ", "), b.funcCall(e))
+	default:
+		panic(fmt.Sprintf("golang: named results from %T", e))
+	}
+	if b.fn.Fails {
+		values = append(values, "nil")
+	}
+	b.line("return %s", strings.Join(values, ", "))
 }

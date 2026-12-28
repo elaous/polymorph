@@ -15,6 +15,8 @@ func Operands(e Expr) []Expr {
 			}
 		}
 		return out
+	case *ListValue:
+		return e.Items
 	case *Len:
 		return []Expr{e.X}
 	case *RuneCount:
@@ -57,6 +59,8 @@ func Exprs(s Stmt) []Expr {
 	}
 	switch s := s.(type) {
 	case *Let:
+		add(s.Value)
+	case *LetResults:
 		add(s.Value)
 	case *Assign:
 		add(s.Value)

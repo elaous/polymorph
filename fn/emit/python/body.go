@@ -38,7 +38,7 @@ type element struct {
 func (g *generator) function(f *ir.Function) string {
 	b := &body{
 		generator: g, indent: 1, vars: map[*ir.Var]string{}, reads: emit.Reads(f.Body), refs: map[*ir.Var]int{},
-		scopes: []map[string]bool{{}}, used: map[string]string{}, items: map[element]string{},
+		scopes: []map[string]bool{g.structNames, {}}, used: map[string]string{}, items: map[element]string{},
 		built: map[*ir.Var]bool{},
 	}
 	// passed counts the reads that only hand a value on.
@@ -64,11 +64,8 @@ func (g *generator) function(f *ir.Function) string {
 			hand(e.Args)
 		}
 	})
-	for _, m := range g.types {
-		b.scopes[0][m] = true
-	}
 	for _, called := range emit.Calls(f.Body) {
-		b.scopes[0][g.funcs[called]] = true
+		b.scopes[1][g.funcs[called]] = true
 	}
 	var params, names []string
 	var types []ir.Type
@@ -172,7 +169,21 @@ func (b *body) stmt(s ir.Stmt) {
 			return
 		}
 		value := b.expr(s.Value)
-		b.set(b.declare(s.Var)+" = ", value)
+		name := b.declare(s.Var)
+		if l, ok := s.Value.(*ir.ListValue); ok && len(l.Items) == 0 {
+			name += ": " + b.typeName(s.Var.Type, false)
+		}
+		b.set(name+" = ", value)
+	case *ir.LetResults:
+		value := b.expr(s.Value)
+		names := make([]string, len(s.Vars))
+		for i, v := range s.Vars {
+			names[i] = "_"
+			if v != nil {
+				names[i] = b.declare(v)
+			}
+		}
+		b.set(strings.Join(names, ", ")+" = ", value)
 	case *ir.Assign:
 		b.assign(s.Var, s.Value)
 	case *ir.If:

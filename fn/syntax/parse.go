@@ -11,6 +11,7 @@ import (
 var (
 	snake  = regexp.MustCompile(`^[a-z][a-z0-9]*(_[a-z0-9]+)*$`)
 	pascal = regexp.MustCompile(`^[A-Z][A-Za-z0-9]*$`)
+	upper  = regexp.MustCompile(`^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$`)
 )
 
 var scalars = map[string]bool{
@@ -179,7 +180,7 @@ func (p *parser) declaresAt(i int) bool {
 		return false
 	}
 	switch p.lit(t) {
-	case "struct", "host", "function", "private":
+	case "struct", "host", "function", "private", "const":
 		next := p.tokens[i+1]
 		return next.kind == identifier && p.lit(next) != "in"
 	}
@@ -282,7 +283,7 @@ func (p *parser) declaration(file *File) {
 	t := p.next()
 	switch p.lit(t) {
 	case "import":
-		if len(file.Structs)+len(file.Hosts)+len(file.Functions) > 0 {
+		if len(file.Structs)+len(file.Hosts)+len(file.Functions)+len(file.Constants) > 0 {
 			p.fail(t, "imports come before declarations")
 		}
 		s := p.word()
@@ -303,15 +304,38 @@ func (p *parser) declaration(file *File) {
 	case "host":
 		file.Hosts = append(file.Hosts, p.host(t.pos, doc))
 	case "private":
+		if p.accept("const") {
+			c := p.constant(t.pos, doc)
+			c.Private = true
+			file.Constants = append(file.Constants, c)
+			return
+		}
 		p.expect("function")
 		f := p.function(t.pos, doc)
 		f.Private = true
 		file.Functions = append(file.Functions, f)
+	case "const":
+		file.Constants = append(file.Constants, p.constant(t.pos, doc))
 	case "function":
 		file.Functions = append(file.Functions, p.function(t.pos, doc))
 	default:
-		p.fail(t, "expected struct, host or function, found %s", p.found(t))
+		p.fail(t, "expected struct, host, function or const, found %s", p.found(t))
 	}
+}
+
+func (p *parser) constant(pos Pos, doc string) *Constant {
+	t := p.word()
+	name := p.lit(t)
+	if t.kind != identifier || !upper.MatchString(name) {
+		p.fail(t, "a constant name is UPPER_SNAKE_CASE, found %s", p.found(t))
+	}
+	out := &Constant{Pos: pos, Doc: doc, Name: name}
+	if p.accept(":") {
+		out.Type = p.fieldType()
+	}
+	p.expect("=")
+	out.Value = p.expression(true, false)
+	return out
 }
 
 // doc joins the comment lines directly above the next token.
@@ -415,6 +439,9 @@ func (p *parser) host(pos Pos, doc string) *Host {
 		doc := p.doc()
 		t := p.expect("function")
 		s := p.signature(t.pos, doc)
+		if s.Results != nil {
+			p.fail(t, "%s: a host method returns one value", s.Name)
+		}
 		out.Methods = append(out.Methods, &s)
 		if next := p.peek(); next.kind != newline && p.lit(next) != "}" {
 			p.fail(next, "expected a new line, found %s", p.found(next))
@@ -440,7 +467,29 @@ func (p *parser) signature(pos Pos, doc string) Signature {
 		}
 	}
 	p.expect("->")
+	if p.accept("(") {
+		out.Results = p.results()
+		return out
+	}
 	out.Result = p.fieldType()
+	return out
+}
+
+func (p *parser) results() []*Param {
+	var out []*Param
+	for !p.accept(")") {
+		t, name := p.valueName("result")
+		p.expect(":")
+		out = append(out, &Param{t.pos, name, p.fieldType()})
+		if !p.accept(",") {
+			p.expect(")")
+			break
+		}
+	}
+	if len(out) < 2 {
+		t := p.tokens[p.i-1]
+		p.fail(t, "name two or more results, or write one type without a name")
+	}
 	return out
 }
 
@@ -465,9 +514,15 @@ func (p *parser) function(pos Pos, doc string) *Function {
 			out.Statements = append(out.Statements, s)
 		case "let":
 			p.next()
-			_, name := p.valueName("let")
+			s := &Statement{Pos: t.pos}
+			if p.accept("(") {
+				s.Bindings = p.bindings()
+			} else {
+				_, s.Name = p.valueName("let")
+			}
 			p.expect("=")
-			out.Statements = append(out.Statements, &Statement{Pos: t.pos, Name: name, Value: p.expression(true, false)})
+			s.Value = p.expression(true, false)
+			out.Statements = append(out.Statements, s)
 		case "}":
 			p.fail(t, "the function has no result: its last expression is the result")
 		default:
@@ -475,6 +530,26 @@ func (p *parser) function(pos Pos, doc string) *Function {
 			if t := p.word(); p.lit(t) != "}" {
 				p.fail(open, "%q is not closed", "{")
 			}
+			return out
+		}
+	}
+}
+
+func (p *parser) bindings() []*Binding {
+	var out []*Binding
+	for {
+		t, result := p.valueName("result")
+		b := &Binding{Pos: t.pos, Result: result, Name: result}
+		if p.accept(":") {
+			t, name := p.valueName("let")
+			b.Pos, b.Name = t.pos, name
+		}
+		out = append(out, b)
+		if !p.accept(",") {
+			p.expect(")")
+			return out
+		}
+		if p.accept(")") {
 			return out
 		}
 	}

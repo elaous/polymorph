@@ -23,6 +23,12 @@ func File(f *load.File) (*ir.File, error) {
 		file: out, functions: map[*load.Function]*ir.Function{}, done: map[*load.Function]bool{},
 		failures: map[*load.Function]*rejection{}, recursive: recursive(f.Functions),
 	}
+	for _, c := range f.Constants {
+		out.Constants = append(out.Constants, c.Constant)
+		if r := p.constant(c); r != nil {
+			problems = append(problems, c.Problem(r.at, r.message))
+		}
+	}
 	for _, fn := range f.Functions {
 		p.lower(fn)
 	}
@@ -109,6 +115,11 @@ func callees(fn *load.Function) []*load.Function {
 		kids, _ := children(e)
 		for _, c := range kids {
 			visit(c)
+		}
+	}
+	for _, s := range fn.Statements {
+		if len(s.Names()) > 0 {
+			visit(s.AST.NativeRep().Expr())
 		}
 	}
 	if fn.Body != nil {
@@ -199,8 +210,9 @@ type scope struct {
 func (s *scope) with(name string, value ir.Expr) *scope { return &scope{name, value, s} }
 
 type lowerer struct {
-	function *load.Function
-	ast      *ast.AST
+	// locate finds a node of an AST in its file.
+	locate func(*ast.AST, int64) (int, int)
+	ast    *ast.AST
 	// label names the CEL source in messages.
 	label string
 	at    int64
@@ -223,26 +235,55 @@ type lowerer struct {
 	peers   map[string]*load.Function
 	// host names the methods the caller implements.
 	host map[string]*ir.HostMethod
+	// result is the result type of the function.
+	result ir.Type
+	// results types the expressions that are the result itself.
+	results map[int64]ir.Type
 	// borrowed holds locals that may alias an input buffer.
 	borrowed map[*ir.Var]bool
 }
 
-func (p *program) define(fn *load.Function) (failed *rejection) {
-	l := &lowerer{
-		function: fn,
-		ranges:   map[*ir.Var]interval{}, sizeVars: map[*ir.Var]ir.Expr{}, counters: map[*ir.Var]string{},
+func newLowerer(p *program) *lowerer {
+	return &lowerer{
+		ranges: map[*ir.Var]interval{}, sizeVars: map[*ir.Var]ir.Expr{}, counters: map[*ir.Var]string{},
 		sizes: map[string]string{}, fresh: map[*ir.Var]bool{}, borrowed: map[*ir.Var]bool{},
-		splits: map[*ir.Var]bool{}, program: p, peers: fn.Peers,
+		results: map[int64]ir.Type{},
+		splits:  map[*ir.Var]bool{}, program: p,
 	}
-	defer func() {
-		if r := recover(); r != nil {
-			rejected, ok := r.(rejection)
-			if !ok {
-				panic(r)
-			}
-			failed = &rejected
+}
+
+// constants puts the named values in scope.
+func constants(declared []*load.Constant) *scope {
+	var env *scope
+	for _, c := range declared {
+		env = env.with(c.Name, &ir.Const{T: c.Type, Value: c.Value, Named: c.Constant})
+	}
+	return env
+}
+
+// constant holds a value to the rules of a body.
+func (p *program) constant(c *load.Constant) (failed *rejection) {
+	l := newLowerer(p)
+	defer l.recover(&failed)
+	l.ast, l.label, l.locate = c.AST.NativeRep(), "value", c.Locate
+	l.lower(l.ast.Expr(), constants(c.Earlier))
+	return nil
+}
+
+func (l *lowerer) recover(failed **rejection) {
+	if r := recover(); r != nil {
+		rejected, ok := r.(rejection)
+		if !ok {
+			panic(r)
 		}
-	}()
+		*failed = &rejected
+	}
+}
+
+func (p *program) define(fn *load.Function) (failed *rejection) {
+	l := newLowerer(p)
+	l.peers, l.locate = fn.Peers, fn.Locate
+	defer l.recover(&failed)
 
 	out := p.function(fn)
 	if fn.Host != nil {
@@ -251,20 +292,28 @@ func (p *program) define(fn *load.Function) (failed *rejection) {
 			l.host[m.Name] = m
 		}
 	}
-	var env *scope
+	env := constants(fn.Constants)
 	for _, v := range out.Params {
 		l.borrowed[v] = true
 		env = env.with(v.Name, &ir.Ref{Var: v})
 	}
-	if s := unusedLet(fn); s != nil {
-		l.ast, l.label = s.AST.NativeRep(), "let "+s.Name
+	if s, name := unusedLet(fn); s != nil {
+		l.ast, l.label = s.AST.NativeRep(), "let "+name
 		l.at = l.ast.Expr().ID()
-		l.fail("%s is not used", s.Name)
+		l.fail("%s is not used", name)
 	}
 	var lets []namedLet
+	var results []resultLet
 	requires := 0
 	for _, s := range fn.Statements {
 		l.ast = s.AST.NativeRep()
+		if s.Bindings != nil {
+			l.label = "let (...)"
+			var bound *ir.LetResults
+			env, bound = l.letResults(s.Bindings, env)
+			results = append(results, resultLet{bound, s.Names(), l.ast, l.label})
+			continue
+		}
 		if s.Name != "" {
 			l.label = "let " + s.Name
 			before := len(l.out)
@@ -277,9 +326,12 @@ func (p *program) define(fn *load.Function) (failed *rejection) {
 		l.requirement(l.ast.Expr(), env, s.MessageAST == nil, l.failure(s, env, l.label))
 	}
 	l.ast, l.label = fn.Body.NativeRep(), "body"
+	l.result = out.Result
+	resultIDs(l.ast.Expr(), out.Result, l.results)
 	l.tail(l.ast.Expr(), env)
 	out.Body = l.simplify(l.out)
 	l.checkRead(out.Body, lets)
+	l.checkResults(results)
 	ir.Walk(out.Body, func(ir.Stmt) {}, func(e ir.Expr) {
 		switch e := e.(type) {
 		case *ir.HostCall:
@@ -294,7 +346,6 @@ func (p *program) define(fn *load.Function) (failed *rejection) {
 	return nil
 }
 
-// restrict records a feature that some backends lack.
 // failure builds new statements at each call: a Var is declared once.
 func (l *lowerer) failure(r load.Statement, env *scope, label string) func() []ir.Stmt {
 	if r.MessageAST == nil {
@@ -317,7 +368,7 @@ func (l *lowerer) failure(r load.Statement, env *scope, label string) func() []i
 }
 
 func (l *lowerer) fail(format string, args ...any) {
-	line, column := l.function.Locate(l.ast, l.at)
+	line, column := l.locate(l.ast, l.at)
 	panic(rejection{load.Position{Label: l.label, Line: line, Column: column}, fmt.Sprintf(format, args...)})
 }
 
@@ -407,7 +458,7 @@ func (l *lowerer) tail(e ast.Expr, env *scope) {
 			return
 		}
 		if peer := l.peers[call.FunctionName()]; peer != nil && !call.IsMemberFunction() {
-			l.emit(&ir.Return{Value: &ir.FuncCall{Func: l.program.function(peer), Args: l.arguments(args, env)}})
+			l.emit(&ir.Return{Value: l.funcCall(peer, args, env)})
 			return
 		}
 		switch call.FunctionName() {
@@ -516,6 +567,10 @@ func (l *lowerer) lower(e ast.Expr, env *scope) ir.Expr {
 	case ast.IdentKind:
 		for s := env; s != nil; s = s.parent {
 			if s.name == e.AsIdent() {
+				if c, ok := s.value.(*ir.Const); ok && c.Named != nil {
+					named := *c
+					return &named
+				}
 				return s.value
 			}
 		}
@@ -552,7 +607,7 @@ func (l *lowerer) lower(e ast.Expr, env *scope) ir.Expr {
 	case ast.ComprehensionKind:
 		return l.comprehension(e.AsComprehension(), env)
 	case ast.ListKind:
-		l.fail("list literals are not supported")
+		return l.list(e, env)
 	case ast.MapKind:
 		l.fail("map literals are not supported")
 	case ast.StructKind:
@@ -562,14 +617,112 @@ func (l *lowerer) lower(e ast.Expr, env *scope) ir.Expr {
 	return nil
 }
 
+// list lowers a list literal; items fail in the order written.
+func (l *lowerer) list(e ast.Expr, env *scope) ir.Expr {
+	literal := e.AsList()
+	if len(literal.OptionalIndices()) > 0 {
+		l.fail("the optional syntax ? is not supported in a list")
+	}
+	items := l.arguments(literal.Elements(), env)
+	l.at = e.ID()
+	var item ir.Type
+	if len(items) == 0 {
+		item = l.emptyItem(e)
+	}
+	for i, x := range items {
+		if i == 0 {
+			item = x.Type()
+		} else if !same(item, x.Type()) {
+			l.fail("the elements of a list must have one type, found %s and %s", item, x.Type())
+		}
+		items[i] = l.owned(x)
+	}
+	if item.Kind == ir.List {
+		l.fail("a list of lists is not supported yet")
+	}
+	return &ir.ListValue{T: ir.ListOf(item), Items: items}
+}
+
+// buildsList reports a list made where it stands.
+func buildsList(x ir.Expr) bool {
+	switch x := x.(type) {
+	case *ir.ListValue:
+		return true
+	case *ir.Binary:
+		return x.Type().Kind == ir.List
+	}
+	return false
+}
+
+// emptyItem is the element type that the context gives [].
+func (l *lowerer) emptyItem(e ast.Expr) ir.Type {
+	if t := l.ast.GetType(e.ID()); t.Kind() == types.ListKind && len(t.Parameters()) == 1 {
+		if item, ok := l.program.typeOf(t.Parameters()[0]); ok {
+			return item
+		}
+	}
+	if t, ok := l.results[e.ID()]; ok && t.Kind == ir.List {
+		return *t.Elem
+	}
+	l.fail("the type of this empty list cannot be told")
+	return ir.Type{}
+}
+
+func (p *program) typeOf(t *types.Type) (ir.Type, bool) {
+	name := t.String()
+	for _, kind := range conversions {
+		if load.CELType(ir.Scalar(kind)).String() == name {
+			return ir.Scalar(kind), true
+		}
+	}
+	if load.CELType(ir.Scalar(ir.Bool)).String() == name {
+		return ir.Scalar(ir.Bool), true
+	}
+	for _, m := range p.file.Messages {
+		if m.FullName == t.TypeName() {
+			return ir.RecordOf(m), true
+		}
+	}
+	return ir.Type{}, false
+}
+
+func same(a, b ir.Type) bool {
+	if a.Kind != b.Kind || a.Message != b.Message {
+		return false
+	}
+	return a.Elem == nil || same(*a.Elem, *b.Elem)
+}
+
+// resultIDs marks the expressions that are the result itself.
+func resultIDs(e ast.Expr, t ir.Type, out map[int64]ir.Type) {
+	out[e.ID()] = t
+	if e.Kind() == ast.CallKind && e.AsCall().FunctionName() == operators.Conditional {
+		for _, branch := range e.AsCall().Args()[1:] {
+			resultIDs(branch, t, out)
+		}
+	}
+}
+
+// message finds a struct, or the named results of this function.
+func (l *lowerer) message(name string) *ir.Message {
+	if m := l.result.Message; m != nil && m.Results && m.FullName == name {
+		return m
+	}
+	for _, m := range l.program.file.Messages {
+		if !m.Results && m.FullName == name {
+			return m
+		}
+	}
+	return nil
+}
+
 // construct lowers a message literal; fields fail in the order written.
 func (l *lowerer) construct(e ast.Expr, env *scope) ir.Expr {
 	name := l.ast.GetType(e.ID()).TypeName()
-	at := slices.IndexFunc(l.program.file.Messages, func(m *ir.Message) bool { return m.FullName == name })
-	if at < 0 {
+	message := l.message(name)
+	if message == nil {
 		l.fail("%s cannot be constructed", name)
 	}
-	message := l.program.file.Messages[at]
 	var positions []int
 	var values []ast.Expr
 	for _, entry := range e.AsStruct().Fields() {
@@ -624,7 +777,7 @@ func (l *lowerer) call(e ast.Expr, env *scope) ir.Expr {
 			l.fail("the host method %s can only be the whole result of a body", name)
 		}
 		if l.peers[name] != nil {
-			l.fail("the function %s can only be the whole result of a body", name)
+			l.fail("the function %s can only be the whole result of a body or a let", name)
 		}
 	}
 	operand := func(i int) ir.Expr {
@@ -673,6 +826,9 @@ func (l *lowerer) call(e ast.Expr, env *scope) ir.Expr {
 		return l.replace(operand(0), args[1:])
 	case "size":
 		x := operand(0)
+		if buildsList(x) {
+			x = l.stable("items", x)
+		}
 		switch x.Type().Kind {
 		case ir.List, ir.Bytes:
 			return &ir.IndexToInt64{X: &ir.Len{X: x}}
@@ -801,6 +957,9 @@ func (l *lowerer) unite(a, b string) {
 }
 
 func (l *lowerer) index(x, i ir.Expr) ir.Expr {
+	if buildsList(x) {
+		x = l.stable("items", x)
+	}
 	if k := x.Type().Kind; k != ir.List && k != ir.Bytes {
 		l.fail("indexing %s is not supported", x.Type())
 	}
@@ -1194,6 +1353,10 @@ func (l *lowerer) reduce(c ast.ComprehensionExpr, env *scope) ir.Expr {
 			proven = l.proveSums(acc, start, l.steps(p), sums)
 		}
 		fails = fails || ir.CanFail(body)
+		if joins(body, acc) {
+			l.at = step.ID()
+			l.fail("the step of reduce cannot use + on a list: it copies the list each time")
+		}
 		l.emit(body...)
 	})
 	if fails && !strict(step, name) {
@@ -1204,6 +1367,45 @@ func (l *lowerer) reduce(c ast.ComprehensionExpr, env *scope) ir.Expr {
 		l.ranges[acc] = *proven
 	}
 	return &ir.Ref{Var: acc}
+}
+
+// joins reports a list addition that reads acc or a value made from it.
+func joins(body []ir.Stmt, acc *ir.Var) bool {
+	tainted := map[*ir.Var]bool{acc: true}
+	reads := func(e ir.Expr) bool {
+		found := false
+		ir.Walk([]ir.Stmt{&ir.Return{Value: e}}, func(ir.Stmt) {}, func(e ir.Expr) {
+			r, ok := e.(*ir.Ref)
+			found = found || ok && tainted[r.Var]
+		})
+		return found
+	}
+	found := false
+	ir.Walk(body, func(s ir.Stmt) {
+		switch s := s.(type) {
+		case *ir.Let:
+			if s.Value != nil && reads(s.Value) {
+				tainted[s.Var] = true
+			}
+		case *ir.Assign:
+			if reads(s.Value) {
+				tainted[s.Var] = true
+			}
+		case *ir.ForEach:
+			if s.Item != nil && reads(s.List) {
+				tainted[s.Item] = true
+			}
+		case *ir.Append:
+			if reads(s.Value) {
+				tainted[s.Var] = true
+			}
+		}
+	}, func(e ir.Expr) {
+		if b, ok := e.(*ir.Binary); ok && b.Op == ir.Add && b.Type().Kind == ir.List && reads(b) {
+			found = true
+		}
+	})
+	return found
 }
 
 // assignInto lowers e into acc and collects the additions assigned.
@@ -1263,6 +1465,9 @@ func (l *lowerer) transform(c ast.ComprehensionExpr, env *scope) ir.Expr {
 		inner := env.with(item, x)
 		add := func() {
 			v := l.lower(own.value, inner)
+			if v.Type().Kind == ir.List && hasList(own.value) {
+				l.fail("a list of lists is not supported yet")
+			}
 			out.Type = ir.ListOf(v.Type())
 			if v.Type().Kind == ir.Bytes {
 				v = l.owned(v)
@@ -1284,27 +1489,108 @@ func (l *lowerer) transform(c ast.ComprehensionExpr, env *scope) ir.Expr {
 	return &ir.Ref{Var: out}
 }
 
+// hasList reports a list literal or sum that e can yield.
+func hasList(e ast.Expr) bool {
+	switch e.Kind() {
+	case ast.ListKind:
+		return true
+	case ast.CallKind:
+		call := e.AsCall()
+		if call.FunctionName() == operators.Add {
+			return true
+		}
+		return call.FunctionName() == operators.Conditional && slices.ContainsFunc(call.Args()[1:], hasList)
+	case ast.ComprehensionKind:
+		c := e.AsComprehension()
+		return isBind(c) && (hasList(c.AccuInit()) || hasList(c.Result()))
+	}
+	return false
+}
+
 // let evaluates its value where it stands, even if nothing needs it.
 func (l *lowerer) let(name string, env *scope) *scope {
-	l.at = l.ast.Expr().ID()
-	stmts, x := l.captured(l.ast.Expr(), env)
+	e := l.ast.Expr()
+	l.at = e.ID()
+	if peer := l.peerCall(e); peer != nil {
+		call := l.funcCall(peer, e.AsCall().Args(), env)
+		l.at = e.ID()
+		if m := call.Func.Result.Message; m != nil && m.Results {
+			l.fail("%s returns several results, so a let cannot hold it", call.Func.Name)
+		}
+		if call.Func.Host != nil {
+			l.fail("a let cannot call %s: it reaches a host method", call.Func.Name)
+		}
+		return l.named(name, call, env)
+	}
+	stmts, x := l.captured(e, env)
 	l.emit(stmts...)
 	return l.named(name, x, env)
 }
 
-func unusedLet(fn *load.Function) *load.Statement {
+func (l *lowerer) letResults(bindings []load.Binding, env *scope) (*scope, *ir.LetResults) {
+	e := l.ast.Expr()
+	l.at = e.ID()
+	call := l.funcCall(l.peerCall(e), e.AsCall().Args(), env)
+	l.at = e.ID()
+	fields := call.Func.Result.Message.Fields
+	out := &ir.LetResults{Vars: make([]*ir.Var, len(fields)), Value: call}
+	for _, b := range bindings {
+		v := &ir.Var{Name: b.Name, Type: fields[b.Index].Type}
+		out.Vars[b.Index] = v
+		env = env.with(b.Name, &ir.Ref{Var: v})
+	}
+	l.emit(out)
+	return env, out
+}
+
+// peerCall returns the function of the service that e calls.
+func (l *lowerer) peerCall(e ast.Expr) *load.Function {
+	if e.Kind() != ast.CallKind || e.AsCall().IsMemberFunction() {
+		return nil
+	}
+	if _, host := l.host[e.AsCall().FunctionName()]; host {
+		return nil
+	}
+	return l.peers[e.AsCall().FunctionName()]
+}
+
+func (l *lowerer) funcCall(peer *load.Function, args []ast.Expr, env *scope) *ir.FuncCall {
+	return &ir.FuncCall{Func: l.program.function(peer), Args: l.arguments(args, env)}
+}
+
+func unusedLet(fn *load.Function) (*load.Statement, string) {
 	read := func(a *cel.Ast, name string) bool { return a != nil && refs(a.NativeRep().Expr(), name) }
 	for i, s := range fn.Statements {
-		if s.Name == "" || read(fn.Body, s.Name) {
-			continue
-		}
-		if !slices.ContainsFunc(fn.Statements[i+1:], func(next load.Statement) bool {
-			return read(next.AST, s.Name) || read(next.MessageAST, s.Name)
-		}) {
-			return &fn.Statements[i]
+		for _, name := range s.Names() {
+			if read(fn.Body, name) {
+				continue
+			}
+			if !slices.ContainsFunc(fn.Statements[i+1:], func(next load.Statement) bool {
+				return read(next.AST, name) || read(next.MessageAST, name)
+			}) {
+				return &fn.Statements[i], name
+			}
 		}
 	}
-	return nil
+	return nil, ""
+}
+
+type resultLet struct {
+	stmt  *ir.LetResults
+	names []string
+	ast   *ast.AST
+	label string
+}
+
+// checkResults rejects a let (...) that must run but binds nothing read.
+func (l *lowerer) checkResults(lets []resultLet) {
+	for _, let := range lets {
+		unbound := !slices.ContainsFunc(let.stmt.Vars, func(v *ir.Var) bool { return v != nil })
+		if unbound && canFail(nil, let.stmt.Value) {
+			l.ast, l.label, l.at = let.ast, let.label, let.ast.Expr().ID()
+			l.fail("%s can fail, and nothing reads it once constants are folded", strings.Join(let.names, ", "))
+		}
+	}
 }
 
 type namedLet struct {

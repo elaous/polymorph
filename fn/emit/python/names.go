@@ -17,9 +17,12 @@ var reserved = set(`abs all any bin bool bytearray bytes chr complex dict dir di
 	filter float format hash hex id input int isinstance iter len list map max memoryview min next object
 	oct open ord pow print range repr reversed round set slice sorted str sum super tuple type vars zip
 	ArithmeticError Exception IndexError OverflowError UnicodeDecodeError ValueError ZeroDivisionError
-	ctypes math operator re dataclass Sequence TypeVar Protocol`)
+	ctypes math operator re dataclass Sequence TypeVar Protocol Final NamedTuple`)
 
 var fieldReserved = set(`bool bytes float int list str dataclass Sequence`)
+
+// A NamedTuple field cannot replace a tuple method.
+var tupleReserved = set(`bool bytes float int list str dataclass Sequence count index`)
 
 func set(words string) map[string]bool {
 	out := map[string]bool{}
@@ -74,9 +77,14 @@ func (g *generator) declareNames() {
 	top := emit.NewNamer()
 	for _, m := range g.file.Messages {
 		g.types[m] = top.Unique(escape(pascal(m.Name), keywords, reserved))
+		g.structNames[g.types[m]] = true
 		fields := emit.NewNamer()
 		for _, f := range m.Fields {
-			g.fields[f] = fields.Unique(escape(snake(f.Name), keywords, fieldReserved))
+			reserved := fieldReserved
+			if m.Results {
+				reserved = tupleReserved
+			}
+			g.fields[f] = fields.Unique(escape(snake(f.Name), keywords, reserved))
 		}
 	}
 	count := map[string]int{}
@@ -97,6 +105,13 @@ func (g *generator) declareNames() {
 			continue
 		}
 		g.funcs[f] = top.Unique(escape(name, keywords, reserved))
+	}
+	for _, c := range g.file.Constants {
+		if c.Private {
+			g.consts[c] = top.Unique("_" + c.Name)
+			continue
+		}
+		g.consts[c] = top.Unique(escape(c.Name, keywords, reserved))
 	}
 	for _, p := range emit.Patterns(g.file) {
 		g.patterns[p.Source] = top.Unique("_" + strings.ToUpper(snake(p.Subject)) + "_PATTERN")
