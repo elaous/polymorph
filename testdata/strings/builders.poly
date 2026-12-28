@@ -43,3 +43,15 @@ function delimited(head: bytes, parts: list<bytes>) -> bytes {
 function blocks(head: bytes, parts: list<bytes>) -> list<bytes> {
   parts.map(q, reduce(parts, p, acc, q, p != head ? acc + p : acc))
 }
+
+function capped(items: list<string>) -> string {
+  reduce(items, x, acc, '', size(acc) < 5 ? acc + x : acc)
+}
+
+function bounded(parts: list<bytes>) -> bytes {
+  reduce(parts, p, acc, b'', size(acc) < 5 ? acc + p : acc)
+}
+
+function marked(items: list<string>) -> string {
+  reduce(items, x, acc, '', reduce(items, y, inner, acc, inner + y + (size(acc) > 3 ? '!' : '?')))
+}

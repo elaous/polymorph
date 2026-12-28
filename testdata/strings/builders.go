@@ -123,6 +123,42 @@ func Blocks(head []byte, parts [][]byte) [][]byte {
 	return out
 }
 
+func Capped(items []string) string {
+	acc := ""
+	for _, x := range items {
+		if utf8.RuneCountInString(acc) < 5 {
+			acc += x
+		}
+	}
+	return acc
+}
+
+func Bounded(parts [][]byte) []byte {
+	acc := []byte("")
+	for _, p := range parts {
+		if len(acc) < 5 {
+			acc = concat(acc, p)
+		}
+	}
+	return acc
+}
+
+func Marked(items []string) string {
+	acc := ""
+	for range items {
+		inner := acc
+		for _, y := range items {
+			result := "?"
+			if utf8.RuneCountInString(acc) > 3 {
+				result = "!"
+			}
+			inner += y + result
+		}
+		acc = inner
+	}
+	return acc
+}
+
 func concat(a, b []byte) []byte {
 	return append(append(make([]byte, 0, len(a)+len(b)), a...), b...)
 }

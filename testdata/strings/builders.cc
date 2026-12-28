@@ -170,4 +170,38 @@ std::vector<std::vector<std::uint8_t>> Blocks(
   return out;
 }
 
+std::string Capped(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    if (CodePointCount(acc) < 5) {
+      acc += x;
+    }
+  }
+  return acc;
+}
+
+std::vector<std::uint8_t> Bounded(
+    std::span<const std::vector<std::uint8_t>> parts) {
+  std::vector<std::uint8_t> acc = std::vector<std::uint8_t>{};
+  for (const std::vector<std::uint8_t>& p : parts) {
+    if (acc.size() < 5) {
+      AppendBytes(acc, p);
+    }
+  }
+  return acc;
+}
+
+std::string Marked(std::span<const std::string> items) {
+  std::string acc = "";
+  for ([[maybe_unused]] const auto& item : items) {
+    std::string inner = acc;
+    for (const std::string& y : items) {
+      inner += y;
+      inner += CodePointCount(acc) > 3 ? "!" : "?";
+    }
+    acc = inner;
+  }
+  return acc;
+}
+
 }  // namespace builders::v1
