@@ -37,6 +37,8 @@ type body struct {
 	// hoisted holds operands already evaluated into locals.
 	hoisted map[ir.Expr]string
 	params  []string
+	// typing is positive inside arithmetic on literals alone.
+	typing int
 }
 
 func (g *generator) newBody(f *ir.Function) *body {
@@ -401,9 +403,10 @@ func (b *body) forEach(s *ir.ForEach) {
 		elem = *s.List.Type().Elem
 	}
 	if s.Item == nil || !b.reads[s.Item] {
+		// The body shares the loop variable's scope.
 		b.names.Push()
+		defer b.names.Pop()
 		item := b.names.Unique("item")
-		b.names.Pop()
 		b.open("for ([[maybe_unused]] const auto& %s : %s)", item, list)
 	} else {
 		t := b.owned(elem)

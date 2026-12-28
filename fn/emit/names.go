@@ -82,6 +82,21 @@ func (n *Namer) Position() string {
 	return n.Unique("i")
 }
 
+// Literal reports arithmetic on literals alone, which fixes no type.
+func Literal(e ir.Expr) bool {
+	switch e := e.(type) {
+	case *ir.Const:
+		return true
+	case *ir.Cond:
+		return Literal(e.Then) && Literal(e.Else)
+	case *ir.Unary:
+		return !e.Checked && Literal(e.X)
+	case *ir.Binary:
+		return !e.Checked && !e.Op.Comparison() && Literal(e.X) && Literal(e.Y)
+	}
+	return false
+}
+
 // Reads returns the variables that the statements read.
 func Reads(body []ir.Stmt) map[*ir.Var]bool {
 	reads := map[*ir.Var]bool{}

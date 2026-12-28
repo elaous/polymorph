@@ -3,7 +3,11 @@ package lower
 import (
 	"slices"
 
+	"cel.dev/cel-go/common/types"
+	"cel.dev/cel-go/common/types/ref"
+	"cel.dev/cel-go/common/types/traits"
 	"github.com/elaous/polymorph/fn/ir"
+	"github.com/elaous/polymorph/fn/load"
 )
 
 // simplify never removes what could run and fail.
@@ -16,8 +20,50 @@ func (l *lowerer) simplify(body []ir.Stmt) []ir.Stmt {
 		}
 		body = without(body, dead)
 	}
+	body = join(body)
 	trim(body)
 	return body
+}
+
+// join declares a local where its first mention assigns it.
+func join(stmts []ir.Stmt) []ir.Stmt {
+	for i := 0; i < len(stmts); i++ {
+		switch s := stmts[i].(type) {
+		case *ir.If:
+			s.Then, s.Else = join(s.Then), join(s.Else)
+		case *ir.ForEach:
+			s.Body = join(s.Body)
+		case *ir.ForRange:
+			s.Body = join(s.Body)
+		case *ir.Let:
+			if s.Value != nil {
+				continue
+			}
+			next := i + 1 + slices.IndexFunc(stmts[i+1:], func(x ir.Stmt) bool { return mentions(x, s.Var) })
+			if next <= i {
+				continue
+			}
+			if a, ok := stmts[next].(*ir.Assign); ok && a.Var == s.Var {
+				stmts[next] = &ir.Let{Var: s.Var, Value: a.Value}
+				stmts = slices.Delete(stmts, i, i+1)
+				i--
+			}
+		}
+	}
+	return stmts
+}
+
+func mentions(s ir.Stmt, v *ir.Var) bool {
+	found := false
+	ir.Walk([]ir.Stmt{s}, func(x ir.Stmt) {
+		target, _ := written(x)
+		found = found || target == v
+	}, func(e ir.Expr) {
+		if r, ok := e.(*ir.Ref); ok && r.Var == v {
+			found = true
+		}
+	})
+	return found
 }
 
 func (l *lowerer) prune(stmts []ir.Stmt) []ir.Stmt {
@@ -107,10 +153,11 @@ func fold(e ir.Expr) ir.Expr {
 		if c, ok := e.X.(*ir.Const); ok && e.Op == ir.Not {
 			return boolConst(!c.Value.(bool))
 		}
+		return evaluate(e)
 	case *ir.Binary:
 		e.X, e.Y = fold(e.X), fold(e.Y)
 		if e.Op != ir.And && e.Op != ir.Or {
-			return e
+			return evaluate(e)
 		}
 		// The value that leaves the other operand in charge.
 		neutral := e.Op == ir.And
@@ -160,12 +207,43 @@ func fold(e ir.Expr) ir.Expr {
 		e.X = fold(e.X)
 	case *ir.Convert:
 		e.X = fold(e.X)
+		return evaluate(e)
 	case *ir.Call:
 		for i, a := range e.Args {
 			e.Args[i] = fold(a)
 		}
 	}
 	return e
+}
+
+// evaluate computes an operation whose operands folding made constant.
+// One that would fail stays, to fail when run.
+func evaluate(e ir.Expr) ir.Expr {
+	var v ref.Val
+	switch x := e.(type) {
+	case *ir.Unary:
+		if a, ok := constant(x.X); ok && x.Op == ir.Neg {
+			v = a.(traits.Negater).Negate()
+		}
+	case *ir.Binary:
+		a, first := constant(x.X)
+		b, second := constant(x.Y)
+		switch {
+		case !first || !second:
+		case x.Op.Comparison():
+			return boolConst(holds(x.Op, a, b))
+		default:
+			v = apply(x.Op, a, b)
+		}
+	case *ir.Convert:
+		if a, ok := constant(x.X); ok {
+			v = load.Convert(x.To, a)
+		}
+	}
+	if v == nil || types.IsError(v) {
+		return e
+	}
+	return &ir.Const{T: e.Type(), Value: load.GoValue(v)}
 }
 
 func terminates(s ir.Stmt) bool {

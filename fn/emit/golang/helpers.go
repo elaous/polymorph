@@ -202,13 +202,13 @@ func (b *body) call(e ir.Expr) string {
 	case *ir.Count:
 		return b.helper("rangeLen") + "(" + b.expr(e.X) + ")"
 	case *ir.Unary:
-		return b.helper("negInt") + "(" + b.expr(e.X) + ")"
+		return b.helper("negInt") + "(" + b.inferred(e.X) + ")"
 	case *ir.Binary:
 		suffix := "Int"
 		if e.X.Type().Kind.Unsigned() {
 			suffix = "Uint"
 		}
-		x := b.expr(e.X)
+		x := b.inferred(e.X, e.Y)
 		return b.helper(checkedOps[e.Op]+suffix) + "(" + x + ", " + b.expr(e.Y) + ")"
 	case *ir.Call:
 		return failingCall(b, e)
@@ -232,6 +232,9 @@ func (b *body) call(e ir.Expr) string {
 				x = "float64(" + x + ")"
 			}
 			return b.helper(name) + "(" + x + ")"
+		}
+		if untyped(e.X) {
+			x = b.typed(e.X)
 		}
 		return b.helper("convert") + "[" + e.To.String() + "](" + x + ")"
 	}

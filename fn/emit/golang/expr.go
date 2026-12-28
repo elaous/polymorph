@@ -3,6 +3,7 @@ package golang
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -46,11 +47,10 @@ func (b *body) operand(e ir.Expr, prec int) string {
 // typed prints e where its type cannot come from the context.
 func (b *body) typed(e ir.Expr) string {
 	s := b.expr(e)
-	c, ok := e.(*ir.Const)
-	if !ok {
+	if !untyped(e) {
 		return s
 	}
-	switch k := c.T.Kind; {
+	switch k := e.Type().Kind; {
 	case k == ir.Index, k == ir.Bool, k == ir.String, k == ir.Bytes, strings.HasPrefix(s, "float32("):
 		return s
 	case k == ir.Float64:
@@ -58,6 +58,27 @@ func (b *body) typed(e ir.Expr) string {
 	default:
 		return k.String() + "(" + s + ")"
 	}
+}
+
+// untyped reports an expression that Go reads as an untyped constant.
+func untyped(e ir.Expr) bool {
+	switch e := e.(type) {
+	case *ir.Const:
+		return true
+	case *ir.Unary:
+		return !e.Checked && untyped(e.X)
+	case *ir.Binary:
+		return !e.Checked && !e.Op.Comparison() && untyped(e.X) && untyped(e.Y)
+	}
+	return false
+}
+
+// inferred prints an argument that decides the type of a generic helper.
+func (b *body) inferred(x ir.Expr, rest ...ir.Expr) string {
+	if slices.ContainsFunc(rest, func(e ir.Expr) bool { return !untyped(e) }) {
+		return b.expr(x)
+	}
+	return b.typed(x)
 }
 
 func (b *body) constant(c *ir.Const) (string, int) {
