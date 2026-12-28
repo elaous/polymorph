@@ -164,6 +164,32 @@ export function quiet(a: bigint): bigint {
   return 1n;
 }
 
+/** @param x int64, -(2^63) to 2^63 - 1 */
+function wide(
+  x: bigint,
+): { readonly firstResultXxxxxxxxxxxxxxxxxxxxxxxxxxxxxx: bigint; readonly secondResultXxxxxxxxxxxxxxxxxxxxxxxxxxxxxx: bigint; readonly third: bigint } {
+  return { firstResultXxxxxxxxxxxxxxxxxxxxxxxxxxxxxx: x, secondResultXxxxxxxxxxxxxxxxxxxxxxxxxxxxxx: x, third: x };
+}
+
+/** @param x int64, -(2^63) to 2^63 - 1 */
+export function unpacked(x: bigint): bigint {
+  const { firstResultXxxxxxxxxxxxxxxxxxxxxxxxxxxxxx, secondResultXxxxxxxxxxxxxxxxxxxxxxxxxxxxxx } = wide(x);
+  return checkInt64(firstResultXxxxxxxxxxxxxxxxxxxxxxxxxxxxxx - secondResultXxxxxxxxxxxxxxxxxxxxxxxxxxxxxx);
+}
+
+/** @param x int64, -(2^63) to 2^63 - 1 */
+function aCalleeWithANameLongEnoughToMoveBelow(
+  x: bigint,
+): { readonly low: bigint; readonly high: bigint } {
+  return { low: x, high: x };
+}
+
+/** @param x int64, -(2^63) to 2^63 - 1 */
+export function moved(x: bigint): bigint {
+  const { low: lowestValueFound, high: highestValueFound } = aCalleeWithANameLongEnoughToMoveBelow(x);
+  return checkInt64(lowestValueFound - highestValueFound);
+}
+
 function checkInt64(value: bigint): bigint {
   if (value < -(1n << 63n) || value > (1n << 63n) - 1n) {
     throw new RangeError("integer overflow");
