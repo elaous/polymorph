@@ -356,7 +356,7 @@ var keywords = strings.Fields(`alignas alignof and and_eq asm auto bitand bitor 
 
 var helperNames = strings.Fields(`AppendBytes OrEmpty CheckedAdd CheckedSub CheckedMul CheckedDiv CheckedRem CheckedNeg CheckedAbs
 	CheckedCast CheckedTruncate CheckedAt CheckedLeast CheckedGreatest CheckedRangeSize Concat EncodeUtf8 DecodeUtf8
-	CodePointCount BoolArray StrCat Split Strip StripEnd ReplaceAll LowerAscii MatchesPattern
+	CodePointCount BoolArray Join StrCat Split Strip StripEnd ReplaceAll LowerAscii MatchesPattern
 	PatternAtom RequirementError`)
 
 func snake(name string) string {

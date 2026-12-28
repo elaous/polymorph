@@ -180,6 +180,14 @@ decltype(auto) CheckedAt(const Items& items, std::int64_t index) {
   return out;
 }
 `},
+	"join": {name: "Join", includes: []string{"vector"}, source: `template <class T, class... Parts>
+std::vector<T> Join(const Parts&... parts) {
+  std::vector<T> out;
+  out.reserve((parts.size() + ...));
+  (out.insert(out.end(), parts.begin(), parts.end()), ...);
+  return out;
+}
+`},
 	"appendBytes": {name: "AppendBytes", includes: []string{"cstdint", "span", "vector"}, source: `void AppendBytes(std::vector<std::uint8_t>& out,
                  std::span<const std::uint8_t> part) {
   out.insert(out.end(), part.begin(), part.end());

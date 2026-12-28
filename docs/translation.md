@@ -1434,6 +1434,12 @@ public static double Norm(ReadOnlySpan<double> a)
 
 Indexing is checked unless the index is proven. `size` of a list is its length.
 
+`a + b` joins two lists of one element type into a new list:
+
+| Go | Python | TypeScript | Rust | C++ | C# |
+| --- | --- | --- | --- | --- | --- |
+| `join(a, b)` | `[*a, *b]` | `[...a, ...b]` | `[a, b].concat()` | `Join<T>(a, b)` | `[.. a, .. b]` |
+
 A list value such as `[x + y, x]` has one element type and computes its elements left to right:
 
 | Go | Python | TypeScript | Rust | C++ | C# |
@@ -2477,7 +2483,7 @@ The same for every target, before any output:
 | `size([])` | `the type of this empty list cannot be told` |
 | `x in a`, `a.exists_one(...)` | `operator in is not supported`, `function exists_one is not supported` |
 | `a == a` on lists | `comparing list(int64) values is not supported` |
-| `a + a` on lists | `arithmetic on list(int64) is not supported` |
+| `a + b` on lists in a `reduce` step, with the accumulator | `the step of reduce cannot use + on a list: it copies the list each time` |
 | `-a` on `uint32`, `int32 + int64` | `found no matching overload for ...` |
 | `b[0]` on bytes | `bytes cannot be indexed with [], use b.at(i)` |
 | `has(s.a)` on a required field | `has needs an optional field, a is not one` |

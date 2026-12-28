@@ -9,6 +9,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/elaous/polymorph/fn/emit"
 	"github.com/elaous/polymorph/fn/ir"
 )
 
@@ -59,6 +60,14 @@ func (b *body) items(e *ir.ListValue) string {
 		items[i] = b.value(x, sequenceRep(x.Type()))
 	}
 	return strings.Join(items, ", ")
+}
+
+func (b *body) spread(e *ir.Binary) string {
+	var parts []string
+	for _, p := range emit.Joined(e) {
+		parts = append(parts, ".. "+b.expr(emit.Uncloned(p)))
+	}
+	return strings.Join(parts, ", ")
 }
 
 // narrow integers promote to int in C# arithmetic.
@@ -315,6 +324,9 @@ func (b *body) print(e ir.Expr) (string, int) {
 	case *ir.Unary:
 		return b.unary(e)
 	case *ir.Binary:
+		if e.Type().Kind == ir.List {
+			return "(" + b.typeName(e.Type(), repArray) + ")[" + b.spread(e) + "]", precUnary
+		}
 		return b.binary(e)
 	case *ir.Cond:
 		// Two literals need their type spelled out.

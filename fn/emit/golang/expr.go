@@ -8,6 +8,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/elaous/polymorph/fn/emit"
 	"github.com/elaous/polymorph/fn/ir"
 )
 
@@ -241,6 +242,13 @@ func (b *body) print(e ir.Expr) (string, int) {
 func (b *body) binary(e *ir.Binary) (string, int) {
 	k := e.X.Type().Kind
 	op := operators[e.Op]
+	if k == ir.List {
+		var parts []string
+		for _, p := range emit.Joined(e) {
+			parts = append(parts, b.expr(emit.Uncloned(p)))
+		}
+		return b.helper("join") + "(" + strings.Join(parts, ", ") + ")", precAtom
+	}
 	if k == ir.Bytes {
 		x, y := b.expr(e.X), b.expr(e.Y)
 		if e.Op == ir.Add {

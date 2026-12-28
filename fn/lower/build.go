@@ -100,8 +100,14 @@ func (l *lowerer) negate(x ir.Expr) ir.Expr {
 
 func (l *lowerer) arithmetic(op ir.BinaryOp, x, y ir.Expr) ir.Expr {
 	k := x.Type().Kind
-	if !k.Numeric() && !(op == ir.Add && (k == ir.Bytes || k == ir.String)) {
+	if !k.Numeric() && !(op == ir.Add && (k == ir.Bytes || k == ir.String || k == ir.List)) {
 		l.fail("arithmetic on %s is not supported", x.Type())
+	}
+	if k == ir.List {
+		if !same(x.Type(), y.Type()) {
+			l.fail("the elements of a list must have one type, found %s and %s", x.Type().Elem, y.Type().Elem)
+		}
+		return &ir.Binary{Op: op, X: l.owned(x), Y: l.owned(y)}
 	}
 	if k == ir.String {
 		// Concatenation associates, so chains need no parentheses.

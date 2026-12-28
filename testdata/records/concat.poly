@@ -1,0 +1,52 @@
+package concat.v1
+
+const TAG = "t"
+
+struct Item {
+  name: string
+  tags: list<string>
+}
+
+struct Page {
+  numbers: list<int32>
+  items: list<Item>
+}
+
+function join(a: list<int32>, b: list<int32>) -> list<int32> { a + b }
+
+function around(a: list<int32>, x: int32) -> list<int32> { [x] + a + [x, x] + a }
+
+function words(a: list<string>, s: string) -> list<string> { a + [s, TAG] + a }
+
+function blobs(a: list<bytes>, b: bytes) -> list<bytes> { a + [b] + a }
+
+function flags(a: list<bool>, b: bool) -> list<bool> { a + [b] + a }
+
+function floats(a: list<float32>, b: list<float32>) -> list<float32> { a + b }
+
+function empties(a: list<int64>) -> list<int64> { [] + a + [] }
+
+function failing(a: list<int32>, x: int32, y: int32) -> list<int32> { [x * y] + a + [x / y] }
+
+function fields(p: Item, q: Item) -> Item { Item{name: p.name, tags: p.tags + q.tags} }
+
+function paged(a: list<Item>, b: Item) -> Page {
+  let all = a + [b]
+  Page{numbers: [int32(size(all))] + [int32(1)], items: all + a}
+}
+
+function either(flag: bool, a: list<string>, b: list<string>) -> list<string> { flag ? a + b : b + a }
+
+function length(a: list<int64>, b: list<int64>) -> int64 { size(a + b) }
+
+function at(a: list<int64>, i: int64) -> int64 { (a + [1])[i] }
+
+function doubled(a: list<int64>) -> list<int64> { (a + a).map(v, v * 2) }
+
+function every(a: list<int64>, b: list<int64>) -> bool { (a + b).all(v, v > 0) }
+
+function sum(a: list<int64>, b: list<int64>) -> int64 { reduce(a + b, v, acc, 0, acc + v) }
+
+function greatest(a: list<int64>) -> int64 { math.greatest(a + [0]) }
+
+function per(a: list<Item>) -> int64 { reduce(a, p, n, 0, n + size(p.tags + [TAG])) }

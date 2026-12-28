@@ -238,6 +238,10 @@ func (b *body) stmt(s ir.Stmt) {
 			b.line("return [%s];", b.items(list))
 			return
 		}
+		if sum, ok := s.Value.(*ir.Binary); ok && sum.Type().Kind == ir.List {
+			b.line("return [%s];", b.spread(sum))
+			return
+		}
 		b.line("return %s;", b.value(s.Value, sequenceRep(b.fn.Result)))
 	case *ir.Fail:
 		if s.Text != nil {
