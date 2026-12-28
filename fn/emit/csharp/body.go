@@ -19,9 +19,8 @@ type body struct {
 	reads  map[*ir.Var]bool
 	// host and token name the parameters of a method that calls a host.
 	host, token string
-	// builders names the buffer that holds a local during a loop.
-	builders map[*ir.Var]string
-	decided  map[*ir.Var]bool
+	builders    map[*ir.Var]string
+	decided     map[*ir.Var]bool
 }
 
 // C# rejects a name declared after a nested block used it.
