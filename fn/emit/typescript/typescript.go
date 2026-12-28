@@ -3,6 +3,7 @@ package typescript
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -11,7 +12,7 @@ import (
 	"github.com/elaous/polymorph/fn/ir"
 )
 
-func init() { emit.Register("typescript", Emitter{}, ir.Streams, ir.Maps) }
+func init() { emit.Register("typescript", Emitter{}, ir.Streams, ir.Maps, ir.Sets) }
 
 // Emitter writes TypeScript modules.
 type Emitter struct{}
@@ -21,6 +22,7 @@ const lineWidth = 100
 type generator struct {
 	// taken holds the helper names that declarations must avoid.
 	taken   map[string]bool
+	globals []string
 	helpers map[string]bool
 	types   map[*ir.Message]string
 	fields  map[*ir.Field]string
@@ -101,7 +103,7 @@ var keywords = strings.Fields(`arguments await break case catch class const cont
 var globals = strings.Fields(`Array ArrayLike BigInt Generator Map Math Number Promise ReadonlyMap Uint8Array TextDecoder TextEncoder Error RangeError`)
 
 func (g *generator) reserved() []string {
-	names := append(append([]string{}, keywords...), globals...)
+	names := append(append([]string{}, keywords...), g.globals...)
 	for name := range g.taken {
 		names = append(names, name)
 	}
@@ -131,7 +133,11 @@ func newGenerator(file *ir.File, taken map[string]bool) *generator {
 		hosts: map[*ir.HostService]string{}, methods: map[*ir.HostMethod]string{},
 		consts: map[*ir.Constant]string{}, named: map[*ir.Constant]bool{},
 	}
-	types := emit.NewNamer(append(globals, "string", "number", "boolean", "bigint")...)
+	g.globals = slices.Clip(globals)
+	if slices.Contains(file.Features, ir.Sets) {
+		g.globals = append(g.globals, "ReadonlySet", "Set")
+	}
+	types := emit.NewNamer(append(g.globals, "string", "number", "boolean", "bigint")...)
 	for _, m := range file.Messages {
 		if !m.Results {
 			g.types[m] = types.Unique(camel(m.Name, true))
@@ -242,6 +248,8 @@ func rangeNote(t ir.Type) string {
 	switch t.Kind {
 	case ir.List:
 		return kindNote(t.Elem.Kind, " values")
+	case ir.Set:
+		return kindNote(t.Elem.Kind, " values")
 	case ir.Map:
 		key, value := kindNote(t.Key.Kind, " keys"), kindNote(t.Elem.Kind, " values")
 		if key == "" || value == "" {
@@ -300,8 +308,11 @@ func (g *generator) typeName(t ir.Type) string {
 		}
 		return g.types[t.Message]
 	}
-	if t.Kind == ir.Map {
+	switch t.Kind {
+	case ir.Map:
 		return "ReadonlyMap" + g.entryTypes(t)
+	case ir.Set:
+		return "ReadonlySet<" + g.typeName(*t.Elem) + ">"
 	}
 	if numeric(t.Elem.Kind) {
 		return "ArrayLike<" + g.typeName(*t.Elem) + ">"
@@ -328,6 +339,8 @@ func (g *generator) newType(t ir.Type) string {
 		return g.arrayOf(*t.Elem)
 	case ir.Map:
 		return "Map" + g.entryTypes(t)
+	case ir.Set:
+		return "Set<" + g.typeName(*t.Elem) + ">"
 	}
 	return g.typeName(t)
 }

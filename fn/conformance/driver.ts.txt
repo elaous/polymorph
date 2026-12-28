@@ -62,6 +62,8 @@ function decode(shape: Shape): unknown {
       }
       return Array.from({ length }, () => decode(element));
     }
+    case "set":
+      return new Set(Array.from({ length: Number(next()) }, () => decode(shape.elem!)));
     case "map":
       return new Map(Array.from({ length: Number(next()) }, () => [decode(shape.key!), decode(shape.elem!)]));
     case "message": {
@@ -132,6 +134,15 @@ function encode(out: string[], shape: Shape, value: any): void {
         encode(out, shape.elem!, value[i]);
       }
       return;
+    case "set": {
+      expect(value instanceof Set, value, kind);
+      const items = Array.from(value as Set<any>).sort(order);
+      out.push(String(items.length));
+      for (const item of items) {
+        encode(out, shape.elem!, item);
+      }
+      return;
+    }
     case "map": {
       expect(value instanceof Map, value, kind);
       const keys = Array.from((value as Map<any, unknown>).keys()).sort(order);

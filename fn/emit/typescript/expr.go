@@ -197,17 +197,26 @@ func (b *body) print(e ir.Expr) (string, int) {
 			items[i] = b.expr(x)
 		}
 		return "[" + strings.Join(items, ", ") + "]", precAtom
+	case *ir.NewSet:
+		return b.newSet(e), precAtom
 	case *ir.SortedKeys:
-		name := "sortedKeys"
-		if e.X.Type().Key.Kind == ir.String {
-			name = "sortedStringKeys"
+		t := e.X.Type()
+		kind, key := "Keys", t.Key
+		if t.Kind == ir.Set {
+			kind, key = "Items", t.Elem
 		}
-		return b.apply(name, e.X)
+		if key.Kind == ir.String {
+			kind = "String" + kind
+		}
+		return b.apply("sorted"+kind, e.X)
 	case *ir.MapValue:
 		return b.mapValue(e), precAtom
 	case *ir.HasKey:
 		// CEL evaluates the key first.
 		if canFail(e.Key) && canFail(e.X) {
+			if e.X.Type().Kind == ir.Set {
+				return b.apply("hasItem", e.Key, e.X)
+			}
 			return b.apply("hasKey", e.Key, e.X)
 		}
 		x := b.operand(e.X, precAtom)
@@ -219,7 +228,7 @@ func (b *body) print(e ir.Expr) (string, int) {
 		x := b.operand(e.X, precAtom)
 		return x + ".get(" + b.expr(e.Key) + ")!", precAtom
 	case *ir.Len:
-		if e.X.Type().Kind == ir.Map {
+		if k := e.X.Type().Kind; k == ir.Map || k == ir.Set {
 			return b.operand(e.X, precAtom) + ".size", precAtom
 		}
 		return b.operand(e.X, precAtom) + ".length", precAtom
@@ -270,6 +279,8 @@ func (b *body) print(e ir.Expr) (string, int) {
 			return b.apply("new Uint8Array", e.X)
 		case e.Type().Kind == ir.Map:
 			return b.apply("new Map", e.X)
+		case e.Type().Kind == ir.Set:
+			return b.apply("new Set", e.X)
 		case b.iterable(e.X):
 			return "[..." + b.expr(e.X) + "]", precAtom
 		}
@@ -293,6 +304,18 @@ func (b *body) mapValue(e *ir.MapValue) string {
 		name = b.newType(e.T)
 	}
 	return "new " + name + "([" + strings.Join(entries, ", ") + "])"
+}
+
+func (b *body) newSet(e *ir.NewSet) string {
+	// Inference from [] would give Set<never>.
+	if list, ok := e.X.(*ir.ListValue); ok && len(list.Items) == 0 {
+		return "new " + b.newType(e.T) + "()"
+	}
+	items := b.expr(e.X)
+	if !b.iterable(e.X) {
+		items = "Array.from(" + items + ")"
+	}
+	return "new Set(" + items + ")"
 }
 
 func canFail(e ir.Expr) bool { return ir.CanFail([]ir.Stmt{&ir.Return{Value: e}}) }

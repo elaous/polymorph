@@ -62,6 +62,12 @@ function lowerAscii(text: string): string {
 	"sortedStringKeys": {needs: []string{"compareStrings"}, source: `function sortedStringKeys(entries: ReadonlyMap<string, unknown>): string[] {
   return [...entries.keys()].sort(compareStrings);
 }`},
+	"sortedItems": {source: `function sortedItems<T extends number | bigint>(items: ReadonlySet<T>): T[] {
+  return [...items].sort((a, b) => (a < b ? -1 : 1));
+}`},
+	"sortedStringItems": {needs: []string{"compareStrings"}, source: `function sortedStringItems(items: ReadonlySet<string>): string[] {
+  return [...items].sort(compareStrings);
+}`},
 	"compareStrings": {source: `/** Orders by code point, unlike the < operator. */
 function compareStrings(a: string, b: string): number {
   const length = Math.min(a.length, b.length);
@@ -121,6 +127,9 @@ function compareStrings(a: string, b: string): number {
 }`},
 	"hasKey": {source: `function hasKey<K>(key: K, entries: ReadonlyMap<K, unknown>): boolean {
   return entries.has(key);
+}`},
+	"hasItem": {source: `function hasItem<T>(item: T, items: ReadonlySet<T>): boolean {
+  return items.has(item);
 }`},
 	"checkRange": {source: `function checkRange(size: bigint): number {
   if (size < 0n || size > 2147483647n) {

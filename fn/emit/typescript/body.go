@@ -246,7 +246,7 @@ func (b *body) let(s *ir.Let) {
 	if b.assigned[s.Var] {
 		keyword = "let"
 		// Inference would be too narrow for later assignments.
-		if k := s.Var.Type.Kind; !literal && (k == ir.List || k == ir.Bytes || k == ir.Map) {
+		if k := s.Var.Type.Kind; !literal && (k == ir.List || k == ir.Bytes || k == ir.Map || k == ir.Set) {
 			name += ": " + b.annotation(s.Var)
 		}
 	}

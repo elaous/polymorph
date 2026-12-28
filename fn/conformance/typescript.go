@@ -39,7 +39,7 @@ type tsMember struct {
 func typescriptShape(t ir.Type, names map[*ir.Field]string) tsShape {
 	shape := tsShape{Kind: t.Kind.String()}
 	switch t.Kind {
-	case ir.List:
+	case ir.List, ir.Set:
 		elem := typescriptShape(*t.Elem, names)
 		shape.Elem = &elem
 	case ir.Map:
