@@ -142,7 +142,7 @@ Stream<std::int64_t> SharesItems(std::int64_t total,
 Stream<std::int64_t> Shares(std::int64_t total,
                             std::span<const std::int64_t> parts) {
   if (total < 0) {
-    throw std::invalid_argument("total is negative");
+    throw RequirementError("total is negative");
   }
   return SharesItems(total, parts);
 }
@@ -259,7 +259,7 @@ Stream<std::string> Words(std::span<const std::string> values,
                           std::string suffix) {
   std::string tail = StrCat({suffix, "!"});
   if (values.size() >= 100) {
-    throw std::invalid_argument("requirement failed: size(values) < 100");
+    throw RequirementError("requirement failed: size(values) < 100");
   }
   return WordsItems(values, std::move(suffix), std::move(tail));
 }
@@ -286,7 +286,7 @@ Stream<std::string> RecordsItems(Item item, std::vector<std::string> all) {
 Stream<std::string> Records(Item item, std::span<const std::string> extra) {
   std::vector<std::string> all = Join<std::string>(extra, item.tags);
   if (CodePointCount(item.name) >= 100) {
-    throw std::invalid_argument("requirement failed: size(item.name) < 100");
+    throw RequirementError("requirement failed: size(item.name) < 100");
   }
   return RecordsItems(std::move(item), std::move(all));
 }
@@ -514,7 +514,7 @@ Stream<std::string> Tagged(Item item, std::span<const std::string> joined) {
 }
 
 Stream<std::int64_t> Never(std::int64_t /*a*/) {
-  throw std::invalid_argument("never");
+  throw RequirementError("never");
 }
 
 }  // namespace
