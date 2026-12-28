@@ -2483,6 +2483,8 @@ The same for every target, before any output:
 | `(y: 1, x: 2)` where `x` comes first | `name each result once, in the order x, y` |
 | `(x: a, y: b)` inside a larger expression | `(name: value) can only be the whole result or a branch of ?:` |
 | `let p = f(a)`, where `f` has named results | `f returns several results, so a let cannot hold it` |
+| `let (p) = a` | `let (...) needs a call to a function with named results` |
+| `let (p) = f(a)`, where `f` has no result `p` | `there is no result p in (x: int64, y: int64)` |
 | `function f<T>` | `type parameters are not supported yet` |
 | `enum`, `public`, `async` declarations | `expected struct, host, function or const, found "enum"` |
 | `/* */` | `expected struct, host, function or const, found "/"` |

@@ -78,6 +78,10 @@ func (l *lowerer) prune(stmts []ir.Stmt) []ir.Stmt {
 			if s.Value != nil {
 				s.Value = fold(s.Value)
 			}
+		case *ir.LetResults:
+			for i, a := range s.Value.Args {
+				s.Value.Args[i] = fold(a)
+			}
 		case *ir.Assign:
 			s.Value = fold(s.Value)
 			if len(out) > 0 {
@@ -278,7 +282,7 @@ func unrolled(size ir.Expr, body []ir.Stmt) (ir.Stmt, bool) {
 	last := len(body) - 1
 	for i, s := range body {
 		switch s.(type) {
-		case *ir.Let, *ir.Assign:
+		case *ir.Let, *ir.LetResults, *ir.Assign:
 		case *ir.Break, *ir.Return, *ir.Fail:
 			if i != last {
 				return nil, false
@@ -324,6 +328,15 @@ func unread(body []ir.Stmt) map[*ir.Var]bool {
 		}
 	}, func(ir.Expr) {})
 	used := consumed(body)
+	ir.Walk(body, func(s ir.Stmt) {
+		if r, ok := s.(*ir.LetResults); ok {
+			for _, v := range r.Vars {
+				if v != nil {
+					declared[v] = true
+				}
+			}
+		}
+	}, func(ir.Expr) {})
 	for v := range declared {
 		if used[v] || fallible[v] {
 			delete(declared, v)
@@ -374,6 +387,14 @@ func without(stmts []ir.Stmt, dead map[*ir.Var]bool) []ir.Stmt {
 			return dead[s.Var]
 		case *ir.Append:
 			return dead[s.Var]
+		case *ir.LetResults:
+			for i, v := range s.Vars {
+				if dead[v] {
+					s.Vars[i] = nil
+				}
+			}
+			bound := slices.ContainsFunc(s.Vars, func(v *ir.Var) bool { return v != nil })
+			return !bound && !canFail(nil, s.Value)
 		case *ir.If:
 			s.Then, s.Else = without(s.Then, dead), without(s.Else, dead)
 		case *ir.ForEach:

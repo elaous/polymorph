@@ -132,7 +132,9 @@ signature = "function" name "(" [ param { "," param } [ "," ] ] ")" "->" ( type 
 results   = "(" param "," param { "," param } [ "," ] ")" ;   (* not in a host block *)
 param     = name ":" type ;
 statement = "require" X [ "," X ]
-          | "let" name "=" X ;
+          | "let" name "=" X
+          | "let" "(" binding { "," binding } [ "," ] ")" "=" X ;
+binding   = name [ ":" name ] ;   (* result, then its local name *)
 
 type      = "list" "<" type ">" | UPPER | SCALAR ;
 

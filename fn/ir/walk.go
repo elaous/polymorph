@@ -60,6 +60,8 @@ func Exprs(s Stmt) []Expr {
 	switch s := s.(type) {
 	case *Let:
 		add(s.Value)
+	case *LetResults:
+		add(s.Value)
 	case *Assign:
 		add(s.Value)
 	case *If:

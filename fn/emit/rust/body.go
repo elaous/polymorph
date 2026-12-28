@@ -485,6 +485,8 @@ func (b *body) stmt(s ir.Stmt, tail bool) {
 			b.allow("clippy::useless_vec")
 		}
 		b.let(s)
+	case *ir.LetResults:
+		b.letResults(s)
 	case *ir.Assign:
 		b.assign(s.Var, s.Value)
 	case *ir.If:
@@ -557,6 +559,24 @@ func (b *body) let(s *ir.Let) {
 	b.hoist(s.Value)
 	value := b.initial(s.Var, s.Value)
 	b.statement(b.declare(s.Var), value, ";")
+}
+
+func (b *body) letResults(s *ir.LetResults) {
+	b.hoist(s.Value)
+	value := b.funcCall(s.Value)
+	names := make([]string, len(s.Vars))
+	for i, v := range s.Vars {
+		names[i] = "_"
+		if v != nil {
+			names[i] = strings.TrimSuffix(strings.TrimPrefix(b.declare(v), "let "), " =")
+		}
+	}
+	lhs := "let (" + strings.Join(names, ", ") + ") ="
+	// rustfmt does not count the " =" against the width.
+	if width(lhs)+b.indent*tab > maxWidth+1 {
+		lhs = "let (\n" + pad((b.indent+1)*tab) + strings.Join(names, ",\n"+pad((b.indent+1)*tab)) + ",\n" + pad(b.indent*tab) + ") ="
+	}
+	b.statement(lhs, value, ";")
 }
 
 var compound = map[ir.BinaryOp]string{ir.Add: "+=", ir.Sub: "-=", ir.Mul: "*=", ir.Div: "/=", ir.Rem: "%="}

@@ -177,6 +177,16 @@ func (b *body) stmt(s ir.Stmt) {
 			name += ": " + b.typeName(s.Var.Type, false)
 		}
 		b.set(name+" = ", value)
+	case *ir.LetResults:
+		value := b.expr(s.Value)
+		names := make([]string, len(s.Vars))
+		for i, v := range s.Vars {
+			names[i] = "_"
+			if v != nil {
+				names[i] = b.declare(v)
+			}
+		}
+		b.set(strings.Join(names, ", ")+" = ", value)
 	case *ir.Assign:
 		b.assign(s.Var, s.Value)
 	case *ir.If:

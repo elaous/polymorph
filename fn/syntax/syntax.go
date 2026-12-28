@@ -92,14 +92,22 @@ type Constant struct {
 	Value Expr
 }
 
-// Statement is a let when Name is set, else a require.
+// Statement is a let when Name or Bindings is set, else a require.
 type Statement struct {
 	Pos  Pos
 	Name string
+	// Bindings are those of "let (...)".
+	Bindings []*Binding
 	// Value is the let value or the require condition.
 	Value Expr
 	// Message is the require message, or nil.
 	Message *Expr
+}
+
+// Binding names the local that holds one result.
+type Binding struct {
+	Pos          Pos
+	Result, Name string
 }
 
 // Expr is the span of one CEL expression.

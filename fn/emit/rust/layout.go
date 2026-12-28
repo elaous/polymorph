@@ -483,7 +483,7 @@ func statement(lhs string, rhs *node, end string, ind int) string {
 	col := ind
 	if lhs != "" {
 		lhs += " "
-		col += width(lhs)
+		col = column(lhs, col)
 	}
 	if rhs.fits(col, len(end)) {
 		return pad(ind) + lhs + rhs.flat() + end
@@ -491,6 +491,10 @@ func statement(lhs string, rhs *node, end string, ind int) string {
 	splits := rhs.shape == chain && (len(rhs.links) > 1 || rhs.kids[0].shape == call)
 	if lhs != "" && !splits && rhs.shape != choice && rhs.fits(ind+tab, len(end)) {
 		return pad(ind) + strings.TrimRight(lhs, " ") + "\n" + pad(ind+tab) + rhs.flat() + end
+	}
+	// A callee that cannot start the line moves below.
+	if lhs != "" && rhs.shape == call && col+width(rhs.text)+1 > maxWidth {
+		return pad(ind) + strings.TrimRight(lhs, " ") + "\n" + pad(ind+tab) + rhs.render(ind+tab, ind+tab, len(end)) + end
 	}
 	return pad(ind) + lhs + rhs.render(ind, col, len(end)) + end
 }

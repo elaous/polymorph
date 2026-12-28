@@ -113,13 +113,33 @@ type Param struct {
 	Type ir.Type
 }
 
-// Statement is a let when Name is set, else a require.
+// Statement is a let when Name or Bindings is set, else a require.
 type Statement struct {
-	Name            string
+	Name string
+	// Bindings take results of the call that AST is.
+	Bindings        []Binding
 	Source, Message string
 	AST             *cel.Ast
 	// MessageAST gives the message instead, or is nil.
 	MessageAST *cel.Ast
+}
+
+// Binding names the local that holds the result at Index.
+type Binding struct {
+	Index int
+	Name  string
+}
+
+// Names are the locals a let declares.
+func (s Statement) Names() []string {
+	if s.Name != "" {
+		return []string{s.Name}
+	}
+	var out []string
+	for _, b := range s.Bindings {
+		out = append(out, b.Name)
+	}
+	return out
 }
 
 // Load reads files of one directory and one package as one.

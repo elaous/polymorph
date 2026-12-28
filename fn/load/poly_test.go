@@ -462,6 +462,34 @@ func TestPolyConstantsAlone(t *testing.T) {
 	}
 }
 
+func TestPolyLetResults(t *testing.T) {
+	const head = "function g(a: int64) -> (x: int64, y: int64) { (x: a, y: a) }\n"
+	const f = "function f(a: int64) -> int64 {\n"
+	for source, want := range map[string]string{
+		f + "let (y, x: z) = g(a)\n y + z\n}":           "",
+		f + "let (\n  x,\n  y: b,\n) = g(a)\n x + b\n}": "",
+		f + "let (z) = g(a)\n z\n}":                     "there is no result z in (x: int64, y: int64)",
+		f + "let (x, x: b) = g(a)\n x + b\n}":           "result x is bound twice",
+		f + "let (x, y: x) = g(a)\n x\n}":               "let x: a let already has this name",
+		f + "let (x: a) = g(a)\n a\n}":                  "let a: a parameter already has this name",
+		f + "let (x: loop) = g(a)\n a\n}":               "loop is a CEL reserved word",
+		f + "let (x: B) = g(a)\n a\n}":                  "a let name is snake_case",
+		f + "let () = g(a)\n a\n}":                      "a result name is snake_case",
+		f + "let (x) = a\n x\n}":                        "needs a call to a function with named results",
+		f + "let (x) = a > 0 ? g(a) : g(a)\n x\n}":      "needs a call to a function with named results",
+		f + "let (x) = (x: a, y: a)\n x\n}":             "(name: value) needs a function with named results",
+	} {
+		_, err := one(t, head+source+"\n")
+		got := ""
+		if err != nil {
+			got = err.Error()
+		}
+		if (want == "") != (got == "") || !strings.Contains(got, want) {
+			t.Errorf("%q: got %q, want %q", source, got, want)
+		}
+	}
+}
+
 func TestPolyNamedResults(t *testing.T) {
 	const head = "struct Pair { a: int64 }\nfunction g(a: int64) -> (x: int64, y: int64) { (x: a, y: a) }\n"
 	const f = "function f(a: int64) -> (x: int64, y: int64) {\n"

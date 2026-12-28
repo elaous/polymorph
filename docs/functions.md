@@ -42,7 +42,8 @@ The rules below hold for both unless they name one.
 - `require condition, message` is checked in order before the body. A message that is not a literal is evaluated only
   when its `require` is false, and one that can fail MUST be rejected. Without a message, the failure shows the source
   of the condition.
-- `let name = expression` names a value, evaluated where it is written.
+- `let name = expression` names a value, evaluated where it is written. `let (name, ...) = f(x)` reads
+  [named results](#named-results).
 - `private function` is left out of the public API. One that nothing calls MUST be rejected.
 - `const NAME = expression`, or `const NAME: type = expression`, declares a number, `bool` or `string` that is
   evaluated when the file is compiled; see [syntax.md, section 4](syntax.md#constants). `private const` leaves it out
@@ -99,8 +100,11 @@ can have. One named result MUST be rejected.
 
 - `(mean: a, variance: b)` MUST be the whole body or a whole branch of `?:`, and MUST name every result once, in the
   declared order. It is not a value: a `let`, argument, field or list cannot hold it.
-- A function MAY return a call to another one whose result names, types and order are the same. A `let` MUST NOT hold
-  such a call.
+- A function MAY return a call to another one whose result names, types and order are the same. A plain `let` MUST NOT
+  hold such a call.
+- `let (mean, variance) = summarize(a)` binds results **by name**, in any order. A result that is not needed is left
+  out, and `let (mean: m) = summarize(a)` names the local `m`. The value MUST be the call alone. The rules for unused and
+  repeated `let` names apply to each name.
 - A host method returns one value.
 - The type `<Function>Result` MUST NOT clash with another name, whatever the languages generated.
 
@@ -114,6 +118,15 @@ can have. One named result MUST be rejected.
 | C# | `(double Mean, double Variance) Summarize(ReadOnlySpan<double> a)` | `return (mean, variance);` |
 
 - Functions with the same results share one type in Python and C++: the later name is an alias.
+| | `let (mean, variance: spread) = summarize(a)` |
+| --- | --- |
+| Go | `mean, spread, err := Summarize(a)` |
+| Python | `mean, spread = summarize(a)` |
+| TypeScript | `const { mean, variance: spread } = summarize(a);` |
+| Rust | `let (mean, spread) = summarize(a)?;` |
+| C++ | `const auto [mean, spread] = Summarize(a);` |
+| C# | `var (mean, spread) = Summarize(a);` |
+
 - Rust loses the names, so the documentation comment lists them in order.
 - In Go, a top-level `let` with the name and type of a result assigns it. A failure returns zero values.
 - A Python result named `count` or `index`, and a C# one that a tuple cannot use, is renamed.

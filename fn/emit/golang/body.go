@@ -170,6 +170,8 @@ func (b *body) stmt(s ir.Stmt) {
 	switch s := s.(type) {
 	case *ir.Let:
 		b.let(s)
+	case *ir.LetResults:
+		b.letResults(s)
 	case *ir.Assign:
 		b.assign(b.vars[s.Var], s.Var, s.Value)
 	case *ir.If:
@@ -262,6 +264,32 @@ func (b *body) let(s *ir.Let) {
 	value := b.typed(s.Value)
 	name, define := b.local(s.Var)
 	b.line("%s %s %s", name, define, value)
+}
+
+func (b *body) letResults(s *ir.LetResults) {
+	names, define := make([]string, len(s.Vars)), "="
+	for i, v := range s.Vars {
+		names[i] = "_"
+		if v == nil {
+			continue
+		}
+		var op string
+		if names[i], op = b.local(v); op == ":=" {
+			define = op
+		}
+	}
+	fails := s.Value.Func.Fails
+	if fails {
+		if !slices.Contains(b.errScopes, true) {
+			define = ":="
+		}
+		names = append(names, "err")
+	}
+	b.line("%s %s %s", strings.Join(names, ", "), define, b.funcCall(s.Value))
+	if fails {
+		b.errScopes[len(b.errScopes)-1] = true
+		b.check()
+	}
 }
 
 var compound = map[ir.BinaryOp]string{ir.Add: "+=", ir.Sub: "-=", ir.Mul: "*="}
