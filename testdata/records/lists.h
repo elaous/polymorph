@@ -27,6 +27,8 @@ struct Bag {
 
 inline constexpr std::int32_t kLimit = 7;
 
+inline constexpr std::int64_t kLim = 123456789;
+
 [[nodiscard]] std::vector<std::int32_t> Pair(std::int32_t x, std::int32_t y);
 
 [[nodiscard]] std::vector<std::int32_t> Failing(std::int32_t x, std::int32_t y);
@@ -83,6 +85,14 @@ inline constexpr std::int32_t kLimit = 7;
 [[nodiscard]] std::vector<std::int64_t> Twice(std::span<const std::int64_t> a);
 
 [[nodiscard]] std::vector<std::string> Odd(std::string_view s);
+
+[[nodiscard]] std::vector<std::int64_t> Long(std::int64_t p0abcdefg0,
+                                             std::int64_t p11);
+
+[[nodiscard]] std::vector<std::int64_t> Started(
+    std::span<const std::int64_t> a);
+
+[[nodiscard]] std::vector<std::int64_t> Seeded(std::span<const std::int64_t> a);
 
 }  // namespace lists::v1
 
