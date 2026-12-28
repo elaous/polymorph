@@ -53,6 +53,14 @@ func wrap(s string, have, want int) string {
 	return s
 }
 
+func (b *body) items(e *ir.ListValue) string {
+	items := make([]string, len(e.Items))
+	for i, x := range e.Items {
+		items[i] = b.value(x, sequenceRep(x.Type()))
+	}
+	return strings.Join(items, ", ")
+}
+
 // narrow integers promote to int in C# arithmetic.
 func narrow(k ir.Kind) bool { return k.Integer() && k.Bits() < 32 }
 
@@ -277,6 +285,8 @@ func (b *body) print(e ir.Expr) (string, int) {
 			fields[i] = b.fields[f] + ": " + value
 		}
 		return "new " + b.types[e.Message] + "(" + strings.Join(fields, ", ") + ")", precAtom
+	case *ir.ListValue:
+		return "new " + b.typeName(e.T, repArray) + " { " + b.items(e) + " }", precAtom
 	case *ir.Has:
 		return b.operand(e.X, precAtom) + "." + b.fields[e.Field] + " is not null", precRelational
 	case *ir.Len:

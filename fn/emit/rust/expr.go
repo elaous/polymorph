@@ -78,6 +78,9 @@ func (b *body) coerced(e ir.Expr) *node {
 	if c, ok := e.(*ir.Cond); ok && b.temps[e] == nil && b.borrowable(c) {
 		return choose(b.value(c.If), b.borrowed(c.Then), b.borrowed(c.Else))
 	}
+	if l, ok := e.(*ir.ListValue); ok && b.temps[e] == nil {
+		return borrow(&node{shape: array, text: "[", prec: precAtom, kids: b.items(l)})
+	}
 	x, f := b.natural(e)
 	if f == place || f == temp {
 		return borrow(x)
@@ -108,6 +111,19 @@ func (b *body) owned(e ir.Expr) *node {
 		return method(receiver(x), "to_string")
 	}
 	return method(receiver(x), "to_vec")
+}
+
+// items suffixes the first literal, which fixes the element type.
+func (b *body) items(e *ir.ListValue) []*node {
+	items := make([]*node, len(e.Items))
+	for i, x := range e.Items {
+		if i == 0 && isCopy(x.Type()) {
+			items[i] = b.typed(x)
+			continue
+		}
+		items[i] = b.owned(x)
+	}
+	return items
 }
 
 // For literals whose type nothing else fixes.
@@ -330,6 +346,11 @@ func (b *body) natural(e ir.Expr) (*node, form) {
 			return method(method(x, "as_deref"), "unwrap_or_default"), ref
 		}
 		return method(x, "unwrap_or_default"), scalar
+	case *ir.ListValue:
+		if len(e.Items) == 0 {
+			return callOf("Vec::<" + b.typeName(*e.T.Elem) + ">::new"), temp
+		}
+		return &node{shape: array, text: "vec![", prec: precAtom, kids: b.items(e)}, temp
 	case *ir.NewRecord:
 		fields := make([]*node, len(e.Fields))
 		for i, f := range e.Message.Fields {

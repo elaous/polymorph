@@ -181,6 +181,8 @@ type lowerer struct {
 	peers   map[string]*load.Function
 	// host names the methods the caller implements.
 	host map[string]*ir.HostMethod
+	// results types the expressions that are the result itself.
+	results map[int64]ir.Type
 	// borrowed holds locals that may alias an input buffer.
 	borrowed map[*ir.Var]bool
 }
@@ -189,7 +191,8 @@ func newLowerer(p *program) *lowerer {
 	return &lowerer{
 		ranges: map[*ir.Var]interval{}, sizeVars: map[*ir.Var]ir.Expr{}, counters: map[*ir.Var]string{},
 		sizes: map[string]string{}, fresh: map[*ir.Var]bool{}, borrowed: map[*ir.Var]bool{},
-		splits: map[*ir.Var]bool{}, program: p,
+		results: map[int64]ir.Type{},
+		splits:  map[*ir.Var]bool{}, program: p,
 	}
 }
 
@@ -259,6 +262,7 @@ func (p *program) define(fn *load.Function) (failed *rejection) {
 		l.requirement(l.ast.Expr(), env, s.MessageAST == nil, l.failure(s, env, l.label))
 	}
 	l.ast, l.label = fn.Body.NativeRep(), "body"
+	resultIDs(l.ast.Expr(), out.Result, l.results)
 	l.tail(l.ast.Expr(), env)
 	out.Body = l.simplify(l.out)
 	l.checkRead(out.Body, lets)
@@ -538,7 +542,7 @@ func (l *lowerer) lower(e ast.Expr, env *scope) ir.Expr {
 	case ast.ComprehensionKind:
 		return l.comprehension(e.AsComprehension(), env)
 	case ast.ListKind:
-		l.fail("list literals are not supported")
+		return l.list(e, env)
 	case ast.MapKind:
 		l.fail("map literals are not supported")
 	case ast.StructKind:
@@ -546,6 +550,81 @@ func (l *lowerer) lower(e ast.Expr, env *scope) ir.Expr {
 	}
 	l.fail("unsupported expression")
 	return nil
+}
+
+// list lowers a list literal; items fail in the order written.
+func (l *lowerer) list(e ast.Expr, env *scope) ir.Expr {
+	literal := e.AsList()
+	if len(literal.OptionalIndices()) > 0 {
+		l.fail("the optional syntax ? is not supported in a list")
+	}
+	items := l.arguments(literal.Elements(), env)
+	l.at = e.ID()
+	var item ir.Type
+	if len(items) == 0 {
+		item = l.emptyItem(e)
+	}
+	for i, x := range items {
+		if i == 0 {
+			item = x.Type()
+		} else if !same(item, x.Type()) {
+			l.fail("the elements of a list must have one type, found %s and %s", item, x.Type())
+		}
+		items[i] = l.owned(x)
+	}
+	if item.Kind == ir.List {
+		l.fail("a list of lists is not supported yet")
+	}
+	return &ir.ListValue{T: ir.ListOf(item), Items: items}
+}
+
+// emptyItem is the element type that the context gives [].
+func (l *lowerer) emptyItem(e ast.Expr) ir.Type {
+	if t := l.ast.GetType(e.ID()); t.Kind() == types.ListKind && len(t.Parameters()) == 1 {
+		if item, ok := l.program.typeOf(t.Parameters()[0]); ok {
+			return item
+		}
+	}
+	if t, ok := l.results[e.ID()]; ok && t.Kind == ir.List {
+		return *t.Elem
+	}
+	l.fail("the type of this empty list cannot be told")
+	return ir.Type{}
+}
+
+func (p *program) typeOf(t *types.Type) (ir.Type, bool) {
+	name := t.String()
+	for _, kind := range conversions {
+		if load.CELType(ir.Scalar(kind)).String() == name {
+			return ir.Scalar(kind), true
+		}
+	}
+	if load.CELType(ir.Scalar(ir.Bool)).String() == name {
+		return ir.Scalar(ir.Bool), true
+	}
+	for _, m := range p.file.Messages {
+		if m.FullName == t.TypeName() {
+			return ir.RecordOf(m), true
+		}
+	}
+	return ir.Type{}, false
+}
+
+func same(a, b ir.Type) bool {
+	if a.Kind != b.Kind || a.Message != b.Message {
+		return false
+	}
+	return a.Elem == nil || same(*a.Elem, *b.Elem)
+}
+
+// resultIDs marks the expressions that are the result itself.
+func resultIDs(e ast.Expr, t ir.Type, out map[int64]ir.Type) {
+	out[e.ID()] = t
+	if e.Kind() == ast.CallKind && e.AsCall().FunctionName() == operators.Conditional {
+		for _, branch := range e.AsCall().Args()[1:] {
+			resultIDs(branch, t, out)
+		}
+	}
 }
 
 // construct lowers a message literal; fields fail in the order written.
@@ -659,6 +738,9 @@ func (l *lowerer) call(e ast.Expr, env *scope) ir.Expr {
 		return l.replace(operand(0), args[1:])
 	case "size":
 		x := operand(0)
+		if _, ok := x.(*ir.ListValue); ok {
+			x = l.stable("items", x)
+		}
 		switch x.Type().Kind {
 		case ir.List, ir.Bytes:
 			return &ir.IndexToInt64{X: &ir.Len{X: x}}
@@ -787,6 +869,9 @@ func (l *lowerer) unite(a, b string) {
 }
 
 func (l *lowerer) index(x, i ir.Expr) ir.Expr {
+	if _, ok := x.(*ir.ListValue); ok {
+		x = l.stable("items", x)
+	}
 	if k := x.Type().Kind; k != ir.List && k != ir.Bytes {
 		l.fail("indexing %s is not supported", x.Type())
 	}
@@ -1249,6 +1334,9 @@ func (l *lowerer) transform(c ast.ComprehensionExpr, env *scope) ir.Expr {
 		inner := env.with(item, x)
 		add := func() {
 			v := l.lower(own.value, inner)
+			if v.Type().Kind == ir.List && hasList(own.value) {
+				l.fail("a list of lists is not supported yet")
+			}
 			out.Type = ir.ListOf(v.Type())
 			if v.Type().Kind == ir.Bytes {
 				v = l.owned(v)
@@ -1268,6 +1356,21 @@ func (l *lowerer) transform(c ast.ComprehensionExpr, env *scope) ir.Expr {
 		l.unite(path(&ir.Ref{Var: out}), l.sized(p))
 	}
 	return &ir.Ref{Var: out}
+}
+
+// hasList reports a list literal that e can yield.
+func hasList(e ast.Expr) bool {
+	switch e.Kind() {
+	case ast.ListKind:
+		return true
+	case ast.CallKind:
+		call := e.AsCall()
+		return call.FunctionName() == operators.Conditional && slices.ContainsFunc(call.Args()[1:], hasList)
+	case ast.ComprehensionKind:
+		c := e.AsComprehension()
+		return isBind(c) && (hasList(c.AccuInit()) || hasList(c.Result()))
+	}
+	return false
 }
 
 // let evaluates its value where it stands, even if nothing needs it.

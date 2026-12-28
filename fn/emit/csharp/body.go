@@ -234,6 +234,10 @@ func (b *body) stmt(s ir.Stmt) {
 	case *ir.Break:
 		b.line("break;")
 	case *ir.Return:
+		if list, ok := s.Value.(*ir.ListValue); ok {
+			b.line("return [%s];", b.items(list))
+			return
+		}
 		b.line("return %s;", b.value(s.Value, sequenceRep(b.fn.Result)))
 	case *ir.Fail:
 		if s.Text != nil {

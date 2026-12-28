@@ -236,7 +236,7 @@ No target needs a package at run time:
 
 ## Expressions
 
-Supported: literals, parameters, field access, indexing, `size`, arithmetic, comparisons, `&&`, `||`, `!`,
+Supported: literals, list values, parameters, field access, indexing, `size`, arithmetic, comparisons, `&&`, `||`, `!`,
 `?:`, the conversions above, the [string operations](#string-operations), `math.sqrt`, `math.abs`, `math.least`,
 `math.greatest`, `lists.range(n)`, `cel.bind`, the `all`, `exists`, `filter` and `map` macros, and
 `reduce(list, item, acc, initial, step)`, a left fold.
@@ -247,8 +247,11 @@ Functions beyond operators, sizes and conversions are one kind of IR node, a cal
 - `math.sqrt` takes a float, `int64` or `uint64`; other integers MUST be converted first. `math.abs`,
   `math.least` and `math.greatest` take every width. `least` and `greatest` also take one list.
 - `==` and `!=` take numbers, `bool`, `string` and `bytes`; ordering excludes `bool`. Comparing lists or
-  messages, `in`, list and map literals and `exists_one` MUST be rejected. [`has`](#structs) takes an
+  messages, `in`, map literals and `exists_one` MUST be rejected. [`has`](#structs) takes an
   optional field.
+- `[x + y, x]` is a list value. All elements MUST have one type: `[1, 2.0]` MUST be rejected. They are computed left to
+  right, and the first failure is reported. `[?x]` and a list of lists MUST be rejected. `[]` takes the type that its
+  place gives it; where nothing does, as in `size([])`, it MUST be rejected.
 
 Any other function that CEL knows MUST be reported as unsupported at compile time, naming it. It MUST NOT
 reach an emitter.

@@ -64,6 +64,8 @@ The package maps as the protobuf package does today. The file name is the unit n
 | `list<T>` | `T` is a scalar, `string`, `bytes` or a struct |
 | `Line` | a struct |
 
+A body builds a list with a value such as `[x + y, x]`; see [functions.md](functions.md#expressions).
+
 These are the names the compiler already uses in its messages and conversions, such as `int32(x)`. 8 and 16 bit
 integers need no option any more. `int`, `uint`, `float` and `double` MUST be rejected with the name to use instead.
 

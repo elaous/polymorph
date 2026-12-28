@@ -1434,6 +1434,12 @@ public static double Norm(ReadOnlySpan<double> a)
 
 Indexing is checked unless the index is proven. `size` of a list is its length.
 
+A list value such as `[x + y, x]` has one element type and computes its elements left to right:
+
+| Go | Python | TypeScript | Rust | C++ | C# |
+| --- | --- | --- | --- | --- | --- |
+| `[]int32{sum, x}` | `[_int32(x + y), x]` | `[checkInt32(x + y), x]` | `vec![sum, x]`, or `&[sum, x]` as an argument | `std::vector<std::int32_t>{CheckedAdd(x, y), x}` | `[Add(x, y), x]` as a result, else `new int[] { ... }` |
+
 ```
 // first_line returns the first line.
 function first_line(lines: list<Line>) -> Line {
@@ -2466,7 +2472,9 @@ The same for every target, before any output:
 | `function f<T>` | `type parameters are not supported yet` |
 | `enum`, `public`, `async` declarations | `expected struct, host, function or const, found "enum"` |
 | `/* */` | `expected struct, host, function or const, found "/"` |
-| `[1, 2]`, `{"a": 1}` | `list literals are not supported`, `map literals are not supported` |
+| `{"a": 1}` | `map literals are not supported` |
+| `[1, 2.0]`; `[?x]`; `[[1]]` | `the elements of a list must have one type, found ...`; `unsupported syntax '?'`; `a list of lists is not supported yet` |
+| `size([])` | `the type of this empty list cannot be told` |
 | `x in a`, `a.exists_one(...)` | `operator in is not supported`, `function exists_one is not supported` |
 | `a == a` on lists | `comparing list(int64) values is not supported` |
 | `a + a` on lists | `arithmetic on list(int64) is not supported` |

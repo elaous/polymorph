@@ -201,6 +201,10 @@ func fold(e ir.Expr) ir.Expr {
 				e.Fields[i] = fold(f)
 			}
 		}
+	case *ir.ListValue:
+		for i, x := range e.Items {
+			e.Items[i] = fold(x)
+		}
 	case *ir.CheckedAt:
 		e.X, e.Index = fold(e.X), fold(e.Index)
 	case *ir.Count:

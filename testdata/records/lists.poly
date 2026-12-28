@@ -1,0 +1,84 @@
+package lists.v1
+
+const LIMIT: int32 = 7
+
+struct Point {
+  x: int32
+  name: string
+  data: bytes
+}
+
+struct Bag {
+  numbers: list<int32>
+  words: list<string>
+  points: list<Point>
+  blobs: list<bytes>
+  flags: list<bool>
+}
+
+function pair(x: int32, y: int32) -> list<int32> { [x + y, x] }
+
+function failing(x: int32, y: int32) -> list<int32> { [x * y, x / y, x % y] }
+
+function constants() -> list<int32> { [int32(1), int32(2), LIMIT] }
+
+function floats(x: float32) -> list<float32> { [x, x * x, float32(0.5), float32(1.0 / 3.0)] }
+
+function doubles(x: float64) -> list<float64> { [x, -x, x * 2.0] }
+
+function unsigned(x: uint64) -> list<uint64> { [x, 18446744073709551615u] }
+
+function words(s: string) -> list<string> { [s, "a", s + "b", s] }
+
+function blobs(b: bytes) -> list<bytes> { [b, b'x', b + b] }
+
+function flags(a: bool, b: bool) -> list<bool> { [a, !a, a && !b] }
+
+function empty() -> list<int64> { [] }
+
+function maybe(x: int64) -> list<int64> { x > 0 ? [x] : [] }
+
+function neither(x: bool) -> list<string> { x ? [] : [] }
+
+function points(x: int32, name: string, data: bytes) -> list<Point> {
+  [Point{x: x, name: name, data: data}, Point{x: x + int32(1), name: name + name, data: data}]
+}
+
+function filled(numbers: list<int32>, words: list<string>, point: Point) -> Bag {
+  let first = [LIMIT, int32(size(words))]
+  Bag{numbers: first, words: [], points: [point, point], blobs: [point.data], flags: []}
+}
+
+function rebuild(words: list<string>, blobs: list<bytes>, point: Point) -> Bag {
+  Bag{
+    numbers: [point.x], words: [point.name, point.name], points: [],
+    blobs: blobs, flags: [size(words) > 0, size([1, 2]) == 2]
+  }
+}
+
+function each(x: int32, y: int32) -> list<int32> { [x, y].map(v, v * int32(2)) }
+
+function kept(s: string) -> list<string> { [s, "", "z"].filter(v, size(v) > 0) }
+
+function total(x: int64, y: int64) -> int64 { reduce([x, y, 1], v, acc, 0, acc + v) }
+
+function every(x: int64) -> bool { [x, 1].all(v, v > 0) || [x].exists(v, v == 0) }
+
+function at(x: int64, i: int64) -> int64 { [x, x + 1][i] }
+
+function count(s: string) -> int64 { size([s, s]) + size([true]) }
+
+function greatest(x: int64, y: int64) -> int64 { math.greatest([x, y, 3]) }
+
+function bound(a: string, b: string) -> list<string> {
+  let items = [a, b]
+  let copy = items
+  copy
+}
+
+function twice(a: list<int64>) -> list<int64> {
+  let items = [size(a), size(a) * 2]
+  items.map(v, v + items[0])
+}
+
+function odd(s: string) -> list<string> { ["a\u0000\U0001F600", s + "\U0001F600", "\u0000"] }

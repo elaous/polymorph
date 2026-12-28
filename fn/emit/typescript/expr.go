@@ -191,6 +191,12 @@ func (b *body) print(e ir.Expr) (string, int) {
 			return "{}", precAtom
 		}
 		return "{ " + strings.Join(fields, ", ") + " }", precAtom
+	case *ir.ListValue:
+		items := make([]string, len(e.Items))
+		for i, x := range e.Items {
+			items[i] = b.expr(x)
+		}
+		return "[" + strings.Join(items, ", ") + "]", precAtom
 	case *ir.Len:
 		return b.operand(e.X, precAtom) + ".length", precAtom
 	case *ir.RuneCount:

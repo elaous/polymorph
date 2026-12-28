@@ -280,6 +280,13 @@ func (n *node) render(ind, col, trail int) string {
 	case call:
 		return renderArgs(n.text+"(", n.kids, ")"+question(n.try), ind, col, trail)
 	case array:
+		// rustfmt overflows a sole struct.
+		if len(n.kids) == 1 && n.kids[0].shape == structure {
+			return n.text + n.kids[0].render(ind, col+len(n.text), trail+1) + "]"
+		}
+		if short(n.kids) {
+			return packed(n.text, n.kids, ind)
+		}
 		return vertical(n.text, n.kids, "]", ind)
 	case choice:
 		return n.renderChoice(ind, col)
@@ -371,7 +378,7 @@ func renderArgs(open string, args []*node, end string, ind, col, trail int) stri
 				return vertical(inner, a.kids, ")"+question(a.try)+end, ind)
 			}
 			return open + a.render(ind, col+width(open), trail+len(end)) + end
-		case binary, prefix, paren, choice, structure:
+		case binary, prefix, paren, choice, structure, array:
 			return open + a.render(ind, col+width(open), trail+len(end)) + end
 		case chain:
 			if a.kids[0].shape == array {
@@ -380,6 +387,38 @@ func renderArgs(open string, args []*node, end string, ind, col, trail int) stri
 		}
 	}
 	return vertical(open, args, end, ind)
+}
+
+// shortElement is rustfmt's short_array_element_width_threshold.
+const shortElement = 10
+
+func short(args []*node) bool {
+	return !slices.ContainsFunc(args, func(a *node) bool { return width(a.flat()) > shortElement })
+}
+
+// packed fills each line with as many short elements as fit.
+func packed(open string, args []*node, ind int) string {
+	items := make([]string, len(args))
+	for i, a := range args {
+		items[i] = a.flat() + ","
+	}
+	// A sole line may take the last column.
+	lines := []string{strings.Join(items, " ")}
+	if ind+tab+width(lines[0]) > maxWidth {
+		lines = lines[:1]
+		lines[0] = items[0]
+		for _, next := range items[1:] {
+			if last := len(lines) - 1; ind+tab+width(lines[last])+1+width(next) < maxWidth {
+				lines[last] += " " + next
+			} else {
+				lines = append(lines, next)
+			}
+		}
+	}
+	for _, line := range lines {
+		open += "\n" + pad(ind+tab) + line
+	}
+	return open + "\n" + pad(ind) + "]"
 }
 
 func vertical(open string, args []*node, end string, ind int) string {

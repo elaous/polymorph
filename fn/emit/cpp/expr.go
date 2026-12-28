@@ -321,6 +321,12 @@ func (b *body) print(e ir.Expr) (string, int) {
 			fields[i] = "." + b.fields[f] + " = " + value
 		}
 		return b.types[e.Message] + "{" + strings.Join(fields, ", ") + "}", precAtom
+	case *ir.ListValue:
+		items := make([]string, len(e.Items))
+		for i, x := range e.Items {
+			items[i] = b.copied(x)
+		}
+		return b.owned(e.T) + "{" + strings.Join(items, ", ") + "}", precAtom
 	case *ir.Has:
 		return b.member(e.X, e.Field) + ".has_value()", precAtom
 	case *ir.Len:

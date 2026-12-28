@@ -179,6 +179,12 @@ func (b *body) print(e ir.Expr) (string, int) {
 			fields = append(fields, b.fields[f]+": "+value)
 		}
 		return b.types[e.Message] + "{" + strings.Join(fields, ", ") + "}", precAtom
+	case *ir.ListValue:
+		items := make([]string, len(e.Items))
+		for i, x := range e.Items {
+			items[i] = b.expr(x)
+		}
+		return b.typeName(e.T) + "{" + strings.Join(items, ", ") + "}", precAtom
 	case *ir.Len:
 		return "len(" + b.expr(e.X) + ")", precAtom
 	case *ir.RuneCount:
