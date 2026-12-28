@@ -15,7 +15,7 @@ import (
 var languages = []string{"go", "python", "typescript", "rust", "cpp", "csharp"}
 
 func TestGeneratedCodeIsCurrent(t *testing.T) {
-	sources, err := filepath.Glob("*/*.proto")
+	sources, err := filepath.Glob("*/*.poly")
 	if err != nil || len(sources) == 0 {
 		t.Fatal("no examples", err)
 	}

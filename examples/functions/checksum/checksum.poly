@@ -1,0 +1,9 @@
+package checksum.v1
+
+// adler32 returns the Adler-32 checksum of data, as used by zlib.
+function adler32(data: bytes) -> uint32 {
+  let low = reduce(lists.range(size(data)), i, a, 1, (a + int64(data.at(i))) % 65521)
+  let high = reduce(lists.range(size(data)), j, b, int64(size(data)) % 65521,
+    (b + int64(size(data) - j) * int64(data.at(j))) % 65521)
+  uint32(high * 65536 + low)
+}

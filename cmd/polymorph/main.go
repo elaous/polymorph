@@ -10,7 +10,7 @@ import (
 )
 
 const usage = `usage:
-  polymorph compile --lang <language,...> --out <dir> <file.proto|file.poly>...
+  polymorph compile --lang <language,...> --out <dir> <file.poly|file.proto>...
       compile the portable functions of one package to <dir>/<language>/
       (go, python, typescript, rust, cpp, csharp)`
 

@@ -1,7 +1,7 @@
 # The polymorph source language
 
-Status: design approved on 2026-12-27 (section 8). Steps 1 to 7 of the plan are built, so `polymorph compile` takes
-`.poly` files. Statements about "today" describe the compiler before these steps.
+Status: design approved on 2026-12-27 (section 8). All eight steps of the plan are built. Statements about "today"
+describe the compiler before these steps.
 
 polymorph gets its own source files as the main input. They feed the same compiler core as `.proto` files, which
 keep working. Bodies stay [CEL](https://cel.dev), so `cel-go` remains the reference for every result.
@@ -16,8 +16,7 @@ function dot(a: list<float64>, b: list<float64>) -> float64 {
 }
 ```
 
-The cost: [functions.md](functions.md#why-protobuf-and-cel) chose protobuf partly because "there is no grammar to
-maintain". This adds a small one, for declarations only, and gives up `buf` and `protoc` tooling on these files. In
+The cost: a small grammar to maintain, for declarations only, and no `buf` or `protoc` tooling on these files. In
 return, request and response wrappers, field numbers, options and CEL inside strings disappear.
 
 ## 1. Files

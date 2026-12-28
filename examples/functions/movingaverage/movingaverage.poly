@@ -1,0 +1,9 @@
+package movingaverage.v1
+
+// moving_average returns the mean of each run of width consecutive values.
+function moving_average(values: list<float64>, width: int64) -> list<float64> {
+  require width > 0, "width must be positive"
+  require width <= size(values), "width must not exceed the number of values"
+  lists.range(size(values) - width + 1).map(i,
+    reduce(lists.range(width), j, acc, 0.0, acc + values[i + j]) / float64(width))
+}
