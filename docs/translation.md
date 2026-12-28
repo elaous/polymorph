@@ -2477,7 +2477,7 @@ The same for every target, before any output:
 | --- | --- |
 | `int`, `uint`, `float`, `double` | `there is no int, use int64` |
 | `optional<T>` | `there is no optional<T>, mark the field: name?: type` |
-| `map<K, V>`, `array`, `enum` as a type, `float16` | `map is not supported yet` |
+| `array`, `enum` as a type, `float16` | `array is not supported yet` |
 | `list<list<T>>` | `a list of lists is not supported yet` |
 | `-> (x: int64)` | `name two or more results, or write one type without a name` |
 | `(y: 1, x: 2)` where `x` comes first | `name each result once, in the order x, y` |
@@ -2493,7 +2493,7 @@ The same for every target, before any output:
 | `{"a": 1}` | `map literals are not supported` |
 | `[1, 2.0]`; `[?x]`; `[[1]]` | `the elements of a list must have one type, found ...`; `unsupported syntax '?'`; `a list of lists is not supported yet` |
 | `size([])` | `the type of this empty list cannot be told` |
-| `x in a`, `a.exists_one(...)` | `operator in is not supported`, `function exists_one is not supported` |
+| `x in a`, `a.exists_one(...)` | `in needs a map, not list(int64)`, `function exists_one is not supported` |
 | `a == a` on lists | `comparing list(int64) values is not supported` |
 | `a + b` on lists in a `reduce` step, with the accumulator | `the step of reduce cannot use + on a list: it copies the list each time` |
 | `-a` on `uint32`, `int32 + int64` | `found no matching overload for ...` |

@@ -62,6 +62,7 @@ The package maps as the protobuf package does today. The file name is the unit n
 | `float32` `float64` | IEEE 754 |
 | `bool` `string` `bytes` | as in [functions.md](functions.md#strings-and-bytes) |
 | `list<T>` | `T` is a scalar, `string`, `bytes` or a struct |
+| `map<K, V>` | `K` is `string` or an integer, `V` as `T` above; see [functions.md](functions.md#maps) |
 | `Line` | a struct |
 
 A body builds a list with a value such as `[x + y, x]`; see [functions.md](functions.md#expressions).
@@ -91,7 +92,7 @@ struct Line {
 
 Optional fields and building a struct also work from `.proto`.
 
-Reserved, and rejected with "not supported yet": `map<K, V>`, `array<T, N>`, `enum`, `float16`, `list<list<T>>` and type
+Reserved, and rejected with "not supported yet": `array<T, N>`, `enum`, `float16`, `list<list<T>>` and type
 parameters such as `function f<T>`. All fit the grammar later without changing old files.
 
 ## 3. Functions
@@ -139,7 +140,7 @@ statement = "require" X [ "," X ]
           | "let" "(" binding { "," binding } [ "," ] ")" "=" X ;
 binding   = name [ ":" name ] ;   (* result, then its local name *)
 
-type      = "list" "<" type ">" | UPPER | SCALAR ;
+type      = "list" "<" type ">" | "map" "<" type "," type ">" | UPPER | SCALAR ;
 
 name      = lower { "_" ( letter | digit ) { letter | digit } } ;
 lower     = letter { letter | digit } ;                       (* a-z, 0-9 *)

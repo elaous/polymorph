@@ -131,6 +131,29 @@ can have. One named result MUST be rejected.
 - In Go, a top-level `let` with the name and type of a result assigns it. A failure returns zero values.
 - A Python result named `count` or `index`, and a C# one that a tuple cannot use, is renamed.
 
+## Maps
+
+`map<K, V>` is a parameter, result or struct field. Keys are strings or integers; values are what a list can hold.
+
+- `m[k]` reads a value and fails with `key not found`. `k in m` tests for a key, and `size(m)` counts them.
+- A lookup cannot fail, and does not make its function fallible, after `require k in m`, on the right of
+  `k in m && ...` and `!(k in m) || ...`, and on the matching side of `?:`. `m` and `k` MUST be a name, a field or,
+  for `k`, a constant.
+- `m.name`, `==` on maps, a list of maps and a map of lists or maps MUST be rejected.
+- A returned parameter or field is a copy. A returned map has no guaranteed order.
+
+| | Parameter | Result |
+| --- | --- | --- |
+| Go | `map[K]V` | `map[K]V` |
+| Python | `Mapping[K, V]` | `dict[K, V]` |
+| TypeScript | `ReadonlyMap<K, V>` | `Map<K, V>` |
+| Rust | `&BTreeMap<K, V>` | `BTreeMap<K, V>` |
+| C++ | `const std::map<K, V, std::less<>>&` | `std::map<K, V, std::less<>>` |
+| C# | `IReadOnlyDictionary<K, V>` | `SortedDictionary<K, V>` |
+
+A C# lookup uses the comparer of the dictionary that the caller passes, which MUST compare strings by their code
+units, as the default does.
+
 ## Streams
 
 `-> stream<T>` gives the items of a list one at a time. `T` follows the rules of a list element, and `stream` MUST NOT appear anywhere else.
@@ -343,7 +366,7 @@ Functions beyond operators, sizes and conversions are one kind of IR node, a cal
 - `math.sqrt` takes a float, `int64` or `uint64`; other integers MUST be converted first. `math.abs`,
   `math.least` and `math.greatest` take every width. `least` and `greatest` also take one list.
 - `==` and `!=` take numbers, `bool`, `string` and `bytes`; ordering excludes `bool`. Comparing lists or
-  messages, `in`, map literals and `exists_one` MUST be rejected. [`has`](#structs) takes an
+  messages, `in` on a list, map literals and `exists_one` MUST be rejected. [`has`](#structs) takes an
   optional field.
 - `[x + y, x]` is a list value. All elements MUST have one type: `[1, 2.0]` MUST be rejected. They are computed left to
   right, and the first failure is reported. `[?x]` and a list of lists MUST be rejected. `[]` takes the type that its
@@ -476,9 +499,9 @@ message DotResponse { double value = 1; }
 - `message_cel` replaces `message` with a CEL string expression over the parameters, such as
   `"'invalid name: ' + name"`. It is evaluated only when its `require` is false. A message that can fail MUST be
   rejected, and so MUST an entry with both. An entry with neither reports the source of its expression.
-- Types in this version: the numbers under "Numbers", `bool`, `string`, `bytes`, `repeated` of those, and messages
+- Types in this version: the numbers under "Numbers", `bool`, `string`, `bytes`, `repeated` and `map` of those, and messages
   made of those (read by field, singly or in a list). Everything else MUST be rejected with its position.
-- Messages MUST be proto3. Maps, enums, oneofs, `sint`, `fixed` and `sfixed` integers, recursive messages and
+- Messages MUST be proto3. A `map` field is a [map](#maps); `bool` keys are rejected. Enums, oneofs, `sint`, `fixed` and `sfixed` integers, recursive messages and
   `google.protobuf` types MUST be rejected.
 - `optional` is taken on a scalar field of a message used as a value, such as a configuration passed as one
   parameter. It MUST be rejected on a parameter, a single result, `bytes` and messages.
