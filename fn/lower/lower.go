@@ -18,11 +18,6 @@ import (
 // The error is load.Problems, including loading problems.
 func File(f *load.File) (*ir.File, error) {
 	out := &ir.File{Source: f.Source, Name: f.Name, Package: f.Package, Messages: f.Messages, Hosts: f.Hosts}
-	for _, m := range f.Messages {
-		if slices.ContainsFunc(m.Fields, func(f *ir.Field) bool { return f.Optional }) {
-			out.Restricted = []string{"optional fields"}
-		}
-	}
 	problems := slices.Clone(f.Problems)
 	p := &program{
 		file: out, functions: map[*load.Function]*ir.Function{}, done: map[*load.Function]bool{},

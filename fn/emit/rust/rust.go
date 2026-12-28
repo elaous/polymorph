@@ -244,7 +244,11 @@ func (g *generator) message(out *strings.Builder, m *ir.Message) {
 	fmt.Fprintf(out, "pub struct %s {\n", g.types[m])
 	for _, f := range m.Fields {
 		docComment(out, emit.Doc(f.Doc, f.Name, g.fields[f]), pad(tab))
-		fmt.Fprintf(out, "    pub %s: %s,\n", g.fields[f], g.typeName(f.Type))
+		kind := g.typeName(f.Type)
+		if f.Optional {
+			kind = "Option<" + kind + ">"
+		}
+		fmt.Fprintf(out, "    pub %s: %s,\n", g.fields[f], kind)
 	}
 	out.WriteString("}\n")
 }

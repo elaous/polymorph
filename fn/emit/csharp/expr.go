@@ -243,7 +243,20 @@ func (b *body) print(e ir.Expr) (string, int) {
 	case *ir.Ref:
 		return b.vars[e.Var], precAtom
 	case *ir.Select:
-		return b.operand(e.X, precAtom) + "." + b.fields[e.Field], precAtom
+		field := b.operand(e.X, precAtom) + "." + b.fields[e.Field]
+		if !e.Field.Optional {
+			return field, precAtom
+		}
+		zero := "0"
+		switch e.Type().Kind {
+		case ir.String:
+			zero = `""`
+		case ir.Bool:
+			zero = "false"
+		}
+		return "(" + field + " ?? " + zero + ")", precAtom
+	case *ir.Has:
+		return b.operand(e.X, precAtom) + "." + b.fields[e.Field] + " is not null", precRelational
 	case *ir.Len:
 		return b.operand(e.X, precAtom) + "." + b.length(e.X), precAtom
 	case *ir.RuneCount:
@@ -328,6 +341,9 @@ func (b *body) convert(e *ir.Convert) (string, int) {
 func (b *body) unary(e *ir.Unary) (string, int) {
 	if e.Checked {
 		return b.use(negate) + "(" + b.typed(e.X) + ")", precAtom
+	}
+	if h, ok := e.X.(*ir.Has); ok && e.Op == ir.Not {
+		return b.operand(h.X, precAtom) + "." + b.fields[h.Field] + " is null", precRelational
 	}
 	x := b.operand(e.X, precUnary)
 	if e.Op == ir.Not {

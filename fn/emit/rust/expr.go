@@ -139,6 +139,11 @@ func choose(cond, then, other *node) *node {
 }
 
 func negate(x *node) *node {
+	if x.shape == chain && x.links[len(x.links)-1].name == "is_some" {
+		links := slices.Clone(x.links)
+		links[len(links)-1].name = "is_none"
+		return &node{shape: chain, prec: precAtom, kids: x.kids, links: links}
+	}
 	if x.shape == prefix && x.text == "!" {
 		if inner := x.kids[0]; inner.shape == paren {
 			return inner.kids[0]
@@ -306,7 +311,15 @@ func (b *body) natural(e ir.Expr) (*node, form) {
 		return leaf(v.name), v.form
 	case *ir.Select:
 		x := field(receiver(b.value(e.X)), b.fields[e.Field])
-		return x, held(place)
+		switch {
+		case !e.Field.Optional:
+			return x, held(place)
+		case e.Type().Kind == ir.String:
+			return method(method(x, "as_deref"), "unwrap_or_default"), ref
+		}
+		return method(x, "unwrap_or_default"), scalar
+	case *ir.Has:
+		return method(field(receiver(b.value(e.X)), b.fields[e.Field]), "is_some"), scalar
 	case *ir.Len:
 		return method(receiver(b.sized(e.X)), "len"), scalar
 	case *ir.RuneCount:

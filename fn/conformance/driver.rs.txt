@@ -89,6 +89,18 @@ impl<T: Token> Token for Vec<T> {
     }
 }
 
+impl<T: Token> Token for Option<T> {
+    fn decode(tokens: &mut Tokens) -> Self {
+        bool::decode(tokens).then(|| T::decode(tokens))
+    }
+    fn encode(&self, out: &mut String) {
+        self.is_some().encode(out);
+        if let Some(value) = self {
+            value.encode(out);
+        }
+    }
+}
+
 fn answer<T: Token>(result: T) -> String {
     let mut out = String::from("ok");
     result.encode(&mut out);
