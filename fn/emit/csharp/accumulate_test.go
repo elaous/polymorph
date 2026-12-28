@@ -79,3 +79,7 @@ func emitted(t *testing.T, result, body string) string {
 	}
 	return files["A.cs"]
 }
+
+func TestListValueReadingARenamedAccumulator(t *testing.T) {
+	emitted(t, "string", `reduce(xs, x, acc, '', reduce(xs, y, inner, acc, inner + [inner, y][1]))`)
+}
