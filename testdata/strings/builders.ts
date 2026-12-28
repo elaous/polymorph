@@ -497,6 +497,57 @@ export function held(parts: readonly Uint8Array[]): Uint8Array {
   return acc;
 }
 
+export function guardedAlias(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    const t = acc + x;
+    let result: string;
+    if (acc === "") {
+      result = t;
+    } else {
+      const u = t + x;
+      result = u + ";";
+    }
+    acc = result;
+  }
+  return acc;
+}
+
+export function sizedAlias(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    const t = acc + x;
+    let result: string;
+    if (countCodePoints(acc) > 3) {
+      const v = x + x;
+      result = t + v;
+    } else {
+      result = t;
+    }
+    acc = result;
+  }
+  return acc;
+}
+
+export function sizedAliasLoop(parts: readonly Uint8Array[]): Uint8Array {
+  let acc: Uint8Array = new Uint8Array(0);
+  for (const x of parts) {
+    const t = concatBytes(acc, x);
+    let result: Uint8Array;
+    if (acc.length > 3) {
+      let inner: Uint8Array = t;
+      for (const y of parts) {
+        inner = concatBytes(inner, y);
+      }
+      result = inner;
+    } else {
+      result = concatBytes(t, utf8Encoder.encode(";"));
+    }
+    acc = result;
+  }
+  return acc;
+}
+
 const utf8Decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 const utf8Encoder = new TextEncoder();

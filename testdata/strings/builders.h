@@ -118,6 +118,13 @@ namespace builders::v1 {
 [[nodiscard]] std::vector<std::uint8_t> Held(
     std::span<const std::vector<std::uint8_t>> parts);
 
+[[nodiscard]] std::string GuardedAlias(std::span<const std::string> items);
+
+[[nodiscard]] std::string SizedAlias(std::span<const std::string> items);
+
+[[nodiscard]] std::vector<std::uint8_t> SizedAliasLoop(
+    std::span<const std::vector<std::uint8_t>> parts);
+
 }  // namespace builders::v1
 
 #endif  // BUILDERS_V1_BUILDERS_H_

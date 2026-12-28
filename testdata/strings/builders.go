@@ -608,6 +608,57 @@ func Held(parts [][]byte) []byte {
 	return acc
 }
 
+func GuardedAlias(items []string) string {
+	acc := ""
+	for _, x := range items {
+		t := acc + x
+		var result string
+		if acc == "" {
+			result = t
+		} else {
+			u := t + x
+			result = u + ";"
+		}
+		acc = result
+	}
+	return acc
+}
+
+func SizedAlias(items []string) string {
+	acc := ""
+	for _, x := range items {
+		t := acc + x
+		var result string
+		if utf8.RuneCountInString(acc) > 3 {
+			v := x + x
+			result = t + v
+		} else {
+			result = t
+		}
+		acc = result
+	}
+	return acc
+}
+
+func SizedAliasLoop(parts [][]byte) []byte {
+	acc := []byte("")
+	for _, x := range parts {
+		t := concat(acc, x)
+		var result []byte
+		if len(acc) > 3 {
+			inner := t
+			for _, y := range parts {
+				inner = concat(inner, y)
+			}
+			result = inner
+		} else {
+			result = concat(t, []byte(";"))
+		}
+		acc = result
+	}
+	return acc
+}
+
 func at[T any](s []T, i int64) (T, error) {
 	if i < 0 || i >= int64(len(s)) {
 		var zero T

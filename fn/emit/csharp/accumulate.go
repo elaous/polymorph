@@ -92,6 +92,9 @@ func handsOver(s ir.Stmt, u, d *ir.Var) bool {
 	case *ir.Assign:
 		return s.Var == d && rooted(s.Value, u) && !reads(s.Value, d)
 	case *ir.If:
+		if reads(s.Cond, d) {
+			return false
+		}
 		return !slices.ContainsFunc([][]ir.Stmt{s.Then, s.Else}, func(block []ir.Stmt) bool {
 			i := slices.IndexFunc(block, func(s ir.Stmt) bool { return mentions(s, d) })
 			return i < 0 || !handsOver(block[i], u, d) ||

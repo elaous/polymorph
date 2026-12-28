@@ -179,3 +179,15 @@ function listed_bytes(head: bytes, parts: list<bytes>) -> bytes {
 function held(parts: list<bytes>) -> bytes {
   reduce(parts, p, acc, b'', cel.bind(n, size(acc), acc + p + (n > 2 ? acc : b'')))
 }
+
+function guarded_alias(items: list<string>) -> string {
+  reduce(items, x, acc, '', cel.bind(t, acc + x, acc == '' ? t : cel.bind(u, t + x, u + ';')))
+}
+
+function sized_alias(items: list<string>) -> string {
+  reduce(items, x, acc, '', cel.bind(t, acc + x, size(acc) > 3 ? cel.bind(v, x + x, t + v) : t))
+}
+
+function sized_alias_loop(parts: list<bytes>) -> bytes {
+  reduce(parts, x, acc, b'', cel.bind(t, acc + x, size(acc) > 3 ? reduce(parts, y, inner, t, inner + y) : t + b';'))
+}

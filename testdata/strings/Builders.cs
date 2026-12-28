@@ -804,6 +804,80 @@ public static class Builders
         return acc.ToArray();
     }
 
+    public static string GuardedAlias(ReadOnlySpan<string> items)
+    {
+        var acc = "";
+        var accBuilder = new StringBuilder(acc);
+        foreach (var x in items)
+        {
+            var part = x;
+            if (accBuilder.Length == 0)
+            {
+                accBuilder.Append(part);
+            }
+            else
+            {
+                accBuilder.Append(part).Append(x);
+                accBuilder.Append(";");
+            }
+        }
+        acc = accBuilder.ToString();
+        return acc;
+    }
+
+    public static string SizedAlias(ReadOnlySpan<string> items)
+    {
+        var acc = "";
+        var accBuilder = new StringBuilder(acc);
+        var accLength = CodePointCount(acc);
+        foreach (var x in items)
+        {
+            var part = x;
+            if (accLength > 3)
+            {
+                var v = x + x;
+                var part1 = part;
+                var part2 = v;
+                accBuilder.Append(part1).Append(part2);
+                accLength += CodePointCount(part1) + CodePointCount(part2);
+            }
+            else
+            {
+                var part1 = part;
+                accBuilder.Append(part1);
+                accLength += CodePointCount(part1);
+            }
+        }
+        acc = accBuilder.ToString();
+        return acc;
+    }
+
+    public static byte[] SizedAliasLoop(ReadOnlySpan<byte[]> parts)
+    {
+        var acc = ""u8;
+        var accBuffer = new ArrayBufferWriter<byte>();
+        accBuffer.Write(acc);
+        foreach (var x in parts)
+        {
+            var part = x;
+            if (accBuffer.WrittenSpan.Length > 3)
+            {
+                accBuffer.Write(part);
+                foreach (var y in parts)
+                {
+                    accBuffer.Write(y);
+                }
+            }
+            else
+            {
+                accBuffer.Write(part);
+                accBuffer.Write(";"u8);
+            }
+        }
+        acc = accBuffer.WrittenSpan;
+        return acc.ToArray();
+    }
+
     private static bool BuilderEndsWith(
         global::System.Text.StringBuilder text, string part)
     {

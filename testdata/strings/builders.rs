@@ -616,6 +616,57 @@ pub fn held(parts: &[Vec<u8>]) -> Vec<u8> {
     acc
 }
 
+#[must_use]
+pub fn guarded_alias(items: &[String]) -> String {
+    let mut acc = "".to_string();
+    for x in items {
+        let t = [acc.as_str(), x].concat();
+        let result = if acc.is_empty() {
+            t.clone()
+        } else {
+            let u = [t.as_str(), x].concat();
+            [u.as_str(), ";"].concat()
+        };
+        acc = result.clone();
+    }
+    acc
+}
+
+#[must_use]
+pub fn sized_alias(items: &[String]) -> String {
+    let mut acc = "".to_string();
+    for x in items {
+        let t = [acc.as_str(), x].concat();
+        let result = if acc.chars().count() > 3 {
+            let v = [x.as_str(), x].concat();
+            [t.as_str(), &v].concat()
+        } else {
+            t.clone()
+        };
+        acc = result.clone();
+    }
+    acc
+}
+
+#[must_use]
+pub fn sized_alias_loop(parts: &[Vec<u8>]) -> Vec<u8> {
+    let mut acc = b"".to_vec();
+    for x in parts {
+        let t = [acc.as_slice(), x].concat();
+        let result = if acc.len() > 3 {
+            let mut inner = t.clone();
+            for y in parts {
+                inner.extend_from_slice(y);
+            }
+            inner
+        } else {
+            [t.as_slice(), b";"].concat()
+        };
+        acc = result.clone();
+    }
+    acc
+}
+
 fn item_at<T>(items: &[T], index: i64) -> Result<&T, Error> {
     usize::try_from(index)
         .ok()

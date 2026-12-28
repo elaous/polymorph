@@ -425,6 +425,47 @@ def held(parts: Sequence[bytes]) -> bytes:
     return acc
 
 
+def guarded_alias(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        t = acc + x
+        if acc == "":
+            result = t
+        else:
+            u = t + x
+            result = u + ";"
+        acc = result
+    return acc
+
+
+def sized_alias(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        t = acc + x
+        if len(acc) > 3:
+            v = x + x
+            result = t + v
+        else:
+            result = t
+        acc = result
+    return acc
+
+
+def sized_alias_loop(parts: Sequence[bytes]) -> bytes:
+    acc = b""
+    for x in map(_bytes, parts):
+        t = acc + x
+        if len(acc) > 3:
+            inner = t
+            for y in map(_bytes, parts):
+                inner = inner + y
+            result = inner
+        else:
+            result = t + b";"
+        acc = result
+    return acc
+
+
 _T = TypeVar("_T")
 
 

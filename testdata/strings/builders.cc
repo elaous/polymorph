@@ -622,4 +622,56 @@ std::vector<std::uint8_t> Held(
   return acc;
 }
 
+std::string GuardedAlias(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    std::string t = StrCat({acc, x});
+    std::string result;
+    if (acc == "") {
+      result = t;
+    } else {
+      std::string u = StrCat({t, x});
+      result = StrCat({u, ";"});
+    }
+    acc = result;
+  }
+  return acc;
+}
+
+std::string SizedAlias(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    std::string t = StrCat({acc, x});
+    std::string result;
+    if (CodePointCount(acc) > 3) {
+      std::string v = StrCat({x, x});
+      result = StrCat({t, v});
+    } else {
+      result = t;
+    }
+    acc = result;
+  }
+  return acc;
+}
+
+std::vector<std::uint8_t> SizedAliasLoop(
+    std::span<const std::vector<std::uint8_t>> parts) {
+  std::vector<std::uint8_t> acc = std::vector<std::uint8_t>{};
+  for (const std::vector<std::uint8_t>& x : parts) {
+    std::vector<std::uint8_t> t = Concat(acc, x);
+    std::vector<std::uint8_t> result;
+    if (acc.size() > 3) {
+      std::vector<std::uint8_t> inner = t;
+      for (const std::vector<std::uint8_t>& y : parts) {
+        AppendBytes(inner, y);
+      }
+      result = inner;
+    } else {
+      result = Concat(t, std::vector<std::uint8_t>{0x3b});
+    }
+    acc = result;
+  }
+  return acc;
+}
+
 }  // namespace builders::v1
