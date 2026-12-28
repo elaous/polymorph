@@ -383,9 +383,9 @@ binds several variables. Calls inside larger expressions stay rejected, and so d
 
 ```
 // MAX_ITEMS is the largest order.
-const MAX_ITEMS: int64 = 100
-const RETRIES = 3
-private const MINUTE: int64 = 60 * 1000
+const MAX_ITEMS = 100
+const RETRIES: int32 = 3
+private const MINUTE = 60 * 1000
 ```
 
 - Types: numbers, `bool` and `string`. Not `bytes`, lists, maps or structs: Go has no constant of those.
@@ -408,51 +408,40 @@ already have that type, as today: `int32(60) * int32(60)`. An integer literal is
 
 | Value | Type |
 | --- | --- |
-| an integer expression with no conversion and no constant in it | the first of `int8`, `int16`, `int32`, `int64` that holds the result; else `uint64` |
-| any other expression with an integer result, such as `int64(5)` or `OTHER * OTHER` | the type the expression has |
+| an integer | `int64`; `uint64` only if the value does not fit `int64` |
 | a float | `float64`; `float32` needs `: float32` or `float32(...)` |
 | `bool`, `string` | the same |
 
-- `0`, `100` and `-128` are `int8`; `128` is `int16`; `60 * 1000` is `int32`.
-- The value decides, not the `u` suffix: `5u` is `int8`. Only a result above the `int64` maximum is unsigned, and CEL
-  needs the suffix to write one: `18446744073709551615u`.
-- The expression is evaluated first, in CEL's `int` or `uint`, and narrowed after. An overflow there is a compile error.
+- A conversion or another constant keeps its type: `int32(60)`, `uint64(5)`, and `OTHER * OTHER` when `OTHER` is `int32`.
+- A `u` suffix alone does not make a constant unsigned: `5u` is `int64`. Only a value above the `int64` maximum is
+  `uint64`, and CEL needs the suffix to write one: `18446744073709551615u`.
 
-### What a narrow type means in a body
+### Other widths in a body
 
-polymorph does not widen ([functions.md](functions.md#numbers)), and an integer literal in a body is `int64`. With
-`const LIMIT = 100`, which is `int8`:
+polymorph does not widen ([functions.md](functions.md#numbers)). With `const LIMIT = 100`, which is `int64`,
+`size(a) <= LIMIT` and `LIMIT + 1` compile, and `x + LIMIT` with `x` of `int32` needs `x + int32(LIMIT)`.
+
+With a written narrow type, `const SMALL: int8 = 100`:
 
 | Expression | Result |
 | --- | --- |
-| `x + LIMIT`, `x` is `int32` | compile error; write `x + int32(LIMIT)` |
-| `size(a) <= LIMIT`, `lists.range(LIMIT)`, `LIMIT + 1` | compile error; write `int64(LIMIT)`, or `int8(1)` |
-| `x + LIMIT`, `x` is `int8` | compiles; fails with an overflow when `x` is above 27 |
-| `LIMIT * int8(2)`, `LIMIT * LIMIT` | always fails, so it is a compile error |
-| `int32(LIMIT) * int32(LIMIT)` | `int32` 10000 |
+| `x + SMALL`, `x` is `int32` | compile error; write `x + int32(SMALL)` |
+| `size(a) <= SMALL`, `lists.range(SMALL)`, `SMALL + 1` | compile error; write `int64(SMALL)`, or `int8(1)` |
+| `x + SMALL`, `x` is `int8` | compiles; fails with an overflow when `x` is above 27 |
+| `SMALL * int8(2)`, `SMALL * SMALL` | always fails, so it is a compile error |
 
-- A constant that meets `size`, an index or an `int64` value SHOULD be declared `int64`.
-- A conversion of a named constant that cannot fail SHOULD keep the name in generated code, not become a plain literal:
-  `int64(MaxItems)` in Go, `BigInt(MAX_ITEMS)` in TypeScript, `i64::from(MAX_ITEMS)` in Rust. A conversion that cannot
-  hold the value is a compile error.
-
-**Without a written type, a new value can change the public type.**
-
-| Change | Effect |
-| --- | --- |
-| `127` to `128`, `int8` to `int16` | Go, Rust, C++ and C# declare another type, and callers can stop compiling. In `.poly`, `x + LIMIT` with `x` of `int8` no longer compiles; `int32(LIMIT)` still does |
-| `2147483647` to `2147483648`, `int32` to `int64` | also TypeScript changes, from `number` to `bigint`; `int32(LIMIT)` no longer compiles |
-
-A public constant SHOULD therefore declare its type.
+A conversion of a named constant that cannot fail SHOULD keep the name in generated code, not become a plain literal:
+`int32(MaxItems)` in Go, `Number(MAX_ITEMS)` in TypeScript, `MAX_ITEMS as i32` in Rust. A conversion that cannot hold
+the value is a compile error.
 
 ### Generated code
 
-`const MAX_ITEMS = 100`, so `int8`:
+`const MAX_ITEMS = 100`, so `int64`:
 
 | Source | Go | Python | TypeScript | Rust | C++ | C# |
 | --- | --- | --- | --- | --- | --- | --- |
-| `const` | `const MaxItems int8 = 100` | `MAX_ITEMS: Final[int] = 100` | `export const MAX_ITEMS = 100;` | `pub const MAX_ITEMS: i8 = 100;` | `inline constexpr std::int8_t kMaxItems = 100;` | `public const sbyte MaxItems = 100;` |
-| `private const` | `const maxItems int8 = 100` | `_MAX_ITEMS: Final[int] = 100` | `const MAX_ITEMS = 100;` | `const MAX_ITEMS: i8 = 100;` | `constexpr`, anonymous namespace, `.cc` | `private const sbyte MaxItems = 100;` |
+| `const` | `const MaxItems int64 = 100` | `MAX_ITEMS: Final[int] = 100` | `export const MAX_ITEMS = 100n;` | `pub const MAX_ITEMS: i64 = 100;` | `inline constexpr std::int64_t kMaxItems = 100;` | `public const long MaxItems = 100;` |
+| `private const` | `const maxItems int64 = 100` | `_MAX_ITEMS: Final[int] = 100` | `const MAX_ITEMS = 100n;` | `const MAX_ITEMS: i64 = 100;` | `constexpr`, anonymous namespace, `.cc` | `private const long MaxItems = 100;` |
 
 ## 8. Reserved words
 
@@ -507,10 +496,10 @@ Protobuf can already say:
   before writing. The order inside is tested by functions whose value or failure depends on it, such as a `reduce` that
   concatenates keys. Key cases MUST include U+FF5E with U+1F600, negative integers and the limits of each type.
 - **Named results** use the encoding of a struct. C++ streams SHOULD also run under AddressSanitizer.
-- **Constants** are printed once. Cases MUST include both sides of each type limit (`127`, `128`, `-128`, `-129` and so
-  on), a value above the `int64` maximum, `5u`, a float, and a function that overflows `int8` with a constant.
-- **Compile errors** (tests of `fn/load` and `fn/lower`): a constant mixed with another width, `LIMIT * LIMIT` past the
-  type, a name in another style, and a name that collides with a function.
+- **Constants** are printed once. Cases MUST include the `int64` limits, a value above the `int64` maximum, `5u`, a
+  float, and a function that overflows a constant declared `int8`.
+- **Compile errors** (tests of `fn/load` and `fn/lower`): a constant mixed with another width, `SMALL * SMALL` past
+  `int8`, a name in another style, and a name that collides with a function.
 
 ## 12. Order of work
 
@@ -557,8 +546,8 @@ Taken by the owner on 2026-12-28.
 4. A file with a stream needs Go 1.26 or newer.
 5. Rust returns several results as a tuple.
 6. `let (...)` binds by name.
-7. A constant's type MAY be omitted. An integer constant then has the smallest type that holds its value, signed if a
-   signed type can.
+7. A constant's type MAY be omitted. An integer constant is then `int64`, or `uint64` only if its value does not fit
+   `int64`.
 8. Constants are `UPPER_SNAKE_CASE` in the source; each language applies its own style.
 9. A duplicate map key fails; equal set items merge.
 10. A returned map or set has no guaranteed order.
