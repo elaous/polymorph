@@ -89,6 +89,22 @@ impl<T: Token> Token for Vec<T> {
     }
 }
 
+impl<K: Token + Ord, V: Token> Token for std::collections::BTreeMap<K, V> {
+    fn decode(tokens: &mut Tokens) -> Self {
+        let count: usize = next(tokens).parse().unwrap();
+        (0..count)
+            .map(|_| (K::decode(tokens), V::decode(tokens)))
+            .collect()
+    }
+    fn encode(&self, out: &mut String) {
+        out.push_str(&format!(" {}", self.len()));
+        for (key, value) in self {
+            key.encode(out);
+            value.encode(out);
+        }
+    }
+}
+
 macro_rules! tuples {
     ($(($($part:ident $index:tt),+))*) => {$(
         impl<$($part: Token),+> Token for ($($part,)+) {

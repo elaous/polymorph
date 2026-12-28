@@ -38,6 +38,9 @@ func view(t ir.Type) string {
 	return "as_slice"
 }
 
+// Borrowed records and maps need no view.
+func whole(k ir.Kind) bool { return k == ir.Record || k == ir.Map }
+
 func borrow(x *node) *node { return unary("&", atLeast(x, precUnary)) }
 
 func receiver(x *node) *node {
@@ -56,7 +59,7 @@ func (b *body) borrowed(e ir.Expr) *node {
 	if isCopy(e.Type()) {
 		return b.value(e)
 	}
-	record := e.Type().Kind == ir.Record
+	record := whole(e.Type().Kind)
 	if c, ok := e.(*ir.Cond); ok && b.temps[e] == nil && b.borrowable(c) {
 		return choose(b.value(c.If), b.borrowed(c.Then), b.borrowed(c.Else))
 	}
@@ -108,7 +111,7 @@ func (b *body) owned(e ir.Expr) *node {
 	switch {
 	case f == temp:
 		return x
-	case e.Type().Kind == ir.Record || f == place || f == refOwned:
+	case whole(e.Type().Kind) || f == place || f == refOwned:
 		return method(receiver(x), "clone")
 	case e.Type().Kind == ir.String:
 		return method(receiver(x), "to_string")
@@ -378,6 +381,10 @@ func (b *body) natural(e ir.Expr) (*node, form) {
 		return method(field(receiver(b.value(e.X)), b.fields[e.Field]), "is_some"), scalar
 	case *ir.Len:
 		return method(receiver(b.sized(e.X)), "len"), scalar
+	case *ir.HasKey:
+		return method(receiver(b.value(e.X)), "contains_key", b.key(e.Key)), scalar
+	case *ir.Lookup:
+		return b.lookup(e)
 	case *ir.RuneCount:
 		return method(method(receiver(b.value(e.X)), "chars"), "count"), scalar
 	case *ir.At:
@@ -434,6 +441,44 @@ func (b *body) natural(e ir.Expr) (*node, form) {
 		return b.funcCall(e), held(temp)
 	}
 	panic(fmt.Sprintf("rust: expression %T", e))
+}
+
+// key is a reference to a map key.
+func (b *body) key(e ir.Expr) *node {
+	if !isCopy(e.Type()) {
+		return b.coerced(e)
+	}
+	x := b.value(e)
+	if x.shape == prefix && x.text == "*" {
+		return x.kids[0]
+	}
+	return borrow(x)
+}
+
+func (b *body) lookup(e *ir.Lookup) (*node, form) {
+	x := receiver(b.value(e.X))
+	key := b.key(e.Key)
+	copied := isCopy(e.Type())
+	if !e.Checked {
+		out := &node{shape: index, prec: precAtom, kids: []*node{x, key}}
+		if copied {
+			return out, scalar
+		}
+		return out, place
+	}
+	out := method(x, "get", key)
+	if copied {
+		out = method(out, "copied")
+	}
+	b.errors[ir.KeyNotFound] = true
+	out = try(method(out, "ok_or", leaf("Error::"+variants[ir.KeyNotFound])))
+	switch {
+	case copied:
+		return out, scalar
+	case e.Type().Kind == ir.Record:
+		return out, ref
+	}
+	return out, refOwned
 }
 
 func (b *body) funcCall(e *ir.FuncCall) *node {

@@ -165,7 +165,9 @@ func (g *generator) function(out *strings.Builder, f *ir.Function, owning bool) 
 
 func complexResults(m *ir.Message) bool {
 	return m != nil && m.Results && (len(m.Fields) > 3 ||
-		slices.ContainsFunc(m.Fields, func(f *ir.Field) bool { return f.Type.Kind == ir.List || f.Type.Kind == ir.Bytes }))
+		slices.ContainsFunc(m.Fields, func(f *ir.Field) bool {
+			return f.Type.Kind == ir.List || f.Type.Kind == ir.Bytes || f.Type.Kind == ir.Map
+		}))
 }
 
 // wideResults reports a result tuple that rustfmt splits.
@@ -723,8 +725,14 @@ func (b *body) ifStmt(keyword string, s *ir.If, tail bool) {
 }
 
 func direct(e ir.Expr) bool {
-	if _, ok := e.(*ir.CheckedAt); ok {
+	switch e := e.(type) {
+	case *ir.CheckedAt:
 		return false
+	case *ir.Lookup:
+		// A borrowed value is still to be cloned.
+		if !isCopy(e.Type()) {
+			return false
+		}
 	}
 	return ir.Failure(e) != ir.NoFailure
 }
@@ -855,6 +863,8 @@ func hint(e ir.Expr) string {
 	switch e := e.(type) {
 	case *ir.CheckedAt:
 		return "item"
+	case *ir.Lookup:
+		return "entry"
 	case *ir.Count:
 		return "n"
 	case *ir.Binary:

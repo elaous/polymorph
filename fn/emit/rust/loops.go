@@ -365,6 +365,8 @@ func (b *body) borrowable(e ir.Expr) bool {
 		return b.borrowable(e.X)
 	case *ir.CheckedAt:
 		return b.borrowable(e.X)
+	case *ir.Lookup:
+		return b.borrowable(e.X)
 	case *ir.Cond:
 		return b.borrowable(e.Then) && b.borrowable(e.Else)
 	case *ir.Convert:
