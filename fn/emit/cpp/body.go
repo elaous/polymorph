@@ -167,7 +167,7 @@ func (b *body) inspect() bool {
 				e.Func == ir.StartsWith || e.Func == ir.EndsWith || e.Func == ir.Contains)
 		case *ir.Convert:
 			safe = safe && !allocates(e.Type())
-		case *ir.Clone, *ir.ListValue:
+		case *ir.Clone, *ir.ListValue, *ir.MapValue:
 			safe = false
 		case *ir.NewRecord:
 			safe = safe && !slices.ContainsFunc(e.Message.Fields, func(f *ir.Field) bool { return allocates(f.Type) })
@@ -360,6 +360,13 @@ func (b *body) stmt(s ir.Stmt) {
 		default:
 			b.line("%s.push_back(%s);", out, b.copied(value))
 		}
+	case *ir.Insert:
+		b.ordered(s.Key, s.Value)
+		key := b.copied(s.Key)
+		value := b.copied(s.Value)
+		b.open("if (!%s.emplace(%s, %s).second)", b.vars[s.Var], key, value)
+		b.line("%s", b.throw(ir.DuplicateKey, ir.DuplicateKey.Message()))
+		b.close()
 	case *ir.YieldAll:
 		b.yieldAll(s)
 	case *ir.Yield:
@@ -425,7 +432,7 @@ func (b *body) let(s *ir.Let) {
 	default:
 		t = b.owned(v.Type)
 	}
-	if s.Value == nil {
+	if m, ok := s.Value.(*ir.MapValue); s.Value == nil || ok && len(m.Keys) == 0 {
 		b.line("%s %s;", t, b.name(v, snake(v.Name)))
 		return
 	}
@@ -549,6 +556,11 @@ func (b *body) ret(value ir.Expr) {
 		b.ret(c.Then)
 		b.close()
 		b.ret(c.Else)
+		return
+	}
+	if m, ok := value.(*ir.MapValue); ok {
+		entries := b.entries(m)
+		b.line("return %s;", entries)
 		return
 	}
 	t := value.Type()

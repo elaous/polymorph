@@ -17,7 +17,8 @@ var exceptions = map[ir.FailKind]string{
 	ir.IndexOutOfRange: "std::out_of_range", ir.RangeOutOfBounds: "std::out_of_range",
 	ir.ConversionOutOfRange: "std::out_of_range", ir.NaNComparison: "std::domain_error",
 	ir.EmptyList: "std::invalid_argument", ir.InvalidUTF8: "std::invalid_argument",
-	ir.KeyNotFound: "std::out_of_range",
+	ir.KeyNotFound:  "std::out_of_range",
+	ir.DuplicateKey: "std::invalid_argument",
 }
 
 func (g *generator) throw(kind ir.FailKind, message string) string {

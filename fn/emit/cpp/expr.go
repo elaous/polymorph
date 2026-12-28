@@ -329,6 +329,9 @@ func (b *body) print(e ir.Expr) (string, int) {
 			items[i] = b.copied(x)
 		}
 		return b.owned(e.T) + "{" + strings.Join(items, ", ") + "}", precAtom
+	case *ir.MapValue:
+		entries := b.entries(e)
+		return b.owned(e.T) + entries, precAtom
 	case *ir.Has:
 		return b.member(e.X, e.Field) + ".has_value()", precAtom
 	case *ir.Len:
@@ -411,6 +414,18 @@ func (b *body) print(e ir.Expr) (string, int) {
 		return b.host + "." + b.methods[e.Method] + "(" + strings.Join(args, ", ") + ")", precAtom
 	}
 	panic(fmt.Sprintf("cpp: expression %T", e))
+}
+
+// entries prints the braced initializer of a map.
+func (b *body) entries(e *ir.MapValue) string {
+	// Braces keep order, but a later entry may hoist.
+	b.ordered(ir.Operands(e)...)
+	entries := make([]string, len(e.Keys))
+	for i, k := range e.Keys {
+		key := b.copied(k)
+		entries[i] = "{" + key + ", " + b.copied(e.Values[i]) + "}"
+	}
+	return "{" + strings.Join(entries, ", ") + "}"
 }
 
 // argument prints e for a parameter that views it.
