@@ -79,6 +79,8 @@ public static partial class Constants
 
     private const long Limit = 10;
 
+    public const double Below = -1e-300;
+
     public static Limits GetLimits()
     {
         return new Limits(Items: MaxItems, Retries: Retries, Greeting: Greeting, Odd: Odd, Ratio: Ratio, Tag: TextPattern, Big: Big);
@@ -244,6 +246,11 @@ public static partial class Constants
             }
         }
         return Add(left, results.Count);
+    }
+
+    public static float Underflow()
+    {
+        return -0.0f;
     }
 
     [GeneratedRegex("\\Aa*\\z", RegexOptions.CultureInvariant)]

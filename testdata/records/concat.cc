@@ -200,4 +200,8 @@ std::int64_t Per(std::span<const Item> a) {
   return n;
 }
 
+std::vector<std::int64_t> Shadowing(std::span<const std::int64_t> join) {
+  return Join1<std::int64_t>(join, join);
+}
+
 }  // namespace concat::v1

@@ -84,6 +84,10 @@ T CheckedSub(T a, T b) {
   return static_cast<T>(a - b);
 }
 
+[[nodiscard]] WideResult Wide(std::int64_t x);
+[[nodiscard]] ACalleeWithANameLongEnoughToMoveBelowResult ACalleeWithANameLongEnoughToMoveBelow(
+    std::int64_t x);
+
 }  // namespace
 
 DividedResult Divided(std::int64_t a, std::int64_t b) {
@@ -210,5 +214,32 @@ std::int64_t Folded(std::int64_t a, std::int64_t b) {
 std::int64_t Quiet(std::int64_t /*a*/) noexcept {
   return 1;
 }
+
+std::int64_t Unpacked(std::int64_t x) {
+  const auto [first_result_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx,
+          second_result_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx, unused] = Wide(x);
+  return CheckedSub(first_result_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx,
+          second_result_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx);
+}
+
+std::int64_t Moved(std::int64_t x) {
+  const auto [lowest_value_found, highest_value_found] =
+      ACalleeWithANameLongEnoughToMoveBelow(x);
+  return CheckedSub(lowest_value_found, highest_value_found);
+}
+
+namespace {
+
+WideResult Wide(std::int64_t x) {
+  return WideResult{.first_result_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx = x,
+          .second_result_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx = x, .third = x};
+}
+
+ACalleeWithANameLongEnoughToMoveBelowResult ACalleeWithANameLongEnoughToMoveBelow(
+    std::int64_t x) {
+  return ACalleeWithANameLongEnoughToMoveBelowResult{.low = x, .high = x};
+}
+
+}  // namespace
 
 }  // namespace let::results::v1

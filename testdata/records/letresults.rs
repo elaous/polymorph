@@ -178,6 +178,35 @@ pub fn quiet(_a: i64) -> i64 {
     1
 }
 
+/// Returns `(first_result_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx, second_result_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx, third)`.
+fn wide(x: i64) -> (i64, i64, i64) {
+    (x, x, x)
+}
+
+pub fn unpacked(x: i64) -> Result<i64, Error> {
+    let (
+        first_result_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx,
+        second_result_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx,
+        _,
+    ) = wide(x);
+    first_result_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+        .checked_sub(second_result_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx)
+        .ok_or(Error::Overflow)
+}
+
+/// Returns `(low, high)`.
+fn a_callee_with_a_name_long_enough_to_move_below(x: i64) -> (i64, i64) {
+    (x, x)
+}
+
+pub fn moved(x: i64) -> Result<i64, Error> {
+    let (lowest_value_found, highest_value_found) =
+        a_callee_with_a_name_long_enough_to_move_below(x);
+    lowest_value_found
+        .checked_sub(highest_value_found)
+        .ok_or(Error::Overflow)
+}
+
 fn div_i64(a: i64, b: i64) -> Result<i64, Error> {
     if b == 0 {
         return Err(Error::DivisionByZero);

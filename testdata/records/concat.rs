@@ -168,6 +168,11 @@ pub fn per(a: &[Item]) -> Result<i64, Error> {
     Ok(n)
 }
 
+#[must_use]
+pub fn shadowing(join: &[i64]) -> Vec<i64> {
+    [join, join].concat()
+}
+
 fn div_i32(a: i32, b: i32) -> Result<i32, Error> {
     if b == 0 {
         return Err(Error::DivisionByZero);

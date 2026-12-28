@@ -63,6 +63,17 @@ class RepeatedResult(NamedTuple):
     second: Sequence[int]
 
 
+class WideResult(NamedTuple):
+    """first_result_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx, second_result_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx, third: int64, -2**63 to 2**63 - 1."""
+
+    first_result_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx: int
+    second_result_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx: int
+    third: int
+
+
+ACalleeWithANameLongEnoughToMoveBelowResult = PairResult
+
+
 def divided(a: int, b: int) -> DividedResult:
     """a, b: int64, -2**63 to 2**63 - 1."""
     a = operator.index(a)
@@ -174,6 +185,40 @@ def folded(a: int, b: int) -> int:
 def quiet(a: int) -> int:
     """a: int64, -2**63 to 2**63 - 1."""
     return 1
+
+
+def _wide(x: int) -> WideResult:
+    """x: int64, -2**63 to 2**63 - 1."""
+    x = operator.index(x)
+    return (
+        WideResult(first_result_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx=x, second_result_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx=x, third=x)
+    )
+
+
+def unpacked(x: int) -> int:
+    """x: int64, -2**63 to 2**63 - 1."""
+    first_result_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx, second_result_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx, _ = (
+        _wide(x)
+    )
+    return (
+        _int64(first_result_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx - second_result_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx)
+    )
+
+
+def _a_callee_with_a_name_long_enough_to_move_below(
+    x: int,
+) -> ACalleeWithANameLongEnoughToMoveBelowResult:
+    """x: int64, -2**63 to 2**63 - 1."""
+    x = operator.index(x)
+    return ACalleeWithANameLongEnoughToMoveBelowResult(low=x, high=x)
+
+
+def moved(x: int) -> int:
+    """x: int64, -2**63 to 2**63 - 1."""
+    lowest_value_found, highest_value_found = (
+        _a_callee_with_a_name_long_enough_to_move_below(x)
+    )
+    return _int64(lowest_value_found - highest_value_found)
 
 
 def _bytes(data: bytes) -> bytes:
