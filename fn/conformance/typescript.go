@@ -71,11 +71,16 @@ func (typescriptRunner) Program(f *ir.File, generated map[string]string) (Progra
 		if err != nil {
 			return Program{}, err
 		}
-		out, err := json.Marshal(typescriptShape(fn.Result, fields))
+		result := fn.Result
+		if fn.Stream {
+			result = *fn.Result.Elem
+		}
+		out, err := json.Marshal(typescriptShape(result, fields))
 		if err != nil {
 			return Program{}, err
 		}
-		fmt.Fprintf(&table, "  { call: generated.%s as Function, params: %s, result: %s },\n", names[i], in, out)
+		fmt.Fprintf(&table, "  { call: generated.%s as Function, params: %s, result: %s, stream: %t },\n",
+			names[i], in, out, fn.Stream)
 	}
 	table.WriteString("];\n")
 	files["functions.ts"] = table.String()

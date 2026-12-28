@@ -63,7 +63,11 @@ func (pythonRunner) Program(f *ir.File, generated map[string]string) (Program, e
 		for _, p := range fn.Params {
 			params.WriteString(describe(p.Type) + ", ")
 		}
-		fmt.Fprintf(&list, "    (generated.%s, (%s), %s),\n", name, params.String(), describe(fn.Result))
+		result, stream := fn.Result, "False"
+		if fn.Stream {
+			result, stream = *fn.Result.Elem, "True"
+		}
+		fmt.Fprintf(&list, "    (generated.%s, (%s), %s, %s),\n", name, params.String(), describe(result), stream)
 	}
 	list.WriteString("]\n")
 	files["functions.py"] = list.String()

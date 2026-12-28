@@ -133,8 +133,8 @@ can have. One named result MUST be rejected.
 
 ## Streams
 
-`-> stream<T>` gives the items of a list one at a time. Only Go translates it so far; the other languages reject the
-file. `T` follows the rules of a list element, and `stream` MUST NOT appear anywhere else.
+`-> stream<T>` gives the items of a list one at a time. Go, Python and TypeScript translate
+it so far; the other languages reject the file. `T` follows the rules of a list element, and `stream` MUST NOT appear anywhere else.
 
 ```
 function shares(total: int64, parts: list<int64>) -> stream<int64> {
@@ -153,9 +153,14 @@ function shares(total: int64, parts: list<int64>) -> stream<int64> {
 - A stream function MUST NOT reach a host method, and no function can call one yet.
 - A caller MUST NOT iterate a stream twice, or change an argument while iterating.
 
-In Go the result is `iter.Seq[T]`, or `iter.Seq2[T, error]` where an item can fail; the failing step gives a zero value
-and the error. A second result `error` is present where the call can fail. The user's `go.mod` needs `go 1.26` or
-newer.
+| | Result | An item fails | End |
+| --- | --- | --- | --- |
+| Go | `iter.Seq[T]`, or `iter.Seq2[T, error]` | the step gives a zero value and the error | the loop ends |
+| Python | `Iterator[T]` | `next` raises | `StopIteration` |
+| TypeScript | `Generator<T, void, undefined>` | `next()` throws | `done: true` |
+
+Where the call can fail, Go has a second result `error`, and Python and TypeScript raise. The user's `go.mod` needs
+`go 1.26` or newer.
 
 ## Host methods
 

@@ -11,7 +11,7 @@ import (
 	"github.com/elaous/polymorph/fn/ir"
 )
 
-func init() { emit.Register("python", Emitter{}) }
+func init() { emit.Register("python", Emitter{}, ir.Streams) }
 
 type Emitter struct{}
 
@@ -145,8 +145,8 @@ func (g *generator) importSource() string {
 	var plain, from, typed []string
 	for name := range g.imports {
 		switch name {
-		case "Sequence":
-			from = append(from, "from collections.abc import Sequence")
+		case "Iterator", "Sequence":
+			from = append(from, "from collections.abc import "+name)
 		case "dataclass":
 			from = append(from, "from dataclasses import dataclass")
 		case "Final", "NamedTuple", "Protocol", "TypeVar":

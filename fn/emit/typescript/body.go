@@ -24,9 +24,9 @@ type body struct {
 }
 
 func (g *generator) function(out *strings.Builder, f *ir.Function) {
-	b := &body{generator: g, indent: 1, names: emit.NewNamer(g.reserved()...), vars: map[*ir.Var]string{}, reads: emit.Reads(f.Body)}
+	b := &body{generator: g, indent: 1, names: emit.NewNamer(g.reserved()...), vars: map[*ir.Var]string{}, reads: emit.Reads(f.All())}
 	b.analyze(f)
-	for _, called := range emit.Calls(f.Body) {
+	for _, called := range emit.Calls(f.All()) {
 		b.names.Unique(g.funcs[called])
 	}
 	var params, tags []string
@@ -41,16 +41,38 @@ func (g *generator) function(out *strings.Builder, f *ir.Function) {
 			tags = append(tags, "@param "+name+" "+note)
 		}
 	}
-	b.stmts(f.Body)
+	// With nothing to run at the call, the function is the generator.
+	lazy := f.Stream && f.Items != nil && len(f.Body) == 0
+	switch {
+	case lazy:
+		b.stmts(f.Items)
+	case f.Stream && f.Items != nil:
+		b.stmts(f.Body)
+		b.line("return (function* () {")
+		b.block(f.Items)
+		b.line("})();")
+	default:
+		b.stmts(f.Body)
+	}
 
 	out.WriteString("\n")
-	docComment(out, "", emit.Doc(f.Doc, f.Name, g.funcs[f]), tags)
+	doc := f.Doc
+	if f.Stream {
+		doc = strings.TrimLeft(doc+"\n\nThe generator can be read once.", "\n")
+	}
+	docComment(out, "", emit.Doc(doc, f.Name, g.funcs[f]), tags)
 	keyword := "export "
 	if f.Private {
 		keyword = ""
 	}
 	head := keyword + "function " + g.funcs[f] + "("
+	if lazy {
+		head = keyword + "function* " + g.funcs[f] + "("
+	}
 	tail := "): " + g.newType(f.Result) + " {"
+	if f.Stream {
+		tail = "): Generator<" + g.newType(*f.Result.Elem) + ", void, undefined> {"
+	}
 	if f.Host != nil {
 		head = keyword + "async function " + g.funcs[f] + "("
 		tail = "): Promise<" + g.newType(f.Result) + "> {"
@@ -75,7 +97,7 @@ func (b *body) analyze(f *ir.Function) {
 				b.views[v], changed = true, true
 			}
 		}
-		ir.Walk(f.Body, func(s ir.Stmt) {
+		ir.Walk(f.All(), func(s ir.Stmt) {
 			switch s := s.(type) {
 			case *ir.Let:
 				flow(s.Var, s.Value)
@@ -184,6 +206,8 @@ func (b *body) stmt(s ir.Stmt) {
 		b.line("break;")
 	case *ir.Return:
 		b.line("return %s;", b.expr(s.Value))
+	case *ir.Yield:
+		b.line("yield %s;", b.expr(s.Value))
 	case *ir.Fail:
 		message := quote(s.Message)
 		if s.Text != nil {

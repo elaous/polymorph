@@ -37,7 +37,7 @@ type element struct {
 
 func (g *generator) function(f *ir.Function) string {
 	b := &body{
-		generator: g, indent: 1, vars: map[*ir.Var]string{}, reads: emit.Reads(f.Body), refs: map[*ir.Var]int{},
+		generator: g, indent: 1, vars: map[*ir.Var]string{}, reads: emit.Reads(f.All()), refs: map[*ir.Var]int{},
 		scopes: []map[string]bool{{}}, used: map[string]string{}, items: map[element]string{},
 		built: map[*ir.Var]bool{},
 	}
@@ -50,7 +50,7 @@ func (g *generator) function(f *ir.Function) string {
 			}
 		}
 	}
-	ir.Walk(f.Body, func(s ir.Stmt) {
+	ir.Walk(f.All(), func(s ir.Stmt) {
 		if l, ok := s.(*ir.NewList); ok {
 			b.built[l.Var] = true
 		}
@@ -67,7 +67,7 @@ func (g *generator) function(f *ir.Function) string {
 	for _, m := range g.types {
 		b.scopes[0][m] = true
 	}
-	for _, called := range emit.Calls(f.Body) {
+	for _, called := range emit.Calls(f.All()) {
 		b.scopes[0][g.funcs[called]] = true
 	}
 	var params, names []string
@@ -88,13 +88,85 @@ func (g *generator) function(f *ir.Function) string {
 	}
 	b.stmts(f.Body)
 
-	result := g.typeName(f.Result, false)
+	var result string
+	doc := f.Doc
+	if f.Stream {
+		g.imports["Iterator"] = true
+		result = "Iterator[" + g.typeName(*f.Result.Elem, false) + "]"
+		if f.Items != nil {
+			b.stream(f.Items, result)
+		}
+		doc = strings.TrimLeft(doc+"\n\nThe iterator can be read once.", "\n")
+	} else {
+		result = g.typeName(f.Result, false)
+	}
 	name := g.funcs[f]
 	signature := fmt.Sprintf("def %s(%s) -> %s:", name, strings.Join(params, ", "), result)
 	if len(signature) > lineWidth {
 		signature = fmt.Sprintf("def %s(\n    %s,\n) -> %s:", name, strings.Join(params, ",\n    "), result)
 	}
-	return signature + "\n" + docstring(emit.Doc(f.Doc, f.Name, name), ranges(names, types)) + strings.Join(b.lines, "\n") + "\n"
+	return signature + "\n" + docstring(emit.Doc(doc, f.Name, name), ranges(names, types)) + strings.Join(b.lines, "\n") + "\n"
+}
+
+// stream returns the iterator that yields the items.
+func (b *body) stream(items []ir.Stmt, result string) {
+	if len(items) == 0 {
+		b.line("return iter(())")
+		return
+	}
+	if b.genexp(items) {
+		return
+	}
+	name := b.fresh("items", ir.Scalar(ir.Bool))
+	b.lines = append(b.lines, "")
+	b.line("def %s() -> %s:", name, result)
+	b.block(func() { b.stmts(items) })
+	b.lines = append(b.lines, "")
+	b.line("return %s()", name)
+}
+
+// genexp writes a lone loop as a generator expression.
+func (b *body) genexp(items []ir.Stmt) bool {
+	if len(items) != 1 {
+		return false
+	}
+	each, ok := items[0].(*ir.ForEach)
+	// Its source is evaluated at the call, so it cannot fail.
+	if !ok || ir.CanFail([]ir.Stmt{&ir.Return{Value: each.List}}) {
+		return false
+	}
+	inner := each.Body
+	var conditions []ir.Expr
+	for {
+		cond, ok := only[*ir.If](inner)
+		if !ok || len(cond.Else) != 0 {
+			break
+		}
+		conditions, inner = append(conditions, cond.Cond), cond.Then
+	}
+	last, ok := only[*ir.Yield](inner)
+	if !ok {
+		return false
+	}
+	b.push()
+	target, iterable, _ := b.header(each)
+	clauses := []string{b.operand(last.Value, precOr), "for " + target + " in " + iterable}
+	for _, c := range conditions {
+		clauses = append(clauses, "if "+b.operand(c, precOr))
+	}
+	b.pop()
+	if whole := "return (" + strings.Join(clauses, " ") + ")"; len(whole)+4*b.indent <= lineWidth {
+		b.line("%s", whole)
+		return true
+	}
+	b.line("return (")
+	b.indent++
+	for _, c := range clauses {
+		b.line("%s", c)
+	}
+	b.indent--
+	b.line(")")
+	return true
 }
 
 // fresh takes a name free here; siblings may reuse it for one type.
@@ -206,6 +278,8 @@ func (b *body) stmt(s ir.Stmt) {
 		b.line("break")
 	case *ir.Return:
 		b.ret(s.Value)
+	case *ir.Yield:
+		b.set("yield ", b.expr(s.Value))
 	case *ir.Fail:
 		if s.Text != nil {
 			b.raise(exception(s.Kind), b.expr(s.Text))

@@ -142,6 +142,35 @@ const rangeFailures = [
   "value out of range for conversion",
 ];
 
+const known = (error: unknown): error is Error =>
+  error instanceof Error && error.constructor === (rangeFailures.includes(error.message) ? RangeError : Error);
+
+function stream(generator: Iterator<unknown>, shape: Shape, most: number): string {
+  const items: string[] = [];
+  let count = 0;
+  const answer = (...end: string[]): string => ["stream", String(count), ...items, ...end].join(" ");
+  const ended = (): void => expect(generator.next().done === true, "the next item", "end");
+  while (count !== most) {
+    let step: IteratorResult<unknown>;
+    try {
+      step = generator.next();
+    } catch (error) {
+      if (!known(error)) {
+        throw error;
+      }
+      ended();
+      return answer("fail", hex(utf8Encoder.encode(error.message)));
+    }
+    if (step.done) {
+      ended();
+      return answer("end");
+    }
+    encode(items, shape, step.value);
+    count++;
+  }
+  return answer("stop");
+}
+
 const input = process.getBuiltinModule("node:fs").readFileSync(0, "utf8");
 const answers: string[] = [];
 for (const line of input.split("\n")) {
@@ -152,15 +181,20 @@ for (const line of input.split("\n")) {
   position = 0;
   const fn = functions[Number(next())]!;
   const args = (fn.params ?? []).map(decode);
+  const most = fn.stream ? Number(next()) : 0;
   let result: unknown;
   try {
     result = fn.call(...args);
   } catch (error) {
     // Anything but the two expected classes is a driver crash.
-    if (!(error instanceof Error) || error.constructor !== (rangeFailures.includes(error.message) ? RangeError : Error)) {
+    if (!known(error)) {
       throw error;
     }
     answers.push("fail " + hex(utf8Encoder.encode(error.message)));
+    continue;
+  }
+  if (fn.stream) {
+    answers.push(stream(result as Iterator<unknown>, fn.result, most));
     continue;
   }
   if (fn.result.kind === "list") {

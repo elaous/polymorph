@@ -11,7 +11,7 @@ import (
 	"github.com/elaous/polymorph/fn/ir"
 )
 
-func init() { emit.Register("typescript", Emitter{}) }
+func init() { emit.Register("typescript", Emitter{}, ir.Streams) }
 
 // Emitter writes TypeScript modules.
 type Emitter struct{}
@@ -98,7 +98,7 @@ var keywords = strings.Fields(`arguments await break case catch class const cont
 	let new null package private protected public return static super switch this throw true try typeof
 	undefined var void while with yield NaN Infinity`)
 
-var globals = strings.Fields(`Array ArrayLike BigInt Math Number Promise Uint8Array TextDecoder TextEncoder Error RangeError`)
+var globals = strings.Fields(`Array ArrayLike BigInt Generator Math Number Promise Uint8Array TextDecoder TextEncoder Error RangeError`)
 
 func (g *generator) reserved() []string {
 	names := append(append([]string{}, keywords...), globals...)
