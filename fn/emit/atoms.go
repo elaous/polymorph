@@ -20,6 +20,8 @@ type Atom struct {
 	Min    int
 	// Max is -1 when unbounded.
 	Max int
+	// Wide sets reach surrogates or code points above them in UTF-16.
+	Wide bool
 }
 
 // Atoms splits a portable pattern, which has no groups or alternation.
@@ -32,7 +34,7 @@ func Atoms(pattern string) []Atom {
 	var add func(re *syntax.Regexp, low, high int)
 	add = func(re *syntax.Regexp, low, high int) {
 		set := func(ranges []rune) {
-			out = append(out, Atom{withoutSurrogates(ranges), low, high})
+			out = append(out, Atom{withoutSurrogates(ranges), low, high, wide(ranges)})
 		}
 		switch re.Op {
 		case syntax.OpEmptyMatch:
@@ -115,14 +117,13 @@ func (a Atom) Excluded() ([]rune, bool) {
 	return out, len(out) < len(a.Ranges)
 }
 
-// BMP reports whether no member needs two UTF-16 units.
-func (a Atom) BMP() bool {
-	for i := 0; i < len(a.Ranges); i += 2 {
-		if a.Ranges[i+1] > 0xffff {
-			return false
+func wide(ranges []rune) bool {
+	for i := 0; i < len(ranges); i += 2 {
+		if ranges[i+1] > 0xffff || ranges[i] <= surrogateMax && ranges[i+1] >= surrogateMin {
+			return true
 		}
 	}
-	return true
+	return false
 }
 
 // Appended returns what a chain of concatenations adds to v.
