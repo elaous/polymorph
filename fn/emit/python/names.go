@@ -17,7 +17,7 @@ var reserved = set(`abs all any bin bool bytearray bytes chr complex dict dir di
 	filter float format hash hex id input int isinstance iter len list map max memoryview min next object
 	oct open ord pow print range repr reversed round set slice sorted str sum super tuple type vars zip
 	ArithmeticError Exception IndexError OverflowError UnicodeDecodeError ValueError ZeroDivisionError
-	ctypes math re dataclass Sequence TypeVar Protocol`)
+	ctypes math operator re dataclass Sequence TypeVar Protocol`)
 
 var fieldReserved = set(`bool bytes float int list str dataclass Sequence`)
 

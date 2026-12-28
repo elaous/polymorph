@@ -153,6 +153,11 @@ code keeps the declared range and precision.
   work, and lists of 64-bit integers are `ArrayLike<bigint>`.
 - A value passed from Python or TypeScript outside its declared range is a caller error that generated code
   does not check; the documentation comment states the range.
+- Python output MUST convert every number it reads from the caller: integers with `operator.index`, floats with
+  `float`, and anything typed `bytes` that is not `bytes` to a `bytes` of its items. NumPy scalars would otherwise
+  wrap or round. A list is converted item by item as it is read, so it is not copied. A float given where an
+  integer is declared raises `TypeError`. Values handed on unread, such as a returned record, and host results are
+  not converted.
 - `float16` is not included: Go, Python and stable Rust have no such type. It is reserved for GPU output,
   where it is a storage format.
 
@@ -234,7 +239,7 @@ The reference is `cel-go`. Every backend MUST give the same value, or fail where
   are failures. Integer division truncates toward zero and the remainder takes the sign of the dividend.
 - Floats are IEEE 754. Folds run left to right. Division by zero gives an infinity or NaN. A backend
   MUST NOT reorder or fuse floating-point operations (Go needs an explicit `float64(x*y)` conversion, C++
-  needs `-ffp-contract=off`), so results are equal bit for bit, NaN payloads aside.
+  guards itself, see [C++ floating point](#c-floating-point)), so results are equal bit for bit, NaN payloads aside.
 - `&&` and `||` stop at the first operand that decides. CEL also absorbs an error in the *left* operand
   when the right one decides; generated code does not, and the compiler MUST reject a left operand that can
   fail. It MUST NOT silently differ.
@@ -277,6 +282,34 @@ Conformance does not accept these. A test file MUST NOT depend on them.
 
 - Failures use the language's own convention: an `error` result in Go, an exception in Python, TypeScript,
   C++ and C#, a `Result` in Rust. A function that cannot fail MUST NOT have a failure in its signature.
+
+## C++ floating point
+
+A generated `.cc` file that computes with floats:
+
+- MUST stop the build with `#error` when `__FAST_MATH__`, `__ASSOCIATIVE_MATH__` or `__RECIPROCAL_MATH__` is
+  defined, or `__FINITE_MATH_ONLY__` is not zero;
+- MUST turn off fused multiply-add where it multiplies floats: `#pragma GCC optimize("fp-contract=off")` for GCC,
+  which ignores the standard pragma, and `#pragma STDC FP_CONTRACT OFF` for Clang.
+
+These are not guarded, and the build MUST NOT use them:
+
+- Clang `-ffp-contract=fast` and `-funsafe-math-optimizations`, which override the pragma and define no macro;
+- Clang `-fassociative-math` and `-freciprocal-math`, which define no macro;
+- x87 arithmetic (`-m32` without SSE, `-mfpmath=387`), which keeps extra precision;
+- `-fno-signed-zeros`, and flush-to-zero set at run time, such as by linking with `-ffast-math`;
+- a changed rounding mode.
+
+## Names that clash
+
+A name that a target cannot use MUST be rejected for that target; nothing is renamed to avoid it, so a public name
+never changes without an error.
+
+- C++: the first segment of a package is a global namespace. It MUST NOT be a name that the C, POSIX or glibc
+  headers declare, such as `log`, `system`, `abs`, `exit` or `div`, or the macros `linux` and `unix`. Names with
+  `_` are not checked. A C++ keyword gets a trailing `_` as before.
+- Python: the top-level module, `math` for `package math` and `math_v1` for `package math.v1`, MUST NOT be a
+  standard library module of Python 3.9 to 3.14, which also covers the modules that generated code imports.
 
 ## Protobuf input
 

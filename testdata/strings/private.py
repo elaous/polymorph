@@ -51,6 +51,7 @@ def to_int32(value: float) -> int:
 
 
 def _truncate(value: float) -> int:
+    value = float(value)
     return _float_to_int32(value)
 
 

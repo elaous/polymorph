@@ -23,6 +23,8 @@ type body struct {
 	used map[string]string
 	// items names the elements that a loop reads instead of indexing.
 	items map[element]string
+	// built are the lists this function fills with converted values.
+	built map[*ir.Var]bool
 	// host names the parameter that implements the host methods.
 	host string
 }
@@ -37,10 +39,29 @@ func (g *generator) function(f *ir.Function) string {
 	b := &body{
 		generator: g, indent: 1, vars: map[*ir.Var]string{}, reads: emit.Reads(f.Body), refs: map[*ir.Var]int{},
 		scopes: []map[string]bool{{}}, used: map[string]string{}, items: map[element]string{},
+		built: map[*ir.Var]bool{},
 	}
-	ir.Walk(f.Body, func(ir.Stmt) {}, func(e ir.Expr) {
-		if r, ok := e.(*ir.Ref); ok {
-			b.refs[r.Var]++
+	// passed counts the reads that only hand a value on.
+	passed := map[*ir.Var]int{}
+	hand := func(args []ir.Expr) {
+		for _, a := range args {
+			if r, ok := a.(*ir.Ref); ok {
+				passed[r.Var]++
+			}
+		}
+	}
+	ir.Walk(f.Body, func(s ir.Stmt) {
+		if l, ok := s.(*ir.NewList); ok {
+			b.built[l.Var] = true
+		}
+	}, func(e ir.Expr) {
+		switch e := e.(type) {
+		case *ir.Ref:
+			b.refs[e.Var]++
+		case *ir.FuncCall:
+			hand(e.Args)
+		case *ir.HostCall:
+			hand(e.Args)
 		}
 	})
 	for _, m := range g.types {
@@ -59,6 +80,11 @@ func (g *generator) function(f *ir.Function) string {
 		name := b.declare(p)
 		names, types = append(names, name), append(types, p.Type)
 		params = append(params, name+": "+g.typeName(p.Type, true))
+	}
+	for _, p := range f.Params {
+		if b.refs[p] > passed[p] && b.converter(p.Type) != "" {
+			b.line("%s = %s", b.vars[p], b.converted(b.vars[p], p.Type))
+		}
 	}
 	b.stmts(f.Body)
 
@@ -279,6 +305,9 @@ func (b *body) header(s ir.Stmt) (target, iterable string, inner []ir.Stmt) {
 		if s.Item != nil && b.reads[s.Item] {
 			target = b.declare(s.Item)
 		}
+		if target != "_" {
+			iterable = b.each(iterable, s.List)
+		}
 		return target, iterable, s.Body
 	case *ir.ForRange:
 		if target, iterable, ok := b.direct(s); ok {
@@ -360,7 +389,13 @@ func (b *body) direct(s *ir.ForRange) (target, iterable string, ok bool) {
 	var iterables, targets []string
 	for _, list := range lists {
 		text := b.expr(list)
-		name := text[strings.LastIndex(text, ".")+1:]
+		var name string
+		switch list := list.(type) {
+		case *ir.Ref:
+			name = b.vars[list.Var]
+		case *ir.Select:
+			name = b.fields[list.Field]
+		}
 		if singular, plural := strings.CutSuffix(name, "s"); plural && len(singular) > 2 {
 			name = singular
 		} else {
@@ -376,7 +411,7 @@ func (b *body) direct(s *ir.ForRange) (target, iterable string, ok bool) {
 		}
 		item := b.fresh(name, t)
 		b.items[element] = item
-		iterables, targets = append(iterables, text), append(targets, item)
+		iterables, targets = append(iterables, b.each(text, list)), append(targets, item)
 	}
 	target, iterable = targets[0], iterables[0]
 	if len(lists) > 1 {

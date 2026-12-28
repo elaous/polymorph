@@ -67,7 +67,7 @@ function dot(a: list&lt;float64&gt;, b: list&lt;float64&gt;) -&gt; float64 {
     if len(a) != len(b):
         raise ValueError("a and b must have the same length")
     acc = 0.0
-    for a_i, b_i in zip(a, b):
+    for a_i, b_i in zip(map(float, a), map(float, b)):
         acc += a_i * b_i
     return acc</code></pre>
 

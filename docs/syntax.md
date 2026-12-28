@@ -274,6 +274,8 @@ The source has one style, and the compiler MUST reject others: `snake_case` for 
   function `total` make Go's function `Total1`. A new declaration can then rename an existing API.
   Two names of functions, structs and host interfaces (`<Name>Host`) in one output, two fields of one struct, or two
   methods of one host, MUST be rejected when they are equal after removing `_` and ignoring case, whatever `--lang` says. Local names keep getting numbers.
+- **Package names** that C++ or Python cannot use are rejected for that target only: see
+  [names that clash](functions.md#names-that-clash).
 - **CEL names.** A function cannot take the name of a CEL function or macro. With `snake_case` this bites more often:
   `trim`, `join` and `split` are rejected today although CEL has them only as methods (`s.trim()`). In `.poly`, the rule SHOULD cover
   only names that CEL calls without a receiver, such as `size`; a trial showed `trim(s)` and `s.trim()` can coexist. New

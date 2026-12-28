@@ -82,13 +82,17 @@ func (b *body) print(e ir.Expr) (string, int) {
 	case *ir.Select:
 		field := b.operand(e.X, precAtom) + "." + b.fields[e.Field]
 		if !e.Field.Optional {
-			return field, precAtom
+			return b.converted(field, e.Field.Type), precAtom
 		}
 		// "or" would turn -0.0 into 0.0.
+		value := field + " or " + zero(e.Field.Type.Kind)
 		if e.Field.Type.Kind.Float() {
-			return "(" + field + " if " + field + " is not None else 0.0)", precAtom
+			value = field + " if " + field + " is not None else 0.0"
 		}
-		return "(" + field + " or " + zero(e.Field.Type.Kind) + ")", precAtom
+		if b.converter(e.Field.Type) != "" {
+			return b.converted(value, e.Field.Type), precAtom
+		}
+		return "(" + value + ")", precAtom
 	case *ir.Has:
 		return b.operand(e.X, precAtom) + "." + b.fields[e.Field] + " is not None", precCompare
 	case *ir.NewRecord:
@@ -113,9 +117,10 @@ func (b *body) print(e ir.Expr) (string, int) {
 			}
 		}
 		x := b.operand(e.X, precAtom)
-		return x + "[" + b.expr(e.Index) + "]", precAtom
+		return b.element(x+"["+b.expr(e.Index)+"]", e.X), precAtom
 	case *ir.CheckedAt:
-		return b.call(b.helper("_at"), e.X, e.Index)
+		s, _ := b.call(b.helper("_at"), e.X, e.Index)
+		return b.element(s, e.X), precAtom
 	case *ir.IndexToInt64:
 		return b.print(e.X)
 	case *ir.Count:
@@ -183,7 +188,7 @@ func (b *body) print(e ir.Expr) (string, int) {
 		if e.Type().Kind == ir.Bytes {
 			return b.call("bytes", e.X)
 		}
-		return b.call("list", e.X)
+		return "list(" + b.each(b.expr(e.X), e.X) + ")", precAtom
 	}
 	panic(fmt.Sprintf("python: expression %T", e))
 }
@@ -430,4 +435,52 @@ func bytesLiteral(data []byte) string {
 	}
 	out.WriteString(`"`)
 	return out.String()
+}
+
+// converter narrows caller data, whose NumPy scalars wrap or round.
+func (b *body) converter(t ir.Type) string {
+	switch {
+	case t.Kind.Integer():
+		b.imports["operator"] = true
+		return "operator.index"
+	case t.Kind.Float():
+		return "float"
+	case t.Kind == ir.Bytes:
+		return b.helper("_bytes")
+	}
+	return ""
+}
+
+func (b *body) converted(value string, t ir.Type) string {
+	if name := b.converter(t); name != "" {
+		return wrap(name, value)
+	}
+	return value
+}
+
+// raw reports a list that may hold the caller's own values.
+func (b *body) raw(list ir.Expr) bool {
+	if list.Type().Kind != ir.List {
+		return false
+	}
+	r, ok := list.(*ir.Ref)
+	return !ok || !b.built[r.Var]
+}
+
+// element converts one item read from list.
+func (b *body) element(value string, list ir.Expr) string {
+	if !b.raw(list) {
+		return value
+	}
+	return b.converted(value, *list.Type().Elem)
+}
+
+// each converts the items of an iterable lazily, without a copy.
+func (b *body) each(iterable string, list ir.Expr) string {
+	if b.raw(list) {
+		if name := b.converter(*list.Type().Elem); name != "" {
+			return "map(" + name + ", " + iterable + ")"
+		}
+	}
+	return iterable
 }
