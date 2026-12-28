@@ -349,6 +349,16 @@ func (n *node) renderBinary(ind, col, trail int) string {
 		operands = append(operands, x)
 	}
 	flatten(n)
+	// rustfmt keeps a head of up to tab_spaces columns.
+	if len(operands) == 2 {
+		head := operands[0].flat() + " " + operators[0] + " "
+		if width(head) <= tab {
+			last := operands[1].render(ind, col+width(head), trail)
+			if !strings.HasPrefix(last, "(") && fitsAfter(head+last, col, trail) {
+				return head + last
+			}
+		}
+	}
 	// A closing delimiter narrows every line, not only the last.
 	out := operands[0].render(ind, col, trail)
 	for i, op := range operators {
@@ -463,7 +473,9 @@ func renderArgs(open string, args []*node, end string, ind, col, trail int) stri
 			if a.shape == prefix && a.kids[0].shape != paren {
 				return open + a.render(ind, col+width(open), trail+len(end)) + end
 			}
-			if flat := open + a.flat() + end; !a.tooWide() && col+width(flat)+trail <= maxWidth {
+			// A binary argument must also fit vertically, before its comma.
+			fits := a.shape != binary || ind+tab+width(a.flat()) < maxWidth
+			if flat := open + a.flat() + end; fits && !a.tooWide() && col+width(flat)+trail <= maxWidth {
 				return flat
 			}
 			if overflows(open, a, ind, col, trail+len(end)) {
@@ -543,7 +555,7 @@ func (n *node) header(keyword string, ind, col int) string {
 func statement(lhs string, rhs *node, end string, ind int) string {
 	col, trail := ind, len(end)
 	// rustfmt reserves one more column after return.
-	if lhs == "return" && rhs.shape == binary {
+	if lhs == "return" && (rhs.shape == binary || rhs.shape == chain) {
 		trail++
 	}
 	if lhs != "" {
