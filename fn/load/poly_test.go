@@ -189,7 +189,6 @@ func TestPolyLet(t *testing.T) {
 		"let b = c\n let c = a\n b + c": "undeclared reference to 'c'",
 		"let b = b\n b":                 "undeclared reference to 'b'",
 		"let b = []\n a + size(b)":      "f: let b has no single type",
-		"let b = g(a)\n b":              "the function g can only be the whole result",
 		"let b = a / a\n true ? 0 : b":  "b can fail, and nothing reads it once constants are folded",
 		"let b = a > 0\n a":             "b is not used",
 		"let b = a > 0\n require b\n b": "body has type bool, not int64",

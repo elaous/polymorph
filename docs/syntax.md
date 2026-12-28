@@ -133,8 +133,9 @@ parameters such as `function f<T>`. All fit the grammar later without changing o
   `filter` cover them, and every function still terminates.
 
 - A function calls others in the same file by name: `name == "" ? "" : path(region, name)`. Today's rule stays: a call
-  MUST be the whole result or a whole branch of `?:`, `&&`, `||` or `cel.bind`, never part of a `let`, `require` or larger
-  expression. Recursion MUST be rejected.
+  MUST be the whole result, a whole branch of `?:`, `&&`, `||` or `cel.bind`, or the whole value of a `let`, never part
+  of a `require` or larger expression. A `let` MUST NOT call a function that reaches a host method. Recursion MUST be
+  rejected.
 
 ### Host methods
 

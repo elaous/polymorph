@@ -618,3 +618,40 @@ func TestProblemsCarryExpressionPositions(t *testing.T) {
 		t.Errorf("got %+v, want one position in the body", got)
 	}
 }
+
+func TestCallsInLet(t *testing.T) {
+	const source = `package a.v1
+host Bus { function put(a: int64) -> int64 }
+function g(a: int64) -> int64 { a }
+function h(a: int64) -> int64 { put(a) }
+function f(a: int64) -> int64 {
+  BODY
+}
+`
+	for body, want := range map[string]string{
+		"let x = g(a)\n  x":             "",
+		"let x = g(a) + 1\n  x":         "the function g can only be the whole result of a body or a let",
+		"let x = g(g(a))\n  x":          "the function g can only be the whole result",
+		"let x = a > 0 ? g(a) : a\n  x": "the function g can only be the whole result",
+		"require g(a) > 0\n  a":         "the function g can only be the whole result",
+		"let x = h(a)\n  x":             "a let cannot call h: it reaches a host method",
+		"let x = put(a)\n  x":           "the host method put can only be the whole result",
+		"let x = f(a)\n  x":             "recursion is not supported: f calls f",
+	} {
+		path := filepath.Join(t.TempDir(), "a.poly")
+		if err := os.WriteFile(path, []byte(strings.Replace(source, "BODY", body, 1)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		loaded, err := load.Load(path)
+		if err == nil {
+			_, err = lower.File(loaded)
+		}
+		got := ""
+		if err != nil {
+			got = err.Error()
+		}
+		if (want == "") != (got == "") || !strings.Contains(got, want) {
+			t.Errorf("%q: got %q, want %q", body, got, want)
+		}
+	}
+}
