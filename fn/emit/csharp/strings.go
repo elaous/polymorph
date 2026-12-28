@@ -84,8 +84,10 @@ var matchesPattern = helper{name: "MatchesPattern", usings: []string{"System", "
 }`}
 
 // exact reports whether Regex gives the reference result.
-func exact(atoms []emit.Atom) bool {
-	return !slices.ContainsFunc(atoms, func(a emit.Atom) bool { return !a.BMP() })
+func exact(source string) bool {
+	// Regex cannot read a surrogate pair inside a class.
+	astral := strings.ContainsFunc(source, func(r rune) bool { return r > 0xffff })
+	return !astral && !slices.ContainsFunc(emit.Atoms(source), func(a emit.Atom) bool { return a.Wide })
 }
 
 // declarePatterns names the members a class holds for its expressions.
@@ -151,9 +153,10 @@ func (c *class) patternSource(out *strings.Builder) {
 	for _, source := range c.used {
 		name, atoms := c.patterns[source], emit.Atoms(source)
 		out.WriteString("\n")
-		if exact(atoms) {
+		if exact(source) {
 			c.usings["System.Text.RegularExpressions"] = true
-			fmt.Fprintf(out, "    [GeneratedRegex(%s, RegexOptions.CultureInvariant)]\n", quote(`\A`+source+`\z`))
+			fmt.Fprintf(out, "    [GeneratedRegex(%s, %s.CultureInvariant)]\n",
+				quote(`\A`+source+`\z`), c.framework("RegexOptions"))
 			fmt.Fprintf(out, "    private static partial Regex %s();\n", name)
 			continue
 		}
@@ -197,7 +200,7 @@ func charArgument(r rune) string {
 func (b *body) stringCall(c *ir.Call) (string, int) {
 	if c.Func == ir.Matches {
 		source := emit.PatternOf(c)
-		if exact(emit.Atoms(source)) {
+		if exact(source) {
 			return b.patterns[source] + "().IsMatch(" + b.expr(c.Args[0]) + ")", precAtom
 		}
 		return b.use(matchesPattern) + "(" + b.expr(c.Args[0]) + ", " + b.patterns[source] + ")", precAtom
@@ -245,8 +248,7 @@ func (b *body) stringCall(c *ir.Call) (string, int) {
 // framework also qualifies a type that a member of the class hides.
 func (c *class) framework(name string) string {
 	if c.members[name] {
-		c.usings["System"] = true
-		return "global::System." + name
+		return qualified(name)
 	}
 	return c.generator.framework(name)
 }

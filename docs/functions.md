@@ -218,11 +218,14 @@ No target needs a package at run time:
 
 - Rust and C++ have no regular expression that fits, so the output carries a matcher for this grammar. It takes time
   linear in the text for each atom.
-- C# uses `[GeneratedRegex]`, which makes the class `partial`. A pattern that can take a code point above U+FFFF,
-  such as `^[^/]*$`, uses the same matcher instead, because `Regex` counts UTF-16 units.
+- C# uses `[GeneratedRegex]`, which makes the class `partial`. A pattern with a set that
+  holds surrogates or code points above U+FFFF, such as `^[^/]*$`, uses the same matcher instead, because `Regex`
+  counts UTF-16 units. So does a pattern that names a code point above U+FFFF.
 - A computed `require` message changes the failure types: Rust holds `Cow<'static, str>` in
   `Error::RequirementFailed`, which then is not `Copy`; C++ throws `RequirementError`, an `std::invalid_argument`
   whose `message()` keeps the text after a NUL, where `what()` stops.
+- C++ also throws `RequirementError` for a constant message with a NUL. Other constant messages still throw
+  `std::invalid_argument`, so a caller that catches `RequirementError` MUST also catch that.
 
 ## Expressions
 
