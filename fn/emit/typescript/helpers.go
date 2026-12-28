@@ -100,6 +100,16 @@ function compareStrings(a: string, b: string): number {
   }
   return items[Number(index)]!;
 }`},
+	"valueAt": {source: `function valueAt<K, V>(entries: ReadonlyMap<K, V>, key: K): V {
+  const value = entries.get(key);
+  if (value === undefined) {
+    throw new Error("key not found");
+  }
+  return value;
+}`},
+	"hasKey": {source: `function hasKey<K>(key: K, entries: ReadonlyMap<K, unknown>): boolean {
+  return entries.has(key);
+}`},
 	"checkRange": {source: `function checkRange(size: bigint): number {
   if (size < 0n || size > 2147483647n) {
     throw new RangeError("range size out of bounds");

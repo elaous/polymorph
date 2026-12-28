@@ -11,7 +11,7 @@ import (
 	"github.com/elaous/polymorph/fn/ir"
 )
 
-func init() { emit.Register("typescript", Emitter{}, ir.Streams) }
+func init() { emit.Register("typescript", Emitter{}, ir.Streams, ir.Maps) }
 
 // Emitter writes TypeScript modules.
 type Emitter struct{}
@@ -98,7 +98,7 @@ var keywords = strings.Fields(`arguments await break case catch class const cont
 	let new null package private protected public return static super switch this throw true try typeof
 	undefined var void while with yield NaN Infinity`)
 
-var globals = strings.Fields(`Array ArrayLike BigInt Generator Math Number Promise Uint8Array TextDecoder TextEncoder Error RangeError`)
+var globals = strings.Fields(`Array ArrayLike BigInt Generator Map Math Number Promise ReadonlyMap Uint8Array TextDecoder TextEncoder Error RangeError`)
 
 func (g *generator) reserved() []string {
 	names := append(append([]string{}, keywords...), globals...)
@@ -239,11 +239,20 @@ func (g *generator) host(out *strings.Builder, h *ir.HostService) {
 
 // rangeNote states the declared range that the TypeScript type is wider than.
 func rangeNote(t ir.Type) string {
-	suffix := ""
-	if t.Kind == ir.List {
-		t, suffix = *t.Elem, " values"
+	switch t.Kind {
+	case ir.List:
+		return kindNote(t.Elem.Kind, " values")
+	case ir.Map:
+		key, value := kindNote(t.Key.Kind, " keys"), kindNote(t.Elem.Kind, " values")
+		if key == "" || value == "" {
+			return key + value
+		}
+		return key + "; " + value
 	}
-	k := t.Kind
+	return kindNote(t.Kind, "")
+}
+
+func kindNote(k ir.Kind, suffix string) string {
 	switch {
 	case k == ir.Float32:
 		return "float32" + suffix
@@ -291,10 +300,17 @@ func (g *generator) typeName(t ir.Type) string {
 		}
 		return g.types[t.Message]
 	}
+	if t.Kind == ir.Map {
+		return "ReadonlyMap" + g.entryTypes(t)
+	}
 	if numeric(t.Elem.Kind) {
 		return "ArrayLike<" + g.typeName(*t.Elem) + ">"
 	}
 	return "readonly " + g.arrayOf(*t.Elem)
+}
+
+func (g *generator) entryTypes(t ir.Type) string {
+	return "<" + g.typeName(*t.Key) + ", " + g.typeName(*t.Elem) + ">"
 }
 
 func (g *generator) arrayOf(elem ir.Type) string {
@@ -307,8 +323,11 @@ func (g *generator) arrayOf(elem ir.Type) string {
 
 // newType is the type of a newly allocated value.
 func (g *generator) newType(t ir.Type) string {
-	if t.Kind == ir.List {
+	switch t.Kind {
+	case ir.List:
 		return g.arrayOf(*t.Elem)
+	case ir.Map:
+		return "Map" + g.entryTypes(t)
 	}
 	return g.typeName(t)
 }

@@ -25,6 +25,7 @@ func (typescriptRunner) Tools() []string { return []string{"tsc", "node"} }
 // tsShape tells the driver how to decode and encode a type.
 type tsShape struct {
 	Kind   string     `json:"kind"`
+	Key    *tsShape   `json:"key,omitempty"`
 	Elem   *tsShape   `json:"elem,omitempty"`
 	Fields []tsMember `json:"fields,omitempty"`
 }
@@ -41,6 +42,9 @@ func typescriptShape(t ir.Type, names map[*ir.Field]string) tsShape {
 	case ir.List:
 		elem := typescriptShape(*t.Elem, names)
 		shape.Elem = &elem
+	case ir.Map:
+		key, elem := typescriptShape(*t.Key, names), typescriptShape(*t.Elem, names)
+		shape.Key, shape.Elem = &key, &elem
 	case ir.Record:
 		for _, f := range t.Message.Fields {
 			shape.Fields = append(shape.Fields, tsMember{names[f], typescriptShape(f.Type, names), f.Optional})

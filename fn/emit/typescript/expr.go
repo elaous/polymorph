@@ -197,7 +197,23 @@ func (b *body) print(e ir.Expr) (string, int) {
 			items[i] = b.expr(x)
 		}
 		return "[" + strings.Join(items, ", ") + "]", precAtom
+	case *ir.HasKey:
+		// CEL evaluates the key first.
+		if canFail(e.Key) && canFail(e.X) {
+			return b.apply("hasKey", e.Key, e.X)
+		}
+		x := b.operand(e.X, precAtom)
+		return x + ".has(" + b.expr(e.Key) + ")", precAtom
+	case *ir.Lookup:
+		if e.Checked {
+			return b.apply("valueAt", e.X, e.Key)
+		}
+		x := b.operand(e.X, precAtom)
+		return x + ".get(" + b.expr(e.Key) + ")!", precAtom
 	case *ir.Len:
+		if e.X.Type().Kind == ir.Map {
+			return b.operand(e.X, precAtom) + ".size", precAtom
+		}
 		return b.operand(e.X, precAtom) + ".length", precAtom
 	case *ir.RuneCount:
 		return b.apply("countCodePoints", e.X)
@@ -244,6 +260,8 @@ func (b *body) print(e ir.Expr) (string, int) {
 		switch {
 		case e.Type().Kind == ir.Bytes:
 			return b.apply("new Uint8Array", e.X)
+		case e.Type().Kind == ir.Map:
+			return b.apply("new Map", e.X)
 		case b.iterable(e.X):
 			return "[..." + b.expr(e.X) + "]", precAtom
 		}
@@ -251,6 +269,8 @@ func (b *body) print(e ir.Expr) (string, int) {
 	}
 	panic(fmt.Sprintf("typescript: expression %T", e))
 }
+
+func canFail(e ir.Expr) bool { return ir.CanFail([]ir.Stmt{&ir.Return{Value: e}}) }
 
 func (b *body) convert(e *ir.Convert) (string, int) {
 	x := e.X

@@ -7,6 +7,7 @@ declare const process: {
 
 interface Shape {
   kind: string;
+  key?: Shape;
   elem?: Shape;
   fields?: { name: string; type: Shape; optional?: boolean }[];
 }
@@ -61,6 +62,8 @@ function decode(shape: Shape): unknown {
       }
       return Array.from({ length }, () => decode(element));
     }
+    case "map":
+      return new Map(Array.from({ length: Number(next()) }, () => [decode(shape.key!), decode(shape.elem!)]));
     case "message": {
       const record: Record<string, unknown> = {};
       for (const field of shape.fields ?? []) {
@@ -80,6 +83,17 @@ function expect(ok: boolean, value: unknown, kind: string): void {
   if (!ok) {
     throw new TypeError(`${String(value)} is not a ${kind}`);
   }
+}
+
+// UTF-8 bytes order as code points do.
+function order(a: any, b: any): number {
+  if (typeof a !== "string") {
+    return a < b ? -1 : a > b ? 1 : 0;
+  }
+  const x = utf8Encoder.encode(a);
+  const y = utf8Encoder.encode(b);
+  const at = x.findIndex((byte, i) => byte !== y[i]);
+  return at < 0 || at >= y.length ? x.length - y.length : x[at]! - y[at]!;
 }
 
 function encode(out: string[], shape: Shape, value: any): void {
@@ -118,6 +132,16 @@ function encode(out: string[], shape: Shape, value: any): void {
         encode(out, shape.elem!, value[i]);
       }
       return;
+    case "map": {
+      expect(value instanceof Map, value, kind);
+      const keys = Array.from((value as Map<any, unknown>).keys()).sort(order);
+      out.push(String(keys.length));
+      for (const key of keys) {
+        encode(out, shape.key!, key);
+        encode(out, shape.elem!, value.get(key));
+      }
+      return;
+    }
     case "message":
       for (const field of shape.fields ?? []) {
         if (field.optional) {
