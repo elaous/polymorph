@@ -459,15 +459,15 @@ func renderArgs(open string, args []*node, end string, ind, col, trail int) stri
 				return open + a.opened(ind, col+width(open), trail+len(end)) + end
 			}
 			return open + a.render(ind, col+width(open), trail+len(end)) + end
-		case binary:
-			return open + a.render(ind, col+width(open), trail+len(end)) + end
-		case paren, prefix:
+		case binary, paren, prefix:
 			if a.shape == prefix && a.kids[0].shape != paren {
 				return open + a.render(ind, col+width(open), trail+len(end)) + end
 			}
-			// Kept only when the sole argument stays on the line.
 			if flat := open + a.flat() + end; !a.tooWide() && col+width(flat)+trail <= maxWidth {
 				return flat
+			}
+			if overflows(open, a, ind, col, trail+len(end)) {
+				return open + a.render(ind, col+width(open), trail+len(end)) + end
 			}
 		case choice, structure, tuple:
 			return open + a.render(ind, col+width(open), trail+len(end)) + end
@@ -478,6 +478,16 @@ func renderArgs(open string, args []*node, end string, ind, col, trail int) stri
 		}
 	}
 	return vertical(open, args, end, ind)
+}
+
+// overflows reports whether rustfmt keeps a sole argument beside its callee.
+func overflows(open string, a *node, ind, col, trail int) bool {
+	// Only callees shorter than tab_spaces take any expression.
+	if len(strings.TrimSuffix(open, "(")) >= tab {
+		return false
+	}
+	first, _, _ := strings.Cut(a.render(ind, col+width(open), trail), "\n")
+	return width(first) <= argsWidth
 }
 
 // shortElement is rustfmt's short_array_element_width_threshold.
@@ -553,11 +563,24 @@ func statement(lhs string, rhs *node, end string, ind int) string {
 		return pad(ind) + strings.TrimRight(lhs, " ") + "\n" + pad(ind+tab) + rhs.render(ind+tab, ind+tab, len(end)) + end
 	}
 	same := rhs.render(ind, col, trail)
-	if assigns && rhs.shape == binary {
+	if assigns {
 		next := rhs.render(ind+tab, ind+tab, len(end))
-		if strings.Count(same, "\n") > strings.Count(next, "\n")+1 {
+		if !overlong(pad(ind+tab)+next, maxWidth-len(end)) && prefersNextLine(same, next) {
 			return pad(ind) + strings.TrimRight(lhs, " ") + "\n" + pad(ind+tab) + next + end
 		}
 	}
 	return pad(ind) + lhs + same + end
+}
+
+func overlong(s string, limit int) bool {
+	return slices.ContainsFunc(strings.Split(s, "\n"), func(l string) bool { return width(l) > limit })
+}
+
+// prefersNextLine is rustfmt's prefer_next_line.
+func prefersNextLine(same, next string) bool {
+	first, _, _ := strings.Cut(same, "\n")
+	other, _, _ := strings.Cut(next, "\n")
+	opens := func(c string) bool { return strings.HasSuffix(first, c) && !strings.HasSuffix(other, c) }
+	return !strings.Contains(next, "\n") || strings.Count(same, "\n") > strings.Count(next, "\n")+1 ||
+		opens("(") || opens("{") || opens("[")
 }
