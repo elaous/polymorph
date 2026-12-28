@@ -633,6 +633,19 @@ func BranchInList(a []int64, x int64) iter.Seq2[int64, error] {
 	}
 }
 
+// The sequence is meant to be iterated once.
+func Ignored(a []int64, k int64) iter.Seq[int64] {
+	return func(yield func(int64) bool) {
+		for _, x := range a {
+			if k > 0 {
+				if !yield(x) {
+					return
+				}
+			}
+		}
+	}
+}
+
 type signed interface {
 	~int8 | ~int16 | ~int32 | ~int64
 }

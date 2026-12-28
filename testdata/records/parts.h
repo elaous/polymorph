@@ -254,6 +254,13 @@ Stream<std::string> LongParameter(std::vector<std::string>&& words) = delete;
 Stream<std::int64_t> BranchInList(std::vector<std::int64_t>&& a,
                                   std::int64_t x) = delete;
 
+// The stream reads its list arguments while it is read.
+[[nodiscard]] Stream<std::int64_t> Ignored(std::span<const std::int64_t> a,
+                                           std::int64_t k);
+
+Stream<std::int64_t> Ignored(std::vector<std::int64_t>&& a,
+                             std::int64_t k) = delete;
+
 }  // namespace stream::parts::v1
 
 #endif  // STREAM_PARTS_V1_PARTS_H_
