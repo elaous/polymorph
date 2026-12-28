@@ -16,6 +16,8 @@ def decode(kind, tokens):
         cls, fields = kind
         return cls(*[decode(field, tokens) for field in fields])
     token = next(tokens)
+    if isinstance(kind, dict):
+        return None if token == "0" else decode(kind["optional"], tokens)
     if kind == "bool":
         return token == "1"
     if kind == "int":
@@ -45,6 +47,10 @@ def encode(kind, value, out):
         expect(value, cls)
         for field, description in zip(fields, dataclasses.fields(value)):
             encode(field, getattr(value, description.name), out)
+    elif isinstance(kind, dict):
+        out.append("0" if value is None else "1")
+        if value is not None:
+            encode(kind["optional"], value, out)
     elif kind == "bool":
         expect(value, bool)
         out.append("1" if value else "0")

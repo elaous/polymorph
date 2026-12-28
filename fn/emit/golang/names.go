@@ -2,6 +2,7 @@ package golang
 
 import (
 	"go/token"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -18,8 +19,11 @@ var predeclared = strings.Fields(`any append bool byte cap clear close comparabl
 
 var helperNames = strings.Fields(`addInt subInt mulInt divInt remInt negInt absInt addUint subUint mulUint
 	divUint remUint convert toInt8 toInt16 toInt32 toInt64 toUint8 toUint16 toUint32 toUint64 decode concat
-	at rangeLen least greatest signed unsigned integer
+	at rangeLen least greatest orZero ref lowerASCII signed unsigned integer
 	errOverflow errDivisionByZero errModulusByZero errIndex errRange errConversion errNaN errUTF8`)
+
+// privateReserved are imports and the fixed parameters of host calls.
+var privateReserved = strings.Fields(`context ctx host regexp strings`)
 
 var initialisms = map[string]string{"api": "API", "id": "ID", "url": "URL", "uri": "URI", "http": "HTTP", "json": "JSON"}
 
@@ -66,7 +70,8 @@ func packageName(pkg, base string) string {
 }
 
 func (g *generator) declareNames() {
-	top := emit.NewNamer(helperNames...)
+	// Private functions are unexported, so they share the lower-case names.
+	top := emit.NewNamer(slices.Concat(helperNames, predeclared, privateReserved)...)
 	for _, m := range g.file.Messages {
 		g.types[m] = top.Unique(camel(m.Name, true))
 		fields := emit.NewNamer()
@@ -83,16 +88,39 @@ func (g *generator) declareNames() {
 		if count[name] > 1 {
 			name = camel(f.Service, true) + name
 		}
+		if f.Private {
+			name = camel(f.Name, false)
+		}
 		g.funcs[f] = top.Unique(name)
+	}
+	for _, p := range emit.Patterns(g.file) {
+		g.patterns[p.Source] = top.Unique(camel(p.Subject, false) + "Pattern")
+		g.packages = []string{"regexp"}
+	}
+	if usesText(g.file) {
+		g.packages = append(g.packages, "strings")
+	}
+	for _, h := range g.file.Hosts {
+		g.hosts[h] = top.Unique(camel(h.Service, true) + "Host")
+		methods := emit.NewNamer()
+		for _, m := range h.Methods {
+			g.methods[m] = methods.Unique(camel(m.Name, true))
+		}
 	}
 }
 
 func (g *generator) namer() *emit.Namer {
-	reserved := append(append([]string{}, predeclared...), helperNames...)
+	reserved := append(append(g.packages[:len(g.packages):len(g.packages)], predeclared...), helperNames...)
+	for _, n := range g.patterns {
+		reserved = append(reserved, n)
+	}
 	for _, n := range g.types {
 		reserved = append(reserved, n)
 	}
 	for _, n := range g.funcs {
+		reserved = append(reserved, n)
+	}
+	for _, n := range g.hosts {
 		reserved = append(reserved, n)
 	}
 	return emit.NewNamer(reserved...)
@@ -106,4 +134,22 @@ func FunctionNames(file *ir.File) []string {
 		names[i] = g.funcs[f]
 	}
 	return names
+}
+
+// usesText reports whether names must leave the strings package free.
+func usesText(file *ir.File) bool {
+	found := emit.Computed(file)
+	for _, f := range file.Functions {
+		ir.Walk(f.Body, func(ir.Stmt) {}, func(e ir.Expr) {
+			switch e := e.(type) {
+			case *ir.FuncCall:
+				found = true
+			case *ir.Call:
+				found = found || !strings.HasPrefix(e.Func, "math.")
+			case *ir.Binary:
+				found = found || e.Op == ir.Add && e.Type().Kind == ir.String
+			}
+		})
+	}
+	return found
 }

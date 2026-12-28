@@ -33,6 +33,9 @@ func (g *generator) function(out *strings.Builder, f *ir.Function) {
 		}
 	}, func(ir.Expr) {})
 	var params []string
+	if f.Host != nil {
+		params = append(params, b.names.Unique("ctx")+" context.Context", b.names.Unique("host")+" "+g.hosts[f.Host])
+	}
 	for i, p := range f.Params {
 		name := b.name(p, p.Name)
 		if i+1 < len(f.Params) && f.Params[i+1].Type.Equal(p.Type) {
@@ -48,7 +51,7 @@ func (g *generator) function(out *strings.Builder, f *ir.Function) {
 	b.stmts(f.Body)
 
 	out.WriteString("\n")
-	comment(out, f.Doc)
+	comment(out, emit.Doc(f.Doc, f.Name, g.funcs[f]))
 	fmt.Fprintf(out, "func %s(%s) %s {\n", g.funcs[f], strings.Join(params, ", "), result)
 	if b.errTop {
 		out.WriteString("var err error\n")
@@ -155,8 +158,16 @@ func (b *body) stmt(s ir.Stmt) {
 	case *ir.Return:
 		b.ret(s.Value)
 	case *ir.Fail:
+		message := strconv.Quote(s.Message)
+		if s.Text != nil {
+			if c, ok := s.Text.(*ir.Cond); ok {
+				message = b.temp("message", c)
+			} else {
+				message = b.expr(s.Text)
+			}
+		}
 		b.imports["errors"] = true
-		b.failure(fmt.Sprintf("errors.New(%s)", strconv.Quote(s.Message)))
+		b.failure("errors.New(" + message + ")")
 	}
 }
 
@@ -210,7 +221,7 @@ func (b *body) assign(name string, v *ir.Var, value ir.Expr) {
 		k := e.X.Type().Kind
 		// A float product has to be rounded before it is stored.
 		op := compound[e.Op]
-		if self && r.Var == v && !e.Checked && op != "" && k.Numeric() && !(e.Op == ir.Mul && k.Float()) {
+		if self && r.Var == v && !e.Checked && op != "" && (k.Numeric() || k == ir.String) && !(e.Op == ir.Mul && k.Float()) {
 			if c, ok := e.Y.(*ir.Const); ok && k.Integer() && e.Op != ir.Mul && fmt.Sprint(c.Value) == "1" {
 				b.line("%s%s", name, op[:1]+op[:1])
 				return

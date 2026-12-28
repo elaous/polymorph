@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ctypes
+import operator
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TypeVar
@@ -35,14 +36,16 @@ class Line:
 
 
 def total(lines: Sequence[Line], limit: int, featured: Item) -> int:
-    """Total returns the price of the order in cents.
+    """total returns the price of the order in cents.
     Quantities are widened before they are multiplied.
 
     limit: int64, -2**63 to 2**63 - 1.
     """
     sum_ = 0
     for l in lines:
-        sum_ = _int64(sum_ + _int64(l.cents * l.quantity))
+        sum_ = (
+            _int64(sum_ + _int64(operator.index(l.cents) * operator.index(l.quantity)))
+        )
     return sum_
 
 
@@ -53,7 +56,8 @@ def names(lines: Sequence[Line], limit: int, featured: Item) -> list[str]:
 
 def expensive(lines: Sequence[Line], limit: int, featured: Item) -> list[Line]:
     """limit: int64, -2**63 to 2**63 - 1."""
-    return [l for l in lines if l.cents > limit]
+    limit = operator.index(limit)
+    return [l for l in lines if operator.index(l.cents) > limit]
 
 
 def first(lines: Sequence[Line], limit: int, featured: Item) -> Line:
@@ -92,13 +96,15 @@ def weight(lines: Sequence[Line], limit: int, featured: Item) -> float:
     """limit: int64, -2**63 to 2**63 - 1."""
     sum_ = 0.0
     for l in lines:
-        sum_ = _float32(sum_ + _float32(l.item.weight * _float32(l.quantity)))
+        sum_ = (
+            _float32(sum_ + _float32(float(l.item.weight) * _float32(operator.index(l.quantity))))
+        )
     return sum_
 
 
 def levels(lines: Sequence[Line], limit: int, featured: Item) -> list[int]:
     """limit: int64, -2**63 to 2**63 - 1."""
-    return [_uint8(l.item.level + 1) for l in lines]
+    return [_uint8(operator.index(l.item.level) + 1) for l in lines]
 
 
 _T = TypeVar("_T")

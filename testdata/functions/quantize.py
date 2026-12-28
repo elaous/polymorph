@@ -4,16 +4,17 @@ from __future__ import annotations
 
 import ctypes
 import math
+import operator
 from collections.abc import Sequence
 
 
 def scale(v: Sequence[float]) -> float:
-    """Scale returns the quantization step of v.
+    """scale returns the quantization step of v.
 
     v: float32 items.
     """
     largest = 0.0
-    for x in v:
+    for x in map(float, v):
         if abs(x) > largest:
             largest = abs(x)
     if largest == 0.0:
@@ -22,56 +23,57 @@ def scale(v: Sequence[float]) -> float:
 
 
 def dequantize(q: Sequence[int], scale: float) -> list[float]:
-    """Dequantize undoes the quantization of q.
+    """dequantize undoes the quantization of q.
 
     q: int8 items, -2**7 to 2**7 - 1.
     scale: float32.
     """
-    return [_float32(_float32(x) * scale) for x in q]
+    scale = float(scale)
+    return [_float32(_float32(x) * scale) for x in map(operator.index, q)]
 
 
 def dot(a: Sequence[int], b: Sequence[int]) -> int:
-    """Dot returns the dot product of a and b.
+    """dot returns the dot product of a and b.
 
     a, b: int8 items, -2**7 to 2**7 - 1.
     """
     if len(a) != len(b):
         raise ValueError("a and b must have the same length")
     acc = 0
-    for a_i, b_i in zip(a, b):
+    for a_i, b_i in zip(map(operator.index, a), map(operator.index, b)):
         acc += a_i * b_i
     return acc
 
 
 def norm(a: Sequence[int]) -> float:
-    """Norm returns the Euclidean length of a.
+    """norm returns the Euclidean length of a.
 
     a: int8 items, -2**7 to 2**7 - 1.
     """
     acc = 0
-    for x in a:
+    for x in map(operator.index, a):
         acc += x * x
     return _float32(_sqrt(float(acc)))
 
 
 def cosine(a: Sequence[int], b: Sequence[int]) -> float:
-    """Cosine returns the cosine similarity of a and b.
+    """cosine returns the cosine similarity of a and b.
 
     a, b: int8 items, -2**7 to 2**7 - 1.
     """
     if len(a) != len(b):
         raise ValueError("a and b must have the same length")
     acc = 0
-    for x in a:
+    for x in map(operator.index, a):
         acc += x * x
     acc1 = 0
-    for x in b:
+    for x in map(operator.index, b):
         acc1 += x * x
     norms = _float32(_float32(_sqrt(float(acc))) * _float32(_sqrt(float(acc1))))
     if norms == 0.0:
         return 0.0
     acc2 = 0
-    for a_i, b_i in zip(a, b):
+    for a_i, b_i in zip(map(operator.index, a), map(operator.index, b)):
         acc2 += a_i * b_i
     return _float32(_divide(_int_to_float32(acc2), norms))
 

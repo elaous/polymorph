@@ -180,6 +180,21 @@ func (n num) Negate() ref.Val {
 	return signed(n.kind, -n.i)
 }
 
+// Zero is what an unset optional field reads as.
+func Zero(k ir.Kind) ref.Val {
+	switch {
+	case k == ir.Bool:
+		return types.False
+	case k == ir.String:
+		return types.String("")
+	case k == ir.Float32 || k == ir.Float64:
+		return Value(k, float64(0))
+	case k.Unsigned():
+		return Value(k, uint64(0))
+	}
+	return Value(k, int64(0))
+}
+
 // Value makes a CEL value from the Go form that ir.Const documents.
 func Value(k ir.Kind, v any) ref.Val {
 	switch v := v.(type) {

@@ -1,0 +1,70 @@
+package calls.v1
+
+// topic returns a checked topic path.
+function topic(region: string, name: string) -> string {
+  require region.matches('^[a-z]{2}-[a-z]+-[0-9]$'),
+    'invalid region: ' + region
+  name.endsWith('.fifo') ? path(region, 'fifo', name.split('.')[0]) : path(region, 'standard', name)
+}
+
+// path joins the parts of a topic.
+function path(region: string, kind: string, name: string) -> string {
+  require size(name) > 0 && size(name) <= 12,
+    size(name) == 0 ? 'the name is empty' : 'the name is too long: ' + name
+  require !name.contains(':'),
+    "the name has a colon"
+  region + ':' + kind + ':' + name
+}
+
+function is_name(text: string) -> bool {
+  text.matches('^[a-z0-9/-]+$')
+}
+
+// is_path calls a function that cannot fail as the last operand.
+function is_path(text: string) -> bool {
+  text.startsWith('/') && is_name(text)
+}
+
+function is_either(text: string) -> bool {
+  text == '' || is_path(text)
+}
+
+function third(items: list<string>) -> string {
+  items[2]
+}
+
+// third_part fails in the argument, the requirement or the callee.
+function third_part(items: list<string>, index: int64) -> string {
+  require items.all(item, item != 'b'),
+    reduce(items, item, all, 'has b:', all + ' ' + item)
+  cel.bind(picked, items[index].split('-'), third(picked))
+}
+
+function or_third(items: list<string>, index: int64) -> string {
+  index < 0 ? '' : third(items.map(item, item.strip(' ')))
+}
+
+// shadowed has parameters named like what its body calls.
+function shadowed(path: string, strings: string, regexp: string, regexp_pattern: string, re: string) -> string {
+  require regexp.matches('^[a-z/]*$') && strings.contains(re),
+    regexp_pattern + path
+  path(path.strip('/'), strings, regexp)
+}
+
+// checked uses a constant message and one that can hold any text.
+function checked(region: string, kind: string, name: string) -> string {
+  require region != 'a',
+    'constant ' + 'message'
+  require kind.split(',').all(part, part.matches('^[a-c]*$')),
+    name
+  kind
+}
+
+// total adds step n times.
+function total(n: int64, step: int64) -> int64 {
+  reduce(lists.range(n), i, acc, 0, acc + step)
+}
+
+function average(n: int64, step: int64) -> int64 {
+  total(100 / n, step + 1)
+}

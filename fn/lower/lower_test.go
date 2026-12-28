@@ -3,6 +3,7 @@ package lower_test
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -73,15 +74,25 @@ func TestRejectedBodies(t *testing.T) {
 		{"double", "double(n)", "double() is not supported, use float64()"},
 		{"uint64", "uint(n)", "uint() is not supported, use uint64()"},
 		{"uint32", "raw[0]", "use b.at(i)"},
-		{"bool", "s.startsWith('a')", "function startsWith is not supported"},
-		{"bool", "s.matches('a')", "function matches is not supported"},
+		{"string", "s.substring(1)", "function substring is not supported"},
+		{"string", "s.replace('', 'b')", "replace takes two string literals, the first not empty"},
+		{"string", "s.replace('a', s)", "replace takes two string literals, the first not empty"},
+		{"string", "s.replace('a', 'b', 1)", "replace with a limit is not supported"},
+		{"bool", "s.matches('a')", "the pattern of matches must start with ^"},
+		{"bool", "s.matches(s)", "the pattern of matches must be a non-empty string literal"},
+		{"bool", "s.matches('^' + 'a$')", "must be a non-empty string literal"},
+		{"int64", "size(s.split(''))", "the separator of split must be a non-empty string literal"},
+		{"int64", "size(s.split(s))", "the separator of split must be a non-empty string literal"},
+		{"int64", "size(s.split(',', 2))", "split with a limit is not supported"},
+		{"string", "s.strip('')", "the cutset of strip must be a non-empty string literal"},
+		{"string", "s.strip(s)", "the cutset of strip must be a non-empty string literal"},
 		{"bool", "n in [1, 2]", "operator in is not supported"},
 		{"string", "string(n)", "function string on int64 is not supported"},
-		{"string", "s + s", "arithmetic on string is not supported"},
+		{"string", "s - s", "no matching overload"},
 		{"int64", "size([1, 2])", "list literals are not supported"},
 		{"int64", "size({1: 2})", "map literals are not supported"},
-		{"double", "t.v1.Point{x: 1.0}.x", "cannot construct a message"},
-		{"bool", "has(p.x)", "function has is not supported"},
+		{"double", "t.v1.Point{}.x", "Point needs the field x"},
+		{"bool", "has(p.x)", "has needs an optional field"},
 		{"bool", "a == b", "comparing list(float64) values is not supported"},
 		{"bool", "p == p", "comparing t.v1.Point values is not supported"},
 		{"bool", "true < false", "comparing bool values is not supported"},
@@ -145,25 +156,28 @@ func TestRejectedDeclarations(t *testing.T) {
 		return declare(plain, res+"message Req { int64 n = 1; "+decl+" }\n"+extra)
 	}
 	for name, c := range map[string]struct{ source, want string }{
-		"client stream": {declare("rpc F(stream Req) returns (Res) { option (polymorph.v1.function) = { body: \"n\" }; }", res+request), "cannot stream"},
-		"server stream": {declare("rpc F(Req) returns (stream Res) { option (polymorph.v1.function) = { body: \"n\" }; }", res+request), "cannot stream"},
-		"two results":   {declare(plain, "message Res { int64 value = 1; int64 other = 2; }\n"+request), "exactly one field, it has 2"},
-		"no result":     {declare(plain, "message Res {}\n"+request), "exactly one field, it has 0"},
-		"sint32":        {field("sint32 x = 2;", ""), "type sint32 is not supported"},
-		"sint64":        {field("sint64 x = 2;", ""), "type sint64 is not supported"},
-		"fixed32":       {field("fixed32 x = 2;", ""), "type fixed32 is not supported"},
-		"sfixed64":      {field("sfixed64 x = 2;", ""), "type sfixed64 is not supported"},
-		"enum":          {field("E x = 2;", "enum E { E_UNSPECIFIED = 0; }\n"), "type enum is not supported"},
-		"map":           {field("map<string, int64> x = 2;", ""), "a map is not supported"},
-		"optional":      {field("optional int64 x = 2;", ""), "an optional field is not supported"},
-		"oneof":         {field("oneof o { int64 x = 2; }", ""), "a oneof is not supported"},
-		"recursive":     {field("Node x = 2;", "message Node { repeated Node next = 1; }\n"), "recursive message"},
-		"nested type":   {field("Node x = 2;", "message Node { sint32 v = 1; }\n"), "type sint32 is not supported"},
-		"well known":    {strings.Replace(field("google.protobuf.Timestamp x = 2;", ""), header, header+"import \"google/protobuf/timestamp.proto\";\n", 1), "well-known type"},
-		"narrow int64":  {field("int64 x = 2 [(polymorph.v1.type) = INT8];", ""), "(polymorph.v1.type) takes"},
-		"wrong sign":    {field("uint32 x = 2 [(polymorph.v1.type) = INT8];", ""), "(polymorph.v1.type) takes"},
-		"no function":   {declare("rpc F(Req) returns (Res);", res+request), "no method has"},
-		"syntax":        {header + "message {", "syntax error"},
+		"client stream":    {declare("rpc F(stream Req) returns (Res) { option (polymorph.v1.function) = { body: \"n\" }; }", res+request), "cannot stream"},
+		"server stream":    {declare("rpc F(Req) returns (stream Res) { option (polymorph.v1.function) = { body: \"n\" }; }", res+request), "cannot stream"},
+		"two results":      {declare(plain, "message Res { int64 value = 1; int64 other = 2; }\n"+request), "body has type int64, the response is Res"},
+		"no result":        {declare(plain, "message Res {}\n"+request), "has no field"},
+		"sint32":           {field("sint32 x = 2;", ""), "type sint32 is not supported"},
+		"sint64":           {field("sint64 x = 2;", ""), "type sint64 is not supported"},
+		"fixed32":          {field("fixed32 x = 2;", ""), "type fixed32 is not supported"},
+		"sfixed64":         {field("sfixed64 x = 2;", ""), "type sfixed64 is not supported"},
+		"enum":             {field("E x = 2;", "enum E { E_UNSPECIFIED = 0; }\n"), "type enum is not supported"},
+		"map":              {field("map<string, int64> x = 2;", ""), "a map is not supported"},
+		"optional":         {field("optional int64 x = 2;", ""), "an optional field is not supported"},
+		"oneof":            {field("oneof o { int64 x = 2; }", ""), "a oneof is not supported"},
+		"optional result":  {declare(plain, "message Res { optional int64 value = 1; }\n"+request), "an optional field is not supported"},
+		"optional message": {field("Node x = 2;", "message Node { optional Leaf leaf = 1; }\nmessage Leaf { int64 v = 1; }\n"), "an optional message is not supported"},
+		"optional bytes":   {field("Node x = 2;", "message Node { optional bytes v = 1; }\n"), "an optional bytes is not supported"},
+		"recursive":        {field("Node x = 2;", "message Node { repeated Node next = 1; }\n"), "recursive message"},
+		"nested type":      {field("Node x = 2;", "message Node { sint32 v = 1; }\n"), "type sint32 is not supported"},
+		"well known":       {strings.Replace(field("google.protobuf.Timestamp x = 2;", ""), header, header+"import \"google/protobuf/timestamp.proto\";\n", 1), "well-known type"},
+		"narrow int64":     {field("int64 x = 2 [(polymorph.v1.type) = INT8];", ""), "(polymorph.v1.type) takes"},
+		"wrong sign":       {field("uint32 x = 2 [(polymorph.v1.type) = INT8];", ""), "(polymorph.v1.type) takes"},
+		"no function":      {declare("rpc F(Req) returns (Res);", res+request), "no method has"},
+		"syntax":           {header + "message {", "syntax error"},
 	} {
 		if _, err := compile(t, c.source); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: got %v", name, err)
@@ -386,5 +400,209 @@ func TestDeadCode(t *testing.T) {
 	}
 	if !lowered(t, "int64", "cel.bind(y, 1 / n, true ? y : y)").Fails {
 		t.Error("a failing value was removed")
+	}
+}
+
+func TestRejectedHostCalls(t *testing.T) {
+	const source = header + `message M { int64 value = 1; }
+service S {
+  rpc Put(M) returns (M) { option (polymorph.v1.host) = {}; }
+  rpc F(M) returns (M) { option (polymorph.v1.function) = { BODY }; }
+}
+`
+	for body, want := range map[string]string{
+		`body: "Put(value) + 1"`:                            "can only be the whole result",
+		`require: { cel: "Put(value) == 0" } body: "value"`: "can only be the whole result",
+		`body: "Put(Put(value))"`:                           "can only be the whole result",
+		`body: "value == 0 ? value : Put(value) + value"`:   "can only be the whole result",
+	} {
+		_, err := compile(t, strings.Replace(source, "BODY", body, 1))
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: got %v", body, err)
+		}
+	}
+	both := header + `message M { int64 value = 1; }
+service S {
+  rpc F(M) returns (M) {
+    option (polymorph.v1.host) = {};
+    option (polymorph.v1.function) = { body: "value" };
+  }
+  rpc G(M) returns (M) { option (polymorph.v1.function) = { body: "value" }; }
+}
+`
+	if _, err := compile(t, both); err == nil || !strings.Contains(err.Error(), "cannot also be a function") {
+		t.Errorf("got %v", err)
+	}
+}
+
+func TestHostMethodNamesThatAreBuiltins(t *testing.T) {
+	for _, name := range []string{"size", "at", "string", "int64", "has", "reduce", "dyn"} {
+		source := header + `message M { int64 value = 1; }
+service S {
+  rpc ` + name + `(M) returns (M) { option (polymorph.v1.host) = {}; }
+  rpc F(M) returns (M) { option (polymorph.v1.function) = { body: "value" }; }
+}
+`
+		if _, err := compile(t, source); err == nil || !strings.Contains(err.Error(), "CEL function or macro") {
+			t.Errorf("%s: got %v", name, err)
+		}
+	}
+}
+
+func TestHostCallFoldedAwayNeedsNoHost(t *testing.T) {
+	file, err := compile(t, header+`message M { int64 value = 1; }
+service S {
+  rpc Put(M) returns (M) { option (polymorph.v1.host) = {}; }
+  rpc F(M) returns (M) { option (polymorph.v1.function) = { body: "false ? Put(value) : value" }; }
+}
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if file.Functions[0].Host != nil {
+		t.Error("the function still takes a host")
+	}
+}
+
+func TestSplitIndexProofs(t *testing.T) {
+	for body, checked := range map[string]int{
+		"s.split(',')[0]": 0,
+		"cel.bind(parts, s.split(','), parts[0] + parts[0])":                                          0,
+		"cel.bind(parts, s.split(','), reduce(lists.range(size(parts)), i, acc, '', acc + parts[i]))": 0,
+		"s.split(',')[1]":                          1,
+		"s.split(',').filter(p, p != '')[0]":       1,
+		"(n > 0 ? s.split(',') : s.split(';'))[0]": 1,
+	} {
+		if got := checkedIndexes(lowered(t, "string", body)); got != checked {
+			t.Errorf("%s: %d checked indexes, want %d", body, got, checked)
+		}
+	}
+}
+
+func messageCEL(require, message string) string {
+	return strings.Replace(function("int64", "n", require), quoted(require)+" }", quoted(require)+" "+message+" }", 1)
+}
+
+func TestRejectedMessages(t *testing.T) {
+	for message, want := range map[string]string{
+		`message_cel: "n"`:                     "require 1 message_cel has type int64, not string",
+		`message_cel: "s.split(',')[1]"`:       "a failure message cannot fail itself",
+		`message_cel: "string(raw)"`:           "a failure message cannot fail itself",
+		`message_cel: "n / n > 0 ? 'a' : 'b'"`: "a failure message cannot fail itself",
+		`message_cel: "missing"`:               "require 1 message_cel:1:1: undeclared reference",
+		`message: "a" message_cel: "s"`:        "has both message and message_cel",
+	} {
+		if _, err := compile(t, messageCEL("n > 0", message)); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: got %v", message, err)
+		}
+	}
+}
+
+func TestMessageCELKeepsSizeProofs(t *testing.T) {
+	source := strings.Replace(function("double", "reduce(lists.range(size(a)), i, acc, 0.0, acc + b[i])", "n > 0 && size(a) == size(b)"),
+		"size(b)\" }", "size(b)\" message_cel: \"s\" }", 1)
+	file, err := compile(t, source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := checkedIndexes(file.Functions[0]); n != 0 {
+		t.Errorf("%d checked indexes", n)
+	}
+}
+
+func TestRejectedCalls(t *testing.T) {
+	for name, c := range map[string]struct{ rpcs, want string }{
+		"operand":       {`rpc F(M) returns (M) { BODY "G(value) + 1" } rpc G(M) returns (M) { BODY "value" }`, "F: body:1:2: the function G can only be the whole result"},
+		"argument":      {`rpc F(M) returns (M) { BODY "G(G(value))" } rpc G(M) returns (M) { BODY "value" }`, "the function G can only be the whole result"},
+		"bound value":   {`rpc F(M) returns (M) { BODY "cel.bind(x, G(value), x)" } rpc G(M) returns (M) { BODY "value" }`, "the function G can only be the whole result"},
+		"arguments":     {`rpc F(M) returns (M) { BODY "G(1.0)" } rpc G(M) returns (M) { BODY "value" }`, "no matching overload"},
+		"itself":        {`rpc F(M) returns (M) { BODY "value > 0 ? F(value - 1) : 0" }`, "F: recursion is not supported: F calls F"},
+		"dead branch":   {`rpc F(M) returns (M) { BODY "false ? F(value) : 0" }`, "recursion is not supported"},
+		"cycle":         {`rpc F(M) returns (M) { BODY "G(value)" } rpc G(M) returns (M) { BODY "H(value)" } rpc H(M) returns (M) { BODY "G(value)" }`, "G: recursion is not supported: G calls H calls G"},
+		"built in":      {`rpc size(M) returns (M) { BODY "value" }`, "size: a function cannot take the name of a CEL function or macro"},
+		"strip":         {`rpc strip(M) returns (M) { BODY "value" }`, "a function cannot take the name of a CEL function or macro"},
+		"other service": {`rpc F(M) returns (M) { BODY "G(value)" } } service T { rpc G(M) returns (M) { BODY "value" }`, "undeclared reference to 'G'"},
+	} {
+		body := regexp.MustCompile(`BODY ("[^"]*")`).ReplaceAllString(c.rpcs, `option (polymorph.v1.function) = { body: $1 };`)
+		_, err := compile(t, header+"message M { int64 value = 1; }\nservice S { "+body+" }\n")
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: got %v", name, err)
+		}
+	}
+	require := header + `message M { int64 value = 1; }
+message B { bool value = 1; }
+service S {
+  rpc F(M) returns (M) { option (polymorph.v1.function) = { require: { cel: "G(value)" } body: "value" }; }
+  rpc G(M) returns (B) { option (polymorph.v1.function) = { body: "value > 0" }; }
+}
+`
+	if _, err := compile(t, require); err == nil || !strings.Contains(err.Error(), "require 1:1:2: the function G can only be the whole result") {
+		t.Errorf("require: got %v", err)
+	}
+}
+
+func TestCallersInheritFailureAndHost(t *testing.T) {
+	file, err := compile(t, header+`message M { int64 value = 1; }
+service S {
+  rpc Outer(M) returns (M) { option (polymorph.v1.function) = { body: "Middle(value)" }; }
+  rpc Middle(M) returns (M) { option (polymorph.v1.function) = { body: "Put(value)" }; }
+  rpc Plain(M) returns (M) { option (polymorph.v1.function) = { body: "Same(value)" }; }
+  rpc Same(M) returns (M) { option (polymorph.v1.function) = { body: "value" }; }
+  rpc Put(M) returns (M) { option (polymorph.v1.host) = {}; }
+}
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []bool{true, true, false, false} {
+		if f := file.Functions[i]; f.Fails != want || (f.Host != nil) != want {
+			t.Errorf("%s: Fails = %v, Host = %v", f.Name, f.Fails, f.Host)
+		}
+	}
+}
+
+func TestRejectedConstructionAndPresence(t *testing.T) {
+	source := func(body string) string {
+		return header + "service S {\n  rpc F(Req) returns (Res) { option (polymorph.v1.function) = { body: " + quoted(body) +
+			" }; }\n}\nmessage Res { int64 a = 1; optional int64 b = 2; }\nmessage Req { int64 n = 1; Res r = 2; }\n"
+	}
+	for body, want := range map[string]string{
+		"Res{b: n}":                "Res needs the field a",
+		"Res{a: n, a: n}":          "field a is unknown or repeated",
+		"has(r.a) ? r : Res{a: 1}": "has needs an optional field, a is not one",
+		"Res{a: n, c: n}":          "undefined field",
+	} {
+		if _, err := compile(t, source(body)); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: got %v", body, err)
+		}
+	}
+	if _, err := compile(t, source("has(r.b) ? r : Res{a: n, b: 2}")); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestProblemsCarryExpressionPositions(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "t.proto")
+	source := function("int64", "cel.bind(q, 1 / n, 2)")
+	if err := os.WriteFile(path, []byte(source), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := load.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []load.Position
+	for _, fn := range loaded.Functions {
+		report := fn.Problem
+		fn.Problem = func(at load.Position, message string) load.Problem {
+			got = append(got, at)
+			return report(at, message)
+		}
+	}
+	if _, err := lower.File(loaded); err == nil {
+		t.Fatal("accepted")
+	}
+	if len(got) != 1 || got[0].Label != "body" || got[0].Line != 1 || got[0].Column < 1 {
+		t.Errorf("got %+v, want one position in the body", got)
 	}
 }

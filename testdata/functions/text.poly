@@ -1,0 +1,65 @@
+package text.v1
+
+function length(s: string, t: string, list: list<string>) -> int64 {
+  size(s) + s.size()
+}
+
+function order(s: string, t: string, list: list<string>) -> int64 {
+  s < t ? -1 : s > t ? 1 : s == t && s <= t && s >= t && !(s != t) ? 0 : 2
+}
+
+function longest(s: string, t: string, list: list<string>) -> string {
+  reduce(list, w, best, s, size(w) > size(best) ? w : best)
+}
+
+function encode(s: string, t: string, list: list<string>) -> bytes {
+  bytes(s) + b'-' + bytes(t)
+}
+
+function decode(a: bytes, b: bytes, parts: list<bytes>, i: int64) -> string {
+  string(a)
+}
+
+function decode_both(a: bytes, b: bytes, parts: list<bytes>, i: int64) -> list<string> {
+  parts.map(p, string(p))
+}
+
+function count(a: bytes, b: bytes, parts: list<bytes>, i: int64) -> int64 {
+  size(a) + a.size()
+}
+
+function at(a: bytes, b: bytes, parts: list<bytes>, i: int64) -> uint8 {
+  a.at(i)
+}
+
+function checksum(a: bytes, b: bytes, parts: list<bytes>, i: int64) -> uint32 {
+  reduce(lists.range(size(a)), i, acc, uint32(0), acc * uint32(31) % uint32(65521) + uint32(a.at(i)))
+}
+
+function compare(a: bytes, b: bytes, parts: list<bytes>, i: int64) -> int64 {
+  a < b ? -1 : a > b ? 1 : a == b && a <= b && a >= b && !(a != b) ? 0 : 2
+}
+
+function join(a: bytes, b: bytes, parts: list<bytes>, i: int64) -> bytes {
+  reduce(parts, p, acc, a, acc + p)
+}
+
+function echo(a: bytes, b: bytes, parts: list<bytes>, i: int64) -> bytes {
+  a
+}
+
+function either(a: bytes, b: bytes, parts: list<bytes>, i: int64) -> bytes {
+  i == 0 ? a : i == 1 ? parts[0] : b
+}
+
+function non_empty(a: bytes, b: bytes, parts: list<bytes>, i: int64) -> list<bytes> {
+  parts.filter(p, size(p) > 0)
+}
+
+function literals(a: bytes, b: bytes, parts: list<bytes>, i: int64) -> bytes {
+  b'\xff\x00' + bytes('é日') + b''
+}
+
+function quote(s: string, t: string, list: list<string>) -> bool {
+  s == '\"é\\n𝔘' || t == ''
+}

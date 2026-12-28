@@ -38,7 +38,15 @@ func encode(tokens []string, t ir.Type, v any) []string {
 		return tokens
 	case ir.Record:
 		for i, f := range t.Message.Fields {
-			tokens = encode(tokens, f.Type, v.([]any)[i])
+			value := v.([]any)[i]
+			if f.Optional {
+				if value == nil {
+					tokens = append(tokens, "0")
+					continue
+				}
+				tokens = append(tokens, "1")
+			}
+			tokens = encode(tokens, f.Type, value)
 		}
 		return tokens
 	}
@@ -49,6 +57,15 @@ func encode(tokens []string, t ir.Type, v any) []string {
 func canonical(t ir.Type, tokens []string) (out, rest []string, ok bool) {
 	if t.Kind == ir.Record {
 		for _, f := range t.Message.Fields {
+			if f.Optional {
+				if len(tokens) == 0 {
+					return nil, nil, false
+				}
+				out = append(out, tokens[0])
+				if tokens, ok = tokens[1:], true; out[len(out)-1] == "0" {
+					continue
+				}
+			}
 			var one []string
 			if one, tokens, ok = canonical(f.Type, tokens); !ok {
 				return nil, nil, false

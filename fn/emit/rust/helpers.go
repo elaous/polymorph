@@ -9,6 +9,9 @@ import (
 )
 
 func helperOf(e ir.Expr) string {
+	if c, ok := e.(*ir.Call); ok && c.Func == ir.Matches {
+		return "matches_pattern"
+	}
 	if ir.Failure(e) == ir.NoFailure {
 		return ""
 	}
@@ -53,8 +56,9 @@ var fixedHelpers = map[string]string{
         _ => Err(Error::RangeOutOfBounds),
     }
 }`,
-	"checked_min": extremeHelper("checked_min", "Less"),
-	"checked_max": extremeHelper("checked_max", "Greater"),
+	"matches_pattern": patternHelper,
+	"checked_min":     extremeHelper("checked_min", "Less"),
+	"checked_max":     extremeHelper("checked_max", "Greater"),
 }
 
 // A NaN operand has no ordering; ties keep the first.

@@ -3,6 +3,7 @@ package golang
 import (
 	"strings"
 
+	"github.com/elaous/polymorph/fn/emit"
 	"github.com/elaous/polymorph/fn/ir"
 )
 
@@ -11,11 +12,43 @@ var library map[string]func(*body, *ir.Call) (string, int)
 
 func init() {
 	library = map[string]func(*body, *ir.Call) (string, int){
-		ir.Sqrt:     floatMath("math.Sqrt"),
-		ir.Abs:      abs,
-		ir.Least:    builtin("min"),
-		ir.Greatest: builtin("max"),
+		ir.Sqrt:       floatMath("math.Sqrt"),
+		ir.Abs:        abs,
+		ir.Least:      builtin("min"),
+		ir.Greatest:   builtin("max"),
+		ir.StartsWith: stringsCall("HasPrefix"),
+		ir.EndsWith:   stringsCall("HasSuffix"),
+		ir.Contains:   stringsCall("Contains"),
+		ir.Split:      stringsCall("Split"),
+		ir.Strip:      stringsCall("Trim"),
+		ir.Matches:    matches,
+		ir.Rstrip:     stringsCall("TrimRight"),
+		ir.Replace:    replaceAll,
+		ir.LowerASCII: helperCall("lowerASCII"),
 	}
+}
+
+func stringsCall(name string) func(*body, *ir.Call) (string, int) {
+	return func(b *body, c *ir.Call) (string, int) {
+		b.imports["strings"] = true
+		x := b.expr(c.Args[0])
+		return "strings." + name + "(" + x + ", " + b.expr(c.Args[1]) + ")", precAtom
+	}
+}
+
+func replaceAll(b *body, c *ir.Call) (string, int) {
+	b.imports["strings"] = true
+	return "strings.ReplaceAll(" + b.args(c) + ")", precAtom
+}
+
+func helperCall(name string) func(*body, *ir.Call) (string, int) {
+	return func(b *body, c *ir.Call) (string, int) {
+		return b.helper(name) + "(" + b.args(c) + ")", precAtom
+	}
+}
+
+func matches(b *body, c *ir.Call) (string, int) {
+	return b.patterns[emit.PatternOf(c)] + ".MatchString(" + b.expr(c.Args[0]) + ")", precAtom
 }
 
 func floatMath(name string) func(*body, *ir.Call) (string, int) {
@@ -69,7 +102,7 @@ func (b *body) args(c *ir.Call) string {
 func failingCall(b *body, c *ir.Call) string {
 	switch c.Func {
 	case ir.Abs:
-		return b.helper("absInt") + "(" + b.args(c) + ")"
+		return b.helper("absInt") + "(" + b.inferred(c.Args[0]) + ")"
 	case ir.Least:
 		return b.helper("least") + "(" + b.args(c) + ")"
 	}

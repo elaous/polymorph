@@ -4,446 +4,537 @@ from __future__ import annotations
 
 import ctypes
 import math
+import operator
 
 
 def int8_to_int16(value: int) -> int:
     """value: int8, -2**7 to 2**7 - 1."""
+    value = operator.index(value)
     return value
 
 
 def int8_to_int32(value: int) -> int:
     """value: int8, -2**7 to 2**7 - 1."""
+    value = operator.index(value)
     return value
 
 
 def int8_to_int64(value: int) -> int:
     """value: int8, -2**7 to 2**7 - 1."""
+    value = operator.index(value)
     return value
 
 
 def int8_to_uint8(value: int) -> int:
     """value: int8, -2**7 to 2**7 - 1."""
+    value = operator.index(value)
     return _to_uint8(value)
 
 
 def int8_to_uint16(value: int) -> int:
     """value: int8, -2**7 to 2**7 - 1."""
+    value = operator.index(value)
     return _to_uint16(value)
 
 
 def int8_to_uint32(value: int) -> int:
     """value: int8, -2**7 to 2**7 - 1."""
+    value = operator.index(value)
     return _to_uint32(value)
 
 
 def int8_to_uint64(value: int) -> int:
     """value: int8, -2**7 to 2**7 - 1."""
+    value = operator.index(value)
     return _to_uint64(value)
 
 
 def int8_to_float32(value: int) -> float:
     """value: int8, -2**7 to 2**7 - 1."""
+    value = operator.index(value)
     return _float32(value)
 
 
 def int8_to_float64(value: int) -> float:
     """value: int8, -2**7 to 2**7 - 1."""
+    value = operator.index(value)
     return float(value)
 
 
 def int16_to_int8(value: int) -> int:
     """value: int16, -2**15 to 2**15 - 1."""
+    value = operator.index(value)
     return _to_int8(value)
 
 
 def int16_to_int32(value: int) -> int:
     """value: int16, -2**15 to 2**15 - 1."""
+    value = operator.index(value)
     return value
 
 
 def int16_to_int64(value: int) -> int:
     """value: int16, -2**15 to 2**15 - 1."""
+    value = operator.index(value)
     return value
 
 
 def int16_to_uint8(value: int) -> int:
     """value: int16, -2**15 to 2**15 - 1."""
+    value = operator.index(value)
     return _to_uint8(value)
 
 
 def int16_to_uint16(value: int) -> int:
     """value: int16, -2**15 to 2**15 - 1."""
+    value = operator.index(value)
     return _to_uint16(value)
 
 
 def int16_to_uint32(value: int) -> int:
     """value: int16, -2**15 to 2**15 - 1."""
+    value = operator.index(value)
     return _to_uint32(value)
 
 
 def int16_to_uint64(value: int) -> int:
     """value: int16, -2**15 to 2**15 - 1."""
+    value = operator.index(value)
     return _to_uint64(value)
 
 
 def int16_to_float32(value: int) -> float:
     """value: int16, -2**15 to 2**15 - 1."""
+    value = operator.index(value)
     return _float32(value)
 
 
 def int16_to_float64(value: int) -> float:
     """value: int16, -2**15 to 2**15 - 1."""
+    value = operator.index(value)
     return float(value)
 
 
 def int32_to_int8(value: int) -> int:
     """value: int32, -2**31 to 2**31 - 1."""
+    value = operator.index(value)
     return _to_int8(value)
 
 
 def int32_to_int16(value: int) -> int:
     """value: int32, -2**31 to 2**31 - 1."""
+    value = operator.index(value)
     return _to_int16(value)
 
 
 def int32_to_int64(value: int) -> int:
     """value: int32, -2**31 to 2**31 - 1."""
+    value = operator.index(value)
     return value
 
 
 def int32_to_uint8(value: int) -> int:
     """value: int32, -2**31 to 2**31 - 1."""
+    value = operator.index(value)
     return _to_uint8(value)
 
 
 def int32_to_uint16(value: int) -> int:
     """value: int32, -2**31 to 2**31 - 1."""
+    value = operator.index(value)
     return _to_uint16(value)
 
 
 def int32_to_uint32(value: int) -> int:
     """value: int32, -2**31 to 2**31 - 1."""
+    value = operator.index(value)
     return _to_uint32(value)
 
 
 def int32_to_uint64(value: int) -> int:
     """value: int32, -2**31 to 2**31 - 1."""
+    value = operator.index(value)
     return _to_uint64(value)
 
 
 def int32_to_float32(value: int) -> float:
     """value: int32, -2**31 to 2**31 - 1."""
+    value = operator.index(value)
     return _float32(value)
 
 
 def int32_to_float64(value: int) -> float:
     """value: int32, -2**31 to 2**31 - 1."""
+    value = operator.index(value)
     return float(value)
 
 
 def int64_to_int8(value: int) -> int:
     """value: int64, -2**63 to 2**63 - 1."""
+    value = operator.index(value)
     return _to_int8(value)
 
 
 def int64_to_int16(value: int) -> int:
     """value: int64, -2**63 to 2**63 - 1."""
+    value = operator.index(value)
     return _to_int16(value)
 
 
 def int64_to_int32(value: int) -> int:
     """value: int64, -2**63 to 2**63 - 1."""
+    value = operator.index(value)
     return _to_int32(value)
 
 
 def int64_to_uint8(value: int) -> int:
     """value: int64, -2**63 to 2**63 - 1."""
+    value = operator.index(value)
     return _to_uint8(value)
 
 
 def int64_to_uint16(value: int) -> int:
     """value: int64, -2**63 to 2**63 - 1."""
+    value = operator.index(value)
     return _to_uint16(value)
 
 
 def int64_to_uint32(value: int) -> int:
     """value: int64, -2**63 to 2**63 - 1."""
+    value = operator.index(value)
     return _to_uint32(value)
 
 
 def int64_to_uint64(value: int) -> int:
     """value: int64, -2**63 to 2**63 - 1."""
+    value = operator.index(value)
     return _to_uint64(value)
 
 
 def int64_to_float32(value: int) -> float:
     """value: int64, -2**63 to 2**63 - 1."""
+    value = operator.index(value)
     return _int_to_float32(value)
 
 
 def int64_to_float64(value: int) -> float:
     """value: int64, -2**63 to 2**63 - 1."""
+    value = operator.index(value)
     return float(value)
 
 
 def uint8_to_int8(value: int) -> int:
     """value: uint8, 0 to 2**8 - 1."""
+    value = operator.index(value)
     return _to_int8(value)
 
 
 def uint8_to_int16(value: int) -> int:
     """value: uint8, 0 to 2**8 - 1."""
+    value = operator.index(value)
     return value
 
 
 def uint8_to_int32(value: int) -> int:
     """value: uint8, 0 to 2**8 - 1."""
+    value = operator.index(value)
     return value
 
 
 def uint8_to_int64(value: int) -> int:
     """value: uint8, 0 to 2**8 - 1."""
+    value = operator.index(value)
     return value
 
 
 def uint8_to_uint16(value: int) -> int:
     """value: uint8, 0 to 2**8 - 1."""
+    value = operator.index(value)
     return value
 
 
 def uint8_to_uint32(value: int) -> int:
     """value: uint8, 0 to 2**8 - 1."""
+    value = operator.index(value)
     return value
 
 
 def uint8_to_uint64(value: int) -> int:
     """value: uint8, 0 to 2**8 - 1."""
+    value = operator.index(value)
     return value
 
 
 def uint8_to_float32(value: int) -> float:
     """value: uint8, 0 to 2**8 - 1."""
+    value = operator.index(value)
     return _float32(value)
 
 
 def uint8_to_float64(value: int) -> float:
     """value: uint8, 0 to 2**8 - 1."""
+    value = operator.index(value)
     return float(value)
 
 
 def uint16_to_int8(value: int) -> int:
     """value: uint16, 0 to 2**16 - 1."""
+    value = operator.index(value)
     return _to_int8(value)
 
 
 def uint16_to_int16(value: int) -> int:
     """value: uint16, 0 to 2**16 - 1."""
+    value = operator.index(value)
     return _to_int16(value)
 
 
 def uint16_to_int32(value: int) -> int:
     """value: uint16, 0 to 2**16 - 1."""
+    value = operator.index(value)
     return value
 
 
 def uint16_to_int64(value: int) -> int:
     """value: uint16, 0 to 2**16 - 1."""
+    value = operator.index(value)
     return value
 
 
 def uint16_to_uint8(value: int) -> int:
     """value: uint16, 0 to 2**16 - 1."""
+    value = operator.index(value)
     return _to_uint8(value)
 
 
 def uint16_to_uint32(value: int) -> int:
     """value: uint16, 0 to 2**16 - 1."""
+    value = operator.index(value)
     return value
 
 
 def uint16_to_uint64(value: int) -> int:
     """value: uint16, 0 to 2**16 - 1."""
+    value = operator.index(value)
     return value
 
 
 def uint16_to_float32(value: int) -> float:
     """value: uint16, 0 to 2**16 - 1."""
+    value = operator.index(value)
     return _float32(value)
 
 
 def uint16_to_float64(value: int) -> float:
     """value: uint16, 0 to 2**16 - 1."""
+    value = operator.index(value)
     return float(value)
 
 
 def uint32_to_int8(value: int) -> int:
     """value: uint32, 0 to 2**32 - 1."""
+    value = operator.index(value)
     return _to_int8(value)
 
 
 def uint32_to_int16(value: int) -> int:
     """value: uint32, 0 to 2**32 - 1."""
+    value = operator.index(value)
     return _to_int16(value)
 
 
 def uint32_to_int32(value: int) -> int:
     """value: uint32, 0 to 2**32 - 1."""
+    value = operator.index(value)
     return _to_int32(value)
 
 
 def uint32_to_int64(value: int) -> int:
     """value: uint32, 0 to 2**32 - 1."""
+    value = operator.index(value)
     return value
 
 
 def uint32_to_uint8(value: int) -> int:
     """value: uint32, 0 to 2**32 - 1."""
+    value = operator.index(value)
     return _to_uint8(value)
 
 
 def uint32_to_uint16(value: int) -> int:
     """value: uint32, 0 to 2**32 - 1."""
+    value = operator.index(value)
     return _to_uint16(value)
 
 
 def uint32_to_uint64(value: int) -> int:
     """value: uint32, 0 to 2**32 - 1."""
+    value = operator.index(value)
     return value
 
 
 def uint32_to_float32(value: int) -> float:
     """value: uint32, 0 to 2**32 - 1."""
+    value = operator.index(value)
     return _float32(value)
 
 
 def uint32_to_float64(value: int) -> float:
     """value: uint32, 0 to 2**32 - 1."""
+    value = operator.index(value)
     return float(value)
 
 
 def uint64_to_int8(value: int) -> int:
     """value: uint64, 0 to 2**64 - 1."""
+    value = operator.index(value)
     return _to_int8(value)
 
 
 def uint64_to_int16(value: int) -> int:
     """value: uint64, 0 to 2**64 - 1."""
+    value = operator.index(value)
     return _to_int16(value)
 
 
 def uint64_to_int32(value: int) -> int:
     """value: uint64, 0 to 2**64 - 1."""
+    value = operator.index(value)
     return _to_int32(value)
 
 
 def uint64_to_int64(value: int) -> int:
     """value: uint64, 0 to 2**64 - 1."""
+    value = operator.index(value)
     return _to_int64(value)
 
 
 def uint64_to_uint8(value: int) -> int:
     """value: uint64, 0 to 2**64 - 1."""
+    value = operator.index(value)
     return _to_uint8(value)
 
 
 def uint64_to_uint16(value: int) -> int:
     """value: uint64, 0 to 2**64 - 1."""
+    value = operator.index(value)
     return _to_uint16(value)
 
 
 def uint64_to_uint32(value: int) -> int:
     """value: uint64, 0 to 2**64 - 1."""
+    value = operator.index(value)
     return _to_uint32(value)
 
 
 def uint64_to_float32(value: int) -> float:
     """value: uint64, 0 to 2**64 - 1."""
+    value = operator.index(value)
     return _int_to_float32(value)
 
 
 def uint64_to_float64(value: int) -> float:
     """value: uint64, 0 to 2**64 - 1."""
+    value = operator.index(value)
     return float(value)
 
 
 def float32_to_int8(value: float) -> int:
     """value: float32."""
+    value = float(value)
     return _float_to_int8(value)
 
 
 def float32_to_int16(value: float) -> int:
     """value: float32."""
+    value = float(value)
     return _float_to_int16(value)
 
 
 def float32_to_int32(value: float) -> int:
     """value: float32."""
+    value = float(value)
     return _float_to_int32(value)
 
 
 def float32_to_int64(value: float) -> int:
     """value: float32."""
+    value = float(value)
     return _float_to_int64(value)
 
 
 def float32_to_uint8(value: float) -> int:
     """value: float32."""
+    value = float(value)
     return _float_to_uint8(value)
 
 
 def float32_to_uint16(value: float) -> int:
     """value: float32."""
+    value = float(value)
     return _float_to_uint16(value)
 
 
 def float32_to_uint32(value: float) -> int:
     """value: float32."""
+    value = float(value)
     return _float_to_uint32(value)
 
 
 def float32_to_uint64(value: float) -> int:
     """value: float32."""
+    value = float(value)
     return _float_to_uint64(value)
 
 
 def float32_to_float64(value: float) -> float:
     """value: float32."""
+    value = float(value)
     return value
 
 
 def float64_to_int8(value: float) -> int:
+    value = float(value)
     return _float_to_int8(value)
 
 
 def float64_to_int16(value: float) -> int:
+    value = float(value)
     return _float_to_int16(value)
 
 
 def float64_to_int32(value: float) -> int:
+    value = float(value)
     return _float_to_int32(value)
 
 
 def float64_to_int64(value: float) -> int:
+    value = float(value)
     return _float_to_int64(value)
 
 
 def float64_to_uint8(value: float) -> int:
+    value = float(value)
     return _float_to_uint8(value)
 
 
 def float64_to_uint16(value: float) -> int:
+    value = float(value)
     return _float_to_uint16(value)
 
 
 def float64_to_uint32(value: float) -> int:
+    value = float(value)
     return _float_to_uint32(value)
 
 
 def float64_to_uint64(value: float) -> int:
+    value = float(value)
     return _float_to_uint64(value)
 
 
 def float64_to_float32(value: float) -> float:
+    value = float(value)
     return _float32(value)
 
 

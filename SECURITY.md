@@ -16,7 +16,7 @@ guaranteed.
 
 In scope: the compiler (`cmd/`, `fn/`, `proto/`) and the code it generates, for
 example a generated function that reads out of bounds, skips a check that the
-reference would fail, or contains text injected from a `.proto` file.
+reference would fail, or contains text injected from a `.poly` or `.proto` file.
 
 Out of scope: vulnerabilities in third-party dependencies that have no
 exploitable path through polymorph (report them upstream).

@@ -22,7 +22,7 @@ export interface Line {
 }
 
 /**
- * Total returns the price of the order in cents.
+ * total returns the price of the order in cents.
  * Quantities are widened before they are multiplied.
  *
  * @param limit int64, -(2^63) to 2^63 - 1
@@ -134,5 +134,5 @@ function itemAt<T>(items: ArrayLike<T>, index: bigint): T {
   if (index < 0n || index >= BigInt(items.length)) {
     throw new RangeError("index out of range");
   }
-  return items[Number(index)];
+  return items[Number(index)]!;
 }

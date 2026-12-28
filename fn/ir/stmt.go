@@ -55,9 +55,11 @@ type Break struct{}
 
 type Return struct{ Value Expr }
 
+// Text, when set, replaces Message and cannot fail.
 type Fail struct {
 	Kind    FailKind
 	Message string
+	Text    Expr
 }
 
 func (*Let) stmt()      {}

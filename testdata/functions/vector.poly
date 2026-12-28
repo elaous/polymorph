@@ -1,0 +1,143 @@
+package vector.v1
+
+// dot returns the dot product of a and b.
+function dot(a: list<float64>, b: list<float64>) -> float64 {
+  require size(a) == size(b),
+    "a and b must have the same length"
+  reduce(lists.range(size(a)), i, acc, 0.0, acc + a[i] * b[i])
+}
+
+// Unchecked dot product: b may be shorter than a.
+function loose_dot(a: list<float64>, b: list<float64>) -> float64 {
+  reduce(lists.range(size(a)), i, acc, 0.0, a[i] * b[i] + acc)
+}
+
+// mean returns the arithmetic mean of a.
+function mean(a: list<float64>, b: list<float64>) -> float64 {
+  require size(a) > 0,
+    "a must not be empty"
+  reduce(a, x, sum, 0.0, sum + x) / float64(size(a))
+}
+
+// variance returns the sample variance of a.
+function variance(a: list<float64>, b: list<float64>) -> float64 {
+  require size(a) > 1,
+    "a needs two values"
+  cel.bind(mean, reduce(a, x, sum, 0.0, sum + x) / float64(size(a)), reduce(a, x, sum, 0.0, sum + (x - mean) * (x - mean)) / float64(size(a) - 1))
+}
+
+function norm(a: list<float64>, b: list<float64>) -> float64 {
+  math.sqrt(reduce(a, x, acc, 0.0, acc + x * x))
+}
+
+function clamp(x: float64, low: float64, high: float64, values: list<float64>) -> float64 {
+  require low <= high,
+    "low must not exceed high"
+  x < low ? low : x > high ? high : x
+}
+
+// arg_max returns the first position of the largest value, or 0.
+function arg_max(a: list<float64>, b: list<float64>) -> int64 {
+  reduce(lists.range(size(a)), i, best, 0, a[i] > a[best] ? i : best)
+}
+
+function moving_sum(a: list<float64>, width: int64) -> list<float64> {
+  require width > 0,
+    "width must be positive"
+  lists.range(size(a) - width + 1).map(i, reduce(lists.range(width), j, acc, 0.0, acc + a[i + j]))
+}
+
+function scale(x: float64, low: float64, high: float64, values: list<float64>) -> list<float64> {
+  values.map(v, v * x)
+}
+
+function positives(a: list<float64>, b: list<float64>) -> list<float64> {
+  a.filter(v, v > 0.0)
+}
+
+function scaled_positives(a: list<float64>, b: list<float64>) -> list<float64> {
+  a.filter(v, v > 0.0).map(w, w * 2.0).map(u, u > 1.0, u * u)
+}
+
+function sum_of_squares(a: list<float64>, b: list<float64>) -> float64 {
+  reduce(a.map(v, v * v).filter(s, s < 100.0), s, acc, 0.0, acc + s)
+}
+
+function differences(a: list<float64>, b: list<float64>) -> list<float64> {
+  require size(a) == size(b) && lists.range(size(a)).all(i, a[i] >= b[i]),
+    "a must dominate b"
+  lists.range(size(b)).map(i, a[i] - b[i])
+}
+
+function elementwise(a: list<float64>, b: list<float64>) -> list<float64> {
+  cel.bind(doubled, a.map(v, v + v), lists.range(size(a)).map(i, doubled[i] - a[i]))
+}
+
+function doubled(a: list<float64>, b: list<float64>) -> list<float64> {
+  cel.bind(n, size(a), lists.range(n).map(i, a[i] * 2.0 + float64(n)))
+}
+
+function trivially(a: list<float64>, b: list<float64>) -> bool {
+  a.all(x, cel.bind(y, x, true))
+}
+
+function all_positive(a: list<float64>, b: list<float64>) -> bool {
+  a.all(v, v > 0.0)
+}
+
+function any_negative(a: list<float64>, b: list<float64>) -> bool {
+  size(a) > 0 && a.exists(v, v < 0.0)
+}
+
+function none_negative(a: list<float64>, b: list<float64>) -> bool {
+  size(a) == 0 || !a.exists(v, v < 0.0)
+}
+
+function verdict(a: list<float64>, b: list<float64>) -> int64 {
+  a.exists(v, v > 1.0) ? size(a) : a.all(v, v == v) ? -1 : -2
+}
+
+function contains(a: list<float64>, b: list<float64>) -> bool {
+  cel.bind(found, a.exists(v, b.exists(w, v == w)), found)
+}
+
+function pair_sum(a: list<float64>, b: list<float64>) -> float64 {
+  reduce(a, x, acc, 0.0, acc + reduce(b, y, inner, x, inner + y * x))
+}
+
+function positive_sum(a: list<float64>, b: list<float64>) -> float64 {
+  reduce(a, x, acc, 0.0, x > 0.0 ? acc + x : acc)
+}
+
+function last_negative(a: list<float64>, b: list<float64>) -> float64 {
+  reduce(a, x, last, 1.0, x >= 0.0 ? last : x)
+}
+
+function smallest(a: list<float64>, b: list<float64>) -> float64 {
+  math.least(a.map(v, v * v))
+}
+
+function extremes(x: float64, low: float64, high: float64, values: list<float64>) -> float64 {
+  math.greatest(x, low, high) - math.least(x, low, math.abs(high))
+}
+
+function infinite(x: float64, low: float64, high: float64, values: list<float64>) -> list<float64> {
+  values.map(v, v / 0.0 + (v > 1.0 / 0.0 ? 0.0 : -0.0) + x / -0.0)
+}
+
+function choose(x: float64, low: float64, high: float64, values: list<float64>) -> float64 {
+  1.0 + (x < low ? -(low) : x > high ? high : x * 2.0) * (x == high ? 0.5 : 3.0)
+}
+
+// Keywords and predeclared names as parameters and locals.
+function names(type: float64, len: float64, range: list<float64>, math: float64, errors: float64) -> float64 {
+  cel.bind(err, type + len, reduce(range, float64, int, err, int + float64 * math + errors))
+}
+
+function shadow(x: float64, low: float64, high: float64, values: list<float64>) -> float64 {
+  cel.bind(x, x + 1.0, cel.bind(x, x * x, reduce(values, x, low, x, low + x)) + x)
+}
+
+function constant(x: float64, low: float64, high: float64, values: list<float64>) -> float64 {
+  0.1 + 0.2 + 3.0 * 0.1
+}
