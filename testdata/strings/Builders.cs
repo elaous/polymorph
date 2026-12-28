@@ -5,6 +5,7 @@
 using System;
 using System.Buffers;
 using System.Text;
+using System.Text.Unicode;
 
 namespace Builders.V1;
 
@@ -50,17 +51,15 @@ public static class Builders
     public static string Pairs(ReadOnlySpan<string> items)
     {
         var acc = "";
+        var accBuilder = new StringBuilder(acc);
         foreach (var x in items)
         {
-            var inner = acc;
-            var innerBuilder = new StringBuilder(inner);
             foreach (var y in items)
             {
-                innerBuilder.Append(x).Append(y);
+                accBuilder.Append(x).Append(y);
             }
-            inner = innerBuilder.ToString();
-            acc = inner;
         }
+        acc = accBuilder.ToString();
         return acc;
     }
 
@@ -215,6 +214,200 @@ public static class Builders
         return acc;
     }
 
+    public static string Seeded(ReadOnlySpan<string> items)
+    {
+        var acc = "";
+        var accBuilder = new StringBuilder(acc);
+        for (var i = 0; i < items.Length; i++)
+        {
+            accBuilder.Append(",");
+            foreach (var y in items)
+            {
+                accBuilder.Append(y);
+            }
+            accBuilder.Append(";");
+        }
+        acc = accBuilder.ToString();
+        return acc;
+    }
+
+    public static string Bound(ReadOnlySpan<string> items)
+    {
+        var acc = "";
+        var accBuilder = new StringBuilder(acc);
+        foreach (var x in items)
+        {
+            var y = x + x;
+            if (!(y == ""))
+            {
+                accBuilder.Append(y);
+            }
+        }
+        acc = accBuilder.ToString();
+        return acc;
+    }
+
+    public static string Suffixed(ReadOnlySpan<string> items)
+    {
+        var acc = "";
+        var accBuilder = new StringBuilder(acc);
+        foreach (var x in items)
+        {
+            if (!(x == ""))
+            {
+                accBuilder.Append(x);
+            }
+            accBuilder.Append(";");
+        }
+        acc = accBuilder.ToString();
+        return acc;
+    }
+
+    public static string FailingPart(ReadOnlySpan<byte[]> parts)
+    {
+        var acc = "";
+        var accBuilder = new StringBuilder(acc);
+        foreach (var x in parts)
+        {
+            accBuilder.Append(DecodeUtf8(x));
+            string result;
+            if (x.AsSpan().SequenceEqual(""u8))
+            {
+                result = "a";
+            }
+            else
+            {
+                result = DecodeUtf8(x);
+            }
+            accBuilder.Append(result);
+        }
+        acc = accBuilder.ToString();
+        return acc;
+    }
+
+    public static string FailingThen(ReadOnlySpan<byte[]> parts)
+    {
+        var acc = "";
+        var accBuilder = new StringBuilder(acc);
+        foreach (var x in parts)
+        {
+            if (!x.AsSpan().SequenceEqual(""u8))
+            {
+                accBuilder.Append(DecodeUtf8(x));
+            }
+            accBuilder.Append(";");
+        }
+        acc = accBuilder.ToString();
+        return acc;
+    }
+
+    public static string NestedBound(ReadOnlySpan<string> items)
+    {
+        var acc = "";
+        var accBuilder = new StringBuilder(acc);
+        foreach (var x in items)
+        {
+            if (!(x == ""))
+            {
+                foreach (var z in items)
+                {
+                    accBuilder.Append(z);
+                }
+            }
+        }
+        acc = accBuilder.ToString();
+        return acc;
+    }
+
+    public static byte[] NestedBytes(ReadOnlySpan<byte[]> parts)
+    {
+        var acc = ""u8;
+        var accBuffer = new ArrayBufferWriter<byte>();
+        accBuffer.Write(acc);
+        foreach (var x in parts)
+        {
+            foreach (var y in parts)
+            {
+                accBuffer.Write(x);
+                accBuffer.Write(y);
+            }
+        }
+        acc = accBuffer.WrittenSpan;
+        return acc.ToArray();
+    }
+
+    public static string KeptBranch(ReadOnlySpan<string> items)
+    {
+        var acc = "";
+        var accBuilder = new StringBuilder(acc);
+        foreach (var x in items)
+        {
+            if (x == "")
+            {
+                _ = ElementAt(items, 0) == "a";
+            }
+            else
+            {
+                accBuilder.Append(x);
+            }
+        }
+        acc = accBuilder.ToString();
+        return acc;
+    }
+
+    public static string Repeated(ReadOnlySpan<string> items)
+    {
+        var z = "";
+        foreach (var x in items)
+        {
+            z = z + (x + z);
+        }
+        return z;
+    }
+
+    public static string Prepended(ReadOnlySpan<string> items)
+    {
+        var acc = "";
+        foreach (var x in items)
+        {
+            var z = acc + x;
+            acc += z;
+        }
+        return acc;
+    }
+
+    public static string Forked(ReadOnlySpan<string> items)
+    {
+        var acc = "";
+        foreach (var x in items)
+        {
+            var z = acc + x;
+            acc = x == "" ? acc + "1" : z + "2";
+        }
+        return acc;
+    }
+
+    public static string Searched(ReadOnlySpan<string> items)
+    {
+        var acc = "";
+        var accBuilder = new StringBuilder(acc);
+        foreach (var x in items)
+        {
+            var found = false;
+            foreach (var y in items)
+            {
+                if (y == x + x)
+                {
+                    found = true;
+                    break;
+                }
+            }
+            accBuilder.Append(found ? x : "");
+        }
+        acc = accBuilder.ToString();
+        return acc;
+    }
+
     private static int CodePointCount(string s)
     {
         var count = 0;
@@ -232,4 +425,14 @@ public static class Builders
         y.CopyTo(result.AsSpan(x.Length));
         return result;
     }
+
+    private static string DecodeUtf8(ReadOnlySpan<byte> bytes) =>
+        Utf8.IsValid(bytes)
+            ? Encoding.UTF8.GetString(bytes)
+            : throw new DecoderFallbackException("invalid UTF-8");
+
+    private static T ElementAt<T>(ReadOnlySpan<T> items, long index) =>
+        (ulong)index < (ulong)items.Length
+            ? items[(int)index]
+            : throw new IndexOutOfRangeException("index out of range");
 }

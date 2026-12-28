@@ -55,3 +55,51 @@ function bounded(parts: list<bytes>) -> bytes {
 function marked(items: list<string>) -> string {
   reduce(items, x, acc, '', reduce(items, y, inner, acc, inner + y + (size(acc) > 3 ? '!' : '?')))
 }
+
+function seeded(items: list<string>) -> string {
+  reduce(items, x, acc, '', reduce(items, y, inner, acc + ',', inner + y) + ';')
+}
+
+function bound(items: list<string>) -> string {
+  reduce(items, x, acc, '', cel.bind(y, x + x, y == '' ? acc : acc + y))
+}
+
+function suffixed(items: list<string>) -> string {
+  reduce(items, x, acc, '', (x == '' ? acc : acc + x) + ';')
+}
+
+function failing_part(parts: list<bytes>) -> string {
+  reduce(parts, x, acc, '', acc + string(x) + (x == b'' ? 'a' : string(x)))
+}
+
+function failing_then(parts: list<bytes>) -> string {
+  reduce(parts, x, acc, '', (x == b'' ? acc : acc + string(x)) + ';')
+}
+
+function nested_bound(items: list<string>) -> string {
+  reduce(items, x, acc, '', cel.bind(y, x, y == '' ? acc : reduce(items, z, inner, acc, inner + z)))
+}
+
+function nested_bytes(parts: list<bytes>) -> bytes {
+  reduce(parts, x, acc, b'', reduce(parts, y, inner, acc, inner + x + y))
+}
+
+function kept_branch(items: list<string>) -> string {
+  reduce(items, x, acc, '', x == '' ? (items[0] == 'a' ? acc : acc) : acc + x)
+}
+
+function repeated(items: list<string>) -> string {
+  reduce(items, x, acc, '', cel.bind(z, acc, acc + x + z))
+}
+
+function prepended(items: list<string>) -> string {
+  reduce(items, x, acc, '', cel.bind(z, acc + x, acc + z))
+}
+
+function forked(items: list<string>) -> string {
+  reduce(items, x, acc, '', cel.bind(z, acc + x, x == '' ? acc + '1' : z + '2'))
+}
+
+function searched(items: list<string>) -> string {
+  reduce(items, x, acc, '', acc + (items.exists(y, y == x + x) ? x : ''))
+}

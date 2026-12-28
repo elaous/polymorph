@@ -3,6 +3,7 @@
 #nullable enable
 
 using System;
+using System.Text;
 
 namespace Branches.V1;
 
@@ -11,33 +12,52 @@ public static class Branches
     public static string KeptFirst(ReadOnlySpan<string> items)
     {
         var acc = "";
+        var accBuilder = new StringBuilder(acc);
         foreach (var x in items)
         {
             var y = x + x;
-            acc = y == "" ? acc : acc + y;
+            if (!(y == ""))
+            {
+                accBuilder.Append(y);
+            }
         }
+        acc = accBuilder.ToString();
         return acc;
     }
 
     public static string KeptLast(ReadOnlySpan<string> items)
     {
         var acc = "";
+        var accBuilder = new StringBuilder(acc);
         foreach (var x in items)
         {
             var y = x + x;
-            acc = y != "" ? acc + y : acc;
+            if (y != "")
+            {
+                accBuilder.Append(y);
+            }
         }
+        acc = accBuilder.ToString();
         return acc;
     }
 
     public static string KeptChained(ReadOnlySpan<string> items)
     {
         var acc = "";
+        var accBuilder = new StringBuilder(acc);
         foreach (var x in items)
         {
             var y = x + x;
-            acc = y == "aa" ? acc + "a" : y == "" ? acc : acc + y;
+            if (y == "aa")
+            {
+                accBuilder.Append("a");
+            }
+            else if (!(y == ""))
+            {
+                accBuilder.Append(y);
+            }
         }
+        acc = accBuilder.ToString();
         return acc;
     }
 }
