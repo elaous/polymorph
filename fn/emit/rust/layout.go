@@ -555,7 +555,7 @@ func (n *node) header(keyword string, ind, col int) string {
 func statement(lhs string, rhs *node, end string, ind int) string {
 	col, trail := ind, len(end)
 	// rustfmt reserves one more column after return.
-	if lhs == "return" && (rhs.shape == binary || rhs.shape == chain) {
+	if lhs == "return" {
 		trail++
 	}
 	if lhs != "" {
