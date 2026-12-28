@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/elaous/polymorph/fn/emit"
 	"github.com/elaous/polymorph/fn/internal/testfiles"
 	"github.com/elaous/polymorph/fn/load"
 	"github.com/elaous/polymorph/fn/lower"
@@ -25,6 +26,9 @@ func TestGoldenFiles(t *testing.T) {
 			file, err := lower.File(loaded)
 			if err != nil {
 				t.Fatal(err)
+			}
+			if feature := emit.Missing("cpp", file); feature != "" {
+				t.Skipf("%s is not supported yet", feature)
 			}
 			files, err := Emitter{}.Emit(file)
 			if err != nil || len(files) != 2 {

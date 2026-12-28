@@ -37,6 +37,9 @@ func File(f *load.File) (*ir.File, error) {
 			problems = append(problems, fn.Problem(r.at, r.message))
 		}
 		out.Functions = append(out.Functions, p.function(fn))
+		if fn.Stream && !slices.Contains(out.Features, ir.Streams) {
+			out.Features = append(out.Features, ir.Streams)
+		}
 	}
 	if len(problems) == 0 {
 		problems = uncalled(f, out)
@@ -51,7 +54,7 @@ func File(f *load.File) (*ir.File, error) {
 func uncalled(f *load.File, out *ir.File) load.Problems {
 	called := map[*ir.Function]bool{}
 	for _, fn := range out.Functions {
-		ir.Walk(fn.Body, func(ir.Stmt) {}, func(e ir.Expr) {
+		ir.Walk(fn.All(), func(ir.Stmt) {}, func(e ir.Expr) {
 			if c, ok := e.(*ir.FuncCall); ok {
 				called[c.Func] = true
 			}
@@ -77,7 +80,9 @@ type program struct {
 func (p *program) function(fn *load.Function) *ir.Function {
 	out := p.functions[fn]
 	if out == nil {
-		out = &ir.Function{Service: fn.Service, Name: fn.Name, Doc: fn.Doc, Result: fn.Result, Private: fn.Private}
+		out = &ir.Function{
+			Service: fn.Service, Name: fn.Name, Doc: fn.Doc, Result: fn.Result, Private: fn.Private, Stream: fn.Stream,
+		}
 		for _, param := range fn.Params {
 			out.Params = append(out.Params, &ir.Var{Name: param.Name, Type: param.Type})
 		}
@@ -279,11 +284,22 @@ func (p *program) define(fn *load.Function) (failed *rejection) {
 	l.ast, l.label = fn.Body.NativeRep(), "body"
 	l.result = out.Result
 	resultIDs(l.ast.Expr(), out.Result, l.results)
-	l.tail(l.ast.Expr(), env)
-	out.Body = l.simplify(l.out)
-	l.checkRead(out.Body, lets)
+	if fn.Stream {
+		// The empty Yield splits what runs at the call from the items.
+		start := &ir.Yield{}
+		l.emit(start)
+		l.items(l.ast.Expr(), env)
+		out.Body = l.simplify(l.out)
+		if i := slices.Index(out.Body, ir.Stmt(start)); i >= 0 {
+			out.Body, out.Items = out.Body[:i:i], append([]ir.Stmt{}, out.Body[i+1:]...)
+		}
+	} else {
+		l.tail(l.ast.Expr(), env)
+		out.Body = l.simplify(l.out)
+	}
+	l.checkRead(out.All(), lets)
 	l.checkResults(results)
-	ir.Walk(out.Body, func(ir.Stmt) {}, func(e ir.Expr) {
+	ir.Walk(out.All(), func(ir.Stmt) {}, func(e ir.Expr) {
 		switch e := e.(type) {
 		case *ir.HostCall:
 			out.Host = fn.Host
@@ -293,7 +309,11 @@ func (p *program) define(fn *load.Function) (failed *rejection) {
 			}
 		}
 	})
-	out.Fails = ir.CanFail(out.Body)
+	if out.Stream && out.Host != nil {
+		l.at = l.ast.Expr().ID()
+		l.fail("a stream function cannot reach a host method yet")
+	}
+	out.Fails, out.ItemsFail = ir.CanFail(out.Body), ir.CanFail(out.Items)
 	return nil
 }
 
@@ -395,6 +415,49 @@ func (l *lowerer) learn(cond ir.Expr) {
 			l.unite(path(x.X), path(y.X))
 		}
 	}
+}
+
+// items lowers the body of a stream function.
+func (l *lowerer) items(e ast.Expr, env *scope) {
+	l.at = e.ID()
+	if e.Kind() == ast.ListKind {
+		literal := e.AsList()
+		if len(literal.OptionalIndices()) > 0 {
+			l.fail("the optional syntax ? is not supported in a list")
+		}
+		for _, element := range literal.Elements() {
+			x := l.lower(element, env)
+			if !same(*l.result.Elem, x.Type()) {
+				l.at = e.ID()
+				l.fail("the elements of a list must have one type, found %s and %s", l.result.Elem, x.Type())
+			}
+			l.emit(&ir.Yield{Value: l.owned(x)})
+		}
+		return
+	}
+	if e.Kind() == ast.ComprehensionKind {
+		c := e.AsComprehension()
+		if _, ok := mapping(c, env); ok {
+			l.iterate(l.chain(e, env), c.IterVar(), true, func(item ir.Expr) {
+				l.emit(&ir.Yield{Value: l.owned(item)})
+			})
+			return
+		}
+	}
+	l.fail("the body of a stream function is a list value or a map or filter chain")
+}
+
+// chain fuses every stage: a stream takes one item through all of them.
+func (l *lowerer) chain(e ast.Expr, env *scope) loop {
+	if e.Kind() == ast.ComprehensionKind {
+		c := e.AsComprehension()
+		if s, ok := mapping(c, env); ok {
+			p := l.chain(c.IterRange(), env)
+			p.stages = append(p.stages, s)
+			return p
+		}
+	}
+	return l.source(e, env, false)
 }
 
 // tail lowers an expression whose value the function returns.
@@ -1506,6 +1569,9 @@ func (l *lowerer) peerCall(e ast.Expr) *load.Function {
 }
 
 func (l *lowerer) funcCall(peer *load.Function, args []ast.Expr, env *scope) *ir.FuncCall {
+	if peer.Stream {
+		l.fail("calling a stream function is not supported yet")
+	}
 	return &ir.FuncCall{Func: l.program.function(peer), Args: l.arguments(args, env)}
 }
 

@@ -5,7 +5,7 @@ import "github.com/elaous/polymorph/fn/ir"
 // FailsItself reports failures other than a host's.
 func FailsItself(f *ir.Function) bool {
 	found := false
-	ir.Walk(f.Body, func(s ir.Stmt) {
+	ir.Walk(f.All(), func(s ir.Stmt) {
 		if _, ok := s.(*ir.Fail); ok {
 			found = true
 		}

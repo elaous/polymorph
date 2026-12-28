@@ -131,6 +131,32 @@ can have. One named result MUST be rejected.
 - In Go, a top-level `let` with the name and type of a result assigns it. A failure returns zero values.
 - A Python result named `count` or `index`, and a C# one that a tuple cannot use, is renamed.
 
+## Streams
+
+`-> stream<T>` gives the items of a list one at a time. Only Go translates it so far; the other languages reject the
+file. `T` follows the rules of a list element, and `stream` MUST NOT appear anywhere else.
+
+```
+function shares(total: int64, parts: list<int64>) -> stream<int64> {
+  require total >= 0, "total is negative"
+  parts.filter(x, x >= 0).map(x, total / x)
+}
+```
+
+- The body MUST be a list value or a `map` or `filter` chain. It MUST NOT be a `?:`, a `+` or a call.
+- Every `require` and `let` runs at the call. The body runs as items are asked for: one source item goes through all
+  steps before the next, and each element of a list value is computed when it is reached.
+- A failure in the body arrives in place of the item that failed, after all earlier items. The stream has then ended.
+  What the caller does not ask for is not computed.
+- So changing `list<T>` to `stream<T>` keeps the items of a run without a failure, but MAY change which failure is
+  reported.
+- A stream function MUST NOT reach a host method, and no function can call one yet.
+- A caller MUST NOT iterate a stream twice, or change an argument while iterating.
+
+In Go the result is `iter.Seq[T]`, or `iter.Seq2[T, error]` where an item can fail; the failing step gives a zero value
+and the error. A second result `error` is present where the call can fail. The user's `go.mod` needs `go 1.26` or
+newer.
+
 ## Host methods
 
 A `host` block lists what the caller of the generated code implements, for example with a cloud SDK. A host method
@@ -384,7 +410,8 @@ A `.poly` file also rejects some words that are not CEL's as names; see [syntax.
 ## Protobuf input
 
 A `.proto` file declares the same functions with Protobuf. `buf` and `protoc` accept it: functions are a custom
-method option.
+method option. `returns (stream Item)` is a [stream](#streams) of the type of `Item`'s one field. An input MUST NOT be
+a stream, nor anything a host method takes or returns.
 
 ```proto
 syntax = "proto3";
@@ -552,7 +579,7 @@ Generated code is meant to be read and reviewed like handwritten code. It MUST:
 Index values stay `number` in TypeScript.
 Python writes one package directory, `vector_v1` for `vector.v1`: nested ones can be shadowed by the standard
 library.
-Targets: Go 1.21, Python 3.9, TypeScript 5 (ES2022), Rust 2021, C++20 and .NET 8.
+Targets: Go 1.21 (1.26 for a file with a [stream](#streams)), Python 3.9, TypeScript 5 (ES2022), Rust 2021, C++20 and .NET 8.
 
 ## Command
 

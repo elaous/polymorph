@@ -56,6 +56,9 @@ type Append struct {
 	At *Var
 }
 
+// Yield gives the next item of a stream.
+type Yield struct{ Value Expr }
+
 // Break leaves the innermost loop.
 type Break struct{}
 
@@ -77,5 +80,6 @@ func (*ForRange) stmt()   {}
 func (*NewList) stmt()    {}
 func (*Append) stmt()     {}
 func (*Break) stmt()      {}
+func (*Yield) stmt()      {}
 func (*Return) stmt()     {}
 func (*Fail) stmt()       {}

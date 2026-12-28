@@ -1,4 +1,4 @@
-// Package golang emits Go 1.21.
+// Package golang emits Go 1.21, or 1.26 for a file with a stream.
 package golang
 
 import (
@@ -12,7 +12,7 @@ import (
 	"github.com/elaous/polymorph/fn/ir"
 )
 
-func init() { emit.Register("go", Emitter{}) }
+func init() { emit.Register("go", Emitter{}, ir.Streams) }
 
 type Emitter struct{}
 

@@ -82,10 +82,11 @@ func Check(path string, runner Runner, seed uint64, dir string) (*Result, error)
 		return nil, err
 	}
 
-	cases := Cases(&public, seed)
-	result := &Result{Cases: len(cases), Succeeded: map[string]int{}}
+	result := &Result{Succeeded: map[string]int{}}
 	var input strings.Builder
-	expected := make([]outcome, len(cases))
+	var cases []Case
+	var expected []outcome
+	var takes []int
 	references, err := references(loaded)
 	if err != nil {
 		return nil, err
@@ -93,18 +94,41 @@ func Check(path string, runner Runner, seed uint64, dir string) (*Result, error)
 	for _, fn := range public.Functions {
 		result.Succeeded[fn.Name] = 0
 	}
-	for i, c := range cases {
+	stopped := map[int]bool{}
+	for _, c := range Cases(&public, seed) {
 		fn := public.Functions[c.Function]
 		tokens := []string{fmt.Sprint(c.Function)}
 		for j, p := range fn.Params {
 			tokens = encode(tokens, p.Type, c.Args[j])
 		}
-		input.WriteString(strings.Join(tokens, " ") + "\n")
-		expected[i] = references[index[c.Function]].eval(fn, c.Args)
-		if !expected[i].failed {
+		want := references[index[c.Function]].eval(fn, c.Args)
+		if !want.failed && want.broken == nil {
 			result.Succeeded[fn.Name]++
 		}
+		line := strings.Join(tokens, " ")
+		most := []int{-1}
+		if fn.Stream && !want.failed {
+			// Taking only what precedes a failure shows laziness.
+			if n := len(want.stream); want.broken != nil || n > 1 {
+				most = append(most, n)
+				if n > 1 {
+					most = append(most, n/2)
+				}
+			}
+			if !stopped[c.Function] {
+				most, stopped[c.Function] = append(most, 0), true
+			}
+		}
+		for _, m := range most {
+			cases, expected, takes = append(cases, c), append(expected, want), append(takes, m)
+			input.WriteString(line)
+			if fn.Stream {
+				fmt.Fprintf(&input, " %d", m)
+			}
+			input.WriteString("\n")
+		}
 	}
+	result.Cases = len(cases)
 
 	output, err := execute(program, dir, input.String())
 	if err != nil {
@@ -117,7 +141,7 @@ func Check(path string, runner Runner, seed uint64, dir string) (*Result, error)
 	for i, line := range lines {
 		c := cases[i]
 		fn := public.Functions[c.Function]
-		if problem := expected[i].compare(fn, line); problem != "" {
+		if problem := expected[i].compare(fn, takes[i], line); problem != "" {
 			sent := strings.SplitN(input.String(), "\n", i+2)[i]
 			result.Mismatches = append(result.Mismatches, fmt.Sprintf("%s: %s\n  input: %.300s", fn.Name, problem, sent))
 		}

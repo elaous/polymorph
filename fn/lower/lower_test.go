@@ -169,7 +169,8 @@ func TestRejectedDeclarations(t *testing.T) {
 	}
 	for name, c := range map[string]struct{ source, want string }{
 		"client stream":    {declare("rpc F(stream Req) returns (Res) { option (polymorph.v1.function) = { body: \"n\" }; }", res+request), "cannot stream"},
-		"server stream":    {declare("rpc F(Req) returns (stream Res) { option (polymorph.v1.function) = { body: \"n\" }; }", res+request), "cannot stream"},
+		"stream of two":    {declare("rpc F(Req) returns (stream Res) { option (polymorph.v1.function) = { body: \"[n]\" }; }", "message Res { int64 value = 1; int64 other = 2; }\n"+request), "the response message of a stream has one field"},
+		"stream of lists":  {declare("rpc F(Req) returns (stream Res) { option (polymorph.v1.function) = { body: \"[n]\" }; }", "message Res { repeated int64 value = 1; }\n"+request), "a stream of lists is not supported"},
 		"two results":      {declare(plain, "message Res { int64 value = 1; int64 other = 2; }\n"+request), "body has type int64, the response is Res"},
 		"no result":        {declare(plain, "message Res {}\n"+request), "has no field"},
 		"sint32":           {field("sint32 x = 2;", ""), "type sint32 is not supported"},
@@ -646,6 +647,44 @@ function f(a: int64) -> int64 {
 		"let (x) = pair(a)\n  true ? a : x":     "",
 		"let (x) = divided(a)\n  true ? a : x":  "x can fail, and nothing reads it",
 		"let (x) = pair(1 / a)\n  true ? a : x": "x can fail, and nothing reads it",
+	} {
+		path := filepath.Join(t.TempDir(), "a.poly")
+		if err := os.WriteFile(path, []byte(strings.Replace(source, "BODY", body, 1)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		loaded, err := load.Load(path)
+		if err == nil {
+			_, err = lower.File(loaded)
+		}
+		got := ""
+		if err != nil {
+			got = err.Error()
+		}
+		if (want == "") != (got == "") || !strings.Contains(got, want) {
+			t.Errorf("%q: got %q, want %q", body, got, want)
+		}
+	}
+}
+
+func TestStreams(t *testing.T) {
+	const source = `package a.v1
+host Bus { function put(a: int64) -> int64 }
+function g(a: list<int64>) -> stream<int64> { a.map(x, x) }
+function f(a: list<int64>) -> stream<int64> {
+  BODY
+}
+`
+	for body, want := range map[string]string{
+		"a.map(x, x)":                 "",
+		"[]":                          "",
+		"[size(a)]":                   "",
+		"a":                           "the body of a stream function is a list value or a map or filter chain",
+		"size(a) > 0 ? [1] : []":      "the body of a stream function is",
+		"[1] + [2]":                   "the body of a stream function is",
+		"a.map(x, put(x))":            "the host method put can only be the whole result",
+		"let b = g(a)\n  b.map(x, x)": "calling a stream function is not supported yet",
+		"g(a)":                        "calling a stream function is not supported yet",
+		"let n = size(a)\n  [1]":      "n is not used",
 	} {
 		path := filepath.Join(t.TempDir(), "a.poly")
 		if err := os.WriteFile(path, []byte(strings.Replace(source, "BODY", body, 1)), 0o600); err != nil {

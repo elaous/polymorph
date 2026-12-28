@@ -17,7 +17,7 @@ A function can also call methods that the caller implements, such as a cloud SDK
 
 ## Install
 
-You need Go 1.24 or newer.
+You need Go 1.26 or newer.
 
 ```sh
 go install github.com/elaous/polymorph/cmd/polymorph@latest
@@ -345,7 +345,8 @@ Inside a full vector search the ratio is about 1.00. The other languages are not
 
 ## Limits
 
-- A function returns one scalar, list or struct, or two or more named results.
+- A function returns one scalar, list or struct, two or more named results, or a [stream](docs/functions.md#streams)
+  (Go only so far).
 - A function can call others of its file, only as its whole result or the whole value of a `let`. `let (name, ...)`
   reads named results.
 - No maps, enums, oneofs, `google.protobuf` types or recursive structs.

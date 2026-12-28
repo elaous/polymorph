@@ -76,6 +76,8 @@ func Exprs(s Stmt) []Expr {
 		add(s.Value)
 	case *Return:
 		add(s.Value)
+	case *Yield:
+		add(s.Value)
 	case *Fail:
 		add(s.Text)
 	}

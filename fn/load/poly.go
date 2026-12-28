@@ -558,7 +558,7 @@ func (p *polyLoader) declarations(inputs []*polyFile) []*polyFunction {
 			}
 			fn := &polyFunction{decl: decl, file: f, hosts: map[*ir.HostService]bool{}}
 			fn.Function = &Function{
-				Service: service, Name: decl.Name, Doc: decl.Doc, Private: decl.Private, Params: params, Result: result, Peers: peers,
+				Service: service, Name: decl.Name, Doc: decl.Doc, Private: decl.Private, Params: params, Result: result, Stream: decl.Stream, Peers: peers,
 				methods: methods, owner: owner,
 				Problem: func(at Position, message string) Problem {
 					line, column := at.Line, at.Column

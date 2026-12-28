@@ -408,13 +408,9 @@ func (p *parser) fieldType() *Type {
 	name := p.lit(t)
 	switch {
 	case name == "list":
-		p.expect("<")
-		elem := p.fieldType()
-		if elem.Name == "list" {
-			p.fail(t, "a list of lists is not supported yet")
-		}
-		p.expect(">")
-		return &Type{t.pos, name, elem}
+		return p.listOf(t)
+	case name == "stream":
+		p.fail(t, "only a function's result can be a stream")
 	case renamed[name] != "":
 		p.fail(t, "there is no %s, use %s", name, renamed[name])
 	case name == "optional":
@@ -425,6 +421,17 @@ func (p *parser) fieldType() *Type {
 		p.fail(t, "expected a type, found %s", p.found(t))
 	}
 	return &Type{Pos: t.pos, Name: name}
+}
+
+// listOf reads "<T>" after list or stream.
+func (p *parser) listOf(t token) *Type {
+	p.expect("<")
+	elem := p.fieldType()
+	if elem.Name == "list" {
+		p.fail(t, "a list of lists is not supported yet")
+	}
+	p.expect(">")
+	return &Type{t.pos, "list", elem}
 }
 
 func (p *parser) host(pos Pos, doc string) *Host {
@@ -441,6 +448,9 @@ func (p *parser) host(pos Pos, doc string) *Host {
 		s := p.signature(t.pos, doc)
 		if s.Results != nil {
 			p.fail(t, "%s: a host method returns one value", s.Name)
+		}
+		if s.Stream {
+			p.fail(t, "%s: a host method cannot return a stream", s.Name)
 		}
 		out.Methods = append(out.Methods, &s)
 		if next := p.peek(); next.kind != newline && p.lit(next) != "}" {
@@ -469,6 +479,11 @@ func (p *parser) signature(pos Pos, doc string) Signature {
 	p.expect("->")
 	if p.accept("(") {
 		out.Results = p.results()
+		return out
+	}
+	if t := p.peek(); p.lit(t) == "stream" {
+		p.next()
+		out.Result, out.Stream = p.listOf(t), true
 		return out
 	}
 	out.Result = p.fieldType()

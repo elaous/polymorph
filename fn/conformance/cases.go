@@ -48,7 +48,7 @@ func bounded(t ir.Type, v any) any {
 
 // reached calls visit for each expression of fn and the functions it calls.
 func reached(fn *ir.Function, visit func(ir.Expr)) {
-	ir.Walk(fn.Body, func(ir.Stmt) {}, func(e ir.Expr) {
+	ir.Walk(fn.All(), func(ir.Stmt) {}, func(e ir.Expr) {
 		visit(e)
 		if c, ok := e.(*ir.FuncCall); ok {
 			reached(c.Func, visit)

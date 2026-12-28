@@ -67,6 +67,8 @@ type Signature struct {
 	// Result is nil when Results names two or more.
 	Result  *Type
 	Results []*Param
+	// Stream marks stream<T>; Result is then list<T>.
+	Stream bool
 }
 
 type Param struct {

@@ -110,6 +110,8 @@ parameters such as `function f<T>`. All fit the grammar later without changing o
 
   The rules are in [functions.md](functions.md#named-results).
 
+- `-> stream<T>` gives a list item by item; see [functions.md](functions.md#streams).
+
 ## 4. Grammar
 
 Newlines matter only where `NL` appears. `X` is CEL text, kept whole.
@@ -128,7 +130,8 @@ sep       = "," | NL ;
 
 host      = "host" UPPER "{" signature { NL signature } "}" ;
 function  = signature "{" { statement NL } X "}" ;
-signature = "function" name "(" [ param { "," param } [ "," ] ] ")" "->" ( type | results ) ;
+signature = "function" name "(" [ param { "," param } [ "," ] ] ")" "->" ( type | results | stream ) ;
+stream    = "stream" "<" type ">" ;                         (* not in a host block *)
 results   = "(" param "," param { "," param } [ "," ] ")" ;   (* not in a host block *)
 param     = name ":" type ;
 statement = "require" X [ "," X ]

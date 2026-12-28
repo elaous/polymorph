@@ -2486,6 +2486,10 @@ The same for every target, before any output:
 | `let (p) = a` | `let (...) needs a call to a function with named results` |
 | `let (p) = f(a)`, where `f` has no result `p` | `there is no result p in (x: int64, y: int64)` |
 | `function f<T>` | `type parameters are not supported yet` |
+| `stream<T>` other than as a function's result | `only a function's result can be a stream` |
+| a stream body that is `?:`, `+` or a list name | `the body of a stream function is a list value or a map or filter chain` |
+| a call to a stream function | `calling a stream function is not supported yet` |
+| a stream file compiled to a language other than Go | `python: streams is not supported yet` |
 | `enum`, `public`, `async` declarations | `expected struct, host, function or const, found "enum"` |
 | `/* */` | `expected struct, host, function or const, found "/"` |
 | `{"a": 1}` | `map literals are not supported` |
@@ -2600,7 +2604,7 @@ The verdict column uses four words:
 | slices aliasing | results are cloned; inner slices MAY be shared | Default; Tune deep copy | a caller that mutates a result can change the input | at risk after the call |
 | caller-supplied buffer (`dst []T`) | no | Tune (already planned) | fewer allocations | safe if a failure leaves the buffer defined |
 | goroutines | no | Tune only for `map` or integer `reduce` with proven no-overflow | order of failures and float sums must not change | at risk; breaks for float folds |
-| channels | no | Never | streaming is not in the language; a function returns one value | |
+| channels | no | Never | streaming input is not in the language; a function can return a [stream](functions.md#streams) | |
 | `context.Context` | yes, for functions that reach a host | Default (done); Tune a context check in long loops | cancellation is a failure the other targets do not have | safe for hosts; at risk in loops |
 | generics | helpers only | Never in the public API until `.poly` has generics | | safe |
 | struct tags | no | Tune, for example `json:"unit_cents"` | common need, no effect on the function | safe |

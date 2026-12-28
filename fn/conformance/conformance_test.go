@@ -7,7 +7,11 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/elaous/polymorph/fn/emit"
 	"github.com/elaous/polymorph/fn/internal/testfiles"
+	"github.com/elaous/polymorph/fn/ir"
+	"github.com/elaous/polymorph/fn/load"
+	"github.com/elaous/polymorph/fn/lower"
 )
 
 const seed = 1
@@ -40,6 +44,9 @@ func TestConformance(t *testing.T) {
 			for _, file := range files {
 				t.Run(filepath.Base(file), func(t *testing.T) {
 					t.Parallel()
+					if feature := missing(t, file, runner.Language()); feature != "" {
+						t.Skipf("%s is not supported yet", feature)
+					}
 					result, err := Check(file, runner, seed, t.TempDir())
 					if err != nil {
 						t.Fatal(err)
@@ -61,4 +68,17 @@ func TestConformance(t *testing.T) {
 			}
 		})
 	}
+}
+
+func missing(t *testing.T, path, language string) ir.Feature {
+	t.Helper()
+	loaded, err := load.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, err := lower.File(loaded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return emit.Missing(language, file)
 }

@@ -103,6 +103,9 @@ func (g *generator) declareNames() {
 		g.patterns[p.Source] = top.Unique(camel(p.Subject, false) + "Pattern")
 		g.packages = []string{"regexp"}
 	}
+	if slices.Contains(g.file.Features, ir.Streams) {
+		g.packages = append(g.packages, "iter")
+	}
 	if usesText(g.file) {
 		g.packages = append(g.packages, "strings")
 	}
@@ -149,7 +152,7 @@ func FunctionNames(file *ir.File) []string {
 func usesText(file *ir.File) bool {
 	found := emit.Computed(file)
 	for _, f := range file.Functions {
-		ir.Walk(f.Body, func(ir.Stmt) {}, func(e ir.Expr) {
+		ir.Walk(f.All(), func(ir.Stmt) {}, func(e ir.Expr) {
 			switch e := e.(type) {
 			case *ir.FuncCall:
 				found = true

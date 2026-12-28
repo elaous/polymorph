@@ -100,6 +100,33 @@ func pad(out *strings.Builder, bits uint64, width int) {
 	out.WriteString(" " + strings.Repeat("0", width-len(s)) + s)
 }
 
+// stream takes at most most items, or all for -1.
+func stream(seq reflect.Value, most int) string {
+	var items strings.Builder
+	count, end, ended := 0, " end", false
+	yield := func(args []reflect.Value) []reflect.Value {
+		if ended {
+			panic("the stream yielded after it ended")
+		}
+		if len(args) > 1 && !args[1].IsNil() {
+			message := args[1].Interface().(error).Error()
+			end, ended = " fail s"+hex.EncodeToString([]byte(message)), true
+			return []reflect.Value{reflect.ValueOf(true)}
+		}
+		encode(&items, args[0])
+		count++
+		if count == most {
+			end, ended = " stop", true
+		}
+		return []reflect.Value{reflect.ValueOf(!ended)}
+	}
+	if most == 0 {
+		return " 0 stop"
+	}
+	seq.Call([]reflect.Value{reflect.MakeFunc(seq.Type().In(0), yield)})
+	return " " + strconv.Itoa(count) + items.String() + end
+}
+
 func main() {
 	in := bufio.NewReader(os.Stdin)
 	out := bufio.NewWriter(os.Stdout)
@@ -116,6 +143,11 @@ func main() {
 			args[i] = reflect.New(f.Type().In(i)).Elem()
 			decode(args[i])
 		}
+		most := 0
+		streams := f.Type().Out(0).Kind() == reflect.Func
+		if streams {
+			most = must(strconv.Atoi(next()))
+		}
 		results := f.Call(args)
 		last := results[len(results)-1]
 		if last.Type() == reflect.TypeOf((*error)(nil)).Elem() {
@@ -125,6 +157,10 @@ func main() {
 				out.WriteString("fail s" + hex.EncodeToString([]byte(message)) + "\n")
 				continue
 			}
+		}
+		if streams {
+			out.WriteString("stream" + stream(results[0], most) + "\n")
+			continue
 		}
 		var answer strings.Builder
 		for _, result := range results {

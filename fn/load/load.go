@@ -74,6 +74,8 @@ type Function struct {
 	Private bool
 	Params  []Param
 	Result  ir.Type
+	// Stream marks stream<T>; Result is then list(T).
+	Stream bool
 	// Constants are those its CEL can name.
 	Constants []*Constant
 	// Statements are in the order they run.
@@ -393,7 +395,7 @@ func (l *loader) host(service protoreflect.ServiceDescriptor) *ir.HostService {
 			l.report(m, "%s: a host method cannot also be a function", m.Name())
 			continue
 		}
-		params, result, ok := l.signature(m)
+		params, result, ok := l.signature(m, false)
 		if !ok {
 			continue
 		}
@@ -425,9 +427,10 @@ var builtins = sync.OnceValue(func() map[string]bool {
 func builtin(name string) bool { return builtins()[name] }
 
 // signature reads the request fields and the one response field.
-func (l *loader) signature(m protoreflect.MethodDescriptor) (params []Param, result ir.Type, ok bool) {
-	if m.IsStreamingClient() || m.IsStreamingServer() {
-		l.report(m, "%s: a function cannot stream", m.Name())
+// A server stream is allowed only for a function.
+func (l *loader) signature(m protoreflect.MethodDescriptor, function bool) (params []Param, result ir.Type, ok bool) {
+	if m.IsStreamingClient() || m.IsStreamingServer() && !function {
+		l.report(m, "%s: a function cannot stream its input, nor a host method anything", m.Name())
 		return nil, result, false
 	}
 	before := len(l.file.Problems)
@@ -442,10 +445,19 @@ func (l *loader) signature(m protoreflect.MethodDescriptor) (params []Param, res
 			params = append(params, Param{string(f.Name()), t})
 		}
 	}
-	switch results := m.Output().Fields(); results.Len() {
-	case 0:
+	switch results := m.Output().Fields(); {
+	case m.IsStreamingServer():
+		if results.Len() != 1 {
+			l.report(m, "%s: the response message of a stream has one field", m.Name())
+		} else if t, ok := l.fieldType(results.Get(0), false); ok {
+			if t.Kind == ir.List {
+				l.report(m, "%s: a stream of lists is not supported", m.Name())
+			}
+			result = ir.ListOf(t)
+		}
+	case results.Len() == 0:
 		l.report(m, "%s: the response message %s has no field", m.Name(), m.Output().Name())
-	case 1:
+	case results.Len() == 1:
 		if t, ok := l.fieldType(results.Get(0), false); ok {
 			result = t
 		}
@@ -476,11 +488,11 @@ func (l *loader) declaration(m protoreflect.MethodDescriptor, host *ir.HostServi
 			return problemAt(m, "%s: %s", m.Name(), message)
 		},
 	}
-	params, result, ok := l.signature(m)
+	params, result, ok := l.signature(m, true)
 	if !ok {
 		return nil
 	}
-	fn.Params, fn.Result = params, result
+	fn.Params, fn.Result, fn.Stream = params, result, m.IsStreamingServer()
 	return fn
 }
 
