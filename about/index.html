@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>polymorph: one function, six languages</title>
-<meta name="description" content="Compile one protobuf and CEL function definition to readable, dependency-free source in Go, Python, TypeScript, Rust, C++ and C#.">
+<meta name="description" content="Compile one function definition to readable, dependency-free source in Go, Python, TypeScript, Rust, C++ and C#.">
 <style>
 :root { --bg: #fbfbf9; --fg: #1c1c1a; --muted: #5d5d57; --line: #dddcd4; --panel: #f1f0ea; --accent: #2f5fd0; }
 @media (prefers-color-scheme: dark) {
@@ -35,7 +35,7 @@ pre { background: var(--panel); border: 1px solid var(--line); border-radius: 8p
 <p class="lead">Write a function once. Get readable, dependency-free source in six languages. For scoring, pricing, validation, checksums and small numeric kernels that have to behave the same everywhere.</p>
 
 <div class="flow">
-  <div class="box"><strong>one <code>.proto</code></strong><br>types and signatures in Protobuf<br>body in CEL</div>
+  <div class="box"><strong>one <code>.poly</code></strong><br>types and signatures<br>body in CEL</div>
   <div class="arrow" aria-hidden="true">&rarr;</div>
   <div class="langs">
     <div class="box">Go</div><div class="box">Python</div>
@@ -49,47 +49,40 @@ pre { background: var(--panel); border: 1px solid var(--line); border-radius: 8p
 <pre tabindex="0" role="region" aria-label="Install command"><code>go install github.com/elaous/polymorph/cmd/polymorph@latest</code></pre>
 
 <h2>Write the function</h2>
-<pre tabindex="0" role="region" aria-label="Function definition"><code>syntax = "proto3";
-package vector.v1;
+<pre tabindex="0" role="region" aria-label="Function definition"><code>package vector.v1
 
-import "polymorph/v1/function.proto";
-
-service Vector {
-  // Dot returns the dot product of a and b.
-  rpc Dot(Pair) returns (Result) {
-    option (polymorph.v1.function) = {
-      require: { cel: "size(a) == size(b)", message: "a and b must have the same length" }
-      body: "reduce(lists.range(size(a)), i, acc, 0.0, acc + a[i] * b[i])"
-    };
-  }
-}
-
-message Pair {
-  repeated double a = 1;
-  repeated double b = 2;
-}
-message Result { double value = 1; }</code></pre>
+// dot returns the dot product of a and b.
+function dot(a: list&lt;float64&gt;, b: list&lt;float64&gt;) -&gt; float64 {
+  require size(a) == size(b), "a and b must have the same length"
+  reduce(lists.range(size(a)), i, acc, 0.0, acc + a[i] * b[i])
+}</code></pre>
 
 <h2>Compile it</h2>
-<pre tabindex="0" role="region" aria-label="Compile command"><code>polymorph compile --lang go,python,typescript,rust,cpp,csharp --out gen vector.proto</code></pre>
+<pre tabindex="0" role="region" aria-label="Compile command"><code>polymorph compile --lang go,python,typescript,rust,cpp,csharp --out gen vector.poly</code></pre>
 
 <h2>Read what you get</h2>
 <p>The output is ordinary code with no runtime library. This is the Python function, without its header and imports.</p>
 <pre tabindex="0" role="region" aria-label="Generated Python function"><code>def dot(a: Sequence[float], b: Sequence[float]) -&gt; float:
-    """Dot returns the dot product of a and b."""
+    """dot returns the dot product of a and b."""
     if len(a) != len(b):
         raise ValueError("a and b must have the same length")
     acc = 0.0
-    for a_i, b_i in zip(a, b):
+    for a_i, b_i in zip(map(float, a), map(float, b)):
         acc += a_i * b_i
     return acc</code></pre>
+
+<h2>Call your own code</h2>
+<p>A function can call methods that you implement, such as a cloud SDK call. This works in all six languages. See <a href="https://github.com/elaous/polymorph/blob/main/docs/functions.md#host-methods">host methods</a>. Go programs can also compile through the <code>fn/compile</code> package.</p>
+
+<h2>Protobuf input</h2>
+<p>A <code>.proto</code> file works too, with the same CEL bodies and the same output. See <a href="https://github.com/elaous/polymorph/blob/main/docs/functions.md#protobuf-input">Protobuf input</a>.</p>
 
 <h2>How sameness is checked</h2>
 <p>The test suite runs the generated code of each language and compares its results with <a href="https://github.com/google/cel-go">cel-go</a>.</p>
 
 <h2>Status</h2>
-<p>Early. The input format and the shape of the output may change. MIT licensed. Code generated from your <code>.proto</code> files belongs to you.</p>
-<p><a href="https://github.com/elaous/polymorph">Source</a> &middot; <a href="https://github.com/elaous/polymorph/blob/main/docs/functions.md">Specification</a> &middot; <a href="https://github.com/elaous/polymorph/blob/main/docs/catalog.md">Function catalog (design)</a></p>
+<p>Early. The input format and the shape of the output may change. MIT licensed. Code generated from your files belongs to you.</p>
+<p><a href="https://github.com/elaous/polymorph">Source</a> &middot; <a href="https://github.com/elaous/polymorph/blob/main/docs/functions.md">Specification</a> &middot; <a href="https://github.com/elaous/polymorph/blob/main/docs/syntax.md">The .poly language</a> &middot; <a href="https://github.com/elaous/polymorph/blob/main/docs/catalog.md">Function catalog (design)</a></p>
 </main>
 </body>
 </html>

@@ -1,0 +1,128 @@
+package nested.v1
+
+struct Item {
+  price: int64
+  flags: list<bool>
+  data: bytes
+  label: string
+}
+
+private function sum_of(a: int64, b: int64) -> int64 {
+  a + b
+}
+
+// total passes two arguments that can fail.
+function total(a: int64, b: int64, c: int64) -> int64 {
+  require b != 7, "b is seven"
+  sum_of(a / b, a / c)
+}
+
+// chain calls a function that calls another.
+function chain(a: int64, b: int64) -> int64 {
+  a == 0 ? b : total(a, b, a)
+}
+
+private function twice(x: int32) -> int32 {
+  x * int32(2)
+}
+
+function quadruple(x: int32) -> int32 {
+  let doubled = x + x
+  twice(doubled)
+}
+
+function is_even(x: int32) -> bool {
+  x % int32(2) == int32(0)
+}
+
+// both_even calls what cannot fail as the last operand.
+function both_even(x: int32, y: int32) -> bool {
+  x % int32(2) == int32(0) && is_even(y)
+}
+
+function either_even(x: int32, y: int32) -> bool {
+  x > int32(0) || is_even(y)
+}
+
+function count_true(flags: list<bool>) -> int64 {
+  reduce(flags, f, acc, 0, f ? acc + 1 : acc)
+}
+
+function flags_of(item: Item) -> int64 {
+  count_true(item.flags)
+}
+
+function first_flags(items: list<Item>) -> int64 {
+  flags_of(items[0])
+}
+
+function inverted(flags: list<bool>) -> int64 {
+  count_true(flags.map(f, !f))
+}
+
+function pick(flags: list<bool>, other: list<bool>, first: bool) -> int64 {
+  count_true(first ? flags : other)
+}
+
+private function scale(xs: list<float32>, by: float32) -> list<float32> {
+  xs.map(x, x * by)
+}
+
+function scaled(xs: list<float32>) -> list<float32> {
+  scale(xs, float32(2.0))
+}
+
+function scaled_let(xs: list<float32>, n: int64) -> list<float32> {
+  let doubled = xs.map(x, x + x)
+  require size(doubled) < 6, "too long"
+  scale(doubled, float32(n))
+}
+
+private function sum_bytes(data: bytes, start: int64) -> int64 {
+  start + int64(size(data))
+}
+
+function stored(item: Item, start: int64) -> int64 {
+  sum_bytes(item.data, start / 2)
+}
+
+function literal(start: int64) -> int64 {
+  sum_bytes(b"ab", start)
+}
+
+private function item_at(items: list<Item>, i: int64) -> Item {
+  items[i]
+}
+
+function second(items: list<Item>) -> Item {
+  item_at(items, 1)
+}
+
+private function same(a: string, b: string) -> bool {
+  a == b
+}
+
+function chosen(a: string, b: string, first: bool) -> bool {
+  same(first ? a : "x", b)
+}
+
+function labelled(item: Item, a: string) -> bool {
+  same(item.label, a)
+}
+
+private function halve(n: int64, d: int64) -> int64 {
+  n / d
+}
+
+// shadowed has parameters named like the callee.
+function shadowed(sum_of: int64, halve: int64) -> int64 {
+  sum_of == 0 ? halve : halve(sum_of, halve)
+}
+
+private function narrow(x: int8, y: uint16, z: uint64) -> uint64 {
+  x < int8(0) ? z : uint64(y)
+}
+
+function narrowed(z: uint64) -> uint64 {
+  narrow(int8(-3), uint16(65535), z)
+}

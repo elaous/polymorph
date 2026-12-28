@@ -77,9 +77,9 @@ export function leastOfInt8(values: ArrayLike<number>): number {
   if (values.length === 0) {
     throw new Error("empty list");
   }
-  let smallest = values[0];
+  let smallest = values[0]!;
   for (let i = 1; i < values.length; i++) {
-    smallest = Math.min(smallest, values[i]);
+    smallest = Math.min(smallest, values[i]!);
   }
   return smallest;
 }
@@ -89,9 +89,9 @@ export function greatestOfInt8(values: ArrayLike<number>): number {
   if (values.length === 0) {
     throw new Error("empty list");
   }
-  let largest = values[0];
+  let largest = values[0]!;
   for (let i = 1; i < values.length; i++) {
-    largest = Math.max(largest, values[i]);
+    largest = Math.max(largest, values[i]!);
   }
   return largest;
 }
@@ -100,7 +100,7 @@ export function greatestOfInt8(values: ArrayLike<number>): number {
 export function sumInt8(values: ArrayLike<number>): number {
   let acc = 0;
   for (let i = 0; i < values.length; i++) {
-    const v = values[i];
+    const v = values[i]!;
     acc = checkInt8(acc + v);
   }
   return acc;
@@ -219,9 +219,9 @@ export function leastOfInt16(values: ArrayLike<number>): number {
   if (values.length === 0) {
     throw new Error("empty list");
   }
-  let smallest = values[0];
+  let smallest = values[0]!;
   for (let i = 1; i < values.length; i++) {
-    smallest = Math.min(smallest, values[i]);
+    smallest = Math.min(smallest, values[i]!);
   }
   return smallest;
 }
@@ -231,9 +231,9 @@ export function greatestOfInt16(values: ArrayLike<number>): number {
   if (values.length === 0) {
     throw new Error("empty list");
   }
-  let largest = values[0];
+  let largest = values[0]!;
   for (let i = 1; i < values.length; i++) {
-    largest = Math.max(largest, values[i]);
+    largest = Math.max(largest, values[i]!);
   }
   return largest;
 }
@@ -242,7 +242,7 @@ export function greatestOfInt16(values: ArrayLike<number>): number {
 export function sumInt16(values: ArrayLike<number>): number {
   let acc = 0;
   for (let i = 0; i < values.length; i++) {
-    const v = values[i];
+    const v = values[i]!;
     acc = checkInt16(acc + v);
   }
   return acc;
@@ -361,9 +361,9 @@ export function leastOfInt32(values: ArrayLike<number>): number {
   if (values.length === 0) {
     throw new Error("empty list");
   }
-  let smallest = values[0];
+  let smallest = values[0]!;
   for (let i = 1; i < values.length; i++) {
-    smallest = Math.min(smallest, values[i]);
+    smallest = Math.min(smallest, values[i]!);
   }
   return smallest;
 }
@@ -373,9 +373,9 @@ export function greatestOfInt32(values: ArrayLike<number>): number {
   if (values.length === 0) {
     throw new Error("empty list");
   }
-  let largest = values[0];
+  let largest = values[0]!;
   for (let i = 1; i < values.length; i++) {
-    largest = Math.max(largest, values[i]);
+    largest = Math.max(largest, values[i]!);
   }
   return largest;
 }
@@ -384,7 +384,7 @@ export function greatestOfInt32(values: ArrayLike<number>): number {
 export function sumInt32(values: ArrayLike<number>): number {
   let acc = 0;
   for (let i = 0; i < values.length; i++) {
-    const v = values[i];
+    const v = values[i]!;
     acc = checkInt32(acc + v);
   }
   return acc;
@@ -503,9 +503,9 @@ export function leastOfInt64(values: ArrayLike<bigint>): bigint {
   if (values.length === 0) {
     throw new Error("empty list");
   }
-  let smallest = values[0];
+  let smallest = values[0]!;
   for (let i = 1; i < values.length; i++) {
-    smallest = leastBigInt(smallest, values[i]);
+    smallest = leastBigInt(smallest, values[i]!);
   }
   return smallest;
 }
@@ -515,9 +515,9 @@ export function greatestOfInt64(values: ArrayLike<bigint>): bigint {
   if (values.length === 0) {
     throw new Error("empty list");
   }
-  let largest = values[0];
+  let largest = values[0]!;
   for (let i = 1; i < values.length; i++) {
-    largest = greatestBigInt(largest, values[i]);
+    largest = greatestBigInt(largest, values[i]!);
   }
   return largest;
 }
@@ -526,7 +526,7 @@ export function greatestOfInt64(values: ArrayLike<bigint>): bigint {
 export function sumInt64(values: ArrayLike<bigint>): bigint {
   let acc = 0n;
   for (let i = 0; i < values.length; i++) {
-    const v = values[i];
+    const v = values[i]!;
     acc = checkInt64(acc + v);
   }
   return acc;
@@ -637,9 +637,9 @@ export function leastOfUint8(values: ArrayLike<number>): number {
   if (values.length === 0) {
     throw new Error("empty list");
   }
-  let smallest = values[0];
+  let smallest = values[0]!;
   for (let i = 1; i < values.length; i++) {
-    smallest = Math.min(smallest, values[i]);
+    smallest = Math.min(smallest, values[i]!);
   }
   return smallest;
 }
@@ -649,9 +649,9 @@ export function greatestOfUint8(values: ArrayLike<number>): number {
   if (values.length === 0) {
     throw new Error("empty list");
   }
-  let largest = values[0];
+  let largest = values[0]!;
   for (let i = 1; i < values.length; i++) {
-    largest = Math.max(largest, values[i]);
+    largest = Math.max(largest, values[i]!);
   }
   return largest;
 }
@@ -660,7 +660,7 @@ export function greatestOfUint8(values: ArrayLike<number>): number {
 export function sumUint8(values: ArrayLike<number>): number {
   let acc = 0;
   for (let i = 0; i < values.length; i++) {
-    const v = values[i];
+    const v = values[i]!;
     acc = checkUint8(acc + v);
   }
   return acc;
@@ -771,9 +771,9 @@ export function leastOfUint16(values: ArrayLike<number>): number {
   if (values.length === 0) {
     throw new Error("empty list");
   }
-  let smallest = values[0];
+  let smallest = values[0]!;
   for (let i = 1; i < values.length; i++) {
-    smallest = Math.min(smallest, values[i]);
+    smallest = Math.min(smallest, values[i]!);
   }
   return smallest;
 }
@@ -783,9 +783,9 @@ export function greatestOfUint16(values: ArrayLike<number>): number {
   if (values.length === 0) {
     throw new Error("empty list");
   }
-  let largest = values[0];
+  let largest = values[0]!;
   for (let i = 1; i < values.length; i++) {
-    largest = Math.max(largest, values[i]);
+    largest = Math.max(largest, values[i]!);
   }
   return largest;
 }
@@ -794,7 +794,7 @@ export function greatestOfUint16(values: ArrayLike<number>): number {
 export function sumUint16(values: ArrayLike<number>): number {
   let acc = 0;
   for (let i = 0; i < values.length; i++) {
-    const v = values[i];
+    const v = values[i]!;
     acc = checkUint16(acc + v);
   }
   return acc;
@@ -905,9 +905,9 @@ export function leastOfUint32(values: ArrayLike<number>): number {
   if (values.length === 0) {
     throw new Error("empty list");
   }
-  let smallest = values[0];
+  let smallest = values[0]!;
   for (let i = 1; i < values.length; i++) {
-    smallest = Math.min(smallest, values[i]);
+    smallest = Math.min(smallest, values[i]!);
   }
   return smallest;
 }
@@ -917,9 +917,9 @@ export function greatestOfUint32(values: ArrayLike<number>): number {
   if (values.length === 0) {
     throw new Error("empty list");
   }
-  let largest = values[0];
+  let largest = values[0]!;
   for (let i = 1; i < values.length; i++) {
-    largest = Math.max(largest, values[i]);
+    largest = Math.max(largest, values[i]!);
   }
   return largest;
 }
@@ -928,7 +928,7 @@ export function greatestOfUint32(values: ArrayLike<number>): number {
 export function sumUint32(values: ArrayLike<number>): number {
   let acc = 0;
   for (let i = 0; i < values.length; i++) {
-    const v = values[i];
+    const v = values[i]!;
     acc = checkUint32(acc + v);
   }
   return acc;
@@ -1039,9 +1039,9 @@ export function leastOfUint64(values: ArrayLike<bigint>): bigint {
   if (values.length === 0) {
     throw new Error("empty list");
   }
-  let smallest = values[0];
+  let smallest = values[0]!;
   for (let i = 1; i < values.length; i++) {
-    smallest = leastBigInt(smallest, values[i]);
+    smallest = leastBigInt(smallest, values[i]!);
   }
   return smallest;
 }
@@ -1051,9 +1051,9 @@ export function greatestOfUint64(values: ArrayLike<bigint>): bigint {
   if (values.length === 0) {
     throw new Error("empty list");
   }
-  let largest = values[0];
+  let largest = values[0]!;
   for (let i = 1; i < values.length; i++) {
-    largest = greatestBigInt(largest, values[i]);
+    largest = greatestBigInt(largest, values[i]!);
   }
   return largest;
 }
@@ -1062,7 +1062,7 @@ export function greatestOfUint64(values: ArrayLike<bigint>): bigint {
 export function sumUint64(values: ArrayLike<bigint>): bigint {
   let acc = 0n;
   for (let i = 0; i < values.length; i++) {
-    const v = values[i];
+    const v = values[i]!;
     acc = checkUint64(acc + v);
   }
   return acc;
@@ -1173,9 +1173,9 @@ export function leastOfFloat32(values: ArrayLike<number>): number {
   if (values.length === 0) {
     throw new Error("empty list");
   }
-  let smallest = values[0];
+  let smallest = values[0]!;
   for (let i = 1; i < values.length; i++) {
-    smallest = least(smallest, values[i]);
+    smallest = least(smallest, values[i]!);
   }
   return smallest;
 }
@@ -1185,9 +1185,9 @@ export function greatestOfFloat32(values: ArrayLike<number>): number {
   if (values.length === 0) {
     throw new Error("empty list");
   }
-  let largest = values[0];
+  let largest = values[0]!;
   for (let i = 1; i < values.length; i++) {
-    largest = greatest(largest, values[i]);
+    largest = greatest(largest, values[i]!);
   }
   return largest;
 }
@@ -1196,7 +1196,7 @@ export function greatestOfFloat32(values: ArrayLike<number>): number {
 export function sumFloat32(values: ArrayLike<number>): number {
   let acc = 0;
   for (let i = 0; i < values.length; i++) {
-    const v = values[i];
+    const v = values[i]!;
     acc = Math.fround(acc + v);
   }
   return acc;
@@ -1274,9 +1274,9 @@ export function leastOfFloat64(values: ArrayLike<number>): number {
   if (values.length === 0) {
     throw new Error("empty list");
   }
-  let smallest = values[0];
+  let smallest = values[0]!;
   for (let i = 1; i < values.length; i++) {
-    smallest = least(smallest, values[i]);
+    smallest = least(smallest, values[i]!);
   }
   return smallest;
 }
@@ -1285,9 +1285,9 @@ export function greatestOfFloat64(values: ArrayLike<number>): number {
   if (values.length === 0) {
     throw new Error("empty list");
   }
-  let largest = values[0];
+  let largest = values[0]!;
   for (let i = 1; i < values.length; i++) {
-    largest = greatest(largest, values[i]);
+    largest = greatest(largest, values[i]!);
   }
   return largest;
 }
@@ -1295,7 +1295,7 @@ export function greatestOfFloat64(values: ArrayLike<number>): number {
 export function sumFloat64(values: ArrayLike<number>): number {
   let acc = 0;
   for (let i = 0; i < values.length; i++) {
-    const v = values[i];
+    const v = values[i]!;
     acc += v;
   }
   return acc;

@@ -1,0 +1,57 @@
+package builders.v1
+
+function listed(items: list<string>) -> string {
+  reduce(items, x, acc, '<', acc + x + ';') + '>'
+}
+
+function separated(items: list<string>) -> string {
+  reduce(items, x, acc, '', acc + (size(acc) > 0 ? ',' : '') + x)
+}
+
+function skipped(items: list<string>) -> string {
+  reduce(items, x, acc, '', x != '' ? acc + x : acc)
+}
+
+function pairs(items: list<string>) -> string {
+  reduce(items, x, acc, '', reduce(items, y, inner, acc, inner + x + y))
+}
+
+function prefixes(items: list<string>) -> list<string> {
+  items.map(x, reduce(items, y, acc, x, acc + y))
+}
+
+function positions(items: list<string>) -> string {
+  reduce(lists.range(size(items)), i, acc, '', acc + items[i])
+}
+
+function doubled(items: list<string>) -> string {
+  cel.bind(all, reduce(items, x, acc, '', acc + x), reduce(items, y, out, all, out + all))
+}
+
+function packed(head: bytes, parts: list<bytes>) -> bytes {
+  reduce(parts, p, acc, head, acc + p + b';')
+}
+
+function framed(head: bytes, parts: list<bytes>) -> bytes {
+  reduce(parts, p, acc, b'', acc + p) + head
+}
+
+function delimited(head: bytes, parts: list<bytes>) -> bytes {
+  reduce(parts, p, acc, head, acc + (size(acc) > 2 ? b',' : b'') + p)
+}
+
+function blocks(head: bytes, parts: list<bytes>) -> list<bytes> {
+  parts.map(q, reduce(parts, p, acc, q, p != head ? acc + p : acc))
+}
+
+function capped(items: list<string>) -> string {
+  reduce(items, x, acc, '', size(acc) < 5 ? acc + x : acc)
+}
+
+function bounded(parts: list<bytes>) -> bytes {
+  reduce(parts, p, acc, b'', size(acc) < 5 ? acc + p : acc)
+}
+
+function marked(items: list<string>) -> string {
+  reduce(items, x, acc, '', reduce(items, y, inner, acc, inner + y + (size(acc) > 3 ? '!' : '?')))
+}

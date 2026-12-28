@@ -1,0 +1,54 @@
+package shop.v1
+
+// An item of the catalog.
+struct Item {
+  name: string
+  // Weight in kilograms.
+  weight: float32
+  level: uint8
+  tags: list<string>
+}
+
+struct Line {
+  item: Item
+  cents: int64
+  quantity: uint32
+}
+
+// total returns the price of the order in cents.
+// Quantities are widened before they are multiplied.
+function total(lines: list<Line>, limit: int64, featured: Item) -> int64 {
+  reduce(lines, l, sum, 0, sum + l.cents * int64(l.quantity))
+}
+
+function names(lines: list<Line>, limit: int64, featured: Item) -> list<string> {
+  lines.map(l, l.item.name)
+}
+
+function expensive(lines: list<Line>, limit: int64, featured: Item) -> list<Line> {
+  lines.filter(l, l.cents > limit)
+}
+
+function first(lines: list<Line>, limit: int64, featured: Item) -> Line {
+  lines[0]
+}
+
+function featured(lines: list<Line>, limit: int64, featured: Item) -> Item {
+  size(lines) > 0 ? lines[0].item : featured
+}
+
+function tags(lines: list<Line>, limit: int64, featured: Item) -> list<string> {
+  featured.tags
+}
+
+function tagged(lines: list<Line>, limit: int64, featured: Item) -> int64 {
+  size(lines.filter(l, l.item.tags.exists(t, featured.tags.exists(u, t == u))))
+}
+
+function weight(lines: list<Line>, limit: int64, featured: Item) -> float32 {
+  reduce(lines, l, sum, float32(0.0), sum + l.item.weight * float32(l.quantity))
+}
+
+function levels(lines: list<Line>, limit: int64, featured: Item) -> list<uint8> {
+  lines.map(l, l.item.level + uint8(1))
+}

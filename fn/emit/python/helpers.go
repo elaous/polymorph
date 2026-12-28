@@ -31,6 +31,12 @@ var helpers = map[string]helper{
 		"if not 0 <= index < len(items):",
 		"    "+raise(ir.IndexOutOfRange),
 		"return items[index]")},
+	"_ascii_lower": {source: definition("_ascii_lower(text: str) -> str",
+		`"""Lower A to Z alone."""`,
+		`return "".join(c.lower() if "A" <= c <= "Z" else c for c in text)`)},
+	"_bytes": {imports: []string{"operator"}, source: definition("_bytes(data: bytes) -> bytes",
+		`"""Copy anything but bytes, so that its items are int."""`,
+		"return data if type(data) is bytes else bytes(map(operator.index, data))")},
 	"_range_size": {source: definition("_range_size(size: int) -> int",
 		fmt.Sprintf("if not 0 <= size <= %d:", ir.MaxRange),
 		"    "+raise(ir.RangeOutOfBounds),
@@ -86,6 +92,18 @@ func bounds(k ir.Kind, value string) string {
 		return fmt.Sprintf("-(2**%d) <= %s < 2**%d", k.Bits()-1, value, k.Bits()-1)
 	}
 	return fmt.Sprintf("0 <= %s < 2**%d", value, k.Bits())
+}
+
+// helperNames lists every name a helper can take.
+func helperNames() []string {
+	names := []string{"_T"}
+	for name := range helpers {
+		names = append(names, name)
+	}
+	for k := ir.Int8; k <= ir.Uint64; k++ {
+		names = append(names, "_"+k.String(), "_to_"+k.String(), "_float_to_"+k.String())
+	}
+	return names
 }
 
 // integerHelper builds _int8, _to_int8 or _float_to_int8 and the like.

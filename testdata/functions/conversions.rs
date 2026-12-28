@@ -14,14 +14,17 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
+#[must_use]
 pub fn int8_to_int16(value: i8) -> i16 {
     i16::from(value)
 }
 
+#[must_use]
 pub fn int8_to_int32(value: i8) -> i32 {
     i32::from(value)
 }
 
+#[must_use]
 pub fn int8_to_int64(value: i8) -> i64 {
     i64::from(value)
 }
@@ -42,10 +45,12 @@ pub fn int8_to_uint64(value: i8) -> Result<u64, Error> {
     u64::try_from(value).map_err(|_| Error::ConversionOutOfRange)
 }
 
+#[must_use]
 pub fn int8_to_float32(value: i8) -> f32 {
     f32::from(value)
 }
 
+#[must_use]
 pub fn int8_to_float64(value: i8) -> f64 {
     f64::from(value)
 }
@@ -54,10 +59,12 @@ pub fn int16_to_int8(value: i16) -> Result<i8, Error> {
     i8::try_from(value).map_err(|_| Error::ConversionOutOfRange)
 }
 
+#[must_use]
 pub fn int16_to_int32(value: i16) -> i32 {
     i32::from(value)
 }
 
+#[must_use]
 pub fn int16_to_int64(value: i16) -> i64 {
     i64::from(value)
 }
@@ -78,10 +85,12 @@ pub fn int16_to_uint64(value: i16) -> Result<u64, Error> {
     u64::try_from(value).map_err(|_| Error::ConversionOutOfRange)
 }
 
+#[must_use]
 pub fn int16_to_float32(value: i16) -> f32 {
     f32::from(value)
 }
 
+#[must_use]
 pub fn int16_to_float64(value: i16) -> f64 {
     f64::from(value)
 }
@@ -94,6 +103,7 @@ pub fn int32_to_int16(value: i32) -> Result<i16, Error> {
     i16::try_from(value).map_err(|_| Error::ConversionOutOfRange)
 }
 
+#[must_use]
 pub fn int32_to_int64(value: i32) -> i64 {
     i64::from(value)
 }
@@ -114,10 +124,12 @@ pub fn int32_to_uint64(value: i32) -> Result<u64, Error> {
     u64::try_from(value).map_err(|_| Error::ConversionOutOfRange)
 }
 
+#[must_use]
 pub fn int32_to_float32(value: i32) -> f32 {
     value as f32
 }
 
+#[must_use]
 pub fn int32_to_float64(value: i32) -> f64 {
     f64::from(value)
 }
@@ -150,10 +162,12 @@ pub fn int64_to_uint64(value: i64) -> Result<u64, Error> {
     u64::try_from(value).map_err(|_| Error::ConversionOutOfRange)
 }
 
+#[must_use]
 pub fn int64_to_float32(value: i64) -> f32 {
     value as f32
 }
 
+#[must_use]
 pub fn int64_to_float64(value: i64) -> f64 {
     value as f64
 }
@@ -162,34 +176,42 @@ pub fn uint8_to_int8(value: u8) -> Result<i8, Error> {
     i8::try_from(value).map_err(|_| Error::ConversionOutOfRange)
 }
 
+#[must_use]
 pub fn uint8_to_int16(value: u8) -> i16 {
     i16::from(value)
 }
 
+#[must_use]
 pub fn uint8_to_int32(value: u8) -> i32 {
     i32::from(value)
 }
 
+#[must_use]
 pub fn uint8_to_int64(value: u8) -> i64 {
     i64::from(value)
 }
 
+#[must_use]
 pub fn uint8_to_uint16(value: u8) -> u16 {
     u16::from(value)
 }
 
+#[must_use]
 pub fn uint8_to_uint32(value: u8) -> u32 {
     u32::from(value)
 }
 
+#[must_use]
 pub fn uint8_to_uint64(value: u8) -> u64 {
     u64::from(value)
 }
 
+#[must_use]
 pub fn uint8_to_float32(value: u8) -> f32 {
     f32::from(value)
 }
 
+#[must_use]
 pub fn uint8_to_float64(value: u8) -> f64 {
     f64::from(value)
 }
@@ -202,10 +224,12 @@ pub fn uint16_to_int16(value: u16) -> Result<i16, Error> {
     i16::try_from(value).map_err(|_| Error::ConversionOutOfRange)
 }
 
+#[must_use]
 pub fn uint16_to_int32(value: u16) -> i32 {
     i32::from(value)
 }
 
+#[must_use]
 pub fn uint16_to_int64(value: u16) -> i64 {
     i64::from(value)
 }
@@ -214,18 +238,22 @@ pub fn uint16_to_uint8(value: u16) -> Result<u8, Error> {
     u8::try_from(value).map_err(|_| Error::ConversionOutOfRange)
 }
 
+#[must_use]
 pub fn uint16_to_uint32(value: u16) -> u32 {
     u32::from(value)
 }
 
+#[must_use]
 pub fn uint16_to_uint64(value: u16) -> u64 {
     u64::from(value)
 }
 
+#[must_use]
 pub fn uint16_to_float32(value: u16) -> f32 {
     f32::from(value)
 }
 
+#[must_use]
 pub fn uint16_to_float64(value: u16) -> f64 {
     f64::from(value)
 }
@@ -242,6 +270,7 @@ pub fn uint32_to_int32(value: u32) -> Result<i32, Error> {
     i32::try_from(value).map_err(|_| Error::ConversionOutOfRange)
 }
 
+#[must_use]
 pub fn uint32_to_int64(value: u32) -> i64 {
     i64::from(value)
 }
@@ -254,14 +283,17 @@ pub fn uint32_to_uint16(value: u32) -> Result<u16, Error> {
     u16::try_from(value).map_err(|_| Error::ConversionOutOfRange)
 }
 
+#[must_use]
 pub fn uint32_to_uint64(value: u32) -> u64 {
     u64::from(value)
 }
 
+#[must_use]
 pub fn uint32_to_float32(value: u32) -> f32 {
     value as f32
 }
 
+#[must_use]
 pub fn uint32_to_float64(value: u32) -> f64 {
     f64::from(value)
 }
@@ -294,10 +326,12 @@ pub fn uint64_to_uint32(value: u64) -> Result<u32, Error> {
     u32::try_from(value).map_err(|_| Error::ConversionOutOfRange)
 }
 
+#[must_use]
 pub fn uint64_to_float32(value: u64) -> f32 {
     value as f32
 }
 
+#[must_use]
 pub fn uint64_to_float64(value: u64) -> f64 {
     value as f64
 }
@@ -334,6 +368,7 @@ pub fn float32_to_uint64(value: f32) -> Result<u64, Error> {
     to_u64(f64::from(value))
 }
 
+#[must_use]
 pub fn float32_to_float64(value: f32) -> f64 {
     f64::from(value)
 }
@@ -370,6 +405,7 @@ pub fn float64_to_uint64(value: f64) -> Result<u64, Error> {
     to_u64(value)
 }
 
+#[must_use]
 pub fn float64_to_float32(value: f64) -> f32 {
     value as f32
 }

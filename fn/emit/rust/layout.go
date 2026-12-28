@@ -14,6 +14,7 @@ const (
 	ifWidth    = 50
 	// attributeWidth is attr_fn_like_width.
 	attributeWidth = 70
+	structWidth    = 18
 	tab            = 4
 )
 
@@ -41,6 +42,9 @@ const (
 	call
 	array
 	choice
+	// structure is a struct literal; its kids are bindings.
+	structure
+	initializer
 )
 
 type node struct {
@@ -94,6 +98,17 @@ func extend(x *node, l link) *node {
 	return &node{shape: chain, prec: precAtom, kids: []*node{atLeast(x, precAtom)}, links: []link{l}}
 }
 
+func structOf(name string, fields []*node) *node {
+	return &node{shape: structure, text: name, prec: precAtom, kids: fields}
+}
+
+func initialize(name string, value *node) *node {
+	if value.flat() == name {
+		return leaf(name)
+	}
+	return &node{shape: initializer, text: name, prec: precAtom, kids: []*node{value}}
+}
+
 func try(x *node) *node {
 	out := *x
 	if x.shape == chain {
@@ -140,6 +155,13 @@ func (n *node) flat() string {
 			other = n.kids[2].flat()
 		}
 		return "if " + n.kids[0].flat() + " { " + n.kids[1].flat() + " } else " + other
+	case structure:
+		if len(n.kids) == 0 {
+			return n.text + " {}"
+		}
+		return n.text + " { " + joined(n.kids) + " }"
+	case initializer:
+		return n.text + ": " + n.kids[0].flat()
 	}
 	return n.text
 }
@@ -176,7 +198,7 @@ func width(s string) int {
 }
 
 func unbreakable(args []*node) bool {
-	return len(args) == 1 && (args[0].shape == atom || args[0].shape == chain && len(args[0].links) == 1)
+	return len(args) == 1 && (args[0].shape == atom || args[0].shape == cast || args[0].shape == chain && len(args[0].links) == 1)
 }
 
 func (n *node) tooWide() bool {
@@ -202,6 +224,10 @@ func (n *node) tooWide() bool {
 		}
 	case choice:
 		if width(n.flat()) > ifWidth || n.kids[2].shape == choice {
+			return true
+		}
+	case structure:
+		if width(joined(n.kids)) > structWidth {
 			return true
 		}
 	}
@@ -257,6 +283,10 @@ func (n *node) render(ind, col, trail int) string {
 		return vertical(n.text, n.kids, "]", ind)
 	case choice:
 		return n.renderChoice(ind, col)
+	case structure:
+		return vertical(n.text+" {", n.kids, "}", ind)
+	case initializer:
+		return n.text + ": " + n.kids[0].render(ind, col+width(n.text)+2, trail)
 	}
 	return n.text
 }
@@ -341,7 +371,7 @@ func renderArgs(open string, args []*node, end string, ind, col, trail int) stri
 				return vertical(inner, a.kids, ")"+question(a.try)+end, ind)
 			}
 			return open + a.render(ind, col+width(open), trail+len(end)) + end
-		case binary, prefix, paren, choice:
+		case binary, prefix, paren, choice, structure:
 			return open + a.render(ind, col+width(open), trail+len(end)) + end
 		case chain:
 			if a.kids[0].shape == array {

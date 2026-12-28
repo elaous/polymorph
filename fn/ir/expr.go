@@ -21,6 +21,18 @@ type Select struct {
 	Field *Field
 }
 
+// Has tests whether an optional field is set.
+type Has struct {
+	X     Expr
+	Field *Field
+}
+
+// NewRecord builds a message. Fields follows Message.Fields; nil is unset.
+type NewRecord struct {
+	Message *Message
+	Fields  []Expr
+}
+
 // Len is the Index-typed element count of a list, or byte count of bytes.
 type Len struct{ X Expr }
 
@@ -107,6 +119,22 @@ const (
 	// Ties and -0.0 keep the first; checked floats reject NaN.
 	Least    = "math.least"
 	Greatest = "math.greatest"
+	// The string tests compare code points and return Bool.
+	StartsWith = "startsWith"
+	EndsWith   = "endsWith"
+	Contains   = "contains"
+	// Matches takes a constant pattern, anchored at both ends.
+	Matches = "matches"
+	// Split takes a non-empty constant and returns at least one part.
+	Split = "split"
+	// Strip takes a non-empty constant set of code points.
+	Strip = "strip"
+	// Rstrip is Strip at the end only.
+	Rstrip = "rstrip"
+	// Replace takes a non-empty constant and its constant replacement.
+	Replace = "replace"
+	// LowerASCII lowers A to Z alone.
+	LowerASCII = "lowerAscii"
 )
 
 // Call applies a library function named by Func.
@@ -117,6 +145,18 @@ type Call struct {
 	Checked bool
 }
 
+// FuncCall is a Return's value, or its lazy operand when infallible.
+type FuncCall struct {
+	Func *Function
+	Args []Expr
+}
+
+// HostCall is only ever the value of a Return.
+type HostCall struct {
+	Method *HostMethod
+	Args   []Expr
+}
+
 // Clone copies a list or bytes value that would otherwise alias an input.
 type Clone struct{ X Expr }
 
@@ -124,6 +164,8 @@ func (e *Const) Type() Type        { return e.T }
 func (e *Ref) Type() Type          { return e.Var.Type }
 func (e *Select) Type() Type       { return e.Field.Type }
 func (e *Len) Type() Type          { return Scalar(Index) }
+func (e *Has) Type() Type          { return Scalar(Bool) }
+func (e *NewRecord) Type() Type    { return RecordOf(e.Message) }
 func (e *RuneCount) Type() Type    { return Scalar(Index) }
 func (e *At) Type() Type           { return elem(e.X.Type()) }
 func (e *CheckedAt) Type() Type    { return elem(e.X.Type()) }
@@ -134,6 +176,8 @@ func (e *Unary) Type() Type        { return e.X.Type() }
 func (e *Cond) Type() Type         { return e.Then.Type() }
 func (e *Call) Type() Type         { return e.T }
 func (e *Clone) Type() Type        { return e.X.Type() }
+func (e *FuncCall) Type() Type     { return e.Func.Result }
+func (e *HostCall) Type() Type     { return e.Method.Result }
 
 func (e *Binary) Type() Type {
 	if e.Op.Comparison() || e.Op == And || e.Op == Or {
@@ -153,6 +197,8 @@ func (*Const) expr()        {}
 func (*Ref) expr()          {}
 func (*Select) expr()       {}
 func (*Len) expr()          {}
+func (*Has) expr()          {}
+func (*NewRecord) expr()    {}
 func (*RuneCount) expr()    {}
 func (*At) expr()           {}
 func (*CheckedAt) expr()    {}
@@ -164,3 +210,5 @@ func (*Binary) expr()       {}
 func (*Cond) expr()         {}
 func (*Call) expr()         {}
 func (*Clone) expr()        {}
+func (*FuncCall) expr()     {}
+func (*HostCall) expr()     {}

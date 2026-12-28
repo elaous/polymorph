@@ -5,6 +5,16 @@ func Operands(e Expr) []Expr {
 	switch e := e.(type) {
 	case *Select:
 		return []Expr{e.X}
+	case *Has:
+		return []Expr{e.X}
+	case *NewRecord:
+		var out []Expr
+		for _, f := range e.Fields {
+			if f != nil {
+				out = append(out, f)
+			}
+		}
+		return out
 	case *Len:
 		return []Expr{e.X}
 	case *RuneCount:
@@ -29,6 +39,10 @@ func Operands(e Expr) []Expr {
 		return e.Args
 	case *Clone:
 		return []Expr{e.X}
+	case *FuncCall:
+		return e.Args
+	case *HostCall:
+		return e.Args
 	}
 	return nil
 }
@@ -58,6 +72,8 @@ func Exprs(s Stmt) []Expr {
 		add(s.Value)
 	case *Return:
 		add(s.Value)
+	case *Fail:
+		add(s.Text)
 	}
 	return out
 }
@@ -135,6 +151,12 @@ func Failure(e Expr) FailKind {
 			return Overflow
 		}
 		return NaNComparison
+	case *FuncCall:
+		if e.Func.Fails {
+			return CallFailed
+		}
+	case *HostCall:
+		return HostFailed
 	}
 	return NoFailure
 }

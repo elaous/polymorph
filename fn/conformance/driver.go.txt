@@ -50,6 +50,11 @@ func decode(v reflect.Value) {
 		for i := 0; i < v.NumField(); i++ {
 			decode(v.Field(i))
 		}
+	case reflect.Pointer:
+		if next() == "1" {
+			v.Set(reflect.New(v.Type().Elem()))
+			decode(v.Elem())
+		}
 	}
 }
 
@@ -79,6 +84,13 @@ func encode(out *strings.Builder, v reflect.Value) {
 	case reflect.Struct:
 		for i := 0; i < v.NumField(); i++ {
 			encode(out, v.Field(i))
+		}
+	case reflect.Pointer:
+		if v.IsNil() {
+			out.WriteString(" 0")
+		} else {
+			out.WriteString(" 1")
+			encode(out, v.Elem())
 		}
 	}
 }

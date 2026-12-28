@@ -31,7 +31,7 @@ export function a(
   }
   const out: number[] = [];
   for (let i = 0; i < at.length; i++) {
-    const x = at[i];
+    const x = at[i]!;
     out.push(-x);
   }
   return out;
@@ -62,7 +62,7 @@ export function bb(
   } else {
     const out: bigint[] = [];
     for (let i = 0; i < len.length; i++) {
-      const x = len[i];
+      const x = len[i]!;
       if (x > 0n) {
         out.push(x);
       }
@@ -106,7 +106,7 @@ export function c(
   }
   let acc1 = flag;
   for (let i = 0; i < at.length; i++) {
-    const x = at[i];
+    const x = at[i]!;
     acc1 = acc1 || x > 0;
   }
   return acc1;
@@ -159,7 +159,7 @@ export function e(
   flag: boolean,
   flags: readonly boolean[],
 ): P {
-  let best = p;
+  let best: P = p;
   for (const q of ps) {
     if (q.type > best.type) {
       best = q;
@@ -287,9 +287,9 @@ export function i2(
   if (len.length === 0) {
     throw new Error("empty list");
   }
-  let smallest = len[0];
+  let smallest = len[0]!;
   for (let i = 1; i < len.length; i++) {
-    smallest = leastBigInt(smallest, len[i]);
+    smallest = leastBigInt(smallest, len[i]!);
   }
   return checkInt64(checkInt64(left + smallest) + greatestBigInt(greatestBigInt(leastBigInt(min, 3n), 2n), BigInt(countCodePoints(s))));
 }
@@ -426,7 +426,7 @@ export function n(
     throw new Error("requirement failed: size(ps) == size(at)");
   }
   for (let i = 0; i < ps.length; i++) {
-    if (at[i] !== ps[i].type) {
+    if (at[i]! !== ps[i]!.type) {
       throw new Error("requirement failed: lists.range(size(ps)).all(i, at[i] == ps[i].type)");
     }
   }
@@ -462,7 +462,7 @@ export function o(
   }
   const out2: bigint[] = [];
   for (let i = 0; i < len.length; i++) {
-    const x = len[i];
+    const x = len[i]!;
     out2.push(checkInt64(x * 2n));
   }
   const acc = 0n;
@@ -490,7 +490,7 @@ export function pp(
 ): bigint {
   const out: bigint[] = [];
   for (let i = 0; i < len.length; i++) {
-    const x = len[i];
+    const x = len[i]!;
     out.push(checkInt64(x + min));
   }
   let acc = 0n;
@@ -521,7 +521,7 @@ export function q(
 ): bigint {
   let t = 0n;
   for (let i = 0; i < len.length; i++) {
-    const x = len[i];
+    const x = len[i]!;
     t = checkInt64(t + x);
   }
   return checkInt64(checkInt64(checkInt64(t * t) + BigInt(itemAt(b, BigInt(countCodePoints(s))))) + checkInt64(-min));
@@ -549,7 +549,7 @@ export function rr(
   const n = b.length;
   let found = false;
   for (let i = 0; i < n; i++) {
-    if (b[i] === 0) {
+    if (b[i]! === 0) {
       found = true;
       break;
     }
@@ -558,7 +558,7 @@ export function rr(
     return false;
   }
   for (let i = 0; i < len.length; i++) {
-    if (len[i] >= BigInt(len.length)) {
+    if (len[i]! >= BigInt(len.length)) {
       return false;
     }
   }
@@ -636,7 +636,7 @@ function itemAt<T>(items: ArrayLike<T>, index: bigint): T {
   if (index < 0n || index >= BigInt(items.length)) {
     throw new RangeError("index out of range");
   }
-  return items[Number(index)];
+  return items[Number(index)]!;
 }
 
 function leastBigInt(a: bigint, b: bigint): bigint {
