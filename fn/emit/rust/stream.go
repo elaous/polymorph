@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/elaous/polymorph/fn/emit"
 	"github.com/elaous/polymorph/fn/ir"
 )
 
@@ -787,6 +788,9 @@ func (b *body) walk(s ir.Stmt, space slot) {
 		pattern := bind(true)
 		bound := b.vars[item]
 		restore()
+		if !tested(x)[item] {
+			pattern = "_"
+		}
 		adapters = append(adapters, adapter{
 			open: "filter(" + captured.move() + "|" + pattern + "| ", captured: captured,
 			body: func() {
@@ -961,4 +965,15 @@ func inlined(stmts []ir.Stmt) []ir.Stmt {
 		return out
 	}
 	return append(out[:n-2], &ir.Yield{Value: let.Value})
+}
+
+// tested returns the variables that the conditions of filters read.
+func tested(x *ir.If) map[*ir.Var]bool {
+	var conds []ir.Stmt
+	ir.Walk([]ir.Stmt{x}, func(s ir.Stmt) {
+		if x, ok := s.(*ir.If); ok {
+			conds = append(conds, &ir.Return{Value: x.Cond})
+		}
+	}, func(ir.Expr) {})
+	return emit.Reads(conds)
 }

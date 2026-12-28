@@ -123,3 +123,5 @@ function item_fields(item: Item) -> stream<string> {
 function branch_in_list(a: list<int64>, x: int64) -> stream<int64> {
   a.map(v, v / x) + [7, size(a) > 1 ? x : 2] + lists.range(2).map(i, i > 0 ? i : x)
 }
+
+function ignored(a: list<int64>, k: int64) -> stream<int64> { a.filter(x, k > 0) }
