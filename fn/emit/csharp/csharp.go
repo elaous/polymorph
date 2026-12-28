@@ -41,6 +41,9 @@ type class struct {
 
 // Emit writes one file, <Source>.cs.
 func (Emitter) Emit(file *ir.File) (map[string]string, error) {
+	if err := asyncClash(file); err != nil {
+		return nil, err
+	}
 	g := newGenerator(file)
 	var types, classes strings.Builder
 	for _, m := range file.Messages {
@@ -83,6 +86,23 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 
 func optionalText(m *ir.Message) bool {
 	return slices.ContainsFunc(m.Fields, func(f *ir.Field) bool { return f.Optional && f.Type.Kind == ir.String })
+}
+
+// asyncClash finds a method that the Async suffix would rename.
+func asyncClash(file *ir.File) error {
+	taken := map[[2]string]string{}
+	for _, f := range file.Functions {
+		if f.Host == nil {
+			taken[[2]string{f.Service, pascal(f.Name)}] = f.Name
+		}
+	}
+	for _, f := range file.Functions {
+		name := pascal(f.Name) + "Async"
+		if other := taken[[2]string{f.Service, name}]; f.Host != nil && other != "" {
+			return fmt.Errorf("functions %s and %s are both %s in C#; rename one", f.Name, other, name)
+		}
+	}
+	return nil
 }
 
 func baseName(file *ir.File) string {

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/elaous/polymorph/fn/emit"
+	"github.com/elaous/polymorph/fn/internal/testfiles"
 	"github.com/elaous/polymorph/fn/load"
 	"github.com/elaous/polymorph/fn/lower"
 )
@@ -395,6 +396,54 @@ func TestHostCalls(t *testing.T) {
 			}
 			if out != hostOutput {
 				t.Errorf("got:\n%s\nwant:\n%s", out, hostOutput)
+			}
+		})
+	}
+}
+
+func TestHostFilesCompileAsCSharp(t *testing.T) {
+	if _, err := exec.LookPath("dotnet"); err != nil {
+		if os.Getenv("POLYMORPH_REQUIRE_TOOLCHAINS") == "1" {
+			t.Fatal(err)
+		}
+		t.Skip("dotnet is not on the path")
+	}
+	sources, err := testfiles.Glob("../../testdata/host/*")
+	if err != nil || len(sources) == 0 {
+		t.Fatal("no test files", err)
+	}
+	emitter, ok := emit.Lookup("csharp")
+	if !ok {
+		t.Fatal("no emitter")
+	}
+	for _, source := range sources {
+		t.Run(filepath.Base(source), func(t *testing.T) {
+			t.Parallel()
+			loaded, err := load.Load(source)
+			if err != nil {
+				t.Fatal(err)
+			}
+			file, err := lower.File(loaded)
+			if err != nil {
+				t.Fatal(err)
+			}
+			files, err := emitter.Emit(file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			files["driver.csproj"] = csharpProject
+			files["NuGet.config"] = "<configuration><packageSources><clear /></packageSources></configuration>\n"
+			files["Driver.cs"] = "internal static class Driver\n{\n    private static void Main()\n    {\n    }\n}\n"
+			dir := t.TempDir()
+			for name, content := range files {
+				if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			cmd := exec.Command("dotnet", "build", "-warnaserror", "-nodeReuse:false", "-p:UseSharedCompilation=false")
+			cmd.Dir = dir
+			if out, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("%v\n%s", err, out)
 			}
 		})
 	}

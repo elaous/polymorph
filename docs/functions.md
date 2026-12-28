@@ -120,7 +120,8 @@ function publish(bus: string, detail: string) -> string {
 - A Rust host is a trait whose methods return a `Future`. Its `Error` type is the caller's; it MUST implement
   `From` for the module's `Error` when a function can fail on its own.
 - A C# host is an interface `I<Name>Host`. Methods and the functions that call them end in `Async` and take a
-  `CancellationToken`. They take lists as arrays, since an async method cannot take a span.
+  `CancellationToken`. They take lists as arrays, since an async method cannot take a span. Another function MUST NOT
+  take the name the suffix gives, such as `send_async` beside a `send` that calls a host.
 - A C++ host is an abstract class passed by reference.
 - The reference evaluator cannot run them, so `testdata/host/` is tested with a fake host in each language
   instead of by conformance.
