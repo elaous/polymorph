@@ -168,6 +168,13 @@ func (b *body) print(e ir.Expr) (string, int) {
 		}
 		return "-" + x, precUnary
 	case *ir.Binary:
+		if e.Type().Kind == ir.List {
+			var parts []string
+			for _, p := range emit.Joined(e) {
+				parts = append(parts, "*"+b.operand(p, precAtom))
+			}
+			return "[" + strings.Join(parts, ", ") + "]", precAtom
+		}
 		return b.binary(e)
 	case *ir.Cond:
 		then := b.operand(e.Then, precOr)

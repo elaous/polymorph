@@ -252,6 +252,8 @@ Functions beyond operators, sizes and conversions are one kind of IR node, a cal
 - `[x + y, x]` is a list value. All elements MUST have one type: `[1, 2.0]` MUST be rejected. They are computed left to
   right, and the first failure is reported. `[?x]` and a list of lists MUST be rejected. `[]` takes the type that its
   place gives it; where nothing does, as in `size([])`, it MUST be rejected.
+- `a + b` joins two lists of one element type into a new list. The step of a `reduce` MUST NOT use it on the
+  accumulator, or on a value made from it: it would copy the list each time.
 
 Any other function that CEL knows MUST be reported as unsupported at compile time, naming it. It MUST NOT
 reach an emitter.

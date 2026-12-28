@@ -578,6 +578,17 @@ func (l *lowerer) list(e ast.Expr, env *scope) ir.Expr {
 	return &ir.ListValue{T: ir.ListOf(item), Items: items}
 }
 
+// buildsList reports a list made where it stands.
+func buildsList(x ir.Expr) bool {
+	switch x := x.(type) {
+	case *ir.ListValue:
+		return true
+	case *ir.Binary:
+		return x.Type().Kind == ir.List
+	}
+	return false
+}
+
 // emptyItem is the element type that the context gives [].
 func (l *lowerer) emptyItem(e ast.Expr) ir.Type {
 	if t := l.ast.GetType(e.ID()); t.Kind() == types.ListKind && len(t.Parameters()) == 1 {
@@ -738,7 +749,7 @@ func (l *lowerer) call(e ast.Expr, env *scope) ir.Expr {
 		return l.replace(operand(0), args[1:])
 	case "size":
 		x := operand(0)
-		if _, ok := x.(*ir.ListValue); ok {
+		if buildsList(x) {
 			x = l.stable("items", x)
 		}
 		switch x.Type().Kind {
@@ -869,7 +880,7 @@ func (l *lowerer) unite(a, b string) {
 }
 
 func (l *lowerer) index(x, i ir.Expr) ir.Expr {
-	if _, ok := x.(*ir.ListValue); ok {
+	if buildsList(x) {
 		x = l.stable("items", x)
 	}
 	if k := x.Type().Kind; k != ir.List && k != ir.Bytes {
@@ -1265,6 +1276,10 @@ func (l *lowerer) reduce(c ast.ComprehensionExpr, env *scope) ir.Expr {
 			proven = l.proveSums(acc, start, l.steps(p), sums)
 		}
 		fails = fails || ir.CanFail(body)
+		if joins(body, acc) {
+			l.at = step.ID()
+			l.fail("the step of reduce cannot use + on a list: it copies the list each time")
+		}
 		l.emit(body...)
 	})
 	if fails && !strict(step, name) {
@@ -1275,6 +1290,45 @@ func (l *lowerer) reduce(c ast.ComprehensionExpr, env *scope) ir.Expr {
 		l.ranges[acc] = *proven
 	}
 	return &ir.Ref{Var: acc}
+}
+
+// joins reports a list addition that reads acc or a value made from it.
+func joins(body []ir.Stmt, acc *ir.Var) bool {
+	tainted := map[*ir.Var]bool{acc: true}
+	reads := func(e ir.Expr) bool {
+		found := false
+		ir.Walk([]ir.Stmt{&ir.Return{Value: e}}, func(ir.Stmt) {}, func(e ir.Expr) {
+			r, ok := e.(*ir.Ref)
+			found = found || ok && tainted[r.Var]
+		})
+		return found
+	}
+	found := false
+	ir.Walk(body, func(s ir.Stmt) {
+		switch s := s.(type) {
+		case *ir.Let:
+			if s.Value != nil && reads(s.Value) {
+				tainted[s.Var] = true
+			}
+		case *ir.Assign:
+			if reads(s.Value) {
+				tainted[s.Var] = true
+			}
+		case *ir.ForEach:
+			if s.Item != nil && reads(s.List) {
+				tainted[s.Item] = true
+			}
+		case *ir.Append:
+			if reads(s.Value) {
+				tainted[s.Var] = true
+			}
+		}
+	}, func(e ir.Expr) {
+		if b, ok := e.(*ir.Binary); ok && b.Op == ir.Add && b.Type().Kind == ir.List && reads(b) {
+			found = true
+		}
+	})
+	return found
 }
 
 // assignInto lowers e into acc and collects the additions assigned.
@@ -1358,13 +1412,16 @@ func (l *lowerer) transform(c ast.ComprehensionExpr, env *scope) ir.Expr {
 	return &ir.Ref{Var: out}
 }
 
-// hasList reports a list literal that e can yield.
+// hasList reports a list literal or sum that e can yield.
 func hasList(e ast.Expr) bool {
 	switch e.Kind() {
 	case ast.ListKind:
 		return true
 	case ast.CallKind:
 		call := e.AsCall()
+		if call.FunctionName() == operators.Add {
+			return true
+		}
 		return call.FunctionName() == operators.Conditional && slices.ContainsFunc(call.Args()[1:], hasList)
 	case ast.ComprehensionKind:
 		c := e.AsComprehension()

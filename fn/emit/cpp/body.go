@@ -129,7 +129,7 @@ func (b *body) inspect() bool {
 		case *ir.Const:
 			safe = safe && e.T.Kind != ir.Bytes
 		case *ir.Binary:
-			safe = safe && !(e.Op == ir.Add && (e.X.Type().Kind == ir.Bytes || e.X.Type().Kind == ir.String))
+			safe = safe && !(e.Op == ir.Add && allocates(e.X.Type()))
 		case *ir.Call:
 			// Testing a prefix, suffix or substring allocates nothing.
 			safe = safe && (!slices.Contains(library, e.Func) ||

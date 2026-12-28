@@ -472,6 +472,18 @@ func (b *body) binary(e *ir.Binary) (string, int) {
 	if e.Op == ir.Add && e.X.Type().Kind == ir.String {
 		return b.concatenation(e), precAtom
 	}
+	if e.Type().Kind == ir.List {
+		parts := emit.Joined(e)
+		for i := range parts {
+			parts[i] = emit.Uncloned(parts[i])
+		}
+		b.ordered(parts...)
+		out := make([]string, len(parts))
+		for i, p := range parts {
+			out[i] = b.expr(p)
+		}
+		return b.helper("join") + "<" + b.owned(*e.Type().Elem) + ">(" + strings.Join(out, ", ") + ")", precAtom
+	}
 	b.ordered(e.X, e.Y)
 	k := e.X.Type().Kind
 	op := operators[e.Op]

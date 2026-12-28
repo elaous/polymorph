@@ -354,6 +354,12 @@ var checkedNames = map[ir.BinaryOp]string{ir.Div: "divide", ir.Rem: "remainder"}
 func (b *body) binary(e *ir.Binary) (string, int) {
 	k := e.X.Type().Kind
 	switch {
+	case k == ir.List:
+		var parts []string
+		for _, p := range emit.Joined(e) {
+			parts = append(parts, "..."+b.operand(p, precAtom))
+		}
+		return "[" + strings.Join(parts, ", ") + "]", precAtom
 	case k == ir.Bytes:
 		switch e.Op {
 		case ir.Add:

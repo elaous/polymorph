@@ -79,6 +79,9 @@ func (b *body) coerced(e ir.Expr) *node {
 		return choose(b.value(c.If), b.borrowed(c.Then), b.borrowed(c.Else))
 	}
 	if l, ok := e.(*ir.ListValue); ok && b.temps[e] == nil {
+		if len(l.Items) == 1 && !isCopy(*l.T.Elem) {
+			b.allow("clippy::cloned_ref_to_slice_refs")
+		}
 		return borrow(&node{shape: array, text: "[", prec: precAtom, kids: b.items(l)})
 	}
 	x, f := b.natural(e)
@@ -401,7 +404,7 @@ func (b *body) natural(e ir.Expr) (*node, form) {
 	case *ir.Unary:
 		return b.unary(e), scalar
 	case *ir.Binary:
-		if e.Op == ir.Add && (e.X.Type().Kind == ir.Bytes || e.X.Type().Kind == ir.String) {
+		if k := e.X.Type().Kind; e.Op == ir.Add && (k == ir.Bytes || k == ir.String || k == ir.List) {
 			return b.concat(e), temp
 		}
 		return b.binary(e), scalar
@@ -536,6 +539,12 @@ func (b *body) concat(e *ir.Binary) *node {
 				flatten(sum.X)
 				flatten(sum.Y)
 				return
+			}
+		}
+		if x.Type().Kind == ir.List {
+			x = emit.Uncloned(x)
+			if l, ok := x.(*ir.ListValue); ok && len(l.Items) == 1 && !isCopy(*l.T.Elem) {
+				b.allow("clippy::cloned_ref_to_slice_refs")
 			}
 		}
 		parts = append(parts, x)
