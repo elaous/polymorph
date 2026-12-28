@@ -180,6 +180,11 @@ decltype(auto) CheckedAt(const Items& items, std::int64_t index) {
   return out;
 }
 `},
+	"appendBytes": {name: "AppendBytes", includes: []string{"cstdint", "span", "vector"}, source: `void AppendBytes(std::vector<std::uint8_t>& out,
+                 std::span<const std::uint8_t> part) {
+  out.insert(out.end(), part.begin(), part.end());
+}
+`},
 	"encode": {name: "EncodeUtf8", includes: []string{"cstdint", "string_view", "vector"}, source: `std::vector<std::uint8_t> EncodeUtf8(std::string_view text) {
   return {text.begin(), text.end()};
 }

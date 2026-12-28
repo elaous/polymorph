@@ -19,49 +19,51 @@ struct Item {
 };
 
 // Total passes two arguments that can fail.
-std::int64_t Total(std::int64_t a, std::int64_t b, std::int64_t c);
+[[nodiscard]] std::int64_t Total(std::int64_t a, std::int64_t b,
+                                 std::int64_t c);
 
 // Chain calls a function that calls another.
-std::int64_t Chain(std::int64_t a, std::int64_t b);
+[[nodiscard]] std::int64_t Chain(std::int64_t a, std::int64_t b);
 
-std::int32_t Quadruple(std::int32_t x);
+[[nodiscard]] std::int32_t Quadruple(std::int32_t x);
 
-bool IsEven(std::int32_t x) noexcept;
+[[nodiscard]] bool IsEven(std::int32_t x) noexcept;
 
 // BothEven calls what cannot fail as the last operand.
-bool BothEven(std::int32_t x, std::int32_t y) noexcept;
+[[nodiscard]] bool BothEven(std::int32_t x, std::int32_t y) noexcept;
 
-bool EitherEven(std::int32_t x, std::int32_t y) noexcept;
+[[nodiscard]] bool EitherEven(std::int32_t x, std::int32_t y) noexcept;
 
-std::int64_t CountTrue(std::span<const bool> flags) noexcept;
+[[nodiscard]] std::int64_t CountTrue(std::span<const bool> flags) noexcept;
 
-std::int64_t FlagsOf(const Item& item);
+[[nodiscard]] std::int64_t FlagsOf(const Item& item);
 
-std::int64_t FirstFlags(std::span<const Item> items);
+[[nodiscard]] std::int64_t FirstFlags(std::span<const Item> items);
 
-std::int64_t Inverted(std::span<const bool> flags);
+[[nodiscard]] std::int64_t Inverted(std::span<const bool> flags);
 
-std::int64_t Pick(std::span<const bool> flags, std::span<const bool> other,
-                  bool first);
+[[nodiscard]] std::int64_t Pick(std::span<const bool> flags,
+                                std::span<const bool> other, bool first);
 
-std::vector<float> Scaled(std::span<const float> xs);
+[[nodiscard]] std::vector<float> Scaled(std::span<const float> xs);
 
-std::vector<float> ScaledLet(std::span<const float> xs, std::int64_t n);
+[[nodiscard]] std::vector<float> ScaledLet(std::span<const float> xs,
+                                           std::int64_t n);
 
-std::int64_t Stored(const Item& item, std::int64_t start);
+[[nodiscard]] std::int64_t Stored(const Item& item, std::int64_t start);
 
-std::int64_t Literal(std::int64_t start);
+[[nodiscard]] std::int64_t Literal(std::int64_t start);
 
-Item Second(std::span<const Item> items);
+[[nodiscard]] Item Second(std::span<const Item> items);
 
-bool Chosen(std::string_view a, std::string_view b, bool first);
+[[nodiscard]] bool Chosen(std::string_view a, std::string_view b, bool first);
 
-bool Labelled(const Item& item, std::string_view a);
+[[nodiscard]] bool Labelled(const Item& item, std::string_view a);
 
 // Shadowed has parameters named like the callee.
-std::int64_t Shadowed(std::int64_t sum_of, std::int64_t halve);
+[[nodiscard]] std::int64_t Shadowed(std::int64_t sum_of, std::int64_t halve);
 
-std::uint64_t Narrowed(std::uint64_t z) noexcept;
+[[nodiscard]] std::uint64_t Narrowed(std::uint64_t z) noexcept;
 
 }  // namespace nested::v1
 

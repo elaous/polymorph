@@ -34,6 +34,7 @@ pub struct P {
 }
 
 #[allow(clippy::too_many_arguments)]
+#[must_use]
 pub fn a(
     at: &[f64],
     _len: &[i64],
@@ -97,6 +98,7 @@ pub fn bb(
 }
 
 #[allow(clippy::too_many_arguments)]
+#[must_use]
 pub fn c(
     at: &[f64],
     _len: &[i64],
@@ -148,6 +150,7 @@ pub fn dd(
 }
 
 #[allow(clippy::too_many_arguments)]
+#[must_use]
 pub fn e(
     _at: &[f64],
     _len: &[i64],
@@ -237,6 +240,7 @@ pub fn h(
 }
 
 #[allow(clippy::too_many_arguments)]
+#[must_use]
 pub fn hh(
     _at: &[f64],
     _len: &[i64],
@@ -307,6 +311,7 @@ pub fn j(
 }
 
 #[allow(clippy::too_many_arguments)]
+#[must_use]
 pub fn k(
     _at: &[f64],
     _len: &[i64],
@@ -327,6 +332,7 @@ pub fn k(
 }
 
 #[allow(clippy::too_many_arguments)]
+#[must_use]
 pub fn ll(
     _at: &[f64],
     _len: &[i64],
@@ -348,6 +354,7 @@ pub fn ll(
 }
 
 #[allow(clippy::too_many_arguments)]
+#[must_use]
 pub fn m(
     _at: &[f64],
     _len: &[i64],
@@ -482,6 +489,7 @@ pub fn q(
 }
 
 #[allow(clippy::too_many_arguments)]
+#[must_use]
 pub fn rr(
     _at: &[f64],
     len: &[i64],

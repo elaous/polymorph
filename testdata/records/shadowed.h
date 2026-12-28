@@ -12,7 +12,7 @@ struct Item {
 };
 
 // Shadowed keeps a parameter named like a message.
-std::int64_t Shadowed(const Item& item) noexcept;
+[[nodiscard]] std::int64_t Shadowed(const Item& item) noexcept;
 
 }  // namespace records::v1
 

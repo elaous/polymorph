@@ -19,18 +19,22 @@ const A_PATTERN: &[Atom] = &[
     (|c| c == 'a', 1, usize::MAX),
 ];
 
+#[must_use]
 pub fn regex_options(a: &str) -> bool {
     matches_pattern(a, A_PATTERN)
 }
 
+#[must_use]
 pub fn string_comparison(a: &str) -> String {
     a.trim_matches('\u{1f600}').to_string()
 }
 
+#[must_use]
 pub fn rune(a: &str) -> bool {
     a.starts_with('a')
 }
 
+#[must_use]
 pub fn encoding(a: &str) -> Vec<u8> {
     a.as_bytes().to_vec()
 }
@@ -39,6 +43,7 @@ pub fn utf8(b: &[u8]) -> Result<String, Error> {
     String::from_utf8(b.to_vec()).map_err(|_| Error::InvalidUtf8)
 }
 
+#[must_use]
 pub fn math(a: i64, b: i64) -> i64 {
     if a < b {
         return a;

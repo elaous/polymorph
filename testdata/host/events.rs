@@ -88,6 +88,7 @@ pub async fn relay<H: EventBusHost>(
     publish(host, &parts[0], detail).await
 }
 
+#[must_use]
 pub fn name(detail: &str) -> String {
     ["dropped ", detail].concat()
 }

@@ -324,7 +324,7 @@ var keywords = strings.Fields(`alignas alignof and and_eq asm auto bitand bitor 
 	typename union unsigned using virtual void volatile wchar_t while xor xor_eq
 	std assert errno offsetof NULL EOF NAN INFINITY stdin stdout stderr main`)
 
-var helperNames = strings.Fields(`OrEmpty CheckedAdd CheckedSub CheckedMul CheckedDiv CheckedRem CheckedNeg CheckedAbs
+var helperNames = strings.Fields(`AppendBytes OrEmpty CheckedAdd CheckedSub CheckedMul CheckedDiv CheckedRem CheckedNeg CheckedAbs
 	CheckedCast CheckedTruncate CheckedAt CheckedLeast CheckedGreatest CheckedRangeSize Concat EncodeUtf8 DecodeUtf8
 	CodePointCount BoolArray StrCat Split Strip StripEnd ReplaceAll LowerAscii MatchesPattern
 	PatternAtom RequirementError`)

@@ -20,7 +20,7 @@ class RequirementError : public std::invalid_argument {
   std::string message_;
 };
 
-std::int64_t Positive(std::int64_t n);
+[[nodiscard]] std::int64_t Positive(std::int64_t n);
 
 }  // namespace nul::v1
 

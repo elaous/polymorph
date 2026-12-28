@@ -8,10 +8,11 @@
 namespace similarity::v1 {
 
 // Dot returns the dot product of a and b.
-double Dot(std::span<const double> a, std::span<const double> b);
+[[nodiscard]] double Dot(std::span<const double> a, std::span<const double> b);
 
 // Cosine returns the cosine similarity of a and b, or 0 if either is all zeros.
-double Cosine(std::span<const double> a, std::span<const double> b);
+[[nodiscard]] double Cosine(std::span<const double> a,
+                            std::span<const double> b);
 
 }  // namespace similarity::v1
 

@@ -119,11 +119,13 @@ const NAME_PATTERN1: &[Atom] = &[
 ];
 
 /// greeting joins text in order.
+#[must_use]
 pub fn greeting(a: &str, b: &str) -> String {
     ["<", a, ", ", b, ">\n"].concat()
 }
 
 /// join_all appends every item to a prefix.
+#[must_use]
 pub fn join_all(prefix: &str, items: &[String]) -> String {
     let mut joined = prefix.to_string();
     for item in items {
@@ -133,19 +135,23 @@ pub fn join_all(prefix: &str, items: &[String]) -> String {
     joined
 }
 
+#[must_use]
 pub fn starts_with(a: &str, b: &str) -> bool {
     a.starts_with(b)
 }
 
+#[must_use]
 pub fn ends_with(a: &str, b: &str) -> bool {
     a.ends_with(b)
 }
 
+#[must_use]
 pub fn contains(a: &str, b: &str) -> bool {
     a.contains(b)
 }
 
 /// lacks negates tests whose operator form differs by language.
+#[must_use]
 pub fn lacks(a: &str, b: &str) -> bool {
     !a.contains(b) && !a.starts_with('\u{e9}') && !a.ends_with('\n')
         || a.contains(&[b, b].concat()) == b.contains("")
@@ -160,11 +166,13 @@ pub fn decoded(x: &[Vec<u8>], y: &[u8]) -> Result<bool, Error> {
 }
 
 /// fields splits on every comma.
+#[must_use]
 pub fn fields(text: &str) -> Vec<String> {
     text.split(',').map(str::to_string).collect::<Vec<_>>()
 }
 
 /// overlapping splits on a separator that can overlap itself.
+#[must_use]
 pub fn overlapping(text: &str) -> Vec<String> {
     let parts = text.split("--").map(str::to_string).collect::<Vec<_>>();
     let mut out = Vec::with_capacity(parts.len());
@@ -174,6 +182,7 @@ pub fn overlapping(text: &str) -> Vec<String> {
     out
 }
 
+#[must_use]
 pub fn emoji_parts(text: &str) -> i64 {
     let parts = text
         .split('\u{1f600}')
@@ -183,6 +192,7 @@ pub fn emoji_parts(text: &str) -> i64 {
 }
 
 /// first needs no check: a split has at least one part.
+#[must_use]
 pub fn first(text: &str) -> String {
     let parts = text.split(':').map(str::to_string).collect::<Vec<_>>();
     parts[0].clone()
@@ -219,6 +229,7 @@ pub fn nth(text: &str, index: i64) -> Result<String, Error> {
 }
 
 /// longest is the size of the longest line.
+#[must_use]
 pub fn longest(text: &str) -> i64 {
     let lines = text.split('\n').map(str::to_string).collect::<Vec<_>>();
     let mut most = 0_i64;
@@ -228,6 +239,7 @@ pub fn longest(text: &str) -> i64 {
     most
 }
 
+#[must_use]
 pub fn no_empty_part(text: &str) -> bool {
     let parts = text.split('/').map(str::to_string).collect::<Vec<_>>();
     for part in &parts {
@@ -238,6 +250,7 @@ pub fn no_empty_part(text: &str) -> bool {
     true
 }
 
+#[must_use]
 pub fn any_label(text: &str) -> bool {
     let parts = text.split('.').map(str::to_string).collect::<Vec<_>>();
     for label in &parts {
@@ -249,6 +262,7 @@ pub fn any_label(text: &str) -> bool {
 }
 
 /// cleaned drops the empty parts and the space around the others.
+#[must_use]
 pub fn cleaned(text: &str) -> Vec<String> {
     let parts = text.split(',').map(str::to_string).collect::<Vec<_>>();
     let mut out = Vec::new();
@@ -261,62 +275,76 @@ pub fn cleaned(text: &str) -> Vec<String> {
     out
 }
 
+#[must_use]
 pub fn strip(text: &str) -> String {
     text.trim_matches(['/', '\u{e9}', '\u{1f600}', '-', ']', '^', '\\'])
         .to_string()
 }
 
 /// folded calls have constant operands.
+#[must_use]
 pub fn folded(_text: &str) -> String {
     "xy".to_string()
 }
 
+#[must_use]
 pub fn name(text: &str) -> bool {
     matches_pattern(text, TEXT_PATTERN)
 }
 
+#[must_use]
 pub fn empty(text: &str) -> bool {
     matches_pattern(text, TEXT_PATTERN1)
 }
 
+#[must_use]
 pub fn counts(text: &str) -> bool {
     matches_pattern(text, TEXT_PATTERN2)
 }
 
 /// negated classes match newlines and characters outside the BMP.
+#[must_use]
 pub fn negated(text: &str) -> bool {
     matches_pattern(text, TEXT_PATTERN3)
 }
 
+#[must_use]
 pub fn any_but_slash(text: &str) -> bool {
     !matches_pattern(text, TEXT_PATTERN4)
 }
 
+#[must_use]
 pub fn punctuation(text: &str) -> bool {
     matches_pattern(text, TEXT_PATTERN5)
 }
 
 /// punctuation_class repeats members that some engines read as set operators.
+#[must_use]
 pub fn punctuation_class(text: &str) -> bool {
     matches_pattern(text, TEXT_PATTERN6)
 }
 
+#[must_use]
 pub fn unprintable(text: &str) -> bool {
     matches_pattern(text, TEXT_PATTERN7)
 }
 
+#[must_use]
 pub fn wide(text: &str) -> bool {
     matches_pattern(text, TEXT_PATTERN8)
 }
 
+#[must_use]
 pub fn quotes(text: &str) -> bool {
     matches_pattern(text, TEXT_PATTERN9)
 }
 
+#[must_use]
 pub fn field(user: &User) -> bool {
     matches_pattern(&user.name, NAME_PATTERN) || matches_pattern(&user.name, NAME_PATTERN1)
 }
 
+#[must_use]
 pub fn escape(text: &str) -> String {
     [
         "\"",
@@ -329,6 +357,7 @@ pub fn escape(text: &str) -> String {
     .concat()
 }
 
+#[must_use]
 pub fn constant(text: &str) -> bool {
     "a-b-c" == text
 }

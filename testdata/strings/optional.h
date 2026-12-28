@@ -39,32 +39,33 @@ struct Group {
 };
 
 // SetFields names the fields that are set.
-std::string SetFields(const Options& o);
+[[nodiscard]] std::string SetFields(const Options& o);
 
 // ReadName reads an unset name as empty.
-std::string ReadName(const Options& o);
+[[nodiscard]] std::string ReadName(const Options& o);
 
-std::int64_t NameSize(const Options& o);
+[[nodiscard]] std::int64_t NameSize(const Options& o);
 
-std::int64_t CountOr(const Options& o, std::int64_t fallback) noexcept;
+[[nodiscard]] std::int64_t CountOr(const Options& o,
+                                   std::int64_t fallback) noexcept;
 
-std::int64_t Total(const Options& o);
+[[nodiscard]] std::int64_t Total(const Options& o);
 
-double Ratio(const Options& o) noexcept;
+[[nodiscard]] double Ratio(const Options& o) noexcept;
 
-float Weight(const Options& o) noexcept;
+[[nodiscard]] float Weight(const Options& o) noexcept;
 
-bool Flag(const Options& o) noexcept;
+[[nodiscard]] bool Flag(const Options& o) noexcept;
 
-bool Same(const Options& a, const Options& b) noexcept;
+[[nodiscard]] bool Same(const Options& a, const Options& b) noexcept;
 
 // Pick returns a name from a nested record.
-std::string Pick(const Group& g, std::int64_t i);
+[[nodiscard]] std::string Pick(const Group& g, std::int64_t i);
 
 // Names collects the set names.
-std::vector<std::string> Names(std::span<const Options> items);
+[[nodiscard]] std::vector<std::string> Names(std::span<const Options> items);
 
-std::string Longest(std::span<const Options> items);
+[[nodiscard]] std::string Longest(std::span<const Options> items);
 
 }  // namespace optional::v1
 

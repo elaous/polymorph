@@ -19,14 +19,14 @@ struct Line {
 };
 
 // Total returns the price of the order in cents.
-std::int64_t Total(std::span<const Line> lines);
+[[nodiscard]] std::int64_t Total(std::span<const Line> lines);
 
 // ItemCount returns the number of units in the order.
-std::int64_t ItemCount(std::span<const Line> lines);
+[[nodiscard]] std::int64_t ItemCount(std::span<const Line> lines);
 
 // Names returns the names of the lines that cost at least min_cents.
-std::vector<std::string> Names(std::span<const Line> lines,
-                               std::int64_t min_cents);
+[[nodiscard]] std::vector<std::string> Names(std::span<const Line> lines,
+                                             std::int64_t min_cents);
 
 }  // namespace orders::v1
 

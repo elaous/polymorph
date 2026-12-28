@@ -28,41 +28,43 @@ struct Entry {
   std::vector<std::string> tags;
 };
 
-std::string Lower(std::string_view text);
+[[nodiscard]] std::string Lower(std::string_view text);
 
-bool LowerSuffixed(std::string_view text, std::string_view suffix);
+[[nodiscard]] bool LowerSuffixed(std::string_view text,
+                                 std::string_view suffix);
 
-std::string TrimSlashes(std::string_view text);
+[[nodiscard]] std::string TrimSlashes(std::string_view text);
 
-std::string TrimMarks(std::string_view text);
+[[nodiscard]] std::string TrimMarks(std::string_view text);
 
-std::string TrimFaces(std::string_view text);
+[[nodiscard]] std::string TrimFaces(std::string_view text);
 
 // JoinedTrim trims a value that only exists here.
-std::string JoinedTrim(std::string_view a, std::string_view b);
+[[nodiscard]] std::string JoinedTrim(std::string_view a, std::string_view b);
 
 // EitherCase has a class that regexp engines may fold.
-bool EitherCase(std::string_view text);
+[[nodiscard]] bool EitherCase(std::string_view text);
 
-bool NotA(std::string_view text);
+[[nodiscard]] bool NotA(std::string_view text);
 
-bool WidePairs(std::string_view text);
+[[nodiscard]] bool WidePairs(std::string_view text);
 
-std::string Keys(std::span<const Entry> entries);
+[[nodiscard]] std::string Keys(std::span<const Entry> entries);
 
-bool Tagged(const Entry& entry, std::string_view tag);
+[[nodiscard]] bool Tagged(const Entry& entry, std::string_view tag);
 
 // Checked computes a message from a list element.
-std::string Checked(std::span<const std::string> items, std::int64_t i);
+[[nodiscard]] std::string Checked(std::span<const std::string> items,
+                                  std::int64_t i);
 
 // Pick fails in the second operand of a concatenation.
-std::string Pick(std::span<const std::string> items, std::int64_t i,
-                 std::int64_t j);
+[[nodiscard]] std::string Pick(std::span<const std::string> items,
+                               std::int64_t i, std::int64_t j);
 
-bool Prefixed(std::span<const std::string> items, std::int64_t i,
-              std::int64_t j);
+[[nodiscard]] bool Prefixed(std::span<const std::string> items, std::int64_t i,
+                            std::int64_t j);
 
-std::vector<std::string> Parts(std::string_view text);
+[[nodiscard]] std::vector<std::string> Parts(std::string_view text);
 
 }  // namespace library::v1
 

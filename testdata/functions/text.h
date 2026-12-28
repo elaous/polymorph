@@ -11,71 +11,65 @@
 
 namespace text::v1 {
 
-std::int64_t Length(std::string_view s, std::string_view t,
-                    std::span<const std::string> list) noexcept;
+[[nodiscard]] std::int64_t Length(std::string_view s, std::string_view t,
+                                  std::span<const std::string> list) noexcept;
 
-std::int64_t Order(std::string_view s, std::string_view t,
-                   std::span<const std::string> list) noexcept;
+[[nodiscard]] std::int64_t Order(std::string_view s, std::string_view t,
+                                 std::span<const std::string> list) noexcept;
 
-std::string Longest(std::string_view s, std::string_view t,
-                    std::span<const std::string> list);
+[[nodiscard]] std::string Longest(std::string_view s, std::string_view t,
+                                  std::span<const std::string> list);
 
-std::vector<std::uint8_t> Encode(std::string_view s, std::string_view t,
-                                 std::span<const std::string> list);
+[[nodiscard]] std::vector<std::uint8_t> Encode(
+    std::string_view s, std::string_view t, std::span<const std::string> list);
 
-std::string Decode(std::span<const std::uint8_t> a,
-                   std::span<const std::uint8_t> b,
-                   std::span<const std::vector<std::uint8_t>> parts,
-                   std::int64_t i);
-
-std::vector<std::string> DecodeBoth(
+[[nodiscard]] std::string Decode(
     std::span<const std::uint8_t> a, std::span<const std::uint8_t> b,
     std::span<const std::vector<std::uint8_t>> parts, std::int64_t i);
 
-std::int64_t Count(std::span<const std::uint8_t> a,
-                   std::span<const std::uint8_t> b,
-                   std::span<const std::vector<std::uint8_t>> parts,
-                   std::int64_t i) noexcept;
-
-std::uint8_t At(std::span<const std::uint8_t> a,
-                std::span<const std::uint8_t> b,
-                std::span<const std::vector<std::uint8_t>> parts,
-                std::int64_t i);
-
-std::uint32_t Checksum(std::span<const std::uint8_t> a,
-                       std::span<const std::uint8_t> b,
-                       std::span<const std::vector<std::uint8_t>> parts,
-                       std::int64_t i);
-
-std::int64_t Compare(std::span<const std::uint8_t> a,
-                     std::span<const std::uint8_t> b,
-                     std::span<const std::vector<std::uint8_t>> parts,
-                     std::int64_t i) noexcept;
-
-std::vector<std::uint8_t> Join(std::span<const std::uint8_t> a,
-                               std::span<const std::uint8_t> b,
-                               std::span<const std::vector<std::uint8_t>> parts,
-                               std::int64_t i);
-
-std::vector<std::uint8_t> Echo(std::span<const std::uint8_t> a,
-                               std::span<const std::uint8_t> b,
-                               std::span<const std::vector<std::uint8_t>> parts,
-                               std::int64_t i);
-
-std::vector<std::uint8_t> Either(
+[[nodiscard]] std::vector<std::string> DecodeBoth(
     std::span<const std::uint8_t> a, std::span<const std::uint8_t> b,
     std::span<const std::vector<std::uint8_t>> parts, std::int64_t i);
 
-std::vector<std::vector<std::uint8_t>> NonEmpty(
+[[nodiscard]] std::int64_t Count(
+    std::span<const std::uint8_t> a, std::span<const std::uint8_t> b,
+    std::span<const std::vector<std::uint8_t>> parts, std::int64_t i) noexcept;
+
+[[nodiscard]] std::uint8_t At(std::span<const std::uint8_t> a,
+                              std::span<const std::uint8_t> b,
+                              std::span<const std::vector<std::uint8_t>> parts,
+                              std::int64_t i);
+
+[[nodiscard]] std::uint32_t Checksum(
     std::span<const std::uint8_t> a, std::span<const std::uint8_t> b,
     std::span<const std::vector<std::uint8_t>> parts, std::int64_t i);
 
-std::vector<std::uint8_t> Literals(
+[[nodiscard]] std::int64_t Compare(
+    std::span<const std::uint8_t> a, std::span<const std::uint8_t> b,
+    std::span<const std::vector<std::uint8_t>> parts, std::int64_t i) noexcept;
+
+[[nodiscard]] std::vector<std::uint8_t> Join(
     std::span<const std::uint8_t> a, std::span<const std::uint8_t> b,
     std::span<const std::vector<std::uint8_t>> parts, std::int64_t i);
 
-bool Quote(std::string_view s, std::string_view t,
-           std::span<const std::string> list) noexcept;
+[[nodiscard]] std::vector<std::uint8_t> Echo(
+    std::span<const std::uint8_t> a, std::span<const std::uint8_t> b,
+    std::span<const std::vector<std::uint8_t>> parts, std::int64_t i);
+
+[[nodiscard]] std::vector<std::uint8_t> Either(
+    std::span<const std::uint8_t> a, std::span<const std::uint8_t> b,
+    std::span<const std::vector<std::uint8_t>> parts, std::int64_t i);
+
+[[nodiscard]] std::vector<std::vector<std::uint8_t>> NonEmpty(
+    std::span<const std::uint8_t> a, std::span<const std::uint8_t> b,
+    std::span<const std::vector<std::uint8_t>> parts, std::int64_t i);
+
+[[nodiscard]] std::vector<std::uint8_t> Literals(
+    std::span<const std::uint8_t> a, std::span<const std::uint8_t> b,
+    std::span<const std::vector<std::uint8_t>> parts, std::int64_t i);
+
+[[nodiscard]] bool Quote(std::string_view s, std::string_view t,
+                         std::span<const std::string> list) noexcept;
 
 }  // namespace text::v1
 

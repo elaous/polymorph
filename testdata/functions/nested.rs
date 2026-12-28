@@ -61,19 +61,23 @@ pub fn quadruple(x: i32) -> Result<i32, Error> {
     twice(doubled)
 }
 
+#[must_use]
 pub fn is_even(x: i32) -> bool {
     x % 2 == 0
 }
 
 /// both_even calls what cannot fail as the last operand.
+#[must_use]
 pub fn both_even(x: i32, y: i32) -> bool {
     x % 2 == 0 && is_even(y)
 }
 
+#[must_use]
 pub fn either_even(x: i32, y: i32) -> bool {
     x > 0 || is_even(y)
 }
 
+#[must_use]
 pub fn count_true(flags: &[bool]) -> i64 {
     let mut acc = 0_i64;
     for &f in flags {
@@ -84,6 +88,7 @@ pub fn count_true(flags: &[bool]) -> i64 {
     acc
 }
 
+#[must_use]
 pub fn flags_of(item: &Item) -> i64 {
     count_true(&item.flags)
 }
@@ -93,6 +98,7 @@ pub fn first_flags(items: &[Item]) -> Result<i64, Error> {
     Ok(flags_of(item))
 }
 
+#[must_use]
 pub fn inverted(flags: &[bool]) -> i64 {
     let mut out = Vec::with_capacity(flags.len());
     for &f in flags {
@@ -101,6 +107,7 @@ pub fn inverted(flags: &[bool]) -> i64 {
     count_true(&out)
 }
 
+#[must_use]
 pub fn pick(flags: &[bool], other: &[bool], first: bool) -> i64 {
     let result = if first { flags } else { other };
     count_true(result)
@@ -114,6 +121,7 @@ fn scale(xs: &[f32], by: f32) -> Vec<f32> {
     out
 }
 
+#[must_use]
 pub fn scaled(xs: &[f32]) -> Vec<f32> {
     scale(xs, 2.0)
 }
@@ -153,11 +161,13 @@ fn same(a: &str, b: &str) -> bool {
     a == b
 }
 
+#[must_use]
 pub fn chosen(a: &str, b: &str, first: bool) -> bool {
     let result = if first { a } else { "x" };
     same(result, b)
 }
 
+#[must_use]
 pub fn labelled(item: &Item, a: &str) -> bool {
     same(&item.label, a)
 }
@@ -181,6 +191,7 @@ fn narrow(x: i8, y: u16, z: u64) -> u64 {
     u64::from(y)
 }
 
+#[must_use]
 pub fn narrowed(z: u64) -> u64 {
     narrow(-3, 65535, z)
 }

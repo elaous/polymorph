@@ -83,15 +83,18 @@ pub fn path(region: &str, kind: &str, name: &str) -> Result<String, Error> {
     Ok([region, ":", kind, ":", name].concat())
 }
 
+#[must_use]
 pub fn is_name(text: &str) -> bool {
     matches_pattern(text, TEXT_PATTERN)
 }
 
 /// is_path calls a function that cannot fail as the last operand.
+#[must_use]
 pub fn is_path(text: &str) -> bool {
     text.starts_with('/') && is_name(text)
 }
 
+#[must_use]
 pub fn is_either(text: &str) -> bool {
     text.is_empty() || is_path(text)
 }

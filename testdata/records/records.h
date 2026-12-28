@@ -51,29 +51,31 @@ struct Pair {
 };
 
 // Describe names the fields that are set.
-std::string Describe(const Layout& layout);
+[[nodiscard]] std::string Describe(const Layout& layout);
 
 // Count reads unset numbers and flags as zero.
-std::int64_t Count(const Layout& layout);
+[[nodiscard]] std::int64_t Count(const Layout& layout);
 
 // SplitPath drops the trailing slashes and a final wildcard.
-Path SplitPath(std::string_view path);
+[[nodiscard]] Path SplitPath(std::string_view path);
 
-Path Checked(std::string_view path, std::string_view prefix, bool all);
+[[nodiscard]] Path Checked(std::string_view path, std::string_view prefix,
+                           bool all);
 
 // Domain lowers the ASCII letters after the first @.
-std::string Domain(std::string_view path);
+[[nodiscard]] std::string Domain(std::string_view path);
 
 // Layouts builds one message for each number.
-Summary Layouts(std::span<const std::int64_t> values);
+[[nodiscard]] Summary Layouts(std::span<const std::int64_t> values);
 
 // Swap exchanges the two counts once for each number.
-Pair Swap(std::span<const std::int64_t> values);
+[[nodiscard]] Pair Swap(std::span<const std::int64_t> values);
 
 // Probe reads fields straight from a literal.
-std::string Probe(std::span<const Layout> layouts, std::int64_t n);
+[[nodiscard]] std::string Probe(std::span<const Layout> layouts,
+                                std::int64_t n);
 
-Layout Default(std::string_view name);
+[[nodiscard]] Layout Default(std::string_view name);
 
 }  // namespace records::v1
 

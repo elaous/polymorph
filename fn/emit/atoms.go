@@ -128,10 +128,13 @@ func wide(ranges []rune) bool {
 
 // Appended returns what a chain of concatenations adds to v.
 func Appended(x ir.Expr, v *ir.Var) ([]ir.Expr, bool) {
+	if v.Type.Kind != ir.String && v.Type.Kind != ir.Bytes {
+		return nil, false
+	}
 	var parts []ir.Expr
 	var flatten func(x ir.Expr)
 	flatten = func(x ir.Expr) {
-		if b, ok := x.(*ir.Binary); ok && b.Op == ir.Add && b.Type().Kind == ir.String {
+		if b, ok := x.(*ir.Binary); ok && b.Op == ir.Add && b.Type().Kind == v.Type.Kind {
 			flatten(b.X)
 			flatten(b.Y)
 			return

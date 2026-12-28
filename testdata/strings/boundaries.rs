@@ -35,41 +35,49 @@ const A_PATTERN3: &[Atom] = &[
     (|c| matches!(c, '\u{0}'..='\u{d7fe}'), 0, usize::MAX),
 ];
 
+#[must_use]
 pub fn spans_surrogates(a: &str) -> bool {
     matches_pattern(a, A_PATTERN)
 }
 
+#[must_use]
 pub fn whole_bmp(a: &str) -> bool {
     matches_pattern(a, A_PATTERN1)
 }
 
+#[must_use]
 pub fn no_astral(a: &str) -> bool {
     matches_pattern(a, A_PATTERN2)
 }
 
+#[must_use]
 pub fn below_surrogates(a: &str) -> bool {
     matches_pattern(a, A_PATTERN3)
 }
 
 /// spans_astral tests a code point of two UTF-16 units.
+#[must_use]
 pub fn spans_astral(n: i64) -> bool {
     let result = if n > 0 { "𐀀" } else { "ab" };
     matches_pattern(result, A_PATTERN)
 }
 
 /// bmp_astral tests a code point of two UTF-16 units.
+#[must_use]
 pub fn bmp_astral(n: i64) -> bool {
     let result = if n > 0 { "𐀀" } else { "ab" };
     matches_pattern(result, A_PATTERN1)
 }
 
 /// without_astral tests a code point of two UTF-16 units.
+#[must_use]
 pub fn without_astral(n: i64) -> bool {
     let result = if n > 0 { "𐀀" } else { "ab" };
     matches_pattern(result, A_PATTERN2)
 }
 
 /// below_astral tests a code point of two UTF-16 units.
+#[must_use]
 pub fn below_astral(n: i64) -> bool {
     let result = if n > 0 { "𐀀" } else { "ab" };
     matches_pattern(result, A_PATTERN3)

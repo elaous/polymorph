@@ -53,6 +53,7 @@ pub struct Pair {
 }
 
 /// describe names the fields that are set.
+#[must_use]
 pub fn describe(layout: &Layout) -> String {
     let result = if layout.sort.is_some() {
         ["sort=", layout.sort.as_deref().unwrap_or_default()].concat()
@@ -129,6 +130,7 @@ pub fn domain(path: &str) -> Result<String, Error> {
 }
 
 /// layouts builds one message for each number.
+#[must_use]
 pub fn layouts(values: &[i64]) -> Summary {
     let mut all = Vec::with_capacity(values.len());
     for &x in values {
@@ -171,6 +173,7 @@ pub fn layouts(values: &[i64]) -> Summary {
 }
 
 /// swap exchanges the two counts once for each number.
+#[must_use]
 pub fn swap(values: &[i64]) -> Pair {
     let mut acc = Pair {
         a: 0,
