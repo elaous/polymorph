@@ -147,6 +147,20 @@ func (b *body) stmt(s ir.Stmt) {
 	switch s := s.(type) {
 	case *ir.Let:
 		b.let(s)
+	case *ir.LetResults:
+		value := b.expr(s.Value)
+		var names []string
+		for i, v := range s.Vars {
+			if v == nil {
+				continue
+			}
+			field, name := b.fields[s.Value.Func.Result.Message.Fields[i]], b.name(v)
+			if field != name {
+				field += ": " + name
+			}
+			names = append(names, field)
+		}
+		b.line("const { %s } = %s;", strings.Join(names, ", "), value)
 	case *ir.Assign:
 		b.assign(s)
 	case *ir.If:

@@ -44,6 +44,12 @@ func changing(body []ir.Stmt) map[*ir.Var]bool {
 		switch s := s.(type) {
 		case *ir.Let:
 			out[s.Var] = true
+		case *ir.LetResults:
+			for _, v := range s.Vars {
+				if v != nil {
+					out[v] = true
+				}
+			}
 		case *ir.NewList:
 			out[s.Var] = true
 		case *ir.Assign:
@@ -325,6 +331,12 @@ func (b *body) ownership() {
 				give(s.Var, s.Value)
 			case *ir.Assign:
 				give(s.Var, s.Value)
+			case *ir.LetResults:
+				for _, v := range s.Vars {
+					if v != nil && !isCopy(v.Type) {
+						mark(b.ownedVars, v)
+					}
+				}
 			case *ir.NewList:
 				mark(b.ownedVars, s.Var)
 			case *ir.ForEach:

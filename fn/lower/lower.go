@@ -117,7 +117,7 @@ func callees(fn *load.Function) []*load.Function {
 		}
 	}
 	for _, s := range fn.Statements {
-		if s.Name != "" {
+		if len(s.Names()) > 0 {
 			visit(s.AST.NativeRep().Expr())
 		}
 	}
@@ -248,15 +248,23 @@ func (p *program) define(fn *load.Function) (failed *rejection) {
 		l.borrowed[v] = true
 		env = env.with(v.Name, &ir.Ref{Var: v})
 	}
-	if s := unusedLet(fn); s != nil {
-		l.ast, l.label = s.AST.NativeRep(), "let "+s.Name
+	if s, name := unusedLet(fn); s != nil {
+		l.ast, l.label = s.AST.NativeRep(), "let "+name
 		l.at = l.ast.Expr().ID()
-		l.fail("%s is not used", s.Name)
+		l.fail("%s is not used", name)
 	}
 	var lets []namedLet
+	var results []resultLet
 	requires := 0
 	for _, s := range fn.Statements {
 		l.ast = s.AST.NativeRep()
+		if s.Bindings != nil {
+			l.label = "let (...)"
+			var bound *ir.LetResults
+			env, bound = l.letResults(s.Bindings, env)
+			results = append(results, resultLet{bound, s.Names(), l.ast, l.label})
+			continue
+		}
 		if s.Name != "" {
 			l.label = "let " + s.Name
 			before := len(l.out)
@@ -274,6 +282,7 @@ func (p *program) define(fn *load.Function) (failed *rejection) {
 	l.tail(l.ast.Expr(), env)
 	out.Body = l.simplify(l.out)
 	l.checkRead(out.Body, lets)
+	l.checkResults(results)
 	ir.Walk(out.Body, func(ir.Stmt) {}, func(e ir.Expr) {
 		switch e := e.(type) {
 		case *ir.HostCall:
@@ -1469,6 +1478,22 @@ func (l *lowerer) let(name string, env *scope) *scope {
 	return l.named(name, x, env)
 }
 
+func (l *lowerer) letResults(bindings []load.Binding, env *scope) (*scope, *ir.LetResults) {
+	e := l.ast.Expr()
+	l.at = e.ID()
+	call := l.funcCall(l.peerCall(e), e.AsCall().Args(), env)
+	l.at = e.ID()
+	fields := call.Func.Result.Message.Fields
+	out := &ir.LetResults{Vars: make([]*ir.Var, len(fields)), Value: call}
+	for _, b := range bindings {
+		v := &ir.Var{Name: b.Name, Type: fields[b.Index].Type}
+		out.Vars[b.Index] = v
+		env = env.with(b.Name, &ir.Ref{Var: v})
+	}
+	l.emit(out)
+	return env, out
+}
+
 // peerCall returns the function of the service that e calls.
 func (l *lowerer) peerCall(e ast.Expr) *load.Function {
 	if e.Kind() != ast.CallKind || e.AsCall().IsMemberFunction() {
@@ -1484,19 +1509,39 @@ func (l *lowerer) funcCall(peer *load.Function, args []ast.Expr, env *scope) *ir
 	return &ir.FuncCall{Func: l.program.function(peer), Args: l.arguments(args, env)}
 }
 
-func unusedLet(fn *load.Function) *load.Statement {
+func unusedLet(fn *load.Function) (*load.Statement, string) {
 	read := func(a *cel.Ast, name string) bool { return a != nil && refs(a.NativeRep().Expr(), name) }
 	for i, s := range fn.Statements {
-		if s.Name == "" || read(fn.Body, s.Name) {
-			continue
-		}
-		if !slices.ContainsFunc(fn.Statements[i+1:], func(next load.Statement) bool {
-			return read(next.AST, s.Name) || read(next.MessageAST, s.Name)
-		}) {
-			return &fn.Statements[i]
+		for _, name := range s.Names() {
+			if read(fn.Body, name) {
+				continue
+			}
+			if !slices.ContainsFunc(fn.Statements[i+1:], func(next load.Statement) bool {
+				return read(next.AST, name) || read(next.MessageAST, name)
+			}) {
+				return &fn.Statements[i], name
+			}
 		}
 	}
-	return nil
+	return nil, ""
+}
+
+type resultLet struct {
+	stmt  *ir.LetResults
+	names []string
+	ast   *ast.AST
+	label string
+}
+
+// checkResults rejects a let (...) that must run but binds nothing read.
+func (l *lowerer) checkResults(lets []resultLet) {
+	for _, let := range lets {
+		unbound := !slices.ContainsFunc(let.stmt.Vars, func(v *ir.Var) bool { return v != nil })
+		if unbound && canFail(nil, let.stmt.Value) {
+			l.ast, l.label, l.at = let.ast, let.label, let.ast.Expr().ID()
+			l.fail("%s can fail, and nothing reads it once constants are folded", strings.Join(let.names, ", "))
+		}
+	}
 }
 
 type namedLet struct {

@@ -664,8 +664,55 @@ func (p *polyLoader) define(fn *polyFunction) {
 		fn.Statements = append(fn.Statements, Statement{Name: s.Name, Source: tree.Text(s.Value), AST: value})
 		return true
 	}
+	letResults := func(s *syntax.Statement) bool {
+		value := compile("let (...)", s.Value, "")
+		if value == nil {
+			return false
+		}
+		m := calledResults(fn.Function, value)
+		if m == nil {
+			p.fail(fn.file.name, s.Pos, "%s: let (...) needs a call to a function with named results", fn.Name)
+			return false
+		}
+		out := Statement{Source: tree.Text(s.Value), AST: value}
+		var variables []cel.EnvOption
+		taken := map[int]bool{}
+		for _, b := range s.Bindings {
+			i := slices.IndexFunc(m.Fields, func(f *ir.Field) bool { return f.Name == b.Result })
+			switch kind := named[b.Name]; {
+			case i < 0:
+				p.fail(fn.file.name, b.Pos, "%s: there is no result %s in %s", fn.Name, b.Result, m.FullName)
+				return false
+			case taken[i]:
+				p.fail(fn.file.name, b.Pos, "%s: result %s is bound twice", fn.Name, b.Result)
+				return false
+			case kind != "":
+				p.fail(fn.file.name, b.Pos, "%s: let %s: a %s already has this name", fn.Name, b.Name, kind)
+				return false
+			case !p.name(fn.file, b.Pos, fn.Name, b.Name):
+				return false
+			}
+			taken[i], named[b.Name] = true, "let"
+			out.Bindings = append(out.Bindings, Binding{i, b.Name})
+			variables = append(variables, cel.Variable(b.Name, CELType(m.Fields[i].Type)))
+		}
+		next, err := env.Extend(variables...)
+		if err != nil {
+			p.fail(fn.file.name, s.Pos, "%s: let (...): %v", fn.Name, err)
+			return false
+		}
+		env, fn.Env = next, next
+		fn.Statements = append(fn.Statements, out)
+		return true
+	}
 	requires := 0
 	for _, s := range fn.decl.Statements {
+		if s.Bindings != nil {
+			if !letResults(s) {
+				return
+			}
+			continue
+		}
 		if s.Name != "" {
 			// What follows cannot be checked without the name.
 			if !let(s) {
@@ -695,6 +742,18 @@ func (p *polyLoader) define(fn *polyFunction) {
 		fn.Statements = append(fn.Statements, r)
 	}
 	fn.Body = compile("body", fn.decl.Body, CELType(fn.Result).String())
+}
+
+// calledResults returns the named results of the peer that a calls.
+func calledResults(fn *Function, a *cel.Ast) *ir.Message {
+	e := a.NativeRep().Expr()
+	if e.Kind() != ast.CallKind || e.AsCall().IsMemberFunction() {
+		return nil
+	}
+	if peer := fn.Peers[e.AsCall().FunctionName()]; peer != nil && peer.Result.Message != nil && peer.Result.Message.Results {
+		return peer.Result.Message
+	}
+	return nil
 }
 
 // vague reports a type that CEL left open.

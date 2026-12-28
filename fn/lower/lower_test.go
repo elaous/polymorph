@@ -625,21 +625,27 @@ host Bus { function put(a: int64) -> int64 }
 function g(a: int64) -> int64 { a }
 function h(a: int64) -> int64 { put(a) }
 function pair(a: int64) -> (x: int64, y: int64) { (x: a, y: a) }
+function divided(a: int64) -> (x: int64, y: int64) { (x: 1 / a, y: a) }
 function f(a: int64) -> int64 {
   BODY
 }
 `
 	for body, want := range map[string]string{
-		"let x = g(a)\n  x":                 "",
-		"let x = g(a) + 1\n  x":             "the function g can only be the whole result of a body or a let",
-		"let x = g(g(a))\n  x":              "the function g can only be the whole result",
-		"let x = a > 0 ? g(a) : a\n  x":     "the function g can only be the whole result",
-		"require g(a) > 0\n  a":             "the function g can only be the whole result",
-		"let x = pair(a)\n  x == x ? a : 0": "pair returns several results, so a let cannot hold it",
-		"size([pair(a)])":                   "the function pair can only be the whole result",
-		"let x = h(a)\n  x":                 "a let cannot call h: it reaches a host method",
-		"let x = put(a)\n  x":               "the host method put can only be the whole result",
-		"let x = f(a)\n  x":                 "recursion is not supported: f calls f",
+		"let x = g(a)\n  x":                     "",
+		"let x = g(a) + 1\n  x":                 "the function g can only be the whole result of a body or a let",
+		"let x = g(g(a))\n  x":                  "the function g can only be the whole result",
+		"let x = a > 0 ? g(a) : a\n  x":         "the function g can only be the whole result",
+		"require g(a) > 0\n  a":                 "the function g can only be the whole result",
+		"let x = pair(a)\n  x == x ? a : 0":     "pair returns several results, so a let cannot hold it",
+		"size([pair(a)])":                       "the function pair can only be the whole result",
+		"let x = h(a)\n  x":                     "a let cannot call h: it reaches a host method",
+		"let x = put(a)\n  x":                   "the host method put can only be the whole result",
+		"let x = f(a)\n  x":                     "recursion is not supported: f calls f",
+		"let (x, y) = pair(a)\n  x + y":         "",
+		"let (x, y) = pair(a)\n  x":             "y is not used",
+		"let (x) = pair(a)\n  true ? a : x":     "",
+		"let (x) = divided(a)\n  true ? a : x":  "x can fail, and nothing reads it",
+		"let (x) = pair(1 / a)\n  true ? a : x": "x can fail, and nothing reads it",
 	} {
 		path := filepath.Join(t.TempDir(), "a.poly")
 		if err := os.WriteFile(path, []byte(strings.Replace(source, "BODY", body, 1)), 0o600); err != nil {

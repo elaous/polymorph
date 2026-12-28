@@ -1,0 +1,82 @@
+package let.results.v1
+
+struct Item {
+  name: string
+  count: int64
+}
+
+function divided(a: int64, b: int64) -> (quotient: int64, remainder: int64) {
+  (quotient: a / b, remainder: a % b)
+}
+
+function pair(a: int64) -> (low: int64, high: int64) {
+  a > 0 ? (low: 0, high: a) : (low: a, high: 0)
+}
+
+function parts(name: string, data: bytes, values: list<int64>) -> (label: string, raw: bytes, doubled: list<int64>, item: Item, flags: list<bool>) {
+  (label: name + "!", raw: data, doubled: values.map(x, x * 2), item: Item{name: name, count: size(values)}, flags: values.map(x, x > 0))
+}
+
+function digits(n: int64) -> int64 {
+  let (quotient, remainder) = divided(n, 10)
+  quotient + remainder
+}
+
+function renamed(a: int64, b: int64) -> int64 {
+  let (remainder: r, quotient: q) = divided(a, b)
+  let (quotient) = divided(q, b)
+  require r != 7, "seven"
+  quotient - r
+}
+
+function one(a: int64) -> int64 {
+  let (high) = pair(a)
+  high
+}
+
+function swapped(a: int64) -> (high: int64, low: int64) {
+  let (low, high) = pair(a)
+  (high: high, low: low)
+}
+
+function again(a: int64, b: int64) -> (quotient: int64, remainder: int64) {
+  let (quotient, remainder) = divided(a, b)
+  require quotient >= 0, "negative"
+  (quotient: quotient, remainder: remainder)
+}
+
+function partly(a: int64, b: int64) -> (quotient: int64, remainder: int64) {
+  let (quotient) = divided(a, b)
+  (quotient: quotient, remainder: b)
+}
+
+function everything(name: string, data: bytes, values: list<int64>) -> (label: string, raw: bytes, doubled: list<int64>, item: Item, flags: list<bool>) {
+  let (label, raw, doubled, item, flags) = parts(name, data, values)
+  require size(label) < 100, "long"
+  (label: label, raw: raw, doubled: doubled, item: item, flags: flags)
+}
+
+function measured(name: string, data: bytes, values: list<int64>) -> int64 {
+  let (label: title, raw, doubled: twice, item, flags) = parts(name, data, values)
+  size(title) + size(raw) + reduce(twice, x, acc, 0, acc + x) + item.count + size(flags.filter(f, f))
+}
+
+function looped(values: list<int64>) -> list<int64> {
+  let (doubled) = parts("n", b"", values)
+  doubled.map(x, x + size(doubled))
+}
+
+function repeated(values: list<int64>) -> (first: list<int64>, second: list<int64>) {
+  let (doubled) = parts("n", b"", values)
+  (first: doubled, second: doubled)
+}
+
+function folded(a: int64, b: int64) -> int64 {
+  let (quotient, remainder) = divided(a, b)
+  true ? quotient : remainder
+}
+
+function quiet(a: int64) -> int64 {
+  let (low, high) = pair(a)
+  true ? 1 : low + high
+}

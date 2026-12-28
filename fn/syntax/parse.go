@@ -514,9 +514,15 @@ func (p *parser) function(pos Pos, doc string) *Function {
 			out.Statements = append(out.Statements, s)
 		case "let":
 			p.next()
-			_, name := p.valueName("let")
+			s := &Statement{Pos: t.pos}
+			if p.accept("(") {
+				s.Bindings = p.bindings()
+			} else {
+				_, s.Name = p.valueName("let")
+			}
 			p.expect("=")
-			out.Statements = append(out.Statements, &Statement{Pos: t.pos, Name: name, Value: p.expression(true, false)})
+			s.Value = p.expression(true, false)
+			out.Statements = append(out.Statements, s)
 		case "}":
 			p.fail(t, "the function has no result: its last expression is the result")
 		default:
@@ -524,6 +530,26 @@ func (p *parser) function(pos Pos, doc string) *Function {
 			if t := p.word(); p.lit(t) != "}" {
 				p.fail(open, "%q is not closed", "{")
 			}
+			return out
+		}
+	}
+}
+
+func (p *parser) bindings() []*Binding {
+	var out []*Binding
+	for {
+		t, result := p.valueName("result")
+		b := &Binding{Pos: t.pos, Result: result, Name: result}
+		if p.accept(":") {
+			t, name := p.valueName("let")
+			b.Pos, b.Name = t.pos, name
+		}
+		out = append(out, b)
+		if !p.accept(",") {
+			p.expect(")")
+			return out
+		}
+		if p.accept(")") {
 			return out
 		}
 	}

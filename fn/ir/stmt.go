@@ -9,6 +9,12 @@ type Let struct {
 	Value Expr
 }
 
+// LetResults binds the results of a call, in order; nil is unused.
+type LetResults struct {
+	Vars  []*Var
+	Value *FuncCall
+}
+
 type Assign struct {
 	Var   *Var
 	Value Expr
@@ -62,13 +68,14 @@ type Fail struct {
 	Text    Expr
 }
 
-func (*Let) stmt()      {}
-func (*Assign) stmt()   {}
-func (*If) stmt()       {}
-func (*ForEach) stmt()  {}
-func (*ForRange) stmt() {}
-func (*NewList) stmt()  {}
-func (*Append) stmt()   {}
-func (*Break) stmt()    {}
-func (*Return) stmt()   {}
-func (*Fail) stmt()     {}
+func (*LetResults) stmt() {}
+func (*Let) stmt()        {}
+func (*Assign) stmt()     {}
+func (*If) stmt()         {}
+func (*ForEach) stmt()    {}
+func (*ForRange) stmt()   {}
+func (*NewList) stmt()    {}
+func (*Append) stmt()     {}
+func (*Break) stmt()      {}
+func (*Return) stmt()     {}
+func (*Fail) stmt()       {}

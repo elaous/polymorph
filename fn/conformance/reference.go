@@ -24,8 +24,9 @@ type reference struct {
 
 // statement is a let when name is set, else a requirement.
 type statement struct {
-	name  string
-	value cel.Program
+	name     string
+	bindings []load.Binding
+	value    cel.Program
 	// text gives the message instead, when set.
 	text    cel.Program
 	message string
@@ -53,7 +54,7 @@ func references(f *load.File) ([]*reference, error) {
 			return nil, err
 		}
 		for _, r := range fn.Statements {
-			next := statement{name: r.Name, message: r.Message}
+			next := statement{name: r.Name, bindings: r.Bindings, message: r.Message}
 			if next.value, err = env.Program(r.AST); err != nil {
 				return nil, err
 			}
@@ -94,6 +95,13 @@ func (r *reference) run(activation map[string]any) (ref.Val, error) {
 		}
 		if s.name != "" {
 			activation[s.name] = v
+			continue
+		}
+		if s.bindings != nil {
+			record := v.(*load.Record)
+			for _, b := range s.bindings {
+				activation[b.Name] = record.Fields[b.Index]
+			}
 			continue
 		}
 		if v == types.True {

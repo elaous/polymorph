@@ -123,6 +123,9 @@ func (b *body) inspect() bool {
 			safe = false
 		case *ir.Let:
 			safe = safe && (!allocates(s.Var.Type) || b.rooted[s.Var])
+		case *ir.LetResults:
+			// The callee's strings and lists are built here.
+			safe = safe && !slices.ContainsFunc(s.Value.Func.Result.Message.Fields, func(f *ir.Field) bool { return allocates(f.Type) })
 		}
 	}, func(e ir.Expr) {
 		switch e := e.(type) {
@@ -270,6 +273,21 @@ func (b *body) stmt(s ir.Stmt) {
 	switch s := s.(type) {
 	case *ir.Let:
 		b.let(s)
+	case *ir.LetResults:
+		value := b.expr(s.Value)
+		keyword := "const auto"
+		names := make([]string, len(s.Vars))
+		for i, v := range s.Vars {
+			if v == nil {
+				names[i] = b.names.Unique("unused")
+				continue
+			}
+			if allocates(v.Type) {
+				keyword = "auto"
+			}
+			names[i] = b.name(v, snake(v.Name))
+		}
+		b.line("%s [%s] = %s;", keyword, strings.Join(names, ", "), value)
 	case *ir.Assign:
 		b.assign(s)
 	case *ir.If:
