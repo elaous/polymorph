@@ -581,7 +581,7 @@ func TestRejectedConstructionAndPresence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"optional fields", "message construction"}; !slices.Equal(file.Restricted, want) {
+	if want := []string{"message construction"}; !slices.Equal(file.Restricted, want) {
 		t.Errorf("restricted %v", file.Restricted)
 	}
 }

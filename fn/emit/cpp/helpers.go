@@ -90,6 +90,12 @@ T %s(T a, T b) {
 }
 
 var helpers = map[string]helper{
+	"orEmpty": {name: "OrEmpty", includes: []string{"optional", "string"}, source: `// The empty string when unset.
+const std::string& OrEmpty(const std::optional<std::string>& value) {
+  static const std::string empty;
+  return value ? *value : empty;
+}
+`},
 	"boolArray": {
 		name: "BoolArray", includes: []string{"algorithm", "cstddef", "memory", "span", "vector"},
 		source: `// std::vector<bool> has no contiguous storage.

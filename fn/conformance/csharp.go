@@ -81,7 +81,11 @@ func csharpCalls(f *ir.File) string {
 		case ir.Record:
 			var fields []string
 			for _, field := range t.Message.Fields {
-				fields = append(fields, read(field.Type))
+				value := read(field.Type)
+				if field.Optional {
+					value = "ReadBool() ? " + value + " : null"
+				}
+				fields = append(fields, value)
 			}
 			return "new " + names.Types[t.Message] + "(" + strings.Join(fields, ", ") + ")"
 		}
@@ -99,7 +103,14 @@ func csharpCalls(f *ir.File) string {
 			var fields []string
 			for _, field := range t.Message.Fields {
 				name := strings.TrimPrefix(names.Fields[field], "@")
-				fields = append(fields, write(field.Type, value+"."+name, depth))
+				member := value + "." + name
+				if !field.Optional {
+					fields = append(fields, write(field.Type, member, depth))
+					continue
+				}
+				set := "o" + strconv.Itoa(depth)
+				fields = append(fields, "if ("+member+" is { } "+set+") { Write(true); "+
+					write(field.Type, set, depth+1)+" } else { Write(false); }")
 			}
 			return strings.Join(fields, " ")
 		}

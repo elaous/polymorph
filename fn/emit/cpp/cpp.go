@@ -213,14 +213,18 @@ func (g *generator) message(out *strings.Builder, m *ir.Message) {
 	fmt.Fprintf(out, "struct %s {\n", g.types[m])
 	for _, f := range m.Fields {
 		comment(out, "  ", emit.Doc(f.Doc, f.Name, g.fields[f]))
+		kind := g.owned(f.Type)
 		initial := ""
 		switch {
+		case f.Optional:
+			g.include("optional")
+			kind = "std::optional<" + kind + ">"
 		case f.Type.Kind == ir.Bool:
 			initial = " = false"
 		case f.Type.Kind.Numeric():
 			initial = " = 0"
 		}
-		fmt.Fprintf(out, "  %s %s%s;\n", g.owned(f.Type), g.fields[f], initial)
+		fmt.Fprintf(out, "  %s %s%s;\n", kind, g.fields[f], initial)
 	}
 	out.WriteString("};\n\n")
 }
@@ -294,7 +298,7 @@ var keywords = strings.Fields(`alignas alignof and and_eq asm auto bitand bitor 
 	typename union unsigned using virtual void volatile wchar_t while xor xor_eq
 	std assert errno offsetof NULL EOF NAN INFINITY stdin stdout stderr main`)
 
-var helperNames = strings.Fields(`CheckedAdd CheckedSub CheckedMul CheckedDiv CheckedRem CheckedNeg CheckedAbs
+var helperNames = strings.Fields(`OrEmpty CheckedAdd CheckedSub CheckedMul CheckedDiv CheckedRem CheckedNeg CheckedAbs
 	CheckedCast CheckedTruncate CheckedAt CheckedLeast CheckedGreatest CheckedRangeSize Concat EncodeUtf8 DecodeUtf8
 	CodePointCount BoolArray StrCat Split Strip StripEnd ReplaceAll LowerAscii MatchesPattern
 	PatternAtom RequirementError`)

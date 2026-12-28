@@ -295,10 +295,18 @@ func (b *body) print(e ir.Expr) (string, int) {
 		}
 		return b.vars[e.Var], precAtom
 	case *ir.Select:
-		if r, ok := e.X.(*ir.Ref); ok && b.reprs[r.Var] == asPointer {
-			return b.vars[r.Var] + "->" + b.fields[e.Field], precAtom
+		switch x := b.member(e.X, e.Field); {
+		case !e.Field.Optional:
+			return x, precAtom
+		case e.Type().Kind == ir.String:
+			return b.helper("orEmpty") + "(" + x + ")", precAtom
+		case e.Type().Kind == ir.Bool:
+			return x + ".value_or(false)", precAtom
+		default:
+			return x + ".value_or(0)", precAtom
 		}
-		return b.operand(e.X, precAtom) + "." + b.fields[e.Field], precAtom
+	case *ir.Has:
+		return b.member(e.X, e.Field) + ".has_value()", precAtom
 	case *ir.Len:
 		return b.operand(e.X, precAtom) + ".size()", precAtom
 	case *ir.RuneCount:
@@ -606,4 +614,11 @@ func (b *body) call(c *ir.Call) string {
 	}
 	x := b.typed(c.Args[0])
 	return name + "(" + x + ", " + b.typed(c.Args[1]) + ")"
+}
+
+func (b *body) member(x ir.Expr, f *ir.Field) string {
+	if r, ok := x.(*ir.Ref); ok && b.reprs[r.Var] == asPointer {
+		return b.vars[r.Var] + "->" + b.fields[f]
+	}
+	return b.operand(x, precAtom) + "." + b.fields[f]
 }
