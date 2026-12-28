@@ -74,5 +74,5 @@ By contributing you agree that your contribution is licensed under the
 [Code of Conduct](CODE_OF_CONDUCT.md). Report security problems as described in
 [SECURITY.md](SECURITY.md), not in public issues.
 
-Code that polymorph generates from your `.proto` files belongs to you. polymorph's
+Code that polymorph generates from your files belongs to you. polymorph's
 license puts no condition on it.

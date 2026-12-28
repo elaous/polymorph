@@ -1,4 +1,4 @@
-// Package compile turns the portable functions of a .proto into source.
+// Package compile turns the portable functions of .poly or .proto into source.
 package compile
 
 import (

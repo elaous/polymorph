@@ -8,9 +8,9 @@ labels: bug
 
 **What you expected**
 
-**Smallest `.proto` that shows it**
+**Smallest `.poly` or `.proto` file that shows it**
 
-```proto
+```
 ```
 
 **Command, target language and versions** (`go version`, the target toolchain)
