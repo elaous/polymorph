@@ -286,6 +286,7 @@ The source has one style, and the compiler MUST reject others: `snake_case` for 
 | struct, in a file with maps | `BTreeMap` | Rust |
 | struct, in a file with sets | `BTreeSet` in Rust; `AbstractSet` in Python; `ReadonlySet`, `Set` in TypeScript; `IReadOnlySet`, `SortedSet` in C# | |
 | struct field | `dict` | Python |
+| named result, in a file with sets | `set` | Python |
 | function, in a file with streams | `started`, `until_error` | Rust |
 | constant | a type or `object` member that C# generated code names, such as `MATH`, `TASK` or `TO_STRING` | C# |
 
