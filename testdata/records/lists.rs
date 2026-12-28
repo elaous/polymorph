@@ -26,6 +26,8 @@ impl std::error::Error for Error {}
 
 pub const LIMIT: i32 = 7;
 
+pub const LIM: i64 = 123456789;
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Point {
     pub x: i32,
@@ -254,7 +256,46 @@ pub fn odd(s: &str) -> Vec<String> {
     vec!["a\0😀".to_string(), [s, "😀"].concat(), "\0".to_string()]
 }
 
+#[allow(clippy::useless_vec)]
+pub fn long(p0abcdefg0: i64, p11: i64) -> Result<Vec<i64>, Error> {
+    let items = vec![p0abcdefg0];
+    let quotient = div_i64(p0abcdefg0, p11)?;
+    Ok(vec![
+        LIM,
+        12345678901,
+        12345678901,
+        quotient,
+        items.len() as i64,
+    ])
+}
+
+#[must_use]
+pub fn started(a: &[i64]) -> Vec<i64> {
+    let mut s = Vec::<i64>::new();
+    for &v in a {
+        s = vec![v];
+    }
+    s
+}
+
+#[allow(clippy::useless_vec)]
+#[must_use]
+pub fn seeded(a: &[i64]) -> Vec<i64> {
+    let mut s = vec![a.len() as i64];
+    for &v in a {
+        s = vec![v, v];
+    }
+    s
+}
+
 fn div_i32(a: i32, b: i32) -> Result<i32, Error> {
+    if b == 0 {
+        return Err(Error::DivisionByZero);
+    }
+    a.checked_div(b).ok_or(Error::Overflow)
+}
+
+fn div_i64(a: i64, b: i64) -> Result<i64, Error> {
     if b == 0 {
         return Err(Error::DivisionByZero);
     }

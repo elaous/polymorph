@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import Final, TypeVar
 
 LIMIT: Final[int] = 7
+LIM: Final[int] = 123456789
 
 
 @dataclass(frozen=True)
@@ -197,6 +198,30 @@ def twice(a: Sequence[int]) -> list[int]:
 
 def odd(s: str) -> list[str]:
     return ["a\x00😀", s + "😀", "\x00"]
+
+
+def long(p0abcdefg0: int, p11: int) -> list[int]:
+    """p0abcdefg0, p11: int64, -2**63 to 2**63 - 1."""
+    p0abcdefg0 = operator.index(p0abcdefg0)
+    p11 = operator.index(p11)
+    items = [p0abcdefg0]
+    return [LIM, 12345678901, 12345678901, _int64(_quotient(p0abcdefg0, p11)), len(items)]
+
+
+def started(a: Sequence[int]) -> list[int]:
+    """a: int64 items, -2**63 to 2**63 - 1."""
+    s: list[int] = []
+    for v in map(operator.index, a):
+        s = [v]
+    return s
+
+
+def seeded(a: Sequence[int]) -> list[int]:
+    """a: int64 items, -2**63 to 2**63 - 1."""
+    s = [len(a)]
+    for v in map(operator.index, a):
+        s = [v, v]
+    return s
 
 
 _T = TypeVar("_T")

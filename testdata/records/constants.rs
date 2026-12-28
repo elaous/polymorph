@@ -80,6 +80,8 @@ pub const NULL: i64 = 0;
 
 const LIMIT: i64 = 10;
 
+pub const BELOW: f64 = -1e-300;
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Limits {
     pub items: i64,
@@ -268,6 +270,11 @@ pub fn pick(values: &[i64]) -> Result<i64, Error> {
         }
     }
     left.checked_add(out.len() as i64).ok_or(Error::Overflow)
+}
+
+#[must_use]
+pub fn underflow() -> f32 {
+    -0.0
 }
 
 fn div_i32(a: i32, b: i32) -> Result<i32, Error> {

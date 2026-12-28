@@ -182,6 +182,24 @@ func Quiet(a int64) int64 {
 	return 1
 }
 
+func wide(x int64) (firstResultXxxxxxxxxxxxxxxxxxxxxxxxxxxxxx, secondResultXxxxxxxxxxxxxxxxxxxxxxxxxxxxxx, third int64) {
+	return x, x, x
+}
+
+func Unpacked(x int64) (int64, error) {
+	firstResultXxxxxxxxxxxxxxxxxxxxxxxxxxxxxx, secondResultXxxxxxxxxxxxxxxxxxxxxxxxxxxxxx, _ := wide(x)
+	return subInt(firstResultXxxxxxxxxxxxxxxxxxxxxxxxxxxxxx, secondResultXxxxxxxxxxxxxxxxxxxxxxxxxxxxxx)
+}
+
+func aCalleeWithANameLongEnoughToMoveBelow(x int64) (low, high int64) {
+	return x, x
+}
+
+func Moved(x int64) (int64, error) {
+	lowestValueFound, highestValueFound := aCalleeWithANameLongEnoughToMoveBelow(x)
+	return subInt(lowestValueFound, highestValueFound)
+}
+
 type signed interface {
 	~int8 | ~int16 | ~int32 | ~int64
 }

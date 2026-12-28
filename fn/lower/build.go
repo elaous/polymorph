@@ -38,7 +38,8 @@ func keepsName(x ir.Expr, to ir.Kind, value ref.Val) bool {
 		return false
 	}
 	f, ok := load.GoValue(value).(float64)
-	return !ok || !math.IsInf(f, 0)
+	// Go constants have no negative zero.
+	return !ok || !math.IsInf(f, 0) && (f != 0 || !math.Signbit(f))
 }
 
 func boolConst(v bool) ir.Expr { return &ir.Const{T: ir.Scalar(ir.Bool), Value: v} }
