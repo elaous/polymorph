@@ -20,6 +20,8 @@ type body struct {
 	// host and token name the parameters of a method that calls a host.
 	host, token string
 	builders    map[*ir.Var]string
+	// counts names the code point count of a built string.
+	counts map[*ir.Var]string
 }
 
 // C# rejects a name declared after a nested block used it.
@@ -76,7 +78,7 @@ func (c *class) function(out *strings.Builder, f *ir.Function) {
 	code := accumulate(f.Body)
 	b := &body{
 		class: c, fn: f, depth: 2, scopes: []*scope{newScope()}, vars: map[*ir.Var]string{},
-		reads: emit.Reads(code), builders: map[*ir.Var]string{},
+		reads: emit.Reads(code), builders: map[*ir.Var]string{}, counts: map[*ir.Var]string{},
 	}
 	b.plan(f, code)
 	// Async methods cannot take spans.
@@ -313,11 +315,11 @@ var compound = map[ir.BinaryOp]string{ir.Add: "+=", ir.Sub: "-=", ir.Mul: "*="}
 
 func (b *body) assign(s *ir.Assign) {
 	name := b.vars[s.Var]
-	parts, ok := emit.Appended(s.Value, s.Var)
-	if ok && b.builders[s.Var] != "" {
+	if parts, ok := appendsTo(s.Value, s.Var); ok && b.builders[s.Var] != "" {
 		b.append(s.Var, parts)
 		return
 	}
+	parts, ok := emit.Appended(s.Value, s.Var)
 	if ok && s.Var.Type.Kind == ir.String {
 		out := make([]string, len(parts))
 		for i, part := range parts {
