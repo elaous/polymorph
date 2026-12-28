@@ -147,7 +147,7 @@ func (b *body) converted(e ir.Expr, want rep) (string, int) {
 }
 
 func (b *body) length(list ir.Expr) string {
-	if b.rep(list) == repList {
+	if list.Type().Kind == ir.Map || b.rep(list) == repList {
 		return "Count"
 	}
 	return "Length"
@@ -309,6 +309,16 @@ func (b *body) print(e ir.Expr) (string, int) {
 		return b.operand(e.X, precAtom) + "." + b.fields[e.Field] + " is not null", precRelational
 	case *ir.Len:
 		return b.operand(e.X, precAtom) + "." + b.length(e.X), precAtom
+	case *ir.HasKey:
+		x := b.operand(e.X, precAtom)
+		return x + ".ContainsKey(" + b.expr(e.Key) + ")", precAtom
+	case *ir.Lookup:
+		if !e.Checked {
+			x := b.operand(e.X, precAtom)
+			return x + "[" + b.expr(e.Key) + "]", precAtom
+		}
+		x := b.expr(e.X)
+		return b.use(valueAt) + "(" + x + ", " + b.typed(e.Key) + ")", precAtom
 	case *ir.RuneCount:
 		return b.use(codePointCount) + "(" + b.expr(e.X) + ")", precAtom
 	case *ir.At:
@@ -371,6 +381,9 @@ func (b *body) print(e ir.Expr) (string, int) {
 	case *ir.HostCall:
 		return b.awaited(b.host+"."+b.hostMethods[e.Method], nil, e.Args)
 	case *ir.Clone:
+		if t := e.Type(); t.Kind == ir.Map {
+			return b.use(sortedCopy(t.Key.Kind)) + "(" + b.expr(e.X) + ")", precAtom
+		}
 		x := b.operand(e.X, precAtom)
 		if b.rep(e.X) == repArray {
 			x += ".AsSpan()"
@@ -560,6 +573,7 @@ var exceptions = map[ir.FailKind]string{
 	ir.IndexOutOfRange: "IndexOutOfRangeException", ir.RangeOutOfBounds: "ArgumentOutOfRangeException",
 	ir.ConversionOutOfRange: "OverflowException", ir.NaNComparison: "ArithmeticException",
 	ir.EmptyList: "InvalidOperationException", ir.InvalidUTF8: "DecoderFallbackException",
+	ir.KeyNotFound: "KeyNotFoundException",
 }
 
 func (b *body) exception(k ir.FailKind, message string) string {

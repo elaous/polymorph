@@ -22,6 +22,8 @@ type body struct {
 	// builders names the buffer that holds a local during a loop.
 	builders map[*ir.Var]string
 	decided  map[*ir.Var]bool
+	// sorted holds map locals typed as SortedDictionary.
+	sorted map[*ir.Var]bool
 	// memory holds parameters that a stream keeps and reads as spans.
 	memory map[*ir.Var]bool
 	// iterator is set while the items are written.
@@ -82,7 +84,7 @@ func (c *class) function(out *strings.Builder, f *ir.Function) {
 	b := &body{
 		class: c, fn: f, depth: 2, scopes: []*scope{newScope()}, vars: map[*ir.Var]string{},
 		reads: emit.Reads(f.All()), builders: map[*ir.Var]string{}, decided: map[*ir.Var]bool{},
-		memory: map[*ir.Var]bool{},
+		memory: map[*ir.Var]bool{}, sorted: map[*ir.Var]bool{},
 	}
 	b.plan(f)
 	// Async methods cannot take spans.
@@ -131,7 +133,7 @@ func (c *class) function(out *strings.Builder, f *ir.Function) {
 	}
 	result := sequence
 	if !f.Stream {
-		result = c.typeName(f.Result, repArray)
+		result = c.resultName(f.Result)
 	}
 	if f.Host != nil {
 		result = "async Task<" + result + ">"
@@ -217,6 +219,7 @@ func (b *body) plan(f *ir.Function) {
 		}
 	}
 	lists(f.All())
+	b.planMaps(f)
 
 	for changed := true; changed; {
 		changed = false
@@ -242,6 +245,56 @@ func (b *body) plan(f *ir.Function) {
 			}
 		}, func(ir.Expr) {})
 	}
+}
+
+// planMaps finds the map locals that only hold sorted dictionaries.
+func (b *body) planMaps(f *ir.Function) {
+	declare := func(v *ir.Var) {
+		if v != nil && v.Type.Kind == ir.Map {
+			b.sorted[v] = true
+		}
+	}
+	ir.Walk(f.All(), func(s ir.Stmt) {
+		switch s := s.(type) {
+		case *ir.Let:
+			declare(s.Var)
+		case *ir.LetResults:
+			for _, v := range s.Vars {
+				declare(v)
+			}
+		}
+	}, func(ir.Expr) {})
+	for changed := true; changed; {
+		changed = false
+		ir.Walk(f.All(), func(s ir.Stmt) {
+			var v *ir.Var
+			var value ir.Expr
+			switch s := s.(type) {
+			case *ir.Let:
+				v, value = s.Var, s.Value
+			case *ir.Assign:
+				v, value = s.Var, s.Value
+			}
+			if value != nil && b.sorted[v] && !b.isSorted(value) {
+				b.sorted[v], changed = false, true
+			}
+		}, func(ir.Expr) {})
+	}
+}
+
+// isSorted reports a map whose static type is SortedDictionary.
+func (b *body) isSorted(e ir.Expr) bool {
+	switch e := e.(type) {
+	case *ir.Ref:
+		return b.sorted[e.Var]
+	case *ir.Clone, *ir.FuncCall, *ir.HostCall:
+		return true
+	case *ir.Cond:
+		return b.isSorted(e.Then) && b.isSorted(e.Else)
+	case *ir.Select:
+		return e.X.Type().Message.Results
+	}
+	return false
 }
 
 func join(a, b rep) rep {
@@ -364,6 +417,9 @@ func sequenceRep(t ir.Type) rep {
 func (b *body) let(s *ir.Let) {
 	r := b.reps[s.Var]
 	typ := b.typeName(s.Var.Type, r)
+	if b.sorted[s.Var] {
+		typ = b.resultName(s.Var.Type)
+	}
 	if s.Value == nil {
 		b.line("%s %s;", typ, b.declare(s.Var))
 		return
@@ -379,6 +435,10 @@ func (b *body) let(s *ir.Let) {
 		value, typ = b.typed(s.Value), "var"
 	default:
 		value, typ = b.typed(s.Value), "var"
+	}
+	// var would be too narrow for a later assignment.
+	if s.Var.Type.Kind == ir.Map && !b.sorted[s.Var] && b.isSorted(s.Value) {
+		typ = b.typeName(s.Var.Type, r)
 	}
 	if r != repNone {
 		value = b.value(s.Value, r)

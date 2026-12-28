@@ -38,6 +38,19 @@ internal static partial class Driver
         return items;
     }
 
+    private static Dictionary<TKey, TValue> ReadMap<TKey, TValue>(Func<TKey> key, Func<TValue> value)
+        where TKey : notnull
+    {
+        var count = ReadInt32();
+        var map = new Dictionary<TKey, TValue>();
+        for (var i = 0; i < count; i++)
+        {
+            var k = key();
+            map.Add(k, value());
+        }
+        return map;
+    }
+
     private static void Token(string token) => Answer.Append(' ').Append(token);
 
     private static void Write(bool value) => Token(value ? "1" : "0");
@@ -53,6 +66,22 @@ internal static partial class Driver
         foreach (var item in items)
         {
             write(item);
+        }
+    }
+
+    private static int CompareUtf8(string x, string y) =>
+        Encoding.UTF8.GetBytes(x).AsSpan().SequenceCompareTo(Encoding.UTF8.GetBytes(y));
+
+    private static void WriteMap<TKey, TValue>(
+        IReadOnlyDictionary<TKey, TValue> map, Comparison<TKey> order, Action<TKey> key, Action<TValue> value)
+    {
+        Write((long)map.Count);
+        var keys = map.Keys.ToList();
+        keys.Sort(order);
+        foreach (var k in keys)
+        {
+            key(k);
+            value(map[k]);
         }
     }
 

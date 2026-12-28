@@ -119,6 +119,38 @@ var (
 	listElement = element("list", "IReadOnlyList", "Count", "System.Collections.Generic")
 )
 
+var valueAt = helper{name: "ValueAt", usings: []string{"System.Collections.Generic"},
+	source: `private static TValue $ValueAt<TKey, TValue>(IReadOnlyDictionary<TKey, TValue> map, TKey key) =>
+    map.TryGetValue(key, out var value)
+        ? value
+        : throw new KeyNotFoundException("` + ir.KeyNotFound.Message() + `");`}
+
+// sortedCopy orders string keys by code point, one overload per order.
+func sortedCopy(key ir.Kind) helper {
+	const name = "ToSortedDictionary"
+	const fill = `
+    foreach (var (key, value) in map)
+    {
+        copy.Add(key, value);
+    }
+    return copy;
+}`
+	usings := []string{"System.Collections.Generic"}
+	if key == ir.String {
+		return helper{name: name, id: "string", usings: usings, needs: []helper{compareCodePoints},
+			source: `private static SortedDictionary<string, TValue> $ToSortedDictionary<TValue>(
+    IReadOnlyDictionary<string, TValue> map)
+{
+    var copy = new SortedDictionary<string, TValue>(Comparer<string>.Create($CompareCodePoints));` + fill}
+	}
+	return helper{name: name, id: "integer", usings: usings,
+		source: `private static SortedDictionary<TKey, TValue> $ToSortedDictionary<TKey, TValue>(
+    IReadOnlyDictionary<TKey, TValue> map)
+    where TKey : notnull
+{
+    var copy = new SortedDictionary<TKey, TValue>();` + fill}
+}
+
 var rangeSize = helper{name: "RangeSize", usings: []string{"System"}, source: `private static int $RangeSize(long n) =>
     n is >= 0 and <= int.MaxValue
         ? (int)n
@@ -261,6 +293,9 @@ func (c *class) helperSource(out *strings.Builder) {
 			}
 			return call
 		})
+		if missing := "KeyNotFoundException"; c.segment(missing) {
+			source = strings.ReplaceAll(source, "new "+missing, "new "+qualified(missing))
+		}
 		out.WriteString("\n")
 		for _, line := range strings.Split(source, "\n") {
 			out.WriteString(strings.TrimRight("    "+line, " ") + "\n")

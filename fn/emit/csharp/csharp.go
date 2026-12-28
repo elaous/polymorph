@@ -12,7 +12,7 @@ import (
 	"github.com/elaous/polymorph/fn/ir"
 )
 
-func init() { emit.Register("csharp", Emitter{}, ir.Streams) }
+func init() { emit.Register("csharp", Emitter{}, ir.Streams, ir.Maps) }
 
 type Emitter struct{}
 
@@ -154,7 +154,7 @@ func (g *generator) host(out *strings.Builder, h *ir.HostService) {
 		}
 		params = append(params, g.framework("CancellationToken")+" cancellationToken")
 		summary(out, "    ", emit.Doc(m.Doc, m.Name, g.hostMethods[m]))
-		signature(out, "    ", "Task<"+g.typeName(m.Result, repArray)+"> "+g.hostMethods[m], params, ";")
+		signature(out, "    ", "Task<"+g.resultName(m.Result)+"> "+g.hostMethods[m], params, ";")
 	}
 	out.WriteString("}\n")
 }
@@ -301,17 +301,32 @@ func (g *generator) typeName(t ir.Type, r rep) string {
 			return "List<" + item + ">"
 		}
 		return item + "[]"
+	case ir.Map:
+		return g.dictionary("IReadOnlyDictionary", t)
 	case ir.Record:
 		if t.Message.Results {
 			fields := make([]string, len(t.Message.Fields))
 			for i, f := range t.Message.Fields {
-				fields[i] = g.typeName(f.Type, repArray) + " " + g.fields[f]
+				fields[i] = g.resultName(f.Type) + " " + g.fields[f]
 			}
 			return "(" + strings.Join(fields, ", ") + ")"
 		}
 		return g.types[t.Message]
 	}
 	return typeNames[t.Kind]
+}
+
+// resultName is the type of a value that a method returns.
+func (g *generator) resultName(t ir.Type) string {
+	if t.Kind == ir.Map {
+		return g.dictionary("SortedDictionary", t)
+	}
+	return g.typeName(t, repArray)
+}
+
+func (g *generator) dictionary(name string, t ir.Type) string {
+	g.usings["System.Collections.Generic"] = true
+	return name + "<" + g.typeName(*t.Key, repArray) + ", " + g.typeName(*t.Elem, repArray) + ">"
 }
 
 var tupleMember = regexp.MustCompile(`^Item[0-9]+$`)
@@ -341,7 +356,7 @@ var objectMembers = []string{"Equals", "Finalize", "GetHashCode", "GetType", "Me
 var frameworkNames = strings.Fields(`System Math MathF Encoding Utf8 List ReadOnlySpan Task CancellationToken IReadOnlyList
 	IEnumerable ReadOnlyMemory Func Regex RegexOptions GeneratedRegex Rune StringComparison ArgumentException ArgumentOutOfRangeException ArithmeticException DecoderFallbackException
 	DivideByZeroException IndexOutOfRangeException InvalidOperationException OverflowException
-	IBinaryInteger IMinMaxValue INumber StringBuilder ArrayBufferWriter`)
+	IBinaryInteger IMinMaxValue INumber StringBuilder ArrayBufferWriter KeyNotFoundException`)
 
 func words(s string) map[string]bool {
 	set := map[string]bool{}
@@ -472,6 +487,7 @@ var namespaceOf = map[string]string{
 	"Encoding": "Text", "IEnumerable": "Collections.Generic", "Rune": "Text", "Utf8": "Text.Unicode", "RegexOptions": "Text.RegularExpressions",
 	"StringBuilder": "Text", "ArrayBufferWriter": "Buffers",
 	"Regex": "Text.RegularExpressions", "CancellationToken": "Threading",
+	"KeyNotFoundException": "Collections.Generic",
 }
 
 func qualified(name string) string {
