@@ -92,6 +92,39 @@ namespace builders::v1 {
 
 [[nodiscard]] std::string ReadChoice(std::span<const std::string> items);
 
+[[nodiscard]] std::string Joined(std::span<const std::string> items);
+
+[[nodiscard]] std::string Rejoined(std::span<const std::string> items);
+
+[[nodiscard]] std::string Restarted(std::span<const std::string> items);
+
+[[nodiscard]] std::string Wrapping(std::span<const std::string> items);
+
+[[nodiscard]] std::int64_t TwiceRead(std::span<const std::string> items);
+
+[[nodiscard]] std::string Affixed(std::span<const std::string> items);
+
+[[nodiscard]] std::string Alone(std::span<const std::string> items);
+
+[[nodiscard]] std::string Chosen(std::span<const std::string> items);
+
+[[nodiscard]] std::vector<std::uint8_t> CappedBytes(
+    std::span<const std::vector<std::uint8_t>> parts);
+
+[[nodiscard]] std::vector<std::uint8_t> ListedBytes(
+    std::span<const std::uint8_t> head,
+    std::span<const std::vector<std::uint8_t>> parts);
+
+[[nodiscard]] std::vector<std::uint8_t> Held(
+    std::span<const std::vector<std::uint8_t>> parts);
+
+[[nodiscard]] std::string GuardedAlias(std::span<const std::string> items);
+
+[[nodiscard]] std::string SizedAlias(std::span<const std::string> items);
+
+[[nodiscard]] std::vector<std::uint8_t> SizedAliasLoop(
+    std::span<const std::vector<std::uint8_t>> parts);
+
 [[nodiscard]] std::string ListedSelf(std::span<const std::string> items);
 
 }  // namespace builders::v1

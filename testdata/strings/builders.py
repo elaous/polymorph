@@ -326,6 +326,146 @@ def read_choice(items: Sequence[str]) -> str:
     return acc
 
 
+def joined(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        if acc == "":
+            acc = x
+        else:
+            acc += "," + x
+    return acc
+
+
+def rejoined(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        if acc != "":
+            acc += "," + x
+        else:
+            acc = x + "."
+    return acc
+
+
+def restarted(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        if len(acc) > 1:
+            acc += x
+        else:
+            acc = x
+    return acc
+
+
+def wrapping(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        acc += (" " if len(acc) > 0 else "") + x + ("\n" if len(acc) > 6 else "")
+    return acc
+
+
+def twice_read(items: Sequence[str]) -> int:
+    acc = "😀"
+    for x in items:
+        acc += x + ("é" if len(acc) > 2 else "b")
+    return len(acc)
+
+
+def affixed(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        if acc.endswith(x) or acc.startswith(x + "a"):
+            acc += ";"
+        else:
+            acc += x
+    return acc
+
+
+def alone(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        a = acc + x + "!"
+        acc = acc + "q" if x == "" else a + ";"
+    return acc
+
+
+def chosen(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        y = x + x
+        acc = y if acc == "" else acc + "," + y
+    return acc
+
+
+def capped_bytes(parts: Sequence[bytes]) -> bytes:
+    acc = b""
+    for p in map(_bytes, parts):
+        if len(acc) > 3 and len(acc) < 40 and acc != p:
+            acc = acc + acc + p
+        else:
+            acc = acc + p
+    return acc
+
+
+def listed_bytes(head: bytes, parts: Sequence[bytes]) -> bytes:
+    head = _bytes(head)
+    acc = head
+    for p in map(_bytes, parts):
+        if acc == b"":
+            acc = p
+        else:
+            acc = acc + b"," + p + (b"<" if acc < p else b"")
+    return bytes(acc)
+
+
+def held(parts: Sequence[bytes]) -> bytes:
+    acc = b""
+    for p in map(_bytes, parts):
+        n = len(acc)
+        acc = acc + p + (acc if n > 2 else b"")
+    return acc
+
+
+def guarded_alias(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        t = acc + x
+        if acc == "":
+            result = t
+        else:
+            u = t + x
+            result = u + ";"
+        acc = result
+    return acc
+
+
+def sized_alias(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        t = acc + x
+        if len(acc) > 3:
+            v = x + x
+            result = t + v
+        else:
+            result = t
+        acc = result
+    return acc
+
+
+def sized_alias_loop(parts: Sequence[bytes]) -> bytes:
+    acc = b""
+    for x in map(_bytes, parts):
+        t = acc + x
+        if len(acc) > 3:
+            inner = t
+            for y in map(_bytes, parts):
+                inner = inner + y
+            result = inner
+        else:
+            result = t + b";"
+        acc = result
+    return acc
+
+
 def listed_self(items: Sequence[str]) -> str:
     acc = ""
     for _ in items:
