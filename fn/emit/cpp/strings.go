@@ -293,7 +293,7 @@ func UsesRequirementError(f *ir.File) bool {
 	}
 	found := false
 	for _, fn := range f.Functions {
-		ir.Walk(fn.Body, func(s ir.Stmt) {
+		ir.Walk(fn.All(), func(s ir.Stmt) {
 			fail, ok := s.(*ir.Fail)
 			found = found || ok && cutShort(fail)
 		}, func(ir.Expr) {})

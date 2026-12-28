@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <exception>
 #include <iostream>
 #include <limits>
@@ -203,9 +204,43 @@ std::string Call(Result (*function)(Parameters...), std::istream& in) {
   return answer;
 }
 
-using Handler = std::string (*)(std::istream&);
-
 std::string Message(const std::exception& error);
+
+template <typename Result, typename... Parameters>
+std::string Read(Result (*function)(Parameters...), std::istream& in) {
+  std::tuple<typename Storage<std::remove_cvref_t<Parameters>>::type...> args;
+  std::apply([&in](auto&... arg) { (Decode(in, arg), ...); }, args);
+  const long long most = std::stoll(Next(in));
+  auto stream = std::apply(
+      [function](const auto&... arg) { return function(arg...); }, args);
+  std::string items;
+  std::string end = " stop";
+  long long count = 0;
+  if (most != 0) {
+    try {
+      for (auto it = stream.begin();; ++it) {
+        if (it == stream.end()) {
+          end = " end";
+          break;
+        }
+        Encode(items, *it);
+        if (++count == most) {
+          break;
+        }
+      }
+    } catch (const std::exception& error) {
+      end = " fail";
+      HexString(end, Message(error));
+    }
+    if (end != " stop" && !(stream.begin() == stream.end())) {
+      std::cerr << "the stream went on after it ended\n";
+      std::abort();
+    }
+  }
+  return "stream " + std::to_string(count) + items + end;
+}
+
+using Handler = std::string (*)(std::istream&);
 
 template <std::size_t Count>
 int Run(const Handler (&functions)[Count]) {

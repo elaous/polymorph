@@ -39,14 +39,19 @@ type body struct {
 	params  []string
 	// host names the parameter that implements the host.
 	host string
+	// forward is the function that holds the items of this stream.
+	forward *ir.Function
 	// typing is positive inside arithmetic on literals alone.
 	typing int
 }
 
-func (g *generator) newBody(f *ir.Function) *body {
+func (g *generator) newBody(f *ir.Function) *body { return g.newStream(f, nil) }
+
+// newStream takes parameters that hold a value instead of reading one.
+func (g *generator) newStream(f *ir.Function, held map[*ir.Var]bool) *body {
 	b := &body{
 		generator: g, fn: f, names: g.namer(), depth: 1, vars: map[*ir.Var]string{}, reprs: map[*ir.Var]repr{},
-		reads: emit.Reads(f.Body), reassigned: map[*ir.Var]bool{}, rooted: map[*ir.Var]bool{}, hoisted: map[ir.Expr]string{},
+		reads: emit.Reads(f.All()), reassigned: map[*ir.Var]bool{}, rooted: map[*ir.Var]bool{}, hoisted: map[ir.Expr]string{},
 	}
 	for _, p := range f.Params {
 		name := b.name(p, snake(p.Name))
@@ -54,9 +59,18 @@ func (g *generator) newBody(f *ir.Function) *body {
 		b.rooted[p] = true
 		switch p.Type.Kind {
 		case ir.Record:
-			b.reprs[p] = asRef
-		case ir.String, ir.Bytes, ir.List:
-			b.reprs[p] = asView
+			// A stream copies what it could outlive.
+			if !f.Stream {
+				b.reprs[p] = asRef
+			}
+		case ir.String:
+			if !f.Stream {
+				b.reprs[p] = asView
+			}
+		case ir.Bytes, ir.List:
+			if !held[p] {
+				b.reprs[p] = asView
+			}
 		}
 	}
 	if f.Host != nil {
@@ -68,10 +82,33 @@ func (g *generator) newBody(f *ir.Function) *body {
 
 // signature is the declaration; definitions hide the names of unread parameters.
 func (b *body) signature(definition bool) string {
+	params := b.parameters(definition)
+	var head string
+	if b.fn.Stream {
+		head = b.yield()
+	} else {
+		head = b.owned(b.fn.Result)
+	}
+	head += " " + b.funcs[b.fn] + "("
+	// A host call has effects, so its result may go unused.
+	if !definition && b.fn.Host == nil {
+		head = "[[nodiscard]] " + head
+	}
+	tail := ")"
+	if b.noexcept() {
+		tail += " noexcept"
+	}
+	return parameters(head, params, tail)
+}
+
+func (b *body) parameters(definition bool) []string {
 	params := make([]string, len(b.fn.Params))
 	for i, p := range b.fn.Params {
 		t := b.view(p.Type)
-		if p.Type.Kind == ir.Record {
+		switch {
+		case b.reprs[p] == byValue && (allocates(p.Type) || b.fn.Stream && p.Type.Kind == ir.Record):
+			t = b.owned(p.Type)
+		case p.Type.Kind == ir.Record:
 			t = "const " + t + "&"
 		}
 		name := b.params[i]
@@ -83,16 +120,7 @@ func (b *body) signature(definition bool) string {
 	if b.fn.Host != nil {
 		params = append([]string{b.hosts[b.fn.Host] + "& " + b.host}, params...)
 	}
-	head := b.owned(b.fn.Result) + " " + b.funcs[b.fn] + "("
-	// A host call has effects, so its result may go unused.
-	if !definition && b.fn.Host == nil {
-		head = "[[nodiscard]] " + head
-	}
-	tail := ")"
-	if b.noexcept() {
-		tail += " noexcept"
-	}
-	return parameters(head, params, tail)
+	return params
 }
 
 // noexcept reports whether nothing in the function throws or allocates.
@@ -113,7 +141,7 @@ func (b *body) calls(f *ir.Function) bool {
 }
 
 func (b *body) inspect() bool {
-	if b.fn.Fails || allocates(b.fn.Result) {
+	if b.fn.Stream || b.fn.Fails || allocates(b.fn.Result) {
 		return false
 	}
 	safe := true
@@ -330,6 +358,8 @@ func (b *body) stmt(s ir.Stmt) {
 		default:
 			b.line("%s.push_back(%s);", out, b.copied(value))
 		}
+	case *ir.Yield:
+		b.line("co_yield %s;", b.element(*b.fn.Result.Elem, s.Value))
 	case *ir.Break:
 		b.line("break;")
 	case *ir.Return:

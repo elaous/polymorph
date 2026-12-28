@@ -133,8 +133,8 @@ can have. One named result MUST be rejected.
 
 ## Streams
 
-`-> stream<T>` gives the items of a list one at a time. Go, Python, TypeScript and C#
-translate it so far; the other languages reject the file. `T` follows the rules of a list element, and `stream` MUST NOT appear anywhere else.
+`-> stream<T>` gives the items of a list one at a time. Go, Python, TypeScript, C#
+and C++ translate it so far; Rust rejects the file. `T` follows the rules of a list element, and `stream` MUST NOT appear anywhere else.
 
 ```
 function shares(total: int64, parts: list<int64>) -> stream<int64> {
@@ -159,9 +159,14 @@ function shares(total: int64, parts: list<int64>) -> stream<int64> {
 | Python | `Iterator[T]` | `next` raises | `StopIteration` |
 | TypeScript | `Generator<T, void, undefined>` | `next()` throws | `done: true` |
 | C# | `IEnumerable<T>` | `MoveNext()` throws | `false` |
+| C++ | `Stream<T>`, an input range | `begin()` or `++` throws | the iterator equals `end()` |
 
 Where the call can fail, Go has a second result `error`, and the others raise. A C# stream takes a list or `bytes`
-parameter as `ReadOnlyMemory<T>`, which an array converts to. The user's `go.mod` needs
+parameter as `ReadOnlyMemory<T>`, which an array converts to.
+
+In C++ the header defines `Stream<T>`, which can be moved but not copied. A stream copies string and struct arguments.
+It borrows list and `bytes` arguments, which MUST outlive it and MUST NOT change while it is read; passing a temporary
+vector does not compile. The user's `go.mod` needs
 `go 1.26` or newer.
 
 ## Host methods

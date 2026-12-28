@@ -12,7 +12,7 @@ import (
 	"github.com/elaous/polymorph/fn/ir"
 )
 
-func init() { emit.Register("cpp", Emitter{}) }
+func init() { emit.Register("cpp", Emitter{}, ir.Streams) }
 
 type Emitter struct{}
 
@@ -75,9 +75,22 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 			continue
 		}
 		b := g.newBody(f)
-		comment(&decls, "", emit.Doc(f.Doc, f.Name, g.funcs[f]))
+		doc := f.Doc
+		if f.Stream && slices.ContainsFunc(f.Params, func(p *ir.Var) bool { return p.Type.Kind == ir.List || p.Type.Kind == ir.Bytes }) {
+			doc = strings.TrimLeft(doc+"\n\nThe stream reads its list arguments while it is read.", "\n")
+		}
+		comment(&decls, "", emit.Doc(doc, f.Name, g.funcs[f]))
 		decls.WriteString(b.signature(false) + ";\n\n")
+		if f.Stream {
+			b.deleted(&decls)
+			bodies = append(bodies, g.split(f)...)
+			continue
+		}
 		bodies = append(bodies, b)
+	}
+	var stream string
+	if slices.Contains(file.Features, ir.Streams) {
+		stream = g.streamSource()
 	}
 	declared := g.includes
 
@@ -96,12 +109,17 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 	floatProduct := false
 	for _, b := range bodies {
 		b.stmts(b.fn.Body)
+		if b.forward != nil {
+			b.start()
+		} else if b.fn.Stream && len(b.fn.Body) == 0 {
+			b.line("co_return;")
+		}
 		definition := fmt.Sprintf("%s {\n%s}\n", b.signature(true), b.out.String())
-		if b.fn.Private {
+		if b.fn.Private || b.fn.Name == "" {
 			definition = "namespace {\n\n" + definition + "\n}  // namespace\n"
 		}
 		funcs.WriteString("\n" + definition)
-		floatProduct = floatProduct || multipliesFloats(b.fn.Body)
+		floatProduct = floatProduct || multipliesFloats(b.fn.All())
 	}
 	var hidden strings.Builder
 	for _, c := range emit.Declared(file, g.named) {
@@ -144,7 +162,7 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 		fmt.Fprintf(&header, "\nnamespace %s {\n", namespace)
 		fmt.Fprintf(&source, "\nnamespace %s {\n", namespace)
 	}
-	header.WriteString("\n" + strings.TrimSuffix(decls.String(), "\n"))
+	header.WriteString(stream + "\n" + strings.TrimSuffix(decls.String(), "\n"))
 	if private.Len() > 0 {
 		helpers += "\n" + private.String()
 	}
@@ -213,7 +231,7 @@ const contractionGuard = `
 func computesFloats(file *ir.File) bool {
 	found := false
 	for _, f := range file.Functions {
-		ir.Walk(f.Body, func(ir.Stmt) {}, func(e ir.Expr) {
+		ir.Walk(f.All(), func(ir.Stmt) {}, func(e ir.Expr) {
 			found = found || e.Type().Kind.Float()
 		})
 	}
@@ -406,6 +424,9 @@ func namespaces(pkg string) []string {
 
 func (g *generator) declareNames() {
 	top := emit.NewNamer(keywords...)
+	if slices.Contains(g.file.Features, ir.Streams) {
+		g.renamed["Stream"] = top.Unique("Stream")
+	}
 	for _, m := range g.file.Messages {
 		g.types[m] = top.Unique(pascal(m.Name))
 		fields := emit.NewNamer()
@@ -468,6 +489,8 @@ type Names struct {
 	Fields    map[*ir.Field]string
 	// Functions follows ir.File.Functions.
 	Functions []string
+	// Pointers give the type of each stream function, whose name is overloaded.
+	Pointers []string
 }
 
 // Declared returns the names that Emit uses.
@@ -476,6 +499,12 @@ func Declared(file *ir.File) Names {
 	names := Names{Namespace: strings.Join(namespaces(file.Package), "::"), Types: g.types, Fields: g.fields}
 	for _, f := range file.Functions {
 		names.Functions = append(names.Functions, g.funcs[f])
+		var pointer string
+		if f.Stream {
+			b := g.newBody(f)
+			pointer = b.yield() + " (*)(" + strings.Join(b.parameters(false), ", ") + ")"
+		}
+		names.Pointers = append(names.Pointers, pointer)
 	}
 	return names
 }
