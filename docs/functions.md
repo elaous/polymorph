@@ -330,6 +330,8 @@ never changes without an error.
 - Python: the top-level module, `math` for `package math` and `math_v1` for `package math.v1`, MUST NOT be a
   standard library module of Python 3.9 to 3.14, which also covers the modules that generated code imports.
 
+A `.poly` file also rejects some words that are not CEL's as names; see [syntax.md, section 4](syntax.md#4-grammar).
+
 ## Protobuf input
 
 A `.proto` file declares the same functions with Protobuf. `buf` and `protoc` accept it: functions are a custom

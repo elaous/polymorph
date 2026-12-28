@@ -368,3 +368,44 @@ func TestPolyClassAvoidsAFunction(t *testing.T) {
 		t.Errorf("class %q", got)
 	}
 }
+
+func TestPolyReservedWords(t *testing.T) {
+	const f = "function f() -> int64 { 1 }\n"
+	for _, word := range strings.Fields("await case catch defer guard match mut switch throw try yield") {
+		for source, want := range map[string]string{
+			"function " + word + "() -> int64 { 1 }":                                                   "a function cannot take a reserved word",
+			"private function " + word + "() -> int64 { 1 }\n" + f:                                     "a function cannot take a reserved word",
+			"host H { function " + word + "() -> bool }\n" + f:                                         "a host method cannot take a reserved word",
+			"host H { function g(" + word + ": int8) -> bool }\n" + f:                                  word + " is a reserved word",
+			"function g(" + word + ": int8) -> int8 { int8(1) }":                                       "t.poly:2:12: g: " + word + " is a reserved word",
+			"function g() -> int64 {\n  let " + word + " = 1\n  " + word + "\n}":                       "g: " + word + " is a reserved word",
+			"function g(a: list<int64>) -> list<int64> { a.map(" + word + ", 1) }":                     word + " is a reserved word",
+			"function g(a: list<int64>) -> list<int64> { a.filter(" + word + ", true) }":               word + " is a reserved word",
+			"function g(a: list<int64>) -> bool { a.all(" + word + ", true) }":                         word + " is a reserved word",
+			"function g(a: list<int64>) -> bool { a.exists(" + word + ", true) }":                      word + " is a reserved word",
+			"function g(a: list<int64>) -> int64 { reduce(a, " + word + ", acc, 0, acc) }":             word + " is a reserved word",
+			"function g(a: list<int64>) -> int64 { reduce(a, x, " + word + ", 0, x) }":                 word + " is a reserved word",
+			"function g() -> int64 { cel.bind(" + word + ", 1, " + word + " + " + word + ") }":         word + " is a reserved word",
+			"function g(a: list<int64>) -> int64 {\n  require a.all(" + word + ", true)\n  1\n}":       word + " is a reserved word",
+			"function g(a: bool) -> int64 {\n  require a, [\"x\"].map(" + word + ", \"y\")[0]\n  1\n}": word + " is a reserved word",
+		} {
+			_, err := one(t, source)
+			if err == nil || !strings.Contains(err.Error(), want) {
+				t.Errorf("%q: got %v, want %q", source, err, want)
+			}
+		}
+	}
+	for _, name := range []string{"set", "list"} {
+		for _, source := range []string{
+			"function " + name + "() -> int64 { 1 }",
+			"host H { function " + name + "() -> bool }\n" + f,
+		} {
+			if _, err := one(t, source); err == nil || !strings.Contains(err.Error(), "reserved word") {
+				t.Errorf("%q: got %v", source, err)
+			}
+		}
+	}
+	if _, err := one(t, "struct S { match: int8 }\nfunction g(set: S, list: int8) -> int8 {\n  let yields = set.match\n  yields + list\n}\n"); err != nil {
+		t.Error(err)
+	}
+}
