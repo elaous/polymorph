@@ -346,6 +346,8 @@ func (b *body) print(e ir.Expr) (string, int) {
 		b.ordered(e.X, e.Index)
 		x := b.expr(e.X)
 		return b.helper("at") + "(" + x + ", " + b.expr(e.Index) + ")", precAtom
+	case *ir.SortedKeys:
+		return b.helper("keys") + "(" + b.expr(e.X) + ")", precAtom
 	case *ir.HasKey:
 		b.ordered(e.Key, e.X)
 		x := b.dot(e.X)

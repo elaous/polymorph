@@ -130,6 +130,33 @@ var containsKey = helper{name: "HasKey", usings: []string{"System.Collections.Ge
 	source: `private static bool $HasKey<TKey, TValue>(TKey key, IReadOnlyDictionary<TKey, TValue> map) =>
     map.ContainsKey(key);`}
 
+// sortedKeys ignores the comparer of the caller's dictionary.
+func sortedKeys(key ir.Kind) helper {
+	const name = "SortedKeys"
+	const fill = `
+    var keys = new TKey[map.Count];
+    var i = 0;
+    foreach (var pair in map)
+    {
+        keys[i++] = pair.Key;
+    }
+`
+	usings := []string{"System", "System.Collections.Generic"}
+	if key == ir.String {
+		return helper{name: name, id: "string", usings: usings, needs: []helper{compareCodePoints},
+			source: `private static string[] $SortedKeys<TValue>(IReadOnlyDictionary<string, TValue> map)
+{` + strings.ReplaceAll(fill, "TKey", "string") + `    Array.Sort(keys, $CompareCodePoints);
+    return keys;
+}`}
+	}
+	return helper{name: name, id: "integer", usings: usings,
+		source: `private static TKey[] $SortedKeys<TKey, TValue>(IReadOnlyDictionary<TKey, TValue> map)
+    where TKey : notnull
+{` + fill + `    Array.Sort(keys);
+    return keys;
+}`}
+}
+
 // sortedCopy orders string keys by code point, one overload per order.
 func sortedCopy(key ir.Kind) helper {
 	const name = "ToSortedDictionary"

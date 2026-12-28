@@ -56,6 +56,12 @@ function stripEndCodePoints(text: string, cutset: string): string {
 function lowerAscii(text: string): string {
   return text.replace(/[A-Z]/g, (c) => c.toLowerCase());
 }`},
+	"sortedKeys": {source: `function sortedKeys<K extends number | bigint>(entries: ReadonlyMap<K, unknown>): K[] {
+  return [...entries.keys()].sort((a, b) => (a < b ? -1 : 1));
+}`},
+	"sortedStringKeys": {needs: []string{"compareStrings"}, source: `function sortedStringKeys(entries: ReadonlyMap<string, unknown>): string[] {
+  return [...entries.keys()].sort(compareStrings);
+}`},
 	"compareStrings": {source: `/** Orders by code point, unlike the < operator. */
 function compareStrings(a: string, b: string): number {
   const length = Math.min(a.length, b.length);

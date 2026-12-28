@@ -47,6 +47,9 @@ type MapValue struct {
 	Keys, Values []Expr
 }
 
+// SortedKeys lists the keys of a map in ascending order.
+type SortedKeys struct{ X Expr }
+
 // HasKey tests whether a map holds Key, evaluated before X.
 type HasKey struct{ X, Key Expr }
 
@@ -188,6 +191,7 @@ func (e *Ref) Type() Type          { return e.Var.Type }
 func (e *Select) Type() Type       { return e.Field.Type }
 func (e *ListValue) Type() Type    { return e.T }
 func (e *MapValue) Type() Type     { return e.T }
+func (e *SortedKeys) Type() Type   { return ListOf(*e.X.Type().Key) }
 func (e *Len) Type() Type          { return Scalar(Index) }
 func (e *HasKey) Type() Type       { return Scalar(Bool) }
 func (e *Lookup) Type() Type       { return *e.X.Type().Elem }
@@ -224,6 +228,7 @@ func (*Const) expr()        {}
 func (*Ref) expr()          {}
 func (*ListValue) expr()    {}
 func (*MapValue) expr()     {}
+func (*SortedKeys) expr()   {}
 func (*Select) expr()       {}
 func (*Len) expr()          {}
 func (*HasKey) expr()       {}

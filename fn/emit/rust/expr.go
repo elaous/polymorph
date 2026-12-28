@@ -405,6 +405,14 @@ func (b *body) natural(e ir.Expr) (*node, form) {
 		return method(field(receiver(b.value(e.X)), b.fields[e.Field]), "is_some"), scalar
 	case *ir.Len:
 		return method(receiver(b.sized(e.X)), "len"), scalar
+	case *ir.SortedKeys:
+		// A BTreeMap is already in order.
+		copying := "cloned"
+		if e.X.Type().Key.Kind != ir.String {
+			copying = "copied"
+		}
+		keys := method(method(receiver(b.value(e.X)), "keys"), copying)
+		return method(keys, "collect::<Vec<_>>"), temp
 	case *ir.HasKey:
 		return method(receiver(b.value(e.X)), "contains_key", b.key(e.Key)), scalar
 	case *ir.Lookup:

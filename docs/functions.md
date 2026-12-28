@@ -142,6 +142,8 @@ can have. One named result MUST be rejected.
 - A lookup cannot fail, and does not make its function fallible, after `require k in m`, on the right of
   `k in m && ...` and `!(k in m) || ...`, and on the matching side of `?:`. `m` and `k` MUST be a name, a field or,
   for `k`, a constant.
+- `map`, `filter`, `all`, `exists` and `reduce` walk the keys in ascending order: integers by value, strings by code
+  point. Inside such a loop, `m[k]` on the key being walked cannot fail. The same rules as for lists apply otherwise.
 - `m.name`, `==` on maps, a list of maps and a map of lists or maps MUST be rejected.
 - A returned parameter or field is a copy. A returned map has no guaranteed order.
 

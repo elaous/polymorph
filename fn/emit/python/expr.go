@@ -113,6 +113,8 @@ func (b *body) print(e ir.Expr) (string, int) {
 		return "[" + strings.Join(items, ", ") + "]", precAtom
 	case *ir.MapValue:
 		return "{" + strings.Join(b.entries(e), ", ") + "}", precAtom
+	case *ir.SortedKeys:
+		return b.call("sorted", e.X)
 	case *ir.Len:
 		return b.call("len", e.X)
 	case *ir.RuneCount:

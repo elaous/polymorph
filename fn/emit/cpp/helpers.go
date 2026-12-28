@@ -164,6 +164,17 @@ decltype(auto) CheckedAt(const Items& items, std::int64_t index) {
   return items[static_cast<std::size_t>(index)];
 }
 `},
+	"keys": {name: "SortedKeys", includes: []string{"map", "vector"},
+		source: `template <typename K, typename V>
+std::vector<K> SortedKeys(const std::map<K, V, std::less<>>& items) {
+  std::vector<K> keys;
+  keys.reserve(items.size());
+  for (const auto& entry : items) {
+    keys.push_back(entry.first);
+  }
+  return keys;
+}
+`},
 	// A reference parameter for the key trips GCC -Wdangling-reference.
 	"find": {name: "CheckedFind", includes: []string{"map", "string", "string_view", "type_traits"},
 		source: `template <typename K, typename V>

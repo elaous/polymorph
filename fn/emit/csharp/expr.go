@@ -338,6 +338,8 @@ func (b *body) print(e ir.Expr) (string, int) {
 		return b.operand(e.X, precAtom) + "." + b.fields[e.Field] + " is not null", precRelational
 	case *ir.Len:
 		return b.operand(e.X, precAtom) + "." + b.length(e.X), precAtom
+	case *ir.SortedKeys:
+		return b.use(sortedKeys(e.X.Type().Key.Kind)) + "(" + b.expr(e.X) + ")", precAtom
 	case *ir.HasKey:
 		if ir.CanFail([]ir.Stmt{&ir.Return{Value: e.Key}}) && ir.CanFail([]ir.Stmt{&ir.Return{Value: e.X}}) {
 			key := b.typed(e.Key)

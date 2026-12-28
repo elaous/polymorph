@@ -165,6 +165,14 @@ func lowerASCII(s string) string {
 	_, ok := m[key]
 	return ok
 }`},
+	"sortedKeys": {imports: []string{"cmp", "slices"}, source: `func sortedKeys[K cmp.Ordered, V any](m map[K]V) []K {
+	keys := make([]K, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	return keys
+}`},
 	"rangeLen": {errors: []ir.FailKind{ir.RangeOutOfBounds}, imports: []string{"math"}, source: `func rangeLen(n int64) (int, error) {
 	if n < 0 || n > math.MaxInt32 {
 		return 0, errRange

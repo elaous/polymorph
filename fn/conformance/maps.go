@@ -18,11 +18,17 @@ const (
 	lookupName = "polymorph_lookup"
 	hasName    = "polymorph_has"
 	putName    = "polymorph_put"
+	keysName   = "polymorph_keys"
 )
 
 func mapFunctions() []cel.EnvOption {
 	key, value := cel.TypeParamType("K"), cel.TypeParamType("V")
 	return []cel.EnvOption{
+		// cel-go walks a map in random order.
+		cel.Function(keysName, cel.Overload(keysName, []*cel.Type{cel.MapType(key, value)}, cel.ListType(key),
+			cel.UnaryBinding(func(m ref.Val) ref.Val {
+				return types.NewRefValList(types.DefaultTypeAdapter, sortedKeys(m.(traits.Mapper)))
+			}))),
 		// put fails on a repeated key, where cel-go keeps the last.
 		cel.Function(putName, cel.Overload(putName, []*cel.Type{cel.MapType(key, value), key, value},
 			cel.MapType(key, value), cel.FunctionBinding(put))),
@@ -88,6 +94,19 @@ func replaced(a *cel.Ast) (*cel.Ast, error) {
 				native.SetReference(callID, ast.NewFunctionReference(putName))
 			}
 			e.SetKindCase(out)
+			return
+		}
+		if e.Kind() == ast.ComprehensionKind {
+			c := e.AsComprehension()
+			if native.GetType(c.IterRange().ID()).Kind() != types.MapKind {
+				return
+			}
+			changed = true
+			id := next()
+			keys := factory.NewCall(id, keysName, c.IterRange())
+			native.SetReference(id, ast.NewFunctionReference(keysName))
+			e.SetKindCase(factory.NewComprehension(e.ID(), keys, c.IterVar(), c.AccuVar(), c.AccuInit(),
+				c.LoopCondition(), c.LoopStep(), c.Result()))
 			return
 		}
 		if e.Kind() != ast.CallKind {

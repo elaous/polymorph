@@ -25,6 +25,8 @@ func Operands(e Expr) []Expr {
 		return out
 	case *Len:
 		return []Expr{e.X}
+	case *SortedKeys:
+		return []Expr{e.X}
 	case *HasKey:
 		return []Expr{e.Key, e.X}
 	case *Lookup:

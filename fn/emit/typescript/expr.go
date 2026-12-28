@@ -197,6 +197,12 @@ func (b *body) print(e ir.Expr) (string, int) {
 			items[i] = b.expr(x)
 		}
 		return "[" + strings.Join(items, ", ") + "]", precAtom
+	case *ir.SortedKeys:
+		name := "sortedKeys"
+		if e.X.Type().Key.Kind == ir.String {
+			name = "sortedStringKeys"
+		}
+		return b.apply(name, e.X)
 	case *ir.MapValue:
 		return b.mapValue(e), precAtom
 	case *ir.HasKey:

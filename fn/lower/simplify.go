@@ -225,6 +225,8 @@ func fold(e ir.Expr) ir.Expr {
 		}
 	case *ir.CheckedAt:
 		e.X, e.Index = fold(e.X), fold(e.Index)
+	case *ir.SortedKeys:
+		e.X = fold(e.X)
 	case *ir.HasKey:
 		e.X, e.Key = fold(e.X), fold(e.Key)
 	case *ir.Lookup:

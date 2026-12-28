@@ -15,10 +15,10 @@ var predeclared = strings.Fields(`any append bool byte cap clear close comparabl
 	panic print println real recover rune string true uint uint8 uint16 uint32 uint64 uintptr
 	break case chan const continue default defer else fallthrough for func go goto if import interface
 	map package range return select struct switch type var _ init main
-	bytes errors maps math slices utf8 err`)
+	bytes cmp errors maps math slices utf8 err`)
 
 var helperNames = strings.Fields(`addInt subInt mulInt divInt remInt negInt absInt addUint subUint mulUint
-	divUint remUint convert toInt8 toInt16 toInt32 toInt64 toUint8 toUint16 toUint32 toUint64 decode concat join
+	divUint remUint convert toInt8 toInt16 toInt32 toInt64 toUint8 toUint16 toUint32 toUint64 decode concat join sortedKeys
 	at lookup hasKey rangeLen least greatest orZero ref lowerASCII signed unsigned integer
 	errOverflow errDivisionByZero errModulusByZero errIndex errKey errDuplicate errRange errConversion errNaN errUTF8`)
 

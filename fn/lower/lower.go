@@ -185,6 +185,8 @@ type lowerer struct {
 	counters map[*ir.Var]string
 	// sizes unites the paths known to have equal sizes.
 	sizes map[string]string
+	// keys holds the map behind each list of keys.
+	keys map[*ir.Var]ir.Expr
 	// present holds the map entries known to exist here.
 	present map[string]bool
 	// fresh holds results of comprehensions that a binding may rename.
@@ -207,7 +209,7 @@ type lowerer struct {
 func newLowerer(p *program) *lowerer {
 	return &lowerer{
 		ranges: map[*ir.Var]interval{}, sizeVars: map[*ir.Var]ir.Expr{}, counters: map[*ir.Var]string{},
-		sizes: map[string]string{}, present: map[string]bool{}, fresh: map[*ir.Var]bool{}, borrowed: map[*ir.Var]bool{},
+		sizes: map[string]string{}, keys: map[*ir.Var]ir.Expr{}, present: map[string]bool{}, fresh: map[*ir.Var]bool{}, borrowed: map[*ir.Var]bool{},
 		results: map[int64]ir.Type{},
 		splits:  map[*ir.Var]bool{}, program: p,
 	}
@@ -1293,6 +1295,11 @@ func (l *lowerer) source(e ast.Expr, env *scope, fuse bool) loop {
 		return loop{count: l.fixed(l.count(l.lower(e.AsCall().Args()[0], env)))}
 	}
 	x := l.lower(e, env)
+	if x.Type().Kind == ir.Map {
+		v := l.declare("keys", &ir.SortedKeys{X: x})
+		l.keys[v] = x
+		return loop{list: &ir.Ref{Var: v}}
+	}
 	if x.Type().Kind != ir.List {
 		l.fail("iterating %s is not supported", x.Type())
 	}
@@ -1369,7 +1376,16 @@ func (l *lowerer) iterate(p loop, name string, used bool, body func(item ir.Expr
 	if p.list != nil {
 		v := &ir.Var{Name: first, Type: *p.list.Type().Elem}
 		l.borrowed[v] = true
+		// A key of the walked map is present.
+		known := ""
+		if r, ok := p.list.(*ir.Ref); ok && l.keys[r.Var] != nil {
+			known = entry(l.keys[r.Var], &ir.Ref{Var: v})
+		}
+		if known != "" {
+			l.present[known] = true
+		}
 		stmts := l.capture(func() { apply(0, &ir.Ref{Var: v}) })
+		delete(l.present, known)
 		if !used {
 			v = nil
 		}

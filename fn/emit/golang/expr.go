@@ -193,6 +193,8 @@ func (b *body) print(e ir.Expr) (string, int) {
 			entries[i] = key + ": " + b.expr(e.Values[i])
 		}
 		return b.typeName(e.T) + "{" + strings.Join(entries, ", ") + "}", precAtom
+	case *ir.SortedKeys:
+		return b.helper("sortedKeys") + "(" + b.expr(e.X) + ")", precAtom
 	case *ir.HasKey:
 		key := b.expr(e.Key)
 		return b.helper("hasKey") + "(" + b.expr(e.X) + ", " + key + ")", precAtom
