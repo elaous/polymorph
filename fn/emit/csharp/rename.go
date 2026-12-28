@@ -50,6 +50,8 @@ func renamed(stmts []ir.Stmt, u, v *ir.Var) []ir.Stmt {
 			c := *s
 			c.Value = renamedExpr(s.Value, u, v).(*ir.FuncCall)
 			out = append(out, &c)
+		case *ir.Insert:
+			out = append(out, &ir.Insert{Var: swap(s.Var), Key: expr(s.Key), Value: expr(s.Value)})
 		case *ir.Return:
 			out = append(out, &ir.Return{Value: expr(s.Value)})
 		case *ir.Fail:
@@ -99,6 +101,10 @@ func renamedExpr(e ir.Expr, u, v *ir.Var) ir.Expr {
 	case *ir.Lookup:
 		c := *e
 		c.X, c.Key = x(e.X), x(e.Key)
+		return &c
+	case *ir.MapValue:
+		c := *e
+		c.Keys, c.Values = all(e.Keys), all(e.Values)
 		return &c
 	case *ir.NewRecord:
 		c := *e
