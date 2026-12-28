@@ -2501,7 +2501,7 @@ The same for every target, before any output:
 | `has(s.a)` on a required field | `has needs an optional field, a is not one` |
 | optional `bytes`, list or struct | `only a number, bool or string field can be optional` |
 | `math.ceil`, `upperAscii`, `string(int64)` | `function math.ceil is not supported` |
-| non-literal `split` separator, unanchored pattern | `the separator of split must be a non-empty string literal`, `the pattern of matches must start with ^` |
+| non-literal `split` separator, unanchored pattern | `the separator of split must be a non-empty string literal or constant`, `the pattern of matches must start with ^` |
 | recursion | `recursion is not supported: f calls f` |
 | `g(a) + 1` | `the function g can only be the whole result of a body or a let` |
 | `let x = g(a)`, where `g` reaches a host | `a let cannot call g: it reaches a host method` |

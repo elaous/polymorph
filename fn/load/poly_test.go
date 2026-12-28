@@ -436,7 +436,7 @@ func TestPolyConstantErrors(t *testing.T) {
 		"const A = 1\nfunction g(a: int32) -> int32 { a + A }":         "no matching overload",
 		"const A = -1\nfunction g() -> list<int64> { lists.range(A) }": "range size out of bounds",
 		"const X = 1\nfunction g(a: list<int64>) -> list<int64> { a.map(X, X) }": "X is a constant",
-		"const A = \"a\"\nfunction g(s: string) -> bool { s.matches(A) }":        "non-empty string literal",
+		"const A = \"a\"\nfunction g(s: string) -> bool { s.matches(A) }":        "the pattern of matches must start with ^",
 	} {
 		_, err := one(t, source)
 		if err == nil {

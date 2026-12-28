@@ -876,11 +876,11 @@ func (l *lowerer) call(e ast.Expr, env *scope) ir.Expr {
 		x, y := both()
 		return l.stringTest(name, x, y)
 	case ir.Matches, ir.Split, ir.Strip, ir.Rstrip:
-		return l.stringLibrary(name, operand(0), args[1:])
+		return l.stringLibrary(name, operand(0), args[1:], env)
 	case ir.LowerASCII:
 		return l.lowerASCII(operand(0))
 	case ir.Replace:
-		return l.replace(operand(0), args[1:])
+		return l.replace(operand(0), args[1:], env)
 	case "size":
 		x := operand(0)
 		if buildsList(x) {

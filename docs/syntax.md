@@ -206,7 +206,8 @@ const HOUR = 60 * MINUTE
 - A body does not widen a constant: with `const SMALL: int8 = 100`, `x + SMALL` needs `x` to be `int8`.
 - A conversion that cannot fail keeps the name in the generated code.
 - A loop name MUST NOT repeat a constant. A `private const` that nothing reads MUST be rejected.
-- A constant MUST NOT stand where a literal is required, such as the pattern of `matches`.
+- A constant MAY stand wherever a literal is required, such as the pattern of `matches`. Its value MUST meet the same
+  rules; an expression such as `"a" + SEP` MUST NOT stand there.
 - `.proto` files have no constants.
 
 ## 5. Modifiers

@@ -323,8 +323,8 @@ code keeps the declared range and precision.
 | `s.replace(old, new)` | `s` with every `old` replaced by `new`, left to right |
 | `s.matches(pattern)` | `bool` |
 
-- `sep`, `cutset`, `pattern` and `old` MUST be non-empty string literals, and `new` a literal. `split` and `replace`
-  have no limit argument.
+- `sep`, `cutset`, `pattern` and `old` MUST be non-empty string literals or [constants](syntax.md#5-modifiers), and
+  `new` a literal or constant. `split` and `replace` have no limit argument.
 - `s.split(sep)[0]` is a proven index.
 - `strip` and `rstrip` are additions of polymorph; the others are `cel-go`'s, `split`, `replace` and
 `lowerAscii` from `ext.Strings`.
