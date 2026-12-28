@@ -5,7 +5,9 @@
 #include <algorithm>
 #include <cstddef>
 #include <initializer_list>
+#include <stdexcept>
 #include <string_view>
+#include <utility>
 
 namespace builders::v1 {
 namespace {
@@ -13,6 +15,14 @@ namespace {
 void AppendBytes(std::vector<std::uint8_t>& out,
                  std::span<const std::uint8_t> part) {
   out.insert(out.end(), part.begin(), part.end());
+}
+
+template <typename Items>
+decltype(auto) CheckedAt(const Items& items, std::int64_t index) {
+  if (index < 0 || std::cmp_greater_equal(index, items.size())) {
+    throw std::out_of_range("index out of range");
+  }
+  return items[static_cast<std::size_t>(index)];
 }
 
 std::size_t CodePointCount(std::string_view text) {
@@ -29,6 +39,41 @@ std::vector<std::uint8_t> Concat(std::span<const std::uint8_t> a,
   out.insert(out.end(), a.begin(), a.end());
   out.insert(out.end(), b.begin(), b.end());
   return out;
+}
+
+std::string DecodeUtf8(std::span<const std::uint8_t> data) {
+  for (std::size_t i = 0; i < data.size();) {
+    const std::uint8_t lead = data[i];
+    std::size_t length = 1;
+    // Bounds of the second byte exclude overlong forms and surrogates.
+    std::uint8_t low = 0x80;
+    std::uint8_t high = 0xBF;
+    if (lead >= 0xC2 && lead <= 0xDF) {
+      length = 2;
+    } else if (lead >= 0xE0 && lead <= 0xEF) {
+      length = 3;
+      low = lead == 0xE0 ? 0xA0 : 0x80;
+      high = lead == 0xED ? 0x9F : 0xBF;
+    } else if (lead >= 0xF0 && lead <= 0xF4) {
+      length = 4;
+      low = lead == 0xF0 ? 0x90 : 0x80;
+      high = lead == 0xF4 ? 0x8F : 0xBF;
+    } else if (lead >= 0x80) {
+      throw std::invalid_argument("invalid UTF-8");
+    }
+    if (length > data.size() - i) {
+      throw std::invalid_argument("invalid UTF-8");
+    }
+    for (std::size_t j = 1; j < length; ++j) {
+      if (data[i + j] < low || data[i + j] > high) {
+        throw std::invalid_argument("invalid UTF-8");
+      }
+      low = 0x80;
+      high = 0xBF;
+    }
+    i += length;
+  }
+  return {data.begin(), data.end()};
 }
 
 std::string StrCat(std::initializer_list<std::string_view> parts) {
@@ -168,6 +213,300 @@ std::vector<std::vector<std::uint8_t>> Blocks(
     out.push_back(acc);
   }
   return out;
+}
+
+std::string Capped(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    if (CodePointCount(acc) < 5) {
+      acc += x;
+    }
+  }
+  return acc;
+}
+
+std::vector<std::uint8_t> Bounded(
+    std::span<const std::vector<std::uint8_t>> parts) {
+  std::vector<std::uint8_t> acc = std::vector<std::uint8_t>{};
+  for (const std::vector<std::uint8_t>& p : parts) {
+    if (acc.size() < 5) {
+      AppendBytes(acc, p);
+    }
+  }
+  return acc;
+}
+
+std::string Marked(std::span<const std::string> items) {
+  std::string acc = "";
+  for ([[maybe_unused]] const auto& item : items) {
+    std::string inner = acc;
+    for (const std::string& y : items) {
+      inner += y;
+      inner += CodePointCount(acc) > 3 ? "!" : "?";
+    }
+    acc = inner;
+  }
+  return acc;
+}
+
+std::string Seeded(std::span<const std::string> items) {
+  std::string acc = "";
+  for ([[maybe_unused]] const auto& item : items) {
+    std::string inner = StrCat({acc, ","});
+    for (const std::string& y : items) {
+      inner += y;
+    }
+    acc = StrCat({inner, ";"});
+  }
+  return acc;
+}
+
+std::string Bound(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    std::string y = StrCat({x, x});
+    acc = y == "" ? acc : StrCat({acc, y});
+  }
+  return acc;
+}
+
+std::string Suffixed(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    acc = StrCat({x == "" ? acc : StrCat({acc, x}), ";"});
+  }
+  return acc;
+}
+
+std::string FailingPart(std::span<const std::vector<std::uint8_t>> parts) {
+  std::string acc = "";
+  for (const std::vector<std::uint8_t>& x : parts) {
+    std::string left = StrCat({acc, DecodeUtf8(x)});
+    std::string result;
+    if (std::ranges::equal(x, std::vector<std::uint8_t>{})) {
+      result = "a";
+    } else {
+      result = DecodeUtf8(x);
+    }
+    acc = StrCat({left, result});
+  }
+  return acc;
+}
+
+std::string FailingThen(std::span<const std::vector<std::uint8_t>> parts) {
+  std::string acc = "";
+  for (const std::vector<std::uint8_t>& x : parts) {
+    std::string result;
+    if (std::ranges::equal(x, std::vector<std::uint8_t>{})) {
+      result = acc;
+    } else {
+      result = StrCat({acc, DecodeUtf8(x)});
+    }
+    acc = StrCat({result, ";"});
+  }
+  return acc;
+}
+
+std::string NestedBound(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    std::string result;
+    if (x == "") {
+      result = acc;
+    } else {
+      std::string inner = acc;
+      for (const std::string& z : items) {
+        inner += z;
+      }
+      result = inner;
+    }
+    acc = result;
+  }
+  return acc;
+}
+
+std::vector<std::uint8_t> NestedBytes(
+    std::span<const std::vector<std::uint8_t>> parts) {
+  std::vector<std::uint8_t> acc = std::vector<std::uint8_t>{};
+  for (const std::vector<std::uint8_t>& x : parts) {
+    std::vector<std::uint8_t> inner = acc;
+    for (const std::vector<std::uint8_t>& y : parts) {
+      AppendBytes(inner, x);
+      AppendBytes(inner, y);
+    }
+    acc = inner;
+  }
+  return acc;
+}
+
+std::string KeptBranch(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    if (x == "") {
+      static_cast<void>(CheckedAt(items, 0) == "a");
+    } else {
+      acc += x;
+    }
+  }
+  return acc;
+}
+
+std::string Repeated(std::span<const std::string> items) {
+  std::string z = "";
+  for (const std::string& x : items) {
+    z = StrCat({z, x, z});
+  }
+  return z;
+}
+
+std::string Prepended(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    std::string z = StrCat({acc, x});
+    acc += z;
+  }
+  return acc;
+}
+
+std::string Forked(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    std::string z = StrCat({acc, x});
+    acc = x == "" ? StrCat({acc, "1"}) : StrCat({z, "2"});
+  }
+  return acc;
+}
+
+std::string Searched(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    bool found = false;
+    for (const std::string& y : items) {
+      if (y == StrCat({x, x})) {
+        found = true;
+        break;
+      }
+    }
+    acc += found ? x : std::string_view("");
+  }
+  return acc;
+}
+
+std::string BoundChoice(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    std::string a = StrCat({acc, x});
+    acc = x == "" ? a : StrCat({a, ";"});
+  }
+  return acc;
+}
+
+std::string NestedChoice(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    std::string t = acc;
+    for (const std::string& y : items) {
+      t += y;
+    }
+    acc = x == "" ? t : StrCat({t, ";"});
+  }
+  return acc;
+}
+
+std::string FailingChoice(std::span<const std::vector<std::uint8_t>> parts) {
+  std::string acc = "";
+  for (const std::vector<std::uint8_t>& x : parts) {
+    std::string a = StrCat({acc, DecodeUtf8(x)});
+    std::string result;
+    if (std::ranges::equal(x, std::vector<std::uint8_t>{})) {
+      result = a;
+    } else {
+      result = StrCat({a, DecodeUtf8(x)});
+    }
+    acc = result;
+  }
+  return acc;
+}
+
+std::string Guarded(std::span<const std::string> items) {
+  std::string acc = "";
+  for ([[maybe_unused]] const auto& item : items) {
+    if (!acc.starts_with("#")) {
+      std::string inner = acc;
+      for (const std::string& y : items) {
+        inner += y;
+      }
+      acc = inner;
+    }
+  }
+  return acc;
+}
+
+std::string Limited(std::span<const std::string> items) {
+  std::string acc = "";
+  for ([[maybe_unused]] const auto& item : items) {
+    const std::size_t n = CodePointCount(acc);
+    std::string inner = acc;
+    for (const std::string& y : items) {
+      inner += y;
+      inner += n > 9 ? "!" : "";
+    }
+    acc = inner;
+  }
+  return acc;
+}
+
+std::string Either(std::span<const std::string> items) {
+  std::string acc = "";
+  for ([[maybe_unused]] const auto& item : items) {
+    if (CodePointCount(acc) > 9) {
+      std::string a = acc;
+      for (const std::string& y : items) {
+        a += y;
+      }
+      acc = a;
+    } else {
+      std::string b = acc;
+      for (const std::string& z : items) {
+        b += z;
+        b += ";";
+      }
+      acc = b;
+    }
+  }
+  return acc;
+}
+
+std::string HalfBound(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    std::string a = StrCat({acc, x});
+    acc = x == "" ? StrCat({acc, "q"}) : StrCat({a, ";"});
+  }
+  return acc;
+}
+
+std::string ReadChoice(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    std::string a = StrCat({acc, x});
+    acc = CodePointCount(acc) > 3 ? a : StrCat({a, ";"});
+  }
+  return acc;
+}
+
+std::string NestedList(std::span<const std::string> a,
+                       std::span<const std::string> b) {
+  std::string acc = "";
+  for ([[maybe_unused]] const auto& item : a) {
+    std::string inner = acc;
+    for (const std::string& y : b) {
+      std::vector<std::string> items = std::vector<std::string>{y, inner};
+      inner += CheckedAt(items, 0);
+    }
+    acc = inner;
+  }
+  return acc;
 }
 
 }  // namespace builders::v1
