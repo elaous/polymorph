@@ -596,7 +596,8 @@ func (b *body) letResults(s *ir.LetResults) {
 		}
 	}
 	lhs := "let (" + strings.Join(names, ", ") + ") ="
-	if width(lhs)+b.indent*tab+2 > maxWidth {
+	// rustfmt does not count the " =" against the width.
+	if width(lhs)+b.indent*tab > maxWidth+1 {
 		lhs = "let (\n" + pad((b.indent+1)*tab) + strings.Join(names, ",\n"+pad((b.indent+1)*tab)) + ",\n" + pad(b.indent*tab) + ") ="
 	}
 	b.statement(lhs, value, ";")

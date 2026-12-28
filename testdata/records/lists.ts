@@ -18,6 +18,8 @@ export interface Bag {
 
 export const LIMIT = 7;
 
+export const LIM = 123456789n;
+
 /**
  * @param x int32, -2147483648 to 2147483647
  * @param y int32, -2147483648 to 2147483647
@@ -202,6 +204,35 @@ export function odd(s: string): string[] {
   return ["a\u{0}😀", s + "😀", "\u{0}"];
 }
 
+/**
+ * @param p0abcdefg0 int64, -(2^63) to 2^63 - 1
+ * @param p11 int64, -(2^63) to 2^63 - 1
+ */
+export function long(p0abcdefg0: bigint, p11: bigint): bigint[] {
+  const items: bigint[] = [p0abcdefg0];
+  return [LIM, 12345678901n, 12345678901n, divideInt64(p0abcdefg0, p11), BigInt(items.length)];
+}
+
+/** @param a int64 values, -(2^63) to 2^63 - 1 */
+export function started(a: ArrayLike<bigint>): bigint[] {
+  let s: bigint[] = [];
+  for (let i = 0; i < a.length; i++) {
+    const v = a[i]!;
+    s = [v];
+  }
+  return s;
+}
+
+/** @param a int64 values, -(2^63) to 2^63 - 1 */
+export function seeded(a: ArrayLike<bigint>): bigint[] {
+  let s: bigint[] = [BigInt(a.length)];
+  for (let i = 0; i < a.length; i++) {
+    const v = a[i]!;
+    s = [v, v];
+  }
+  return s;
+}
+
 const utf8Encoder = new TextEncoder();
 
 function checkInt32(value: number): number {
@@ -238,6 +269,13 @@ function divideInt32(a: number, b: number): number {
     throw new Error("division by zero");
   }
   return checkInt32(Math.trunc(a / b));
+}
+
+function divideInt64(a: bigint, b: bigint): bigint {
+  if (b === 0n) {
+    throw new Error("division by zero");
+  }
+  return checkInt64(a / b);
 }
 
 /** Integer results must never be -0. */
