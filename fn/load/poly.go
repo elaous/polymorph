@@ -134,12 +134,15 @@ func loadPoly(dir string, names []string) (*File, error) {
 		p.file.Name = packageSegment(p.file.Package)
 	}
 	p.records(inputs)
+	constants := p.constants(inputs)
 	functions := p.declarations(inputs)
 	if len(p.file.Problems) == 0 {
 		for _, fn := range functions {
+			fn.Constants = constants[fn.file]
 			p.define(fn)
 		}
 		p.reach(functions)
+		p.unused(functions, constants)
 	}
 	for _, fn := range functions {
 		p.file.Functions = append(p.file.Functions, fn.Function)
@@ -147,7 +150,7 @@ func loadPoly(dir string, names []string) (*File, error) {
 	if len(p.file.Problems) == 0 {
 		p.collisions(functions)
 	}
-	if len(functions) == 0 && len(p.file.Problems) == 0 {
+	if len(functions) == 0 && len(p.file.Constants) == 0 && len(p.file.Problems) == 0 {
 		p.loader.add(Problem{File: inputs[0].name, Message: "the files declare no function"})
 	}
 	if len(p.file.Problems) > 0 {
@@ -417,7 +420,8 @@ func (p *polyLoader) declared(inputs []*polyFile, name string) bool {
 		}
 	}
 	for _, f := range inputs {
-		if slices.ContainsFunc(f.tree.Functions, func(fn *syntax.Function) bool { return strings.EqualFold(plain(fn.Name), name) }) {
+		if slices.ContainsFunc(f.tree.Functions, func(fn *syntax.Function) bool { return strings.EqualFold(plain(fn.Name), name) }) ||
+			slices.ContainsFunc(f.tree.Constants, func(c *syntax.Constant) bool { return strings.EqualFold(plain(c.Name), name) }) {
 			return true
 		}
 	}
@@ -664,9 +668,16 @@ func (p *polyLoader) bindings(fn *polyFunction, a *cel.Ast) bool {
 	for _, e := range ast.MatchDescendants(root, ast.KindMatcher(ast.ComprehensionKind)) {
 		c := e.AsComprehension()
 		for _, name := range []string{c.IterVar(), c.IterVar2(), c.AccuVar()} {
+			taken := ""
 			if reservedHere[name] {
+				taken = " is a reserved word"
+			}
+			if slices.ContainsFunc(fn.Constants, func(c *Constant) bool { return c.Name == name }) {
+				taken = " is a constant, so it cannot name a loop variable"
+			}
+			if taken != "" {
 				at := a.NativeRep().SourceInfo().GetStartLocation(e.ID())
-				p.loader.add(fn.Problem(Position{Line: at.Line(), Column: at.Column() + 1}, name+" is a reserved word"))
+				p.loader.add(fn.Problem(Position{Line: at.Line(), Column: at.Column() + 1}, name+taken))
 				ok = false
 			}
 		}
@@ -769,5 +780,11 @@ func (p *polyLoader) collisions(functions []*polyFunction) {
 	}
 	for _, fn := range functions {
 		claim(fn.file.name, fn.decl.Pos, "function", fn.Name)
+	}
+	for _, c := range p.file.Constants {
+		if first, ok := taken[plain(c.Name)]; ok {
+			p.loader.add(c.Problem(Position{}, "the same name as "+first+" once case and _ are ignored"))
+		}
+		taken[plain(c.Name)] = "constant " + c.Name
 	}
 }

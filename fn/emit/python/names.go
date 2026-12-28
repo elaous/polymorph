@@ -17,7 +17,7 @@ var reserved = set(`abs all any bin bool bytearray bytes chr complex dict dir di
 	filter float format hash hex id input int isinstance iter len list map max memoryview min next object
 	oct open ord pow print range repr reversed round set slice sorted str sum super tuple type vars zip
 	ArithmeticError Exception IndexError OverflowError UnicodeDecodeError ValueError ZeroDivisionError
-	ctypes math operator re dataclass Sequence TypeVar Protocol`)
+	ctypes math operator re dataclass Sequence TypeVar Protocol Final`)
 
 var fieldReserved = set(`bool bytes float int list str dataclass Sequence`)
 
@@ -97,6 +97,13 @@ func (g *generator) declareNames() {
 			continue
 		}
 		g.funcs[f] = top.Unique(escape(name, keywords, reserved))
+	}
+	for _, c := range g.file.Constants {
+		if c.Private {
+			g.consts[c] = top.Unique("_" + c.Name)
+			continue
+		}
+		g.consts[c] = top.Unique(escape(c.Name, keywords, reserved))
 	}
 	for _, p := range emit.Patterns(g.file) {
 		g.patterns[p.Source] = top.Unique("_" + strings.ToUpper(snake(p.Subject)) + "_PATTERN")

@@ -79,10 +79,12 @@ func (b *body) copied(e ir.Expr) string {
 			return cond + " ? " + b.copied(e.Then) + " : " + b.copied(e.Else)
 		}
 	case *ir.Const:
-		if s, ok := e.Value.(string); ok && strings.ContainsRune(s, 0) {
+		if s, ok := e.Value.(string); ok && e.Named == nil && strings.ContainsRune(s, 0) {
 			return fmt.Sprintf("%s(%s, %d)", b.owned(t), quote(s), len(s))
 		}
-		return b.expr(e)
+		if e.Named == nil {
+			return b.expr(e)
+		}
 	}
 	if !b.isView(e) {
 		return b.expr(e)
@@ -165,6 +167,10 @@ func hint(e ir.Expr) string {
 }
 
 func (b *body) constant(c *ir.Const) (string, int) {
+	if c.Named != nil {
+		b.named[c.Named] = true
+		return b.consts[c.Named], precAtom
+	}
 	switch v := c.Value.(type) {
 	case int64:
 		if c.T.Kind.Signed() && c.T.Kind.Bits() >= 32 && v == math.MinInt64>>(64-c.T.Kind.Bits()) {

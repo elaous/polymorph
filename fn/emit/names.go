@@ -86,7 +86,7 @@ func (n *Namer) Position() string {
 func Literal(e ir.Expr) bool {
 	switch e := e.(type) {
 	case *ir.Const:
-		return true
+		return e.Named == nil
 	case *ir.Cond:
 		return Literal(e.Then) && Literal(e.Else)
 	case *ir.Unary:
@@ -145,6 +145,20 @@ func Patterns(file *ir.File) []Pattern {
 	}
 	return out
 }
+
+// Declared lists the constants to write out: a private one only when used.
+func Declared(f *ir.File, used map[*ir.Constant]bool) []*ir.Constant {
+	var out []*ir.Constant
+	for _, c := range f.Constants {
+		if !c.Private || used[c] {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// Literally is the unnamed value of a constant.
+func Literally(c *ir.Constant) *ir.Const { return &ir.Const{T: c.Type, Value: c.Value} }
 
 // PatternOf returns the constant pattern of a Matches call.
 func PatternOf(c *ir.Call) string { return c.Args[1].(*ir.Const).Value.(string) }

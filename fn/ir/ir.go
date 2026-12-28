@@ -16,7 +16,18 @@ type File struct {
 	Messages []*Message
 	// Hosts are the services with rpcs the caller implements.
 	Hosts     []*HostService
+	Constants []*Constant
 	Functions []*Function
+}
+
+type Constant struct {
+	// Service is the class that holds it in C#.
+	Service, Name, Doc string
+	// Private keeps the constant out of the public API.
+	Private bool
+	Type    Type
+	// Value has the form of Const.Value.
+	Value any
 }
 
 // Base is the base name of the outputs.

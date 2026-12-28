@@ -236,7 +236,7 @@ func evaluate(e ir.Expr) ir.Expr {
 			v = apply(x.Op, a, b)
 		}
 	case *ir.Convert:
-		if a, ok := constant(x.X); ok {
+		if a, ok := constant(x.X); ok && !isNamed(x.X) {
 			v = load.Convert(x.To, a)
 		}
 	}

@@ -93,6 +93,9 @@ func (g *generator) declareNames() {
 		}
 		g.funcs[f] = top.Unique(name)
 	}
+	for _, c := range g.file.Constants {
+		g.consts[c] = top.Unique(camel(c.Name, !c.Private))
+	}
 	for _, p := range emit.Patterns(g.file) {
 		g.patterns[p.Source] = top.Unique(camel(p.Subject, false) + "Pattern")
 		g.packages = []string{"regexp"}
@@ -112,6 +115,9 @@ func (g *generator) declareNames() {
 func (g *generator) namer() *emit.Namer {
 	reserved := append(append(g.packages[:len(g.packages):len(g.packages)], predeclared...), helperNames...)
 	for _, n := range g.patterns {
+		reserved = append(reserved, n)
+	}
+	for _, n := range g.consts {
 		reserved = append(reserved, n)
 	}
 	for _, n := range g.types {

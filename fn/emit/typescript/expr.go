@@ -96,6 +96,10 @@ func signed(s string) (string, int) {
 }
 
 func (b *body) constant(c *ir.Const) (string, int) {
+	if c.Named != nil {
+		b.named[c.Named] = true
+		return b.consts[c.Named], precAtom
+	}
 	switch v := c.Value.(type) {
 	case int64:
 		if big(c.T.Kind) {

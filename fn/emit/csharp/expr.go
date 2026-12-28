@@ -58,8 +58,10 @@ func narrow(k ir.Kind) bool { return k.Integer() && k.Bits() < 32 }
 
 // natural reports whether e already has its own C# type.
 func natural(e ir.Expr) bool {
-	switch e.(type) {
-	case *ir.Const, *ir.IndexToInt64:
+	switch e := e.(type) {
+	case *ir.Const:
+		return e.Named != nil
+	case *ir.IndexToInt64:
 		return false
 	}
 	return true
@@ -160,6 +162,10 @@ func (b *body) integer(k ir.Kind, digits string, small, typed bool) (string, int
 }
 
 func (b *body) constant(c *ir.Const, typed bool) (string, int) {
+	if c.Named != nil {
+		b.named[c.Named] = true
+		return b.consts[c.Named], precAtom
+	}
 	switch v := c.Value.(type) {
 	case int64:
 		if c.T.Kind == ir.Int64 && v == math.MinInt64 {

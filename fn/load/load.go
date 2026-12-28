@@ -61,6 +61,8 @@ type File struct {
 	Package  string
 	Messages []*ir.Message
 	Hosts    []*ir.HostService
+	// Constants are in the order declared.
+	Constants []*Constant
 	// Functions holds those without problems.
 	Functions []*Function
 	Problems  Problems
@@ -72,6 +74,8 @@ type Function struct {
 	Private bool
 	Params  []Param
 	Result  ir.Type
+	// Constants are those its CEL can name.
+	Constants []*Constant
 	// Statements are in the order they run.
 	Statements []Statement
 	Body       *cel.Ast
@@ -577,6 +581,9 @@ func newEnv(p *provider, fn *Function, extra ...cel.EnvOption) (*cel.Env, error)
 	opts := append([]cel.EnvOption{cel.CustomTypeProvider(p)}, baseOptions()...)
 	for _, param := range fn.Params {
 		opts = append(opts, cel.Variable(param.Name, CELType(param.Type)))
+	}
+	for _, c := range fn.Constants {
+		opts = append(opts, cel.Variable(c.Name, CELType(c.Type)))
 	}
 	for _, peer := range fn.Peers {
 		opts = append(opts, peer.Declare())

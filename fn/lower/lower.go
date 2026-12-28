@@ -23,6 +23,12 @@ func File(f *load.File) (*ir.File, error) {
 		file: out, functions: map[*load.Function]*ir.Function{}, done: map[*load.Function]bool{},
 		failures: map[*load.Function]*rejection{},
 	}
+	for _, c := range f.Constants {
+		out.Constants = append(out.Constants, c.Constant)
+		if r := p.constant(c); r != nil {
+			problems = append(problems, c.Problem(r.at, r.message))
+		}
+	}
 	for _, fn := range f.Functions {
 		p.lower(fn)
 	}
@@ -179,21 +185,46 @@ type lowerer struct {
 	borrowed map[*ir.Var]bool
 }
 
-func (p *program) define(fn *load.Function) (failed *rejection) {
-	l := &lowerer{
+func newLowerer(p *program) *lowerer {
+	return &lowerer{
 		ranges: map[*ir.Var]interval{}, sizeVars: map[*ir.Var]ir.Expr{}, counters: map[*ir.Var]string{},
 		sizes: map[string]string{}, fresh: map[*ir.Var]bool{}, borrowed: map[*ir.Var]bool{},
-		splits: map[*ir.Var]bool{}, program: p, peers: fn.Peers,
+		splits: map[*ir.Var]bool{}, program: p,
 	}
-	defer func() {
-		if r := recover(); r != nil {
-			rejected, ok := r.(rejection)
-			if !ok {
-				panic(r)
-			}
-			failed = &rejected
+}
+
+// constants puts the named values in scope.
+func constants(declared []*load.Constant) *scope {
+	var env *scope
+	for _, c := range declared {
+		env = env.with(c.Name, &ir.Const{T: c.Type, Value: c.Value, Named: c.Constant})
+	}
+	return env
+}
+
+// constant holds a value to the rules of a body.
+func (p *program) constant(c *load.Constant) (failed *rejection) {
+	l := newLowerer(p)
+	defer l.recover(&failed)
+	l.ast, l.label = c.AST.NativeRep(), "value"
+	l.lower(l.ast.Expr(), constants(c.Earlier))
+	return nil
+}
+
+func (l *lowerer) recover(failed **rejection) {
+	if r := recover(); r != nil {
+		rejected, ok := r.(rejection)
+		if !ok {
+			panic(r)
 		}
-	}()
+		*failed = &rejected
+	}
+}
+
+func (p *program) define(fn *load.Function) (failed *rejection) {
+	l := newLowerer(p)
+	l.peers = fn.Peers
+	defer l.recover(&failed)
 
 	out := p.function(fn)
 	if fn.Host != nil {
@@ -202,7 +233,7 @@ func (p *program) define(fn *load.Function) (failed *rejection) {
 			l.host[m.Name] = m
 		}
 	}
-	var env *scope
+	env := constants(fn.Constants)
 	for _, v := range out.Params {
 		l.borrowed[v] = true
 		env = env.with(v.Name, &ir.Ref{Var: v})
@@ -467,6 +498,10 @@ func (l *lowerer) lower(e ast.Expr, env *scope) ir.Expr {
 	case ast.IdentKind:
 		for s := env; s != nil; s = s.parent {
 			if s.name == e.AsIdent() {
+				if c, ok := s.value.(*ir.Const); ok && c.Named != nil {
+					named := *c
+					return &named
+				}
 				return s.value
 			}
 		}

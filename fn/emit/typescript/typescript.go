@@ -27,6 +27,9 @@ type generator struct {
 	funcs   map[*ir.Function]string
 	hosts   map[*ir.HostService]string
 	methods map[*ir.HostMethod]string
+	consts  map[*ir.Constant]string
+	// named holds the constants that code reads by name.
+	named map[*ir.Constant]bool
 }
 
 // Emit writes one module, <source>.ts.
@@ -53,11 +56,28 @@ func (g *generator) render(file *ir.File) string {
 	for _, h := range file.Hosts {
 		g.host(&out, h)
 	}
+	var functions strings.Builder
 	for _, f := range file.Functions {
-		g.function(&out, f)
+		g.function(&functions, f)
 	}
+	g.constants(&out, file)
+	out.WriteString(functions.String())
 	g.writeHelpers(&out)
 	return out.String()
+}
+
+func (g *generator) constants(out *strings.Builder, file *ir.File) {
+	b := &body{generator: g}
+	for _, c := range emit.Declared(file, g.named) {
+		out.WriteString("\n")
+		docComment(out, "", emit.Doc(c.Doc, c.Name, g.consts[c]), nil)
+		export := "export "
+		if c.Private {
+			export = ""
+		}
+		value, _ := b.constant(emit.Literally(c))
+		fmt.Fprintf(out, "%sconst %s = %s;\n", export, g.consts[c], value)
+	}
 }
 
 // Names returns the exported function names, in order, and property names.
@@ -106,6 +126,7 @@ func newGenerator(file *ir.File, taken map[string]bool) *generator {
 		taken: taken, helpers: map[string]bool{}, types: map[*ir.Message]string{},
 		fields: map[*ir.Field]string{}, funcs: map[*ir.Function]string{},
 		hosts: map[*ir.HostService]string{}, methods: map[*ir.HostMethod]string{},
+		consts: map[*ir.Constant]string{}, named: map[*ir.Constant]bool{},
 	}
 	types := emit.NewNamer(append(globals, "string", "number", "boolean", "bigint")...)
 	for _, m := range file.Messages {
@@ -139,6 +160,9 @@ func newGenerator(file *ir.File, taken map[string]bool) *generator {
 			}
 			g.funcs[f] = top.Unique(name)
 		}
+	}
+	for _, c := range file.Constants {
+		g.consts[c] = top.Unique(c.Name)
 	}
 	return g
 }

@@ -28,7 +28,7 @@ return, request and response wrappers, field numbers, options and CEL inside str
 | First line of code | `package vector.v1`, REQUIRED: lower-case names separated by dots |
 | Imports | `import "money.poly"`, found beside the file, then in the working directory, as today. A `.proto` file cannot be imported |
 | Comments | `//` to the end of the line, the same as in CEL. No block comments |
-| Doc comments | the `//` lines directly above a function, struct, field or host method |
+| Doc comments | the `//` lines directly above a function, constant, struct, field or host method |
 
 The package maps as the protobuf package does today. The file name is the unit name:
 
@@ -43,7 +43,7 @@ The package maps as the protobuf package does today. The file name is the unit n
 - Several files of one directory and one package compile together, as `.proto` files do today: one output per
   language, named after the last segment of the package that is not a version. Function and struct names MUST be unique
   across them, and they MUST all be `.poly` or all `.proto`.
-- There is no `service`. In C#, where a function needs a class, the class takes the output's name. If a struct or a function
+- There is no `service`. In C#, where a function needs a class, the class takes the output's name. If a struct, a constant or a function
   has that name, ignoring case and `_`, the class is `<Name>Functions`.
 - An import brings in the structs of the other file, by their bare names, not its functions. Two structs with one name
   and import cycles MUST be rejected.
@@ -51,7 +51,8 @@ The package maps as the protobuf package does today. The file name is the unit n
   compiled with them is written only if used, into each output, as today.
 - Structs are written dependencies first, in order of first use by a signature, as today; unused ones follow in source
   order.
-- The files compiled together MUST declare at least one function; an imported file need not.
+- The files compiled together MUST declare at least one function or constant; an imported file need not.
+- An import does not bring in constants.
 
 ## 2. Types
 
@@ -162,7 +163,9 @@ Newlines matter only where `NL` appears. `X` is CEL text, kept whole.
 file      = package { import } { decl } ;
 package   = "package" name { "." name } NL ;
 import    = "import" STRING NL ;
-decl      = struct | host | [ "private" ] function ;
+decl      = struct | host | [ "private" ] ( function | constant ) ;
+
+constant  = "const" CONSTANT [ ":" SCALAR ] "=" X NL ;
 
 struct    = "struct" UPPER "{" [ field { sep field } [ sep ] ] "}" ;
 field     = name [ "?" ] ":" type ;
@@ -180,6 +183,7 @@ type      = "list" "<" type ">" | UPPER | SCALAR ;
 name      = lower { "_" ( letter | digit ) { letter | digit } } ;
 lower     = letter { letter | digit } ;                       (* a-z, 0-9 *)
 UPPER     = "A".."Z" { "A".."Z" | "a".."z" | "0".."9" } ;
+CONSTANT  = "A".."Z" { "A".."Z" | "0".."9" } { "_" ( "A".."Z" | "0".."9" ) { "A".."Z" | "0".."9" } } ;
 STRING    = '"' { any character except '"', "\" and newline } '"' ;
 SCALAR    = one of the names in section 2 ;
 NL        = one or more newlines, with any comments between them ;
@@ -219,9 +223,33 @@ the source file. Its default limit of 100,000 code points then counts the whole 
 - The scanner and parser report one error per declaration and continue at the next one, so one run shows several.
 - Nothing is written when there is any error, as today.
 
+### Constants
+
+```
+// MAX_ITEMS is the largest order.
+const MAX_ITEMS = 100
+const RETRIES: int32 = 3
+private const MINUTE = 60 * 1000
+const HOUR = 60 * MINUTE
+```
+
+- A constant is a number, `bool` or `string`. `bytes`, lists, maps and structs MUST be rejected.
+- The value is CEL over literals and the constants declared above it in the same file. It is evaluated once, when the
+  file is compiled; a failure is a compile error. NaN, infinities and `-0.0` MUST be rejected, and so is a string over
+  1 MiB.
+- A written type wins. A single number literal takes it if it fits; any other value MUST already have that type. An
+  integer literal is not a float.
+- Without a written type, an integer is `int64`, or `uint64` if it does not fit, so `5u` is `int64`. A float is
+  `float64`. A conversion or another constant keeps its type.
+- A body does not widen a constant: with `const SMALL: int8 = 100`, `x + SMALL` needs `x` to be `int8`.
+- A conversion that cannot fail keeps the name in the generated code.
+- A loop name MUST NOT repeat a constant. A `private const` that nothing reads MUST be rejected.
+- A constant MUST NOT stand where a literal is required, such as the pattern of `matches`.
+- `.proto` files have no constants.
+
 ## 5. Modifiers
 
-**There is one modifier, `private`, on functions. Everything else is public.** `host` is a kind of declaration, not a
+**There is one modifier, `private`, on functions and constants. Everything else is public.** `host` is a kind of declaration, not a
 modifier.
 
 `private` marks a function that only this file calls. It belongs in the source because it is a promise about the public
@@ -261,20 +289,22 @@ default, it goes in the tuning section (to-do 6): separate blocks such as `tune 
 ## 6. Names
 
 The source has one style, and the compiler MUST reject others: `snake_case` for functions, parameters, fields and `let`;
-`PascalCase` for structs and hosts. Each generator then applies its language's style, as it does today:
+`PascalCase` for structs and hosts, `UPPER_SNAKE_CASE` for constants. Each generator then applies its language's style, as it does today:
 
 | Source | Go | Python | TypeScript | Rust | C++ | C# |
 | --- | --- | --- | --- | --- | --- | --- |
 | function `item_count` | `ItemCount` | `item_count` | `itemCount` | `item_count` | `ItemCount` | `ItemCount` |
 | parameter `min_cents` | `minCents` | `min_cents` | `minCents` | `min_cents` | `min_cents` | `minCents` |
 | field `unit_cents` | `UnitCents` | `unit_cents` | `unitCents` | `unit_cents` | `unit_cents` | `UnitCents` |
+| `const MAX_ITEMS` | `MaxItems` | `MAX_ITEMS` | `MAX_ITEMS` | `MAX_ITEMS` | `kMaxItems` | `MaxItems` |
+| `private const MAX_ITEMS` | `maxItems` | `_MAX_ITEMS` | `MAX_ITEMS`, not exported | `MAX_ITEMS`, no `pub` | `kMaxItems`, in the `.cc` | `private const MaxItems` |
 | parameter `type` | `type1` | `type_` | `type` | `r#type` | `type` | `type` |
 
 - **Reserved words are the generator's problem.** Any valid source name MUST work in all six languages. The escapes
   exist today: a number in Go and TypeScript, `_` in Python and C++, `r#` in Rust, `@` in C#.
 - **Collisions between public names become errors.** Today they get a number without a warning: a message `Total` and a
   function `total` make Go's function `Total1`. A new declaration can then rename an existing API.
-  Two names of functions, structs and host interfaces (`<Name>Host`) in one output, two fields of one struct, or two
+  Two names of constants, functions, structs and host interfaces (`<Name>Host`) in one output, two fields of one struct, or two
   methods of one host, MUST be rejected when they are equal after removing `_` and ignoring case, whatever `--lang` says. Local names keep getting numbers.
 - **Package names** that C++ or Python cannot use are rejected for that target only: see
   [names that clash](functions.md#names-that-clash).

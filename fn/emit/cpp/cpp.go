@@ -32,6 +32,9 @@ type generator struct {
 	renamed map[string]string
 	// patterns names the constant of each regular expression.
 	patterns map[string]string
+	consts   map[*ir.Constant]string
+	// named holds the constants that code reads by name.
+	named map[*ir.Constant]bool
 }
 
 // Emit writes <package path>/<source>.h and .cc.
@@ -59,6 +62,12 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 	}
 	for _, h := range file.Hosts {
 		g.host(&decls, h)
+	}
+	for _, c := range file.Constants {
+		if !c.Private {
+			g.constantDecl(&decls, c, "inline constexpr")
+			decls.WriteString("\n")
+		}
 	}
 	var bodies []*body
 	for _, f := range file.Functions {
@@ -94,7 +103,14 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 		funcs.WriteString("\n" + definition)
 		floatProduct = floatProduct || multipliesFloats(b.fn.Body)
 	}
-	helpers := g.helperSource() + g.patternSource()
+	var hidden strings.Builder
+	for _, c := range emit.Declared(file, g.named) {
+		if c.Private {
+			hidden.WriteString("\n")
+			g.constantDecl(&hidden, c, "constexpr")
+		}
+	}
+	helpers := hidden.String() + g.helperSource() + g.patternSource()
 	defined := g.includes
 	for include := range declared {
 		delete(defined, include)
@@ -145,6 +161,19 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 	}
 	fmt.Fprintf(&header, "\n#endif  // %s\n", guard)
 	return map[string]string{name + ".h": header.String(), name + ".cc": source.String()}, nil
+}
+
+func (g *generator) constantDecl(out *strings.Builder, c *ir.Constant, specifiers string) {
+	comment(out, "", emit.Doc(c.Doc, c.Name, g.consts[c]))
+	var kind string
+	if c.Type.Kind == ir.String {
+		kind = g.view(c.Type)
+	} else {
+		kind = g.owned(c.Type)
+	}
+	b := &body{generator: g}
+	value, _ := b.constant(emit.Literally(c))
+	out.WriteString(wrap("", fmt.Sprintf("%s %s %s = %s;", specifiers, kind, g.consts[c], value)))
 }
 
 func includes(set map[string]bool) string {
@@ -207,6 +236,7 @@ func newGenerator(file *ir.File) *generator {
 		types: map[*ir.Message]string{}, fields: map[*ir.Field]string{}, funcs: map[*ir.Function]string{},
 		renamed: map[string]string{}, patterns: map[string]string{}, quiet: map[*ir.Function]bool{},
 		hosts: map[*ir.HostService]string{}, methods: map[*ir.HostMethod]string{},
+		consts: map[*ir.Constant]string{}, named: map[*ir.Constant]bool{},
 	}
 	g.declareNames()
 	g.declarePatterns()
@@ -390,6 +420,9 @@ func (g *generator) declareNames() {
 		}
 		g.funcs[f] = top.Unique(name)
 	}
+	for _, c := range g.file.Constants {
+		g.consts[c] = top.Unique("k" + pascal(c.Name))
+	}
 	for _, name := range helperNames {
 		g.renamed[name] = top.Unique(name)
 	}
@@ -410,6 +443,9 @@ func (g *generator) declareNames() {
 func (g *generator) namer() *emit.Namer {
 	reserved := append([]string{}, keywords...)
 	for _, n := range g.renamed {
+		reserved = append(reserved, n)
+	}
+	for _, n := range g.consts {
 		reserved = append(reserved, n)
 	}
 	for _, n := range g.types {

@@ -10,6 +10,8 @@ type Expr interface {
 type Const struct {
 	T     Type
 	Value any
+	// Named is the declared constant this reads, or nil.
+	Named *Constant
 }
 
 // Ref reads a parameter or local.

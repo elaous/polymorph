@@ -24,7 +24,10 @@ type generator struct {
 	hostMethods map[*ir.HostMethod]string
 	classes     map[string]string
 	methods     map[*ir.Function]string
-	usings      map[string]bool
+	consts      map[*ir.Constant]string
+	// named holds the constants that code reads by name.
+	named  map[*ir.Constant]bool
+	usings map[string]bool
 }
 
 // class is the static class of one service.
@@ -50,6 +53,11 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 		g.message(&types, m)
 	}
 	var services []string
+	for _, c := range file.Constants {
+		if !slices.Contains(services, c.Service) {
+			services = append(services, c.Service)
+		}
+	}
 	for _, f := range file.Functions {
 		if !slices.Contains(services, f.Service) {
 			services = append(services, f.Service)
@@ -89,6 +97,9 @@ func asyncClash(file *ir.File) error {
 		if f.Host == nil {
 			taken[[2]string{f.Service, pascal(f.Name)}] = f.Name
 		}
+	}
+	for _, c := range file.Constants {
+		taken[[2]string{c.Service, pascal(c.Name)}] = c.Name
 	}
 	for _, f := range file.Functions {
 		name := pascal(f.Name) + "Async"
@@ -155,6 +166,11 @@ func (g *generator) service(out *strings.Builder, service string) {
 			c.members[g.methods[f]] = true
 		}
 	}
+	for _, constant := range g.file.Constants {
+		if constant.Service == service {
+			c.members[g.consts[constant]] = true
+		}
+	}
 	taken := emit.NewNamer(frameworkNames...)
 	for name := range c.members {
 		taken.Unique(name)
@@ -177,7 +193,33 @@ func (g *generator) service(out *strings.Builder, service string) {
 	if slices.ContainsFunc(c.used, func(s string) bool { return exact(s) }) {
 		modifiers += " partial"
 	}
-	fmt.Fprintf(out, "\n%s class %s\n{\n%s}\n", modifiers, c.name, body.String())
+	declared := c.constantSource()
+	if declared != "" && body.Len() > 0 {
+		declared += "\n"
+	}
+	fmt.Fprintf(out, "\n%s class %s\n{\n%s%s}\n", modifiers, c.name, declared, body.String())
+}
+
+func (c *class) constantSource() string {
+	var out strings.Builder
+	b := &body{class: c}
+	for _, constant := range emit.Declared(c.file, c.named) {
+		if constant.Service != c.service {
+			continue
+		}
+		if out.Len() > 0 {
+			out.WriteString("\n")
+		}
+		name := c.consts[constant]
+		summary(&out, "    ", emit.Doc(constant.Doc, constant.Name, name))
+		visibility := "public"
+		if constant.Private {
+			visibility = "private"
+		}
+		value, _ := b.constant(emit.Literally(constant), false)
+		fmt.Fprintf(&out, "    %s const %s %s = %s;\n", visibility, typeNames[constant.Type.Kind], name, value)
+	}
+	return out.String()
 }
 
 // signature breaks the parameters onto lines when too long.
@@ -268,6 +310,9 @@ var keywords = words(`abstract as base bool break byte case catch char checked c
 	stackalloc static string struct switch this throw true try typeof uint ulong unchecked unsafe
 	ushort using virtual void volatile while`)
 
+// A member of one of these names hides what object declares.
+var objectMembers = []string{"Equals", "Finalize", "GetHashCode", "GetType", "MemberwiseClone", "ReferenceEquals", "ToString"}
+
 // Framework names that generated code writes unqualified.
 var frameworkNames = strings.Fields(`System Math MathF Encoding Utf8 List ReadOnlySpan Task CancellationToken IReadOnlyList
 	Func Regex RegexOptions GeneratedRegex Rune StringComparison ArgumentException ArgumentOutOfRangeException ArithmeticException DecoderFallbackException
@@ -324,6 +369,7 @@ func newGenerator(file *ir.File) *generator {
 		file: file, types: map[*ir.Message]string{}, fields: map[*ir.Field]string{},
 		hosts: map[*ir.HostService]string{}, hostMethods: map[*ir.HostMethod]string{},
 		classes: map[string]string{}, methods: map[*ir.Function]string{}, usings: map[string]bool{},
+		consts: map[*ir.Constant]string{}, named: map[*ir.Constant]bool{},
 	}
 	pkg := file.Package
 	if pkg == "" {
@@ -362,6 +408,17 @@ func newGenerator(file *ir.File) *generator {
 			name += "Async"
 		}
 		g.methods[f] = members[f.Service].Unique(name)
+	}
+	for _, c := range file.Constants {
+		if members[c.Service] == nil {
+			g.classes[c.Service] = top.Unique(pascal(c.Service))
+			members[c.Service] = emit.NewNamer(g.classes[c.Service])
+		}
+		name := pascal(c.Name)
+		if slices.Contains(frameworkNames, name) || slices.Contains(objectMembers, name) {
+			name += "1"
+		}
+		g.consts[c] = members[c.Service].Unique(name)
 	}
 	return g
 }

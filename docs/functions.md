@@ -43,6 +43,9 @@ The rules below hold for both unless they name one.
   of the condition.
 - `let name = expression` names a value, evaluated where it is written.
 - `private function` is left out of the public API. One that nothing calls MUST be rejected.
+- `const NAME = expression`, or `const NAME: type = expression`, declares a number, `bool` or `string` that is
+  evaluated when the file is compiled; see [syntax.md, section 4](syntax.md#constants). `private const` leaves it out
+  of the public API.
 - Types in this version: the numbers under "Numbers", `bool`, `string`, `bytes`, `list` of those, and structs made of
   those (read by field, singly or in a list). Everything else MUST be rejected with its position.
 - `name?: type` marks a struct field that MAY be absent. It MUST be a number, `bool` or `string`.

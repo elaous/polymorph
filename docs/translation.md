@@ -19,6 +19,7 @@ The code blocks are copied from real output of `go run ./cmd/polymorph compile`,
   - [Types](#types)
   - [Functions, parameters and results](#functions-parameters-and-results)
   - [private and calls](#private-and-calls)
+  - [Constants](#constants)
   - [require](#require)
   - [let](#let)
   - [Conditionals](#conditionals)
@@ -945,6 +946,21 @@ private static string Join(string region, string name)
 - A private function is unexported in Go, `_name` in Python, not exported in TypeScript, a non-`pub` `fn` in Rust, in an
   anonymous namespace in the C++ `.cc` file and `private static` in C#.
 - A call MUST be the whole result, or a whole branch of `?:`, `&&`, `||` or `cel.bind`. Recursion is rejected.
+
+## Constants
+
+`const MAX_ITEMS = 100`, then `private const`:
+
+| Go | Python | TypeScript | Rust | C++ | C# |
+| --- | --- | --- | --- | --- | --- |
+| `const MaxItems int64 = 100` | `MAX_ITEMS: Final[int] = 100` | `export const MAX_ITEMS = 100n;` | `pub const MAX_ITEMS: i64 = 100;` | `inline constexpr std::int64_t kMaxItems = 100;` | `public const long MaxItems = 100;` |
+| `const maxItems int64 = 100` | `_MAX_ITEMS: Final[int] = 100` | `const MAX_ITEMS = 100n;` | `const MAX_ITEMS: i64 = 100;` | `constexpr` in an anonymous namespace | `private const long MaxItems = 100;` |
+
+- The value written is the result, not the expression.
+- A body reads the constant by name. An expression that the compiler can evaluate becomes its value.
+- A private constant that no generated line reads is left out.
+- A string is `&str` in Rust and `std::string_view` in C++; a result or field copies it.
+- In C#, a constant whose name is a framework type or a member of `object` gets a number, such as `String1`.
 
 ## require
 
@@ -2407,7 +2423,7 @@ struct Type { ... }
 
 ## Names and reserved words
 
-Source names are `snake_case`; structs and hosts are `PascalCase`.
+Source names are `snake_case`; structs and hosts are `PascalCase`; constants are `UPPER_SNAKE_CASE`.
 
 | Source | Go | Python | TypeScript | Rust | C++ | C# |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -2448,8 +2464,8 @@ The same for every target, before any output:
 | `map<K, V>`, `array`, `enum` as a type, `float16` | `map is not supported yet` |
 | `list<list<T>>` | `a list of lists is not supported yet` |
 | `function f<T>` | `type parameters are not supported yet` |
-| `enum`, `const`, `public`, `async` declarations | `expected struct, host or function, found "enum"` |
-| `/* */` | `expected struct, host or function, found "/"` |
+| `enum`, `public`, `async` declarations | `expected struct, host, function or const, found "enum"` |
+| `/* */` | `expected struct, host, function or const, found "/"` |
 | `[1, 2]`, `{"a": 1}` | `list literals are not supported`, `map literals are not supported` |
 | `x in a`, `a.exists_one(...)` | `operator in is not supported`, `function exists_one is not supported` |
 | `a == a` on lists | `comparing list(int64) values is not supported` |
