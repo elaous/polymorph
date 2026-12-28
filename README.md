@@ -359,6 +359,7 @@ Inside a full vector search the ratio is about 1.00. The other languages are not
 
 - [Examples](examples/functions/README.md): small functions with their generated code.
 - [docs/syntax.md](docs/syntax.md): the `.poly` language.
+- [editors/vscode](editors/vscode/README.md): the VS Code extension for `.poly` files.
 - [docs/functions.md](docs/functions.md): the specification, with the [to-do list](docs/functions.md#to-do).
 - [docs/catalog.md](docs/catalog.md): the design of the function catalog, not built yet.
 - [Contributing](CONTRIBUTING.md), [security](SECURITY.md), [code of conduct](CODE_OF_CONDUCT.md).

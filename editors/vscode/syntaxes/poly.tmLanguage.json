@@ -1,0 +1,706 @@
+{
+  "name": "Polymorph",
+  "scopeName": "source.poly",
+  "patterns": [
+    {
+      "include": "#comment"
+    },
+    {
+      "include": "#string"
+    },
+    {
+      "include": "#package"
+    },
+    {
+      "include": "#import"
+    },
+    {
+      "include": "#modifier"
+    },
+    {
+      "include": "#struct"
+    },
+    {
+      "include": "#host"
+    },
+    {
+      "include": "#signature"
+    },
+    {
+      "include": "#constant"
+    },
+    {
+      "include": "#statement"
+    },
+    {
+      "include": "#number"
+    },
+    {
+      "include": "#word"
+    },
+    {
+      "include": "#expression"
+    }
+  ],
+  "repository": {
+    "comment": {
+      "name": "comment.line.double-slash.poly",
+      "begin": "//",
+      "end": "$",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.definition.comment.poly"
+        }
+      }
+    },
+    "string": {
+      "patterns": [
+        {
+          "name": "string.quoted.triple.poly",
+          "begin": "(?<![A-Za-z0-9_])((?i:br|r))(\"\"\")",
+          "end": "\"\"\"",
+          "beginCaptures": {
+            "1": {
+              "name": "storage.type.string.poly"
+            },
+            "2": {
+              "name": "punctuation.definition.string.begin.poly"
+            }
+          },
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.end.poly"
+            }
+          },
+          "patterns": []
+        },
+        {
+          "name": "string.quoted.triple.poly",
+          "begin": "((?<![A-Za-z0-9_])[bB])?(\"\"\")",
+          "end": "\"\"\"",
+          "beginCaptures": {
+            "1": {
+              "name": "storage.type.string.poly"
+            },
+            "2": {
+              "name": "punctuation.definition.string.begin.poly"
+            }
+          },
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.end.poly"
+            }
+          },
+          "patterns": [
+            {
+              "match": "\\\\(?:[abfnrtv\\\\?\"'`]|[0-7]{3}|[xX][0-9A-Fa-f]{2}|u[0-9A-Fa-f]{4}|U[0-9A-Fa-f]{8})",
+              "name": "constant.character.escape.poly"
+            },
+            {
+              "match": "\\\\.",
+              "name": "invalid.illegal.escape.poly"
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.triple.poly",
+          "begin": "(?<![A-Za-z0-9_])((?i:br|r))(''')",
+          "end": "'''",
+          "beginCaptures": {
+            "1": {
+              "name": "storage.type.string.poly"
+            },
+            "2": {
+              "name": "punctuation.definition.string.begin.poly"
+            }
+          },
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.end.poly"
+            }
+          },
+          "patterns": []
+        },
+        {
+          "name": "string.quoted.triple.poly",
+          "begin": "((?<![A-Za-z0-9_])[bB])?(''')",
+          "end": "'''",
+          "beginCaptures": {
+            "1": {
+              "name": "storage.type.string.poly"
+            },
+            "2": {
+              "name": "punctuation.definition.string.begin.poly"
+            }
+          },
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.end.poly"
+            }
+          },
+          "patterns": [
+            {
+              "match": "\\\\(?:[abfnrtv\\\\?\"'`]|[0-7]{3}|[xX][0-9A-Fa-f]{2}|u[0-9A-Fa-f]{4}|U[0-9A-Fa-f]{8})",
+              "name": "constant.character.escape.poly"
+            },
+            {
+              "match": "\\\\.",
+              "name": "invalid.illegal.escape.poly"
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.double.poly",
+          "begin": "(?<![A-Za-z0-9_])((?i:br|r))(\")",
+          "end": "\"|$",
+          "beginCaptures": {
+            "1": {
+              "name": "storage.type.string.poly"
+            },
+            "2": {
+              "name": "punctuation.definition.string.begin.poly"
+            }
+          },
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.end.poly"
+            }
+          },
+          "patterns": []
+        },
+        {
+          "name": "string.quoted.double.poly",
+          "begin": "((?<![A-Za-z0-9_])[bB])?(\")",
+          "end": "\"|$",
+          "beginCaptures": {
+            "1": {
+              "name": "storage.type.string.poly"
+            },
+            "2": {
+              "name": "punctuation.definition.string.begin.poly"
+            }
+          },
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.end.poly"
+            }
+          },
+          "patterns": [
+            {
+              "match": "\\\\(?:[abfnrtv\\\\?\"'`]|[0-7]{3}|[xX][0-9A-Fa-f]{2}|u[0-9A-Fa-f]{4}|U[0-9A-Fa-f]{8})",
+              "name": "constant.character.escape.poly"
+            },
+            {
+              "match": "\\\\.",
+              "name": "invalid.illegal.escape.poly"
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.single.poly",
+          "begin": "(?<![A-Za-z0-9_])((?i:br|r))(')",
+          "end": "'|$",
+          "beginCaptures": {
+            "1": {
+              "name": "storage.type.string.poly"
+            },
+            "2": {
+              "name": "punctuation.definition.string.begin.poly"
+            }
+          },
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.end.poly"
+            }
+          },
+          "patterns": []
+        },
+        {
+          "name": "string.quoted.single.poly",
+          "begin": "((?<![A-Za-z0-9_])[bB])?(')",
+          "end": "'|$",
+          "beginCaptures": {
+            "1": {
+              "name": "storage.type.string.poly"
+            },
+            "2": {
+              "name": "punctuation.definition.string.begin.poly"
+            }
+          },
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.end.poly"
+            }
+          },
+          "patterns": [
+            {
+              "match": "\\\\(?:[abfnrtv\\\\?\"'`]|[0-7]{3}|[xX][0-9A-Fa-f]{2}|u[0-9A-Fa-f]{4}|U[0-9A-Fa-f]{8})",
+              "name": "constant.character.escape.poly"
+            },
+            {
+              "match": "\\\\.",
+              "name": "invalid.illegal.escape.poly"
+            }
+          ]
+        }
+      ]
+    },
+    "number": {
+      "patterns": [
+        {
+          "match": "(?<![A-Za-z0-9_.])0x[0-9A-Fa-f]+[uU]?",
+          "name": "constant.numeric.hex.poly"
+        },
+        {
+          "match": "(?<![A-Za-z0-9_.])[0-9]+(?:\\.[0-9]+(?:[eE][+-]?[0-9]+)?|[eE][+-]?[0-9]+)",
+          "name": "constant.numeric.float.poly"
+        },
+        {
+          "match": "(?<![A-Za-z0-9_.])[0-9]+[uU]?",
+          "name": "constant.numeric.integer.poly"
+        }
+      ]
+    },
+    "package": {
+      "patterns": [
+        {
+          "match": "^\\s*(package)\\b(?:\\s+([a-z0-9_.]+))?",
+          "captures": {
+            "1": {
+              "name": "keyword.other.package.poly"
+            },
+            "2": {
+              "name": "entity.name.namespace.poly"
+            }
+          }
+        }
+      ]
+    },
+    "import": {
+      "patterns": [
+        {
+          "match": "^\\s*(import)\\b",
+          "captures": {
+            "1": {
+              "name": "keyword.control.import.poly"
+            }
+          }
+        }
+      ]
+    },
+    "type": {
+      "patterns": [
+        {
+          "begin": "\\b(list|map|set|stream)\\s*(<)",
+          "end": ">|(?=[(){}=])",
+          "patterns": [
+            {
+              "include": "#comment"
+            },
+            {
+              "include": "#type"
+            },
+            {
+              "match": ",",
+              "name": "punctuation.separator.comma.poly"
+            }
+          ],
+          "beginCaptures": {
+            "1": {
+              "name": "support.type.builtin.poly"
+            },
+            "2": {
+              "name": "punctuation.definition.typeparameters.begin.poly"
+            }
+          },
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.typeparameters.end.poly"
+            }
+          }
+        },
+        {
+          "match": "\\b(?:int8|int16|int32|int64|uint8|uint16|uint32|uint64|float32|float64|bool|string|bytes)\\b",
+          "name": "support.type.primitive.poly"
+        },
+        {
+          "match": "\\b(?:int|uint|float|double|optional)\\b",
+          "name": "invalid.illegal.type.poly"
+        },
+        {
+          "match": "\\b(?:array|enum|float16)\\b",
+          "name": "invalid.illegal.unsupported.poly"
+        },
+        {
+          "match": "\\b(?:list|map|set|stream)\\b",
+          "name": "support.type.builtin.poly"
+        },
+        {
+          "match": "\\b[A-Z][A-Za-z0-9]*\\b",
+          "name": "entity.name.type.poly"
+        }
+      ]
+    },
+    "struct": {
+      "patterns": [
+        {
+          "begin": "^\\s*(struct)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "end": "(?<=\\})|(?=^\\s*(?:struct|host|private|function|const)\\s+[A-Za-z_])",
+          "patterns": [
+            {
+              "include": "#comment"
+            },
+            {
+              "begin": "\\{",
+              "end": "\\}",
+              "patterns": [
+                {
+                  "include": "#comment"
+                },
+                {
+                  "match": "([A-Za-z_][A-Za-z0-9_]*)\\s*(\\?)?\\s*(:)",
+                  "captures": {
+                    "1": {
+                      "name": "variable.other.property.poly"
+                    },
+                    "2": {
+                      "name": "keyword.operator.optional.poly"
+                    },
+                    "3": {
+                      "name": "punctuation.separator.type.poly"
+                    }
+                  }
+                },
+                {
+                  "match": ",",
+                  "name": "punctuation.separator.comma.poly"
+                },
+                {
+                  "include": "#type"
+                }
+              ],
+              "beginCaptures": {}
+            }
+          ],
+          "beginCaptures": {
+            "1": {
+              "name": "storage.type.struct.poly"
+            },
+            "2": {
+              "name": "entity.name.type.struct.poly"
+            }
+          }
+        }
+      ]
+    },
+    "host": {
+      "patterns": [
+        {
+          "begin": "^\\s*(host)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "end": "(?<=\\})|(?=^\\s*(?:struct|host|private|const)\\s+[A-Za-z_])",
+          "patterns": [
+            {
+              "include": "#comment"
+            },
+            {
+              "begin": "\\{",
+              "end": "\\}",
+              "patterns": [
+                {
+                  "include": "#comment"
+                },
+                {
+                  "include": "#signature"
+                }
+              ],
+              "beginCaptures": {}
+            }
+          ],
+          "beginCaptures": {
+            "1": {
+              "name": "storage.type.host.poly"
+            },
+            "2": {
+              "name": "entity.name.type.interface.poly"
+            }
+          }
+        }
+      ]
+    },
+    "signature": {
+      "patterns": [
+        {
+          "begin": "(?<![A-Za-z0-9_.])(function)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "end": "(?=[{}])|(?=^\\s*(?:function|struct|host|private|const)\\s)",
+          "patterns": [
+            {
+              "include": "#comment"
+            },
+            {
+              "match": "([A-Za-z_][A-Za-z0-9_]*)\\s*(:)",
+              "captures": {
+                "1": {
+                  "name": "variable.parameter.poly"
+                },
+                "2": {
+                  "name": "punctuation.separator.type.poly"
+                }
+              }
+            },
+            {
+              "match": "->",
+              "name": "keyword.operator.arrow.poly"
+            },
+            {
+              "match": ",",
+              "name": "punctuation.separator.comma.poly"
+            },
+            {
+              "include": "#type"
+            }
+          ],
+          "beginCaptures": {
+            "1": {
+              "name": "storage.type.function.poly"
+            },
+            "2": {
+              "name": "entity.name.function.poly"
+            }
+          }
+        }
+      ]
+    },
+    "constant": {
+      "patterns": [
+        {
+          "begin": "(?<![A-Za-z0-9_.])(const)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "end": "(?==)|$",
+          "patterns": [
+            {
+              "include": "#comment"
+            },
+            {
+              "match": ":",
+              "name": "punctuation.separator.type.poly"
+            },
+            {
+              "include": "#type"
+            }
+          ],
+          "beginCaptures": {
+            "1": {
+              "name": "storage.type.const.poly"
+            },
+            "2": {
+              "name": "variable.other.constant.poly"
+            }
+          }
+        }
+      ]
+    },
+    "modifier": {
+      "patterns": [
+        {
+          "match": "^\\s*(private)(?=\\s+(?:function|const)\\b)",
+          "captures": {
+            "1": {
+              "name": "storage.modifier.poly"
+            }
+          }
+        }
+      ]
+    },
+    "statement": {
+      "patterns": [
+        {
+          "begin": "(?<![A-Za-z0-9_.])(let)\\s*(\\()",
+          "end": "\\)",
+          "patterns": [
+            {
+              "include": "#comment"
+            },
+            {
+              "match": "([A-Za-z_][A-Za-z0-9_]*)\\s*(:)\\s*([A-Za-z_][A-Za-z0-9_]*)",
+              "captures": {
+                "1": {
+                  "name": "variable.other.property.poly"
+                },
+                "2": {
+                  "name": "punctuation.separator.binding.poly"
+                },
+                "3": {
+                  "name": "variable.other.poly"
+                }
+              }
+            },
+            {
+              "match": "[A-Za-z_][A-Za-z0-9_]*",
+              "name": "variable.other.poly"
+            },
+            {
+              "match": ",",
+              "name": "punctuation.separator.comma.poly"
+            }
+          ],
+          "beginCaptures": {
+            "1": {
+              "name": "keyword.other.let.poly"
+            },
+            "2": {
+              "name": "punctuation.definition.bindings.begin.poly"
+            }
+          },
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.bindings.end.poly"
+            }
+          }
+        },
+        {
+          "match": "(?<![A-Za-z0-9_.])(let)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": {
+              "name": "keyword.other.let.poly"
+            },
+            "2": {
+              "name": "variable.other.poly"
+            }
+          }
+        },
+        {
+          "match": "(?<![A-Za-z0-9_.])let\\b(?!\\s*[:?])",
+          "name": "keyword.other.let.poly"
+        },
+        {
+          "match": "(?<![A-Za-z0-9_.])require\\b(?!\\s*[:?])",
+          "name": "keyword.control.require.poly"
+        }
+      ]
+    },
+    "word": {
+      "patterns": [
+        {
+          "match": "(?<![A-Za-z0-9_.])(?:true|false)\\b",
+          "name": "constant.language.boolean.poly"
+        },
+        {
+          "match": "(?<![A-Za-z0-9_.])null\\b",
+          "name": "constant.language.null.poly"
+        },
+        {
+          "match": "(?<![A-Za-z0-9_.])in\\b",
+          "name": "keyword.operator.in.poly"
+        },
+        {
+          "match": "(?<![A-Za-z0-9_.])(?:as|await|break|case|catch|continue|defer|else|for|function|guard|if|import|loop|match|mut|namespace|package|return|switch|throw|try|var|void|while|yield|const)\\b(?!\\s*[:?(])",
+          "name": "invalid.illegal.reserved.poly"
+        },
+        {
+          "match": "^\\s*(tune)\\b(?=\\s+[A-Za-z_{])",
+          "captures": {
+            "1": {
+              "name": "invalid.illegal.reserved.poly"
+            }
+          }
+        }
+      ]
+    },
+    "expression": {
+      "patterns": [
+        {
+          "match": "(?<=[({,])\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*(:)",
+          "captures": {
+            "1": {
+              "name": "variable.other.property.poly"
+            },
+            "2": {
+              "name": "punctuation.separator.key-value.poly"
+            }
+          }
+        },
+        {
+          "match": "^\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*(:)",
+          "captures": {
+            "1": {
+              "name": "variable.other.property.poly"
+            },
+            "2": {
+              "name": "punctuation.separator.key-value.poly"
+            }
+          }
+        },
+        {
+          "match": "\\b(math|lists|strings)(?=\\.)",
+          "captures": {
+            "1": {
+              "name": "support.class.poly"
+            }
+          }
+        },
+        {
+          "match": "\\b(?:has|all|exists|exists_one|map|filter|reduce)(?=\\s*\\()",
+          "name": "support.function.macro.poly"
+        },
+        {
+          "match": "\\b(?:int8|int16|int32|int64|uint8|uint16|uint32|uint64|float32|float64|bool|string|bytes|size|set|list)(?=\\s*\\()",
+          "name": "support.function.builtin.poly"
+        },
+        {
+          "match": "\\b[A-Za-z_][A-Za-z0-9_]*(?=\\s*\\()",
+          "name": "entity.name.function.call.poly"
+        },
+        {
+          "match": "\\b[A-Z][A-Za-z0-9]*(?=\\s*\\{)",
+          "name": "entity.name.type.poly"
+        },
+        {
+          "match": "\\b[A-Z][A-Z0-9_]*\\b",
+          "name": "variable.other.constant.poly"
+        },
+        {
+          "match": "(\\.)([A-Za-z_][A-Za-z0-9_]*)\\b(?!\\s*\\()",
+          "captures": {
+            "1": {
+              "name": "punctuation.accessor.poly"
+            },
+            "2": {
+              "name": "variable.other.property.poly"
+            }
+          }
+        },
+        {
+          "match": "[A-Za-z_][A-Za-z0-9_]*",
+          "name": "variable.other.poly"
+        },
+        {
+          "match": "->",
+          "name": "keyword.operator.arrow.poly"
+        },
+        {
+          "match": "&&|\\|\\||!(?!=)",
+          "name": "keyword.operator.logical.poly"
+        },
+        {
+          "match": "==|!=|<=|>=|<|>",
+          "name": "keyword.operator.comparison.poly"
+        },
+        {
+          "match": "[+\\-*/%]",
+          "name": "keyword.operator.arithmetic.poly"
+        },
+        {
+          "match": "[?:]",
+          "name": "keyword.operator.ternary.poly"
+        },
+        {
+          "match": "=",
+          "name": "keyword.operator.assignment.poly"
+        },
+        {
+          "match": ",",
+          "name": "punctuation.separator.comma.poly"
+        }
+      ]
+    }
+  }
+}
