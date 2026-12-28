@@ -287,7 +287,7 @@ func (b *body) isSorted(e ir.Expr) bool {
 	switch e := e.(type) {
 	case *ir.Ref:
 		return b.sorted[e.Var]
-	case *ir.Clone, *ir.FuncCall, *ir.HostCall:
+	case *ir.MapValue, *ir.Clone, *ir.FuncCall, *ir.HostCall:
 		return true
 	case *ir.Cond:
 		return b.isSorted(e.Then) && b.isSorted(e.Else)
@@ -369,6 +369,12 @@ func (b *body) stmt(s ir.Stmt) {
 			return
 		}
 		b.line("%s.Add(%s);", b.vars[s.Var], value)
+	case *ir.Insert:
+		key := b.argument(s.Key)
+		b.line("if (!%s.TryAdd(%s, %s))", b.vars[s.Var], key, b.argument(s.Value))
+		b.open()
+		b.line("throw %s;", b.exception(ir.DuplicateKey, ir.DuplicateKey.Message()))
+		b.close()
 	case *ir.Break:
 		b.line("break;")
 	case *ir.YieldAll:

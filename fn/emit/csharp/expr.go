@@ -62,6 +62,33 @@ func (b *body) items(e *ir.ListValue) string {
 	return strings.Join(items, ", ")
 }
 
+// argument prints e where C# infers a type parameter.
+func (b *body) argument(e ir.Expr) string {
+	// Inference ignores constant conversions, such as int to ulong.
+	if k := e.Type().Kind; k.Integer() && k != ir.Int32 && k != ir.Int64 {
+		return b.typed(e)
+	}
+	return b.value(e, sequenceRep(e.Type()))
+}
+
+// newMap orders string keys by code point.
+func (b *body) newMap(e *ir.MapValue) string {
+	var order string
+	if e.T.Key.Kind == ir.String {
+		order = "Comparer<string>.Create(" + b.use(compareCodePoints) + ")"
+	}
+	made := "new " + b.resultName(e.T) + "(" + order + ")"
+	if len(e.Keys) == 0 {
+		return made
+	}
+	entries := make([]string, len(e.Keys))
+	for i, k := range e.Keys {
+		key := b.expr(k)
+		entries[i] = "{ " + key + ", " + b.value(e.Values[i], sequenceRep(e.Values[i].Type())) + " }"
+	}
+	return made + " { " + strings.Join(entries, ", ") + " }"
+}
+
 func (b *body) spread(e *ir.Binary) string {
 	var parts []string
 	for _, p := range emit.Joined(e) {
@@ -305,6 +332,8 @@ func (b *body) print(e ir.Expr) (string, int) {
 		return "new " + b.types[e.Message] + "(" + strings.Join(fields, ", ") + ")", precAtom
 	case *ir.ListValue:
 		return "new " + b.typeName(e.T, repArray) + " { " + b.items(e) + " }", precAtom
+	case *ir.MapValue:
+		return b.newMap(e), precAtom
 	case *ir.Has:
 		return b.operand(e.X, precAtom) + "." + b.fields[e.Field] + " is not null", precRelational
 	case *ir.Len:
@@ -577,7 +606,7 @@ var exceptions = map[ir.FailKind]string{
 	ir.IndexOutOfRange: "IndexOutOfRangeException", ir.RangeOutOfBounds: "ArgumentOutOfRangeException",
 	ir.ConversionOutOfRange: "OverflowException", ir.NaNComparison: "ArithmeticException",
 	ir.EmptyList: "InvalidOperationException", ir.InvalidUTF8: "DecoderFallbackException",
-	ir.KeyNotFound: "KeyNotFoundException",
+	ir.KeyNotFound: "KeyNotFoundException", ir.DuplicateKey: "ArgumentException",
 }
 
 func (b *body) exception(k ir.FailKind, message string) string {
