@@ -41,7 +41,16 @@ type ListValue struct {
 	Items []Expr
 }
 
-// Len is the Index-typed element count of a list, or byte count of bytes.
+// HasKey tests whether a map holds a key.
+type HasKey struct{ X, Key Expr }
+
+// Lookup reads a map value; Checked fails with KeyNotFound.
+type Lookup struct {
+	X, Key  Expr
+	Checked bool
+}
+
+// Len is the Index-typed size of a list or map, or byte count of bytes.
 type Len struct{ X Expr }
 
 // RuneCount is the Index-typed number of code points of a string.
@@ -173,6 +182,8 @@ func (e *Ref) Type() Type          { return e.Var.Type }
 func (e *Select) Type() Type       { return e.Field.Type }
 func (e *ListValue) Type() Type    { return e.T }
 func (e *Len) Type() Type          { return Scalar(Index) }
+func (e *HasKey) Type() Type       { return Scalar(Bool) }
+func (e *Lookup) Type() Type       { return *e.X.Type().Elem }
 func (e *Has) Type() Type          { return Scalar(Bool) }
 func (e *NewRecord) Type() Type    { return RecordOf(e.Message) }
 func (e *RuneCount) Type() Type    { return Scalar(Index) }
@@ -207,6 +218,8 @@ func (*Ref) expr()          {}
 func (*ListValue) expr()    {}
 func (*Select) expr()       {}
 func (*Len) expr()          {}
+func (*HasKey) expr()       {}
+func (*Lookup) expr()       {}
 func (*Has) expr()          {}
 func (*NewRecord) expr()    {}
 func (*RuneCount) expr()    {}

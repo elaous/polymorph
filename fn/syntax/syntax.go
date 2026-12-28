@@ -49,6 +49,8 @@ type Field struct {
 type Type struct {
 	Pos  Pos
 	Name string
+	// Key is set for a map, Elem for a map or list.
+	Key  *Type
 	Elem *Type
 }
 

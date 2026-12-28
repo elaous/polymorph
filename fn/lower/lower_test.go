@@ -86,7 +86,7 @@ func TestRejectedBodies(t *testing.T) {
 		{"int64", "size(s.split(',', 2))", "split with a limit is not supported"},
 		{"string", "s.strip('')", "the cutset of strip must be a non-empty string literal"},
 		{"string", "s.strip(s)", "the cutset of strip must be a non-empty string literal"},
-		{"bool", "n in [1, 2]", "operator in is not supported"},
+		{"bool", "n in [1, 2]", "in needs a map, not list(int64)"},
 		{"string", "string(n)", "function string on int64 is not supported"},
 		{"string", "s - s", "no matching overload"},
 		{"int64", "size([1, 2.0])", "the elements of a list must have one type, found int64 and float64"},
@@ -178,7 +178,7 @@ func TestRejectedDeclarations(t *testing.T) {
 		"fixed32":          {field("fixed32 x = 2;", ""), "type fixed32 is not supported"},
 		"sfixed64":         {field("sfixed64 x = 2;", ""), "type sfixed64 is not supported"},
 		"enum":             {field("E x = 2;", "enum E { E_UNSPECIFIED = 0; }\n"), "type enum is not supported"},
-		"map":              {field("map<string, int64> x = 2;", ""), "a map is not supported"},
+		"map":              {field("map<bool, int64> x = 2;", ""), "a map with bool keys is not supported"},
 		"optional":         {field("optional int64 x = 2;", ""), "an optional field is not supported"},
 		"oneof":            {field("oneof o { int64 x = 2; }", ""), "a oneof is not supported"},
 		"optional result":  {declare(plain, "message Res { optional int64 value = 1; }\n"+request), "an optional field is not supported"},
@@ -650,6 +650,42 @@ function f(a: int64) -> int64 {
 	} {
 		path := filepath.Join(t.TempDir(), "a.poly")
 		if err := os.WriteFile(path, []byte(strings.Replace(source, "BODY", body, 1)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		loaded, err := load.Load(path)
+		if err == nil {
+			_, err = lower.File(loaded)
+		}
+		got := ""
+		if err != nil {
+			got = err.Error()
+		}
+		if (want == "") != (got == "") || !strings.Contains(got, want) {
+			t.Errorf("%q: got %q, want %q", body, got, want)
+		}
+	}
+}
+
+func TestMaps(t *testing.T) {
+	const source = `package a.v1
+function f(m: map<string, int64>, a: list<string>, s: string) -> int64 {
+  BODY
+}
+`
+	for body, want := range map[string]string{
+		"m[s]":                             "",
+		"size(m)":                          "",
+		"s in m && m[s] > 0 ? 1 : 0":       "",
+		"m == m ? 1 : 0":                   "comparing map(string, int64) values is not supported",
+		"m.name":                           `a map is read with m["name"], not m.name`,
+		"m[1]":                             "found no matching overload",
+		"s in a ? 1 : 0":                   "in needs a map, not list(string)",
+		"size([m])":                        "a list of maps is not supported yet",
+		"s in m ? m[s] : m[s + s] + 1":     "",
+		"let n = {s: 1}\n  size(n) + m[s]": "map literals are not supported",
+	} {
+		path := filepath.Join(t.TempDir(), "a.poly")
+		if err := os.WriteFile(path, []byte(strings.Replace(source, "BODY", strings.ReplaceAll(body, `\n`, "\n"), 1)), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		loaded, err := load.Load(path)

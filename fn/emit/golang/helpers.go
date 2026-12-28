@@ -154,6 +154,17 @@ func lowerASCII(s string) string {
 	}
 	return s[i], nil
 }`},
+	"lookup": {errors: []ir.FailKind{ir.KeyNotFound}, source: `func lookup[K comparable, V any](m map[K]V, key K) (V, error) {
+	v, ok := m[key]
+	if !ok {
+		return v, errKey
+	}
+	return v, nil
+}`},
+	"hasKey": {source: `func hasKey[K comparable, V any](m map[K]V, key K) bool {
+	_, ok := m[key]
+	return ok
+}`},
 	"rangeLen": {errors: []ir.FailKind{ir.RangeOutOfBounds}, imports: []string{"math"}, source: `func rangeLen(n int64) (int, error) {
 	if n < 0 || n > math.MaxInt32 {
 		return 0, errRange
@@ -207,6 +218,9 @@ var checkedOps = map[ir.BinaryOp]string{ir.Add: "add", ir.Sub: "sub", ir.Mul: "m
 // call prints an operation that can fail as a call returning (value, error).
 func (b *body) call(e ir.Expr) string {
 	switch e := e.(type) {
+	case *ir.Lookup:
+		x := b.expr(e.X)
+		return b.helper("lookup") + "(" + x + ", " + b.expr(e.Key) + ")"
 	case *ir.CheckedAt:
 		x := b.expr(e.X)
 		return b.helper("at") + "(" + x + ", " + b.expr(e.Index) + ")"
@@ -313,7 +327,7 @@ func (g *generator) helperSource() string {
 
 var errorNames = map[ir.FailKind]string{
 	ir.Overflow: "errOverflow", ir.DivisionByZero: "errDivisionByZero", ir.ModulusByZero: "errModulusByZero",
-	ir.IndexOutOfRange: "errIndex", ir.RangeOutOfBounds: "errRange", ir.ConversionOutOfRange: "errConversion",
+	ir.IndexOutOfRange: "errIndex", ir.KeyNotFound: "errKey", ir.RangeOutOfBounds: "errRange", ir.ConversionOutOfRange: "errConversion",
 	ir.NaNComparison: "errNaN", ir.InvalidUTF8: "errUTF8",
 }
 

@@ -409,6 +409,8 @@ func (p *parser) fieldType() *Type {
 	switch {
 	case name == "list":
 		return p.listOf(t)
+	case name == "map":
+		return p.mapOf(t)
 	case name == "stream":
 		p.fail(t, "only a function's result can be a stream")
 	case renamed[name] != "":
@@ -427,11 +429,39 @@ func (p *parser) fieldType() *Type {
 func (p *parser) listOf(t token) *Type {
 	p.expect("<")
 	elem := p.fieldType()
-	if elem.Name == "list" {
+	switch elem.Name {
+	case "list":
 		p.fail(t, "a list of lists is not supported yet")
+	case "map":
+		p.fail(t, "a list of maps is not supported yet")
 	}
 	p.expect(">")
-	return &Type{t.pos, "list", elem}
+	return &Type{Pos: t.pos, Name: "list", Elem: elem}
+}
+
+var keys = map[string]bool{
+	"string": true, "int8": true, "int16": true, "int32": true, "int64": true,
+	"uint8": true, "uint16": true, "uint32": true, "uint64": true,
+}
+
+// mapOf reads "<K, V>" after map.
+func (p *parser) mapOf(t token) *Type {
+	p.expect("<")
+	at := p.peek()
+	key := p.fieldType()
+	if !keys[key.Name] {
+		p.fail(at, "a map key is a string or an integer, not %s", key.Name)
+	}
+	p.expect(",")
+	value := p.fieldType()
+	switch value.Name {
+	case "list":
+		p.fail(t, "a map of lists is not supported yet")
+	case "map":
+		p.fail(t, "a map of maps is not supported yet")
+	}
+	p.expect(">")
+	return &Type{t.pos, "map", key, value}
 }
 
 func (p *parser) host(pos Pos, doc string) *Host {

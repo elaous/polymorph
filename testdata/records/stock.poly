@@ -1,0 +1,23 @@
+package stock.v1
+
+struct Bin {
+  code: bytes
+}
+
+struct Shelf {
+  // Units by product.
+  units: map<string, int32>
+  bins: map<int64, Bin>
+}
+
+function units(shelf: Shelf, name: string, id: int64) -> int32 {
+  name in shelf.units ? shelf.units[name] : int32(0)
+}
+
+function code(shelf: Shelf, name: string, id: int64) -> bytes {
+  shelf.bins[id].code
+}
+
+function copy(units: map<string, int32>) -> map<string, int32> {
+  units
+}

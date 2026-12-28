@@ -450,8 +450,11 @@ func (l *loader) signature(m protoreflect.MethodDescriptor, function bool) (para
 		if results.Len() != 1 {
 			l.report(m, "%s: the response message of a stream has one field", m.Name())
 		} else if t, ok := l.fieldType(results.Get(0), false); ok {
-			if t.Kind == ir.List {
+			switch t.Kind {
+			case ir.List:
 				l.report(m, "%s: a stream of lists is not supported", m.Name())
+			case ir.Map:
+				l.report(m, "%s: a stream of maps is not supported", m.Name())
 			}
 			result = ir.ListOf(t)
 		}
@@ -659,14 +662,15 @@ func (l *loader) fieldType(f protoreflect.FieldDescriptor, member bool) (ir.Type
 		return t, false
 	}
 	switch {
-	case f.IsMap():
-		return fail("a map")
 	case f.HasOptionalKeyword() && !member:
 		return fail("an optional field")
 	case f.HasOptionalKeyword() && (f.Kind() == protoreflect.MessageKind || f.Kind() == protoreflect.BytesKind):
 		return fail("an optional " + f.Kind().String())
 	case f.ContainingOneof() != nil && !f.HasOptionalKeyword():
 		return fail("a oneof")
+	}
+	if f.IsMap() {
+		return l.mapType(f, member)
 	}
 	kind, scalar := scalars[f.Kind()]
 	option, ok, err := l.option(f.Options(), "polymorph.v1.type")
@@ -696,6 +700,21 @@ func (l *loader) fieldType(f protoreflect.FieldDescriptor, member bool) (ir.Type
 		t = ir.ListOf(t)
 	}
 	return t, true
+}
+
+// mapType reads a map field, whose key is a string or an integer.
+func (l *loader) mapType(f protoreflect.FieldDescriptor, member bool) (ir.Type, bool) {
+	if _, ok, _ := l.option(f.Options(), "polymorph.v1.type"); ok {
+		l.report(f, "field %s: (polymorph.v1.type) is not supported on a map", f.FullName())
+		return ir.Type{}, false
+	}
+	if f.MapKey().Kind() == protoreflect.BoolKind {
+		l.report(f, "field %s: a map with bool keys is not supported", f.FullName())
+		return ir.Type{}, false
+	}
+	key, found := l.fieldType(f.MapKey(), member)
+	value, ok := l.fieldType(f.MapValue(), member)
+	return ir.MapOf(key, value), ok && found
 }
 
 func (l *loader) message(from protoreflect.Descriptor, d protoreflect.MessageDescriptor) (*ir.Message, bool) {

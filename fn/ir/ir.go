@@ -25,7 +25,10 @@ type File struct {
 // Feature names something that only some backends translate.
 type Feature string
 
-const Streams Feature = "streams"
+const (
+	Streams Feature = "streams"
+	Maps    Feature = "maps"
+)
 
 type Constant struct {
 	// Service is the class that holds it in C#.
@@ -107,12 +110,13 @@ const (
 	InvalidUTF8
 	HostFailed
 	CallFailed
+	KeyNotFound
 )
 
 var failMessages = [...]string{
 	"", "requirement failed", "integer overflow", "division by zero", "modulus by zero",
 	"index out of range", "range size out of bounds", "value out of range for conversion",
-	"NaN values cannot be ordered", "empty list", "invalid UTF-8", "host call failed", "function call failed",
+	"NaN values cannot be ordered", "empty list", "invalid UTF-8", "host call failed", "function call failed", "key not found",
 }
 
 // Message is every backend's text, except for RequireFailed.

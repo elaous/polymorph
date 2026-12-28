@@ -37,6 +37,9 @@ func File(f *load.File) (*ir.File, error) {
 			problems = append(problems, fn.Problem(r.at, r.message))
 		}
 		out.Functions = append(out.Functions, p.function(fn))
+		if usesMaps(fn) && !slices.Contains(out.Features, ir.Maps) {
+			out.Features = append(out.Features, ir.Maps)
+		}
 		if fn.Stream && !slices.Contains(out.Features, ir.Streams) {
 			out.Features = append(out.Features, ir.Streams)
 		}
@@ -182,6 +185,8 @@ type lowerer struct {
 	counters map[*ir.Var]string
 	// sizes unites the paths known to have equal sizes.
 	sizes map[string]string
+	// present holds the map entries known to exist here.
+	present map[string]bool
 	// fresh holds results of comprehensions that a binding may rename.
 	fresh map[*ir.Var]bool
 	// splits holds locals that are the result of split.
@@ -202,7 +207,7 @@ type lowerer struct {
 func newLowerer(p *program) *lowerer {
 	return &lowerer{
 		ranges: map[*ir.Var]interval{}, sizeVars: map[*ir.Var]ir.Expr{}, counters: map[*ir.Var]string{},
-		sizes: map[string]string{}, fresh: map[*ir.Var]bool{}, borrowed: map[*ir.Var]bool{},
+		sizes: map[string]string{}, present: map[string]bool{}, fresh: map[*ir.Var]bool{}, borrowed: map[*ir.Var]bool{},
 		results: map[int64]ir.Type{},
 		splits:  map[*ir.Var]bool{}, program: p,
 	}
@@ -296,6 +301,9 @@ func (p *program) define(fn *load.Function) (failed *rejection) {
 	} else {
 		l.tail(l.ast.Expr(), env)
 		out.Body = l.simplify(l.out)
+	}
+	if out.Result.Kind == ir.Map {
+		out.Doc = strings.TrimPrefix(out.Doc+"\n\nThe returned map has no guaranteed order.", "\n\n")
 	}
 	l.checkRead(out.All(), lets)
 	l.checkResults(results)
@@ -399,6 +407,9 @@ func (l *lowerer) requirement(e ast.Expr, env *scope, split bool, failure func()
 	}
 	l.emit(&ir.If{Cond: denied, Then: failure()})
 	l.learn(cond)
+	for _, e := range found(cond, true) {
+		l.present[e] = true
+	}
 }
 
 // learn unites the sizes that a true condition equates.
@@ -447,8 +458,9 @@ func (l *lowerer) items(e ast.Expr, env *scope) {
 		switch call.FunctionName() {
 		case operators.Conditional:
 			cond := l.lower(args[0], env)
-			then := l.capture(func() { l.items(args[1], env) })
-			other := l.capture(func() { l.items(args[2], env) })
+			var then, other []ir.Stmt
+			l.assume(cond, true, func() { then = l.capture(func() { l.items(args[1], env) }) })
+			l.assume(cond, false, func() { other = l.capture(func() { l.items(args[2], env) }) })
 			l.emit(&ir.If{Cond: cond, Then: then, Else: other})
 			return
 		case operators.Add:
@@ -497,9 +509,11 @@ func (l *lowerer) tail(e ast.Expr, env *scope) {
 		switch call.FunctionName() {
 		case operators.Conditional:
 			cond := l.lower(args[0], env)
-			then := l.capture(func() { l.tail(args[1], env) })
-			l.emit(&ir.If{Cond: cond, Then: then})
-			l.tail(args[2], env)
+			l.assume(cond, true, func() {
+				then := l.capture(func() { l.tail(args[1], env) })
+				l.emit(&ir.If{Cond: cond, Then: then})
+			})
+			l.assume(cond, false, func() { l.tail(args[2], env) })
 			return
 		case operators.LogicalAnd, operators.LogicalOr:
 			and := call.FunctionName() == operators.LogicalAnd
@@ -508,7 +522,8 @@ func (l *lowerer) tail(e ast.Expr, env *scope) {
 				l.emit(stmts...)
 				x = left
 			})
-			rest := l.capture(func() { l.tail(args[1], env) })
+			var rest []ir.Stmt
+			l.assume(x, and, func() { rest = l.capture(func() { l.tail(args[1], env) }) })
 			if ret, ok := rest[0].(*ir.Return); ok && len(rest) == 1 && !canFail(nil, ret.Value) {
 				op := ir.Or
 				if and {
@@ -560,7 +575,7 @@ func (l *lowerer) arguments(args []ast.Expr, env *scope) []ir.Expr {
 // owned copies a buffer that would otherwise alias an input.
 func (l *lowerer) owned(x ir.Expr) ir.Expr {
 	k := x.Type().Kind
-	if (k == ir.List || k == ir.Bytes) && l.aliases(x) {
+	if (k == ir.List || k == ir.Bytes || k == ir.Map) && l.aliases(x) {
 		return &ir.Clone{X: x}
 	}
 	return x
@@ -570,7 +585,7 @@ func (l *lowerer) aliases(x ir.Expr) bool {
 	switch x := x.(type) {
 	case *ir.Ref:
 		return l.borrowed[x.Var]
-	case *ir.Select, *ir.At, *ir.CheckedAt:
+	case *ir.Select, *ir.At, *ir.CheckedAt, *ir.Lookup:
 		return true
 	case *ir.Cond:
 		return l.aliases(x.Then) || l.aliases(x.Else)
@@ -613,7 +628,7 @@ func (l *lowerer) lower(e ast.Expr, env *scope) ir.Expr {
 		x := l.lower(sel.Operand(), env)
 		l.at = e.ID()
 		switch x.(type) {
-		case *ir.Ref, *ir.Select, *ir.At, *ir.CheckedAt:
+		case *ir.Ref, *ir.Select, *ir.At, *ir.CheckedAt, *ir.Lookup:
 		default:
 			// Go and TypeScript need a typed name here.
 			if x.Type().Kind == ir.Record {
@@ -633,6 +648,9 @@ func (l *lowerer) lower(e ast.Expr, env *scope) ir.Expr {
 				}
 				return &ir.Has{X: x, Field: f}
 			}
+		}
+		if x.Type().Kind == ir.Map {
+			l.fail("a map is read with m[%q], not m.%s", sel.FieldName(), sel.FieldName())
 		}
 		l.fail("field %s is not supported", sel.FieldName())
 	case ast.CallKind:
@@ -670,8 +688,11 @@ func (l *lowerer) list(e ast.Expr, env *scope) ir.Expr {
 		}
 		items[i] = l.owned(x)
 	}
-	if item.Kind == ir.List {
+	switch item.Kind {
+	case ir.List:
 		l.fail("a list of lists is not supported yet")
+	case ir.Map:
+		l.fail("a list of maps is not supported yet")
 	}
 	return &ir.ListValue{T: ir.ListOf(item), Items: items}
 }
@@ -721,6 +742,9 @@ func (p *program) typeOf(t *types.Type) (ir.Type, bool) {
 
 func same(a, b ir.Type) bool {
 	if a.Kind != b.Kind || a.Message != b.Message {
+		return false
+	}
+	if a.Key != nil && !same(*a.Key, *b.Key) {
 		return false
 	}
 	return a.Elem == nil || same(*a.Elem, *b.Elem)
@@ -863,7 +887,7 @@ func (l *lowerer) call(e ast.Expr, env *scope) ir.Expr {
 			x = l.stable("items", x)
 		}
 		switch x.Type().Kind {
-		case ir.List, ir.Bytes:
+		case ir.List, ir.Bytes, ir.Map:
 			return &ir.IndexToInt64{X: &ir.Len{X: x}}
 		case ir.String:
 			return &ir.IndexToInt64{X: &ir.RuneCount{X: x}}
@@ -890,11 +914,16 @@ func (l *lowerer) call(e ast.Expr, env *scope) ir.Expr {
 		}
 		return l.convert(to, x)
 	}
+	if name == operators.In {
+		k, m := both()
+		if m.Type().Kind != ir.Map {
+			l.fail("in needs a map, not %s", m.Type())
+		}
+		l.key(m, k)
+		return &ir.HasKey{X: m, Key: k}
+	}
 	if symbol, ok := operators.FindReverse(name); ok && symbol != "" {
 		l.fail("operator %s is not supported", symbol)
-	}
-	if name == operators.In {
-		l.fail("operator in is not supported")
 	}
 	l.fail("function %s is not supported", name)
 	return nil
@@ -933,7 +962,9 @@ func (l *lowerer) logical(name string, args []ast.Expr, env *scope) ir.Expr {
 	if name == operators.LogicalOr {
 		op = ir.Or
 	}
-	stmts, y := l.captured(args[1], env)
+	var stmts []ir.Stmt
+	var y ir.Expr
+	l.assume(x, op == ir.And, func() { stmts, y = l.captured(args[1], env) })
 	if len(stmts) == 0 && !canFail(nil, y) {
 		return &ir.Binary{Op: op, X: x, Y: y}
 	}
@@ -948,8 +979,10 @@ func (l *lowerer) logical(name string, args []ast.Expr, env *scope) ir.Expr {
 
 func (l *lowerer) conditional(args []ast.Expr, env *scope) ir.Expr {
 	cond := l.lower(args[0], env)
-	thenStmts, then := l.captured(args[1], env)
-	elseStmts, other := l.captured(args[2], env)
+	var thenStmts, elseStmts []ir.Stmt
+	var then, other ir.Expr
+	l.assume(cond, true, func() { thenStmts, then = l.captured(args[1], env) })
+	l.assume(cond, false, func() { elseStmts, other = l.captured(args[2], env) })
 	if len(thenStmts)+len(elseStmts) == 0 && !canFail(nil, then) && !canFail(nil, other) {
 		return &ir.Cond{If: cond, Then: then, Else: other}
 	}
@@ -990,6 +1023,10 @@ func (l *lowerer) unite(a, b string) {
 }
 
 func (l *lowerer) index(x, i ir.Expr) ir.Expr {
+	if x.Type().Kind == ir.Map {
+		l.key(x, i)
+		return &ir.Lookup{X: x, Key: i, Checked: !l.present[entry(x, i)]}
+	}
 	if buildsList(x) {
 		x = l.stable("items", x)
 	}
@@ -1666,4 +1703,91 @@ func (l *lowerer) checkRead(body []ir.Stmt, lets []namedLet) {
 			l.fail("%s can fail, and nothing reads it once constants are folded", let.name)
 		}
 	}
+}
+
+func (l *lowerer) key(m, k ir.Expr) {
+	if !same(*m.Type().Key, k.Type()) {
+		l.fail("the key of %s cannot be %s", m.Type(), k.Type())
+	}
+}
+
+// entry names a key of a map, or is "" when it cannot be followed.
+func entry(m, k ir.Expr) string {
+	key := path(k)
+	if c, ok := k.(*ir.Const); ok {
+		key = fmt.Sprintf("%T %#v", c.Value, c.Value)
+	}
+	if path(m) == "" || key == "" {
+		return ""
+	}
+	return path(m) + "[" + key + "]"
+}
+
+// found lists the keys that are present when cond equals truth.
+func found(cond ir.Expr, truth bool) []string {
+	switch c := cond.(type) {
+	case *ir.HasKey:
+		if truth {
+			if e := entry(c.X, c.Key); e != "" {
+				return []string{e}
+			}
+		}
+	case *ir.Unary:
+		if c.Op == ir.Not {
+			return found(c.X, !truth)
+		}
+	case *ir.Binary:
+		if c.Op == ir.And && truth || c.Op == ir.Or && !truth {
+			return append(found(c.X, truth), found(c.Y, truth)...)
+		}
+	}
+	return nil
+}
+
+// assume lowers what runs only when cond equals truth.
+func (l *lowerer) assume(cond ir.Expr, truth bool, lower func()) {
+	var added []string
+	for _, e := range found(cond, truth) {
+		if !l.present[e] {
+			l.present[e] = true
+			added = append(added, e)
+		}
+	}
+	lower()
+	for _, e := range added {
+		delete(l.present, e)
+	}
+}
+
+// usesMaps reports a map in the signature, its records or the host.
+func usesMaps(fn *load.Function) bool {
+	types := []ir.Type{fn.Result}
+	for _, p := range fn.Params {
+		types = append(types, p.Type)
+	}
+	if fn.Host != nil {
+		for _, m := range fn.Host.Methods {
+			types = append(types, m.Result)
+			for _, p := range m.Params {
+				types = append(types, p.Type)
+			}
+		}
+	}
+	seen := map[*ir.Message]bool{}
+	for len(types) > 0 {
+		t := types[len(types)-1]
+		types = types[:len(types)-1]
+		switch {
+		case t.Kind == ir.Map:
+			return true
+		case t.Elem != nil:
+			types = append(types, *t.Elem)
+		case t.Message != nil && !seen[t.Message]:
+			seen[t.Message] = true
+			for _, f := range t.Message.Fields {
+				types = append(types, f.Type)
+			}
+		}
+	}
+	return false
 }

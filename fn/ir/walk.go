@@ -19,6 +19,10 @@ func Operands(e Expr) []Expr {
 		return e.Items
 	case *Len:
 		return []Expr{e.X}
+	case *HasKey:
+		return []Expr{e.X, e.Key}
+	case *Lookup:
+		return []Expr{e.X, e.Key}
 	case *RuneCount:
 		return []Expr{e.X}
 	case *At:
@@ -124,6 +128,10 @@ func Failure(e Expr) FailKind {
 	switch e := e.(type) {
 	case *CheckedAt:
 		return IndexOutOfRange
+	case *Lookup:
+		if e.Checked {
+			return KeyNotFound
+		}
 	case *Count:
 		if e.Checked {
 			return RangeOutOfBounds

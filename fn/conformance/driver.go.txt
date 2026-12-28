@@ -2,10 +2,12 @@ package main
 
 import (
 	"bufio"
+	"cmp"
 	"encoding/hex"
 	"math"
 	"os"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -46,6 +48,15 @@ func decode(v reflect.Value) {
 		for i := 0; i < n; i++ {
 			decode(v.Index(i))
 		}
+	case reflect.Map:
+		n := must(strconv.Atoi(next()))
+		v.Set(reflect.MakeMap(v.Type()))
+		for i := 0; i < n; i++ {
+			key, value := reflect.New(v.Type().Key()).Elem(), reflect.New(v.Type().Elem()).Elem()
+			decode(key)
+			decode(value)
+			v.SetMapIndex(key, value)
+		}
 	case reflect.Struct:
 		for i := 0; i < v.NumField(); i++ {
 			decode(v.Field(i))
@@ -80,6 +91,22 @@ func encode(out *strings.Builder, v reflect.Value) {
 		out.WriteString(" " + strconv.Itoa(v.Len()))
 		for i := 0; i < v.Len(); i++ {
 			encode(out, v.Index(i))
+		}
+	case reflect.Map:
+		keys := v.MapKeys()
+		slices.SortFunc(keys, func(a, b reflect.Value) int {
+			switch {
+			case a.CanInt():
+				return cmp.Compare(a.Int(), b.Int())
+			case a.CanUint():
+				return cmp.Compare(a.Uint(), b.Uint())
+			}
+			return strings.Compare(a.String(), b.String())
+		})
+		out.WriteString(" " + strconv.Itoa(len(keys)))
+		for _, key := range keys {
+			encode(out, key)
+			encode(out, v.MapIndex(key))
 		}
 	case reflect.Struct:
 		for i := 0; i < v.NumField(); i++ {

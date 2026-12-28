@@ -51,17 +51,17 @@ func references(f *load.File) ([]*reference, error) {
 		for _, peer := range fn.Peers {
 			calls = append(calls, peer.Declare(cel.FunctionBinding(byFunction[peer].call)))
 		}
-		env, err := fn.Env.Extend(calls...)
+		env, err := fn.Env.Extend(append(calls, mapFunctions()...)...)
 		if err != nil {
 			return nil, err
 		}
 		for _, r := range fn.Statements {
 			next := statement{name: r.Name, bindings: r.Bindings, message: r.Message}
-			if next.value, err = env.Program(r.AST); err != nil {
+			if next.value, err = program(env, r.AST); err != nil {
 				return nil, err
 			}
 			if r.MessageAST != nil {
-				if next.text, err = env.Program(r.MessageAST); err != nil {
+				if next.text, err = program(env, r.MessageAST); err != nil {
 					return nil, err
 				}
 			}
@@ -74,15 +74,26 @@ func references(f *load.File) ([]*reference, error) {
 					streams[peer.Name] = byFunction[peer]
 				}
 			}
-			out[i].items, err = streamed(env, fn.Body, streams)
+			var body *cel.Ast
+			if body, err = replaced(fn.Body); err == nil {
+				out[i].items, err = streamed(env, body, streams)
+			}
 		} else {
-			out[i].body, err = env.Program(fn.Body)
+			out[i].body, err = program(env, fn.Body)
 		}
 		if err != nil {
 			return nil, err
 		}
 	}
 	return out, nil
+}
+
+func program(env *cel.Env, a *cel.Ast) (cel.Program, error) {
+	a, err := replaced(a)
+	if err != nil {
+		return nil, err
+	}
+	return env.Program(a)
 }
 
 func (r *reference) call(args ...ref.Val) ref.Val {
@@ -167,6 +178,7 @@ var celFailures = []struct {
 	{regexp.MustCompile(`^NaN values cannot be ordered(: math\.@(min|max))?$|^no such overload: math\.@(min|max)$`), ir.NaNComparison},
 	{regexp.MustCompile(`^empty list$|^math\.@(min|max)\(list\) argument must not be empty$`), ir.EmptyList},
 	{regexp.MustCompile(`^invalid UTF-8( in bytes, cannot convert to string)?$`), ir.InvalidUTF8},
+	{regexp.MustCompile(`^key not found$`), ir.KeyNotFound},
 }
 
 func failure(err error) outcome {
@@ -222,6 +234,13 @@ func toCEL(t ir.Type, v any) ref.Val {
 			items = append(items, toCEL(*t.Elem, item))
 		}
 		return types.NewRefValList(types.DefaultTypeAdapter, items)
+	case ir.Map:
+		entries := map[ref.Val]ref.Val{}
+		for _, entry := range v.([]any) {
+			pair := entry.([]any)
+			entries[toCEL(*t.Key, pair[0])] = toCEL(*t.Elem, pair[1])
+		}
+		return types.NewRefValMap(types.DefaultTypeAdapter, entries)
 	case ir.Record:
 		record := &load.Record{Message: t.Message}
 		for i, f := range t.Message.Fields {
@@ -251,6 +270,15 @@ func fromCEL(tokens []string, t ir.Type, v ref.Val) []string {
 		tokens = append(tokens, fmt.Sprint(n))
 		for i := range n {
 			tokens = fromCEL(tokens, *t.Elem, list.Get(types.Int(i)))
+		}
+		return tokens
+	case ir.Map:
+		m := v.(traits.Mapper)
+		keys := sortedKeys(m)
+		tokens = append(tokens, fmt.Sprint(len(keys)))
+		for _, key := range keys {
+			tokens = fromCEL(tokens, *t.Key, key)
+			tokens = fromCEL(tokens, *t.Elem, m.Get(key))
 		}
 		return tokens
 	case ir.Record:

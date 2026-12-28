@@ -12,7 +12,7 @@ import (
 	"github.com/elaous/polymorph/fn/ir"
 )
 
-func init() { emit.Register("go", Emitter{}, ir.Streams) }
+func init() { emit.Register("go", Emitter{}, ir.Streams, ir.Maps) }
 
 type Emitter struct{}
 
@@ -176,6 +176,8 @@ func (g *generator) typeName(t ir.Type) string {
 		return "int"
 	case ir.List:
 		return "[]" + g.typeName(*t.Elem)
+	case ir.Map:
+		return "map[" + g.typeName(*t.Key) + "]" + g.typeName(*t.Elem)
 	case ir.Record:
 		return g.types[t.Message]
 	}
@@ -188,7 +190,7 @@ func (g *generator) zero(t ir.Type) string {
 		return "false"
 	case ir.String:
 		return `""`
-	case ir.Bytes, ir.List:
+	case ir.Bytes, ir.List, ir.Map:
 		return "nil"
 	case ir.Record:
 		return g.types[t.Message] + "{}"

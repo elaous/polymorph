@@ -1,0 +1,57 @@
+syntax = "proto3";
+
+package stock.v1;
+
+import "polymorph/v1/function.proto";
+
+message Shelf {
+  // Units by product.
+  map<string, int32> units = 1;
+  map<int64, Bin> bins = 2;
+}
+
+message Bin {
+  bytes code = 1;
+}
+
+message UnitsRequest {
+  Shelf shelf = 1;
+  string name = 2;
+  int64 id = 3;
+}
+
+message UnitsResponse {
+  int32 value = 1;
+}
+
+message CopyRequest {
+  map<string, int32> units = 1;
+}
+
+message CopyResponse {
+  map<string, int32> units = 1;
+}
+
+message CodeResponse {
+  bytes value = 1;
+}
+
+service Stock {
+  rpc Units(UnitsRequest) returns (UnitsResponse) {
+    option (polymorph.v1.function) = {
+      body: "name in shelf.units ? shelf.units[name] : int32(0)"
+    };
+  }
+
+  rpc Code(UnitsRequest) returns (CodeResponse) {
+    option (polymorph.v1.function) = {
+      body: "shelf.bins[id].code"
+    };
+  }
+
+  rpc Copy(CopyRequest) returns (CopyResponse) {
+    option (polymorph.v1.function) = {
+      body: "units"
+    };
+  }
+}

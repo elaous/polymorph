@@ -31,6 +31,8 @@ func CELType(t ir.Type) *types.Type {
 		return types.BytesType
 	case ir.List:
 		return types.NewListType(CELType(*t.Elem))
+	case ir.Map:
+		return types.NewMapType(CELType(*t.Key), CELType(*t.Elem))
 	case ir.Record:
 		return types.NewObjectType(t.Message.FullName)
 	}

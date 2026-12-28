@@ -37,6 +37,9 @@ func bounded(t ir.Type, v any) any {
 				out[i] = bounded(*t.Elem, item)
 			case ir.Record:
 				out[i] = bounded(t.Message.Fields[i].Type, item)
+			case ir.Map:
+				pair := item.([]any)
+				out[i] = []any{pair[0], bounded(*t.Elem, pair[1])}
 			default:
 				out[i] = item
 			}
@@ -193,6 +196,20 @@ func (g *generator) edges(t ir.Type) []any {
 		}
 		last := edges[len(edges)-1]
 		return append(out, []any{last, last, last}, edges)
+	case ir.Map:
+		out := []any{[]any{}}
+		keys, values := g.edges(*t.Key), g.edges(*t.Elem)
+		for _, k := range keys {
+			out = append(out, []any{[]any{k, g.small(*t.Elem)}})
+		}
+		for _, v := range values {
+			out = append(out, []any{[]any{g.small(*t.Key), v}})
+		}
+		var all []any
+		for _, k := range keys {
+			all = append(all, []any{k, g.small(*t.Elem)})
+		}
+		return append(out, unique(all))
 	}
 	var out []any
 	for i, f := range t.Message.Fields {
@@ -245,6 +262,12 @@ func (g *generator) small(t ir.Type) any {
 			out[i] = g.small(*t.Elem)
 		}
 		return out
+	case k == ir.Map:
+		var out []any
+		for range g.length {
+			out = append(out, []any{g.small(*t.Key), g.small(*t.Elem)})
+		}
+		return unique(out)
 	}
 	out := make([]any, len(t.Message.Fields))
 	for i, f := range t.Message.Fields {
@@ -260,6 +283,12 @@ func (g *generator) random(t ir.Type) any {
 	switch t.Kind {
 	case ir.List:
 		return g.list(t, g.length)
+	case ir.Map:
+		var out []any
+		for range g.length {
+			out = append(out, []any{g.random(*t.Key), g.random(*t.Elem)})
+		}
+		return unique(out)
 	case ir.Record:
 		out := make([]any, len(t.Message.Fields))
 		for i, f := range t.Message.Fields {
@@ -303,4 +332,16 @@ func (g *generator) random(t ir.Type) any {
 		return utf(string(data))
 	}
 	return g.small(t)
+}
+
+// unique keeps the first entry of each key.
+func unique(entries []any) []any {
+	out, seen := []any{}, map[any]bool{}
+	for _, entry := range entries {
+		if key := entry.([]any)[0]; !seen[key] {
+			seen[key] = true
+			out = append(out, entry)
+		}
+	}
+	return out
 }

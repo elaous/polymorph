@@ -23,11 +23,12 @@ const (
 	Index
 	List
 	Record
+	Map
 )
 
 var kindNames = [...]string{
 	"invalid", "int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64",
-	"float32", "float64", "bool", "string", "bytes", "index", "list", "message",
+	"float32", "float64", "bool", "string", "bytes", "index", "list", "message", "map",
 }
 
 func (k Kind) String() string { return kindNames[k] }
@@ -53,9 +54,11 @@ func (k Kind) Bits() int {
 	return 0
 }
 
-// Type is comparable with Equal; Elem is set for lists, Message for records.
+// Type is comparable with Equal; Elem is set for lists and maps,
+// Key for maps, Message for records.
 type Type struct {
 	Kind    Kind
+	Key     *Type
 	Elem    *Type
 	Message *Message
 }
@@ -65,19 +68,29 @@ func Scalar(k Kind) Type { return Type{Kind: k} }
 
 func ListOf(elem Type) Type { return Type{Kind: List, Elem: &elem} }
 
+func MapOf(key, value Type) Type { return Type{Kind: Map, Key: &key, Elem: &value} }
+
 func RecordOf(m *Message) Type { return Type{Kind: Record, Message: m} }
 
 func (t Type) Equal(u Type) bool {
 	if t.Kind != u.Kind || t.Message != u.Message {
 		return false
 	}
-	return t.Kind != List || t.Elem.Equal(*u.Elem)
+	switch t.Kind {
+	case List:
+		return t.Elem.Equal(*u.Elem)
+	case Map:
+		return t.Key.Equal(*u.Key) && t.Elem.Equal(*u.Elem)
+	}
+	return true
 }
 
 func (t Type) String() string {
 	switch t.Kind {
 	case List:
 		return "list(" + t.Elem.String() + ")"
+	case Map:
+		return "map(" + t.Key.String() + ", " + t.Elem.String() + ")"
 	case Record:
 		return t.Message.FullName
 	}

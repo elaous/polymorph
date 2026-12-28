@@ -10,7 +10,7 @@ import (
 	"github.com/elaous/polymorph/fn/ir"
 )
 
-// Values: scalars as in ir.Const; []any for the rest.
+// Values: scalars as in ir.Const; []any for the rest, a map as pairs.
 
 func encode(tokens []string, t ir.Type, v any) []string {
 	switch t.Kind {
@@ -34,6 +34,14 @@ func encode(tokens []string, t ir.Type, v any) []string {
 		tokens = append(tokens, strconv.Itoa(len(items)))
 		for _, item := range items {
 			tokens = encode(tokens, elem, item)
+		}
+		return tokens
+	case ir.Map:
+		entries := v.([]any)
+		tokens = append(tokens, strconv.Itoa(len(entries)))
+		for _, entry := range entries {
+			pair := entry.([]any)
+			tokens = encode(encode(tokens, *t.Key, pair[0]), *t.Elem, pair[1])
 		}
 		return tokens
 	case ir.Record:
@@ -103,6 +111,22 @@ func canonical(t ir.Type, tokens []string) (out, rest []string, ok bool) {
 				return nil, nil, false
 			}
 			out = append(out, one...)
+		}
+		return out, tokens, true
+	case ir.Map:
+		count, err := strconv.Atoi(token)
+		if err != nil {
+			return nil, nil, false
+		}
+		out = []string{token}
+		for range count {
+			for _, part := range []ir.Type{*t.Key, *t.Elem} {
+				var one []string
+				if one, tokens, ok = canonical(part, tokens); !ok {
+					return nil, nil, false
+				}
+				out = append(out, one...)
+			}
 		}
 		return out, tokens, true
 	}

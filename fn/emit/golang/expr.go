@@ -186,6 +186,14 @@ func (b *body) print(e ir.Expr) (string, int) {
 			items[i] = b.expr(x)
 		}
 		return b.typeName(e.T) + "{" + strings.Join(items, ", ") + "}", precAtom
+	case *ir.HasKey:
+		x := b.expr(e.X)
+		return b.helper("hasKey") + "(" + x + ", " + b.expr(e.Key) + ")", precAtom
+	case *ir.Lookup:
+		if e.Checked {
+			panic("golang: a checked lookup is hoisted")
+		}
+		return b.operand(e.X, precAtom) + "[" + b.expr(e.Key) + "]", precAtom
 	case *ir.Len:
 		return "len(" + b.expr(e.X) + ")", precAtom
 	case *ir.RuneCount:
@@ -232,6 +240,10 @@ func (b *body) print(e ir.Expr) (string, int) {
 		if e.Type().Kind == ir.Bytes {
 			b.imports["bytes"] = true
 			return "bytes.Clone(" + b.expr(e.X) + ")", precAtom
+		}
+		if e.Type().Kind == ir.Map {
+			b.imports["maps"] = true
+			return "maps.Clone(" + b.expr(e.X) + ")", precAtom
 		}
 		b.imports["slices"] = true
 		return "slices.Clone(" + b.expr(e.X) + ")", precAtom
@@ -307,6 +319,8 @@ func (b *body) hoist(e ir.Expr) string {
 	switch e := e.(type) {
 	case *ir.CheckedAt:
 		hint = "item"
+	case *ir.Lookup:
+		hint = "entry"
 	case *ir.Count:
 		hint = "n"
 	case *ir.Binary:
