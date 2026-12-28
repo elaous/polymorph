@@ -79,14 +79,16 @@ T CheckedMul(T a, T b) {
   return static_cast<T>(a * b);
 }
 
-std::int64_t SumOf(std::int64_t a, std::int64_t b);
-std::int32_t Twice(std::int32_t x);
-std::vector<float> Scale(std::span<const float> xs, float by);
-std::int64_t SumBytes(std::span<const std::uint8_t> data, std::int64_t start);
-Item ItemAt(std::span<const Item> items, std::int64_t i);
-bool Same(std::string_view a, std::string_view b) noexcept;
-std::int64_t Halve(std::int64_t n, std::int64_t d);
-std::uint64_t Narrow(std::int8_t x, std::uint16_t y, std::uint64_t z) noexcept;
+[[nodiscard]] std::int64_t SumOf(std::int64_t a, std::int64_t b);
+[[nodiscard]] std::int32_t Twice(std::int32_t x);
+[[nodiscard]] std::vector<float> Scale(std::span<const float> xs, float by);
+[[nodiscard]] std::int64_t SumBytes(std::span<const std::uint8_t> data,
+                                    std::int64_t start);
+[[nodiscard]] Item ItemAt(std::span<const Item> items, std::int64_t i);
+[[nodiscard]] bool Same(std::string_view a, std::string_view b) noexcept;
+[[nodiscard]] std::int64_t Halve(std::int64_t n, std::int64_t d);
+[[nodiscard]] std::uint64_t Narrow(std::int8_t x, std::uint16_t y,
+                                   std::uint64_t z) noexcept;
 
 }  // namespace
 

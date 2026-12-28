@@ -47,45 +47,55 @@ const TEXT_PATTERN2: &[Atom] = &[
     (|c| c == 'z', 1, 1),
 ];
 
+#[must_use]
 pub fn lower(text: &str) -> String {
     text.to_ascii_lowercase()
 }
 
+#[must_use]
 pub fn lower_suffixed(text: &str, suffix: &str) -> bool {
     text.to_ascii_lowercase()
         .ends_with(&suffix.to_ascii_lowercase())
 }
 
+#[must_use]
 pub fn trim_slashes(text: &str) -> String {
     text.trim_end_matches('/').to_string()
 }
 
+#[must_use]
 pub fn trim_marks(text: &str) -> String {
     text.trim_end_matches([' ', '\u{e9}']).to_string()
 }
 
+#[must_use]
 pub fn trim_faces(text: &str) -> String {
     text.trim_end_matches(['\u{1f600}', 'a']).to_string()
 }
 
 /// joined_trim trims a value that only exists here.
+#[must_use]
 pub fn joined_trim(a: &str, b: &str) -> String {
     [a, b].concat().trim_matches(' ').to_string()
 }
 
 /// either_case has a class that regexp engines may fold.
+#[must_use]
 pub fn either_case(text: &str) -> bool {
     matches_pattern(text, TEXT_PATTERN)
 }
 
+#[must_use]
 pub fn not_a(text: &str) -> bool {
     matches_pattern(text, TEXT_PATTERN1)
 }
 
+#[must_use]
 pub fn wide_pairs(text: &str) -> bool {
     matches_pattern(text, TEXT_PATTERN2)
 }
 
+#[must_use]
 pub fn keys(entries: &[Entry]) -> String {
     let mut acc = "".to_string();
     for e in entries {
@@ -95,6 +105,7 @@ pub fn keys(entries: &[Entry]) -> String {
     acc
 }
 
+#[must_use]
 pub fn tagged(entry: &Entry, tag: &str) -> bool {
     for t in &entry.tags {
         if t.to_ascii_lowercase().as_str() == tag {
@@ -140,6 +151,7 @@ pub fn prefixed(items: &[String], i: i64, j: i64) -> Result<bool, Error> {
     Ok(item.starts_with(item1))
 }
 
+#[must_use]
 pub fn parts(text: &str) -> Vec<String> {
     text.to_ascii_lowercase()
         .split(' ')

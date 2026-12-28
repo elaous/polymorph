@@ -37,6 +37,7 @@ pub fn least_of_items(m: &[i64], b: i64) -> Result<i64, Error> {
     Ok(item.max(item1).max(3))
 }
 
+#[must_use]
 pub fn greatest_of_choice(i: bool, b: i64) -> i64 {
     let result = if i { 1_i64 } else { 7_i64 };
     result.max(b)
@@ -132,11 +133,13 @@ pub fn nested_unread(m: &[i64]) -> Result<i64, Error> {
     Ok(a)
 }
 
+#[must_use]
 pub fn summed_floats(b: f32) -> f32 {
     let n = 0.70000005_f32;
     n + b
 }
 
+#[must_use]
 pub fn negated_zero(b: f64) -> f64 {
     let n = -0.0;
     n + b + 0.10000000149011612
@@ -147,20 +150,24 @@ pub fn negated_argument(_i: bool, x: f32) -> Result<f32, Error> {
     Ok(largest + x)
 }
 
+#[must_use]
 pub fn compared_constant(_b: i64) -> bool {
     false
 }
 
+#[must_use]
 pub fn converted_constant(_b: i64) -> f64 {
     3.0
 }
 
+#[must_use]
 pub fn wide_product(i: bool) -> f64 {
     let result = if i { 2000000000 } else { 1 };
     let result1 = if i { 3000000000_i64 } else { 1_i64 };
     (result * 2_i64) as f64 + result1 as f64
 }
 
+#[must_use]
 pub fn wide_unsigned(i: bool) -> u64 {
     let result = if i { 4000000000 } else { 1 };
     result * 2_u64
@@ -181,6 +188,7 @@ pub fn choice_argument(i: bool, b: i64, a: i64) -> Result<i64, Error> {
     sum2.checked_add(remainder).ok_or(Error::Overflow)
 }
 
+#[must_use]
 pub fn choice_receiver(i: bool) -> f64 {
     let result = if i { 1.0 } else { 2.0 };
     let result1 = if i { 1.0 } else { -3.0 };
@@ -188,17 +196,20 @@ pub fn choice_receiver(i: bool) -> f64 {
     (result * 2.0_f64).sqrt() + (result1 * 2.0_f64).abs() + (result2 * 2_i64).abs() as f64
 }
 
+#[must_use]
 pub fn kept_nothing(_m: &[i64]) -> i64 {
     let out = Vec::<i64>::new();
     out.len() as i64
 }
 
+#[must_use]
 pub fn choice_product(i: bool, j: bool) -> f64 {
     let result = if i { 2000000000_i64 } else { 1_i64 };
     let result1 = if j { 2 } else { 1 };
     (result * result1) as f64
 }
 
+#[must_use]
 pub fn infinite_product(x: f64) -> f64 {
     let n = f64::INFINITY;
     n + x

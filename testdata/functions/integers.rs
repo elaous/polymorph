@@ -176,6 +176,7 @@ pub fn root(x: i64, y: i64) -> Result<f64, Error> {
     Ok((x as f64).sqrt() + (converted as f64).sqrt())
 }
 
+#[must_use]
 pub fn wide(a: u8, b: u8) -> i32 {
     i32::from(a) + i32::from(b) * i32::from(b) - i32::from(a)
 }

@@ -10,8 +10,8 @@
 namespace movingaverage::v1 {
 
 // MovingAverage returns the mean of each run of width consecutive values.
-std::vector<double> MovingAverage(std::span<const double> values,
-                                  std::int64_t width);
+[[nodiscard]] std::vector<double> MovingAverage(std::span<const double> values,
+                                                std::int64_t width);
 
 }  // namespace movingaverage::v1
 

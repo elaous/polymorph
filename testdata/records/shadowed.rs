@@ -6,6 +6,7 @@ pub struct Item {
 }
 
 /// shadowed keeps a parameter named like a message.
+#[must_use]
 pub fn shadowed(item: &Item) -> i64 {
     item.x
 }

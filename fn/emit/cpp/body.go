@@ -84,6 +84,10 @@ func (b *body) signature(definition bool) string {
 		params = append([]string{b.hosts[b.fn.Host] + "& " + b.host}, params...)
 	}
 	head := b.owned(b.fn.Result) + " " + b.funcs[b.fn] + "("
+	// A host call has effects, so its result may go unused.
+	if !definition && b.fn.Host == nil {
+		head = "[[nodiscard]] " + head
+	}
 	tail := ")"
 	if b.noexcept() {
 		tail += " noexcept"
@@ -398,6 +402,10 @@ func (b *body) assign(s *ir.Assign) {
 	name, r := b.vars[v], b.reprs[v]
 	if parts, ok := emit.Appended(s.Value, v); ok {
 		for _, part := range parts {
+			if v.Type.Kind == ir.Bytes {
+				b.line("%s(%s, %s);", b.helper("appendBytes"), name, b.expr(part))
+				continue
+			}
 			b.line("%s += %s;", name, b.expr(part))
 		}
 		return

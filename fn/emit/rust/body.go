@@ -87,6 +87,9 @@ func (g *generator) function(out *strings.Builder, f *ir.Function) {
 		slices.Sort(lints)
 		out.WriteString(attribute("allow", lints))
 	}
+	if !f.Private && !f.Fails {
+		out.WriteString("#[must_use]\n")
+	}
 	head := "fn " + g.funcs[f] + "("
 	if f.Host != nil {
 		head = "async fn " + g.funcs[f] + "<" + g.generic + ": " + g.hosts[f.Host] + ">("
@@ -534,7 +537,7 @@ func (b *body) assign(v *ir.Var, value ir.Expr) {
 		r, ok := e.(*ir.Ref)
 		return ok && r.Var == v
 	}
-	if parts, ok := emit.Appended(value, v); ok {
+	if parts, ok := emit.Appended(value, v); ok && v.Type.Kind == ir.String {
 		for _, part := range parts {
 			b.hoist(part)
 			if c, ok := part.(*ir.Const); ok {

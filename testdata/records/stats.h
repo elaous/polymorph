@@ -13,7 +13,7 @@ struct Stats {
 };
 
 // Summarize returns the mean and variance of a.
-Stats Summarize(std::span<const double> a);
+[[nodiscard]] Stats Summarize(std::span<const double> a);
 
 }  // namespace stats::v1
 

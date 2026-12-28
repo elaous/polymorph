@@ -22,16 +22,16 @@ class RequirementError : public std::invalid_argument {
 };
 
 // Label returns a checked label.
-std::string Label(std::string_view region, std::string_view name);
+[[nodiscard]] std::string Label(std::string_view region, std::string_view name);
 
 // Host names its parameters as generated code does.
-std::string Host(std::string_view errors, std::string_view ctx);
+[[nodiscard]] std::string Host(std::string_view errors, std::string_view ctx);
 
 // ToInt32 shares its name with a generated helper.
-std::int32_t ToInt32(double value);
+[[nodiscard]] std::int32_t ToInt32(double value);
 
 // Delete1 keeps its name beside a reserved one.
-std::string Delete1(std::string_view text);
+[[nodiscard]] std::string Delete1(std::string_view text);
 
 }  // namespace private_::v1
 

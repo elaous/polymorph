@@ -9,58 +9,63 @@
 namespace folded::v1 {
 
 // Cases whose output once failed to compile.
-std::int64_t LeastOfItem(std::span<const std::int64_t> m, std::int64_t b);
+[[nodiscard]] std::int64_t LeastOfItem(std::span<const std::int64_t> m,
+                                       std::int64_t b);
 
-std::int64_t LeastOfItems(std::span<const std::int64_t> m, std::int64_t b);
+[[nodiscard]] std::int64_t LeastOfItems(std::span<const std::int64_t> m,
+                                        std::int64_t b);
 
-std::int64_t GreatestOfChoice(bool i, std::int64_t b) noexcept;
+[[nodiscard]] std::int64_t GreatestOfChoice(bool i, std::int64_t b) noexcept;
 
-double GreatestOfFloats(bool i, double x);
+[[nodiscard]] double GreatestOfFloats(bool i, double x);
 
-std::int64_t TwoChoices(bool i, std::int64_t b);
+[[nodiscard]] std::int64_t TwoChoices(bool i, std::int64_t b);
 
-std::int64_t NegatedConstant(std::int64_t b);
+[[nodiscard]] std::int64_t NegatedConstant(std::int64_t b);
 
-std::int64_t SummedConstants(std::int64_t b);
+[[nodiscard]] std::int64_t SummedConstants(std::int64_t b);
 
-std::int64_t FoldedOperand(std::int64_t b);
+[[nodiscard]] std::int64_t FoldedOperand(std::int64_t b);
 
-std::int64_t FoldedMagnitude(std::int64_t b);
+[[nodiscard]] std::int64_t FoldedMagnitude(std::int64_t b);
 
-std::int32_t FoldedConversion(std::int64_t b);
+[[nodiscard]] std::int32_t FoldedConversion(std::int64_t b);
 
-std::int64_t HalvedLargest(std::int64_t b, std::span<const std::int64_t> m);
+[[nodiscard]] std::int64_t HalvedLargest(std::int64_t b,
+                                         std::span<const std::int64_t> m);
 
-std::int64_t ItemInTwoLoops(std::span<const std::int64_t> m, std::int64_t s,
-                            std::int64_t a, std::span<const std::int64_t> l);
+[[nodiscard]] std::int64_t ItemInTwoLoops(std::span<const std::int64_t> m,
+                                          std::int64_t s, std::int64_t a,
+                                          std::span<const std::int64_t> l);
 
-std::int64_t NestedUnread(std::span<const std::int64_t> m);
+[[nodiscard]] std::int64_t NestedUnread(std::span<const std::int64_t> m);
 
-float SummedFloats(float b) noexcept;
+[[nodiscard]] float SummedFloats(float b) noexcept;
 
-double NegatedZero(double b) noexcept;
+[[nodiscard]] double NegatedZero(double b) noexcept;
 
-float NegatedArgument(bool i, float x);
+[[nodiscard]] float NegatedArgument(bool i, float x);
 
-bool ComparedConstant(std::int64_t b) noexcept;
+[[nodiscard]] bool ComparedConstant(std::int64_t b) noexcept;
 
-double ConvertedConstant(std::int64_t b) noexcept;
+[[nodiscard]] double ConvertedConstant(std::int64_t b) noexcept;
 
-double WideProduct(bool i) noexcept;
+[[nodiscard]] double WideProduct(bool i) noexcept;
 
-std::uint64_t WideUnsigned(bool i) noexcept;
+[[nodiscard]] std::uint64_t WideUnsigned(bool i) noexcept;
 
-std::int64_t ChoiceArgument(bool i, std::int64_t b, std::int64_t a);
+[[nodiscard]] std::int64_t ChoiceArgument(bool i, std::int64_t b,
+                                          std::int64_t a);
 
-double ChoiceReceiver(bool i) noexcept;
+[[nodiscard]] double ChoiceReceiver(bool i) noexcept;
 
-std::int64_t KeptNothing(std::span<const std::int64_t> m);
+[[nodiscard]] std::int64_t KeptNothing(std::span<const std::int64_t> m);
 
-double ChoiceProduct(bool i, bool j) noexcept;
+[[nodiscard]] double ChoiceProduct(bool i, bool j) noexcept;
 
-double InfiniteProduct(double x) noexcept;
+[[nodiscard]] double InfiniteProduct(double x) noexcept;
 
-std::int64_t ZeroDivisor(std::int64_t b);
+[[nodiscard]] std::int64_t ZeroDivisor(std::int64_t b);
 
 }  // namespace folded::v1
 

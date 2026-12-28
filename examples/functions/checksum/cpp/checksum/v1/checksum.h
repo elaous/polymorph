@@ -9,7 +9,7 @@
 namespace checksum::v1 {
 
 // Adler32 returns the Adler-32 checksum of data, as used by zlib.
-std::uint32_t Adler32(std::span<const std::uint8_t> data);
+[[nodiscard]] std::uint32_t Adler32(std::span<const std::uint8_t> data);
 
 }  // namespace checksum::v1
 

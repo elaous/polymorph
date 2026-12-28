@@ -23,39 +23,43 @@ class RequirementError : public std::invalid_argument {
 };
 
 // Topic returns a checked topic path.
-std::string Topic(std::string_view region, std::string_view name);
+[[nodiscard]] std::string Topic(std::string_view region, std::string_view name);
 
 // Path joins the parts of a topic.
-std::string Path(std::string_view region, std::string_view kind,
-                 std::string_view name);
+[[nodiscard]] std::string Path(std::string_view region, std::string_view kind,
+                               std::string_view name);
 
-bool IsName(std::string_view text);
+[[nodiscard]] bool IsName(std::string_view text);
 
 // IsPath calls a function that cannot fail as the last operand.
-bool IsPath(std::string_view text);
+[[nodiscard]] bool IsPath(std::string_view text);
 
-bool IsEither(std::string_view text);
+[[nodiscard]] bool IsEither(std::string_view text);
 
-std::string Third(std::span<const std::string> items);
+[[nodiscard]] std::string Third(std::span<const std::string> items);
 
 // ThirdPart fails in the argument, the requirement or the callee.
-std::string ThirdPart(std::span<const std::string> items, std::int64_t index);
+[[nodiscard]] std::string ThirdPart(std::span<const std::string> items,
+                                    std::int64_t index);
 
-std::string OrThird(std::span<const std::string> items, std::int64_t index);
+[[nodiscard]] std::string OrThird(std::span<const std::string> items,
+                                  std::int64_t index);
 
 // Shadowed has parameters named like what its body calls.
-std::string Shadowed(std::string_view path, std::string_view strings,
-                     std::string_view regexp, std::string_view regexp_pattern,
-                     std::string_view re);
+[[nodiscard]] std::string Shadowed(std::string_view path,
+                                   std::string_view strings,
+                                   std::string_view regexp,
+                                   std::string_view regexp_pattern,
+                                   std::string_view re);
 
 // Checked uses a constant message and one that can hold any text.
-std::string Checked(std::string_view region, std::string_view kind,
-                    std::string_view name);
+[[nodiscard]] std::string Checked(std::string_view region,
+                                  std::string_view kind, std::string_view name);
 
 // Total adds step n times.
-std::int64_t Total(std::int64_t n, std::int64_t step);
+[[nodiscard]] std::int64_t Total(std::int64_t n, std::int64_t step);
 
-std::int64_t Average(std::int64_t n, std::int64_t step);
+[[nodiscard]] std::int64_t Average(std::int64_t n, std::int64_t step);
 
 }  // namespace calls::v1
 

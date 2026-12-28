@@ -10,24 +10,26 @@
 namespace lets::v1 {
 
 // An early let fails even when the result does not need it.
-std::int64_t GuardedQuotient(std::int64_t a, std::int64_t b);
+[[nodiscard]] std::int64_t GuardedQuotient(std::int64_t a, std::int64_t b);
 
-std::int64_t SafeQuotient(std::int64_t a, std::int64_t b);
+[[nodiscard]] std::int64_t SafeQuotient(std::int64_t a, std::int64_t b);
 
-std::int64_t Ordered(std::int64_t a, std::int64_t b);
+[[nodiscard]] std::int64_t Ordered(std::int64_t a, std::int64_t b);
 
-std::int64_t ProductThenDivide(std::int64_t a, std::int64_t b, std::int64_t c);
+[[nodiscard]] std::int64_t ProductThenDivide(std::int64_t a, std::int64_t b,
+                                             std::int64_t c);
 
-std::vector<std::int32_t> Doubled(std::span<const std::int32_t> a,
-                                  std::int64_t i);
+[[nodiscard]] std::vector<std::int32_t> Doubled(std::span<const std::int32_t> a,
+                                                std::int64_t i);
 
-std::int64_t CountAbove(std::span<const std::int64_t> a, std::int64_t floor);
+[[nodiscard]] std::int64_t CountAbove(std::span<const std::int64_t> a,
+                                      std::int64_t floor);
 
-std::vector<std::uint8_t> CopyOf(std::span<const std::uint8_t> a);
+[[nodiscard]] std::vector<std::uint8_t> CopyOf(std::span<const std::uint8_t> a);
 
 // A let holds temporaries that run and fail where it stands.
-std::int64_t Nested(std::span<const std::int64_t> l, std::int64_t a,
-                    std::int64_t b);
+[[nodiscard]] std::int64_t Nested(std::span<const std::int64_t> l,
+                                  std::int64_t a, std::int64_t b);
 
 }  // namespace lets::v1
 

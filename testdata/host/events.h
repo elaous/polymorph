@@ -43,7 +43,7 @@ std::string Route(EventBusHost& host, bool drop, std::string_view detail);
 // Relay reaches the host through a function declared before it.
 std::string Relay(EventBusHost& host, bool drop, std::string_view detail);
 
-std::string Name(std::string_view detail);
+[[nodiscard]] std::string Name(std::string_view detail);
 
 // Sum calls the host with arguments that can fail.
 std::int64_t Sum(EventBusHost& host, std::int64_t a, std::int64_t b,

@@ -16,85 +16,86 @@ struct User {
 };
 
 // Greeting joins text in order.
-std::string Greeting(std::string_view a, std::string_view b);
+[[nodiscard]] std::string Greeting(std::string_view a, std::string_view b);
 
 // JoinAll appends every item to a prefix.
-std::string JoinAll(std::string_view prefix,
-                    std::span<const std::string> items);
+[[nodiscard]] std::string JoinAll(std::string_view prefix,
+                                  std::span<const std::string> items);
 
-bool StartsWith(std::string_view a, std::string_view b) noexcept;
+[[nodiscard]] bool StartsWith(std::string_view a, std::string_view b) noexcept;
 
-bool EndsWith(std::string_view a, std::string_view b) noexcept;
+[[nodiscard]] bool EndsWith(std::string_view a, std::string_view b) noexcept;
 
-bool Contains(std::string_view a, std::string_view b) noexcept;
+[[nodiscard]] bool Contains(std::string_view a, std::string_view b) noexcept;
 
 // Lacks negates tests whose operator form differs by language.
-bool Lacks(std::string_view a, std::string_view b);
+[[nodiscard]] bool Lacks(std::string_view a, std::string_view b);
 
 // Decoded reports the first operand that is not UTF-8.
-bool Decoded(std::span<const std::vector<std::uint8_t>> x,
-             std::span<const std::uint8_t> y);
+[[nodiscard]] bool Decoded(std::span<const std::vector<std::uint8_t>> x,
+                           std::span<const std::uint8_t> y);
 
 // Fields splits on every comma.
-std::vector<std::string> Fields(std::string_view text);
+[[nodiscard]] std::vector<std::string> Fields(std::string_view text);
 
 // Overlapping splits on a separator that can overlap itself.
-std::vector<std::string> Overlapping(std::string_view text);
+[[nodiscard]] std::vector<std::string> Overlapping(std::string_view text);
 
-std::int64_t EmojiParts(std::string_view text);
+[[nodiscard]] std::int64_t EmojiParts(std::string_view text);
 
 // First needs no check: a split has at least one part.
-std::string First(std::string_view text);
+[[nodiscard]] std::string First(std::string_view text);
 
-std::string Kept(std::string_view prefix, std::span<const std::string> items);
+[[nodiscard]] std::string Kept(std::string_view prefix,
+                               std::span<const std::string> items);
 
-std::string Rotated(std::string_view prefix,
-                    std::span<const std::string> items);
+[[nodiscard]] std::string Rotated(std::string_view prefix,
+                                  std::span<const std::string> items);
 
-std::string Nth(std::string_view text, std::int64_t index);
+[[nodiscard]] std::string Nth(std::string_view text, std::int64_t index);
 
 // Longest is the size of the longest line.
-std::int64_t Longest(std::string_view text);
+[[nodiscard]] std::int64_t Longest(std::string_view text);
 
-bool NoEmptyPart(std::string_view text);
+[[nodiscard]] bool NoEmptyPart(std::string_view text);
 
-bool AnyLabel(std::string_view text);
+[[nodiscard]] bool AnyLabel(std::string_view text);
 
 // Cleaned drops the empty parts and the space around the others.
-std::vector<std::string> Cleaned(std::string_view text);
+[[nodiscard]] std::vector<std::string> Cleaned(std::string_view text);
 
-std::string Strip(std::string_view text);
+[[nodiscard]] std::string Strip(std::string_view text);
 
 // Folded calls have constant operands.
-std::string Folded(std::string_view text);
+[[nodiscard]] std::string Folded(std::string_view text);
 
-bool Name(std::string_view text);
+[[nodiscard]] bool Name(std::string_view text);
 
-bool Empty(std::string_view text);
+[[nodiscard]] bool Empty(std::string_view text);
 
-bool Counts(std::string_view text);
+[[nodiscard]] bool Counts(std::string_view text);
 
 // Negated classes match newlines and characters outside the BMP.
-bool Negated(std::string_view text);
+[[nodiscard]] bool Negated(std::string_view text);
 
-bool AnyButSlash(std::string_view text);
+[[nodiscard]] bool AnyButSlash(std::string_view text);
 
-bool Punctuation(std::string_view text);
+[[nodiscard]] bool Punctuation(std::string_view text);
 
 // PunctuationClass repeats members that some engines read as set operators.
-bool PunctuationClass(std::string_view text);
+[[nodiscard]] bool PunctuationClass(std::string_view text);
 
-bool Unprintable(std::string_view text);
+[[nodiscard]] bool Unprintable(std::string_view text);
 
-bool Wide(std::string_view text);
+[[nodiscard]] bool Wide(std::string_view text);
 
-bool Quotes(std::string_view text);
+[[nodiscard]] bool Quotes(std::string_view text);
 
-bool Field(const User& user);
+[[nodiscard]] bool Field(const User& user);
 
-std::string Escape(std::string_view text);
+[[nodiscard]] std::string Escape(std::string_view text);
 
-bool Constant(std::string_view text) noexcept;
+[[nodiscard]] bool Constant(std::string_view text) noexcept;
 
 }  // namespace strings::v1
 

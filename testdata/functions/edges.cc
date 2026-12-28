@@ -47,6 +47,11 @@ T CheckedAdd(T a, T b) {
   return static_cast<T>(a + b);
 }
 
+void AppendBytes(std::vector<std::uint8_t>& out,
+                 std::span<const std::uint8_t> part) {
+  out.insert(out.end(), part.begin(), part.end());
+}
+
 template <typename Items>
 decltype(auto) CheckedAt(const Items& items, std::int64_t index) {
   if (index < 0 || std::cmp_greater_equal(index, items.size())) {
@@ -219,7 +224,7 @@ std::string Dd(std::span<const double> /*at*/,
   std::vector<std::uint8_t> acc(b.begin(), b.end());
   for (const P& q : ps) {
     if (q.func > 0) {
-      acc = Concat(acc, q.err);
+      AppendBytes(acc, q.err);
     }
   }
   return DecodeUtf8(acc);

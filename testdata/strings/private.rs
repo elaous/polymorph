@@ -48,6 +48,7 @@ fn divide(name: &str) -> String {
 }
 
 /// host names its parameters as generated code does.
+#[must_use]
 pub fn host(errors: &str, ctx: &str) -> String {
     if ctx.is_empty() {
         return len(errors);
@@ -77,6 +78,7 @@ fn delete(text: &str) -> String {
 }
 
 /// delete1 keeps its name beside a reserved one.
+#[must_use]
 pub fn delete1(text: &str) -> String {
     delete(text)
 }

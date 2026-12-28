@@ -78,6 +78,7 @@ pub fn variance(a: &[f64], _b: &[f64]) -> Result<f64, Error> {
     Ok(sum1 / (a.len() as i64 - 1) as f64)
 }
 
+#[must_use]
 pub fn norm(a: &[f64], _b: &[f64]) -> f64 {
     let mut acc = 0.0_f64;
     for &x in a {
@@ -130,6 +131,7 @@ pub fn moving_sum(a: &[f64], width: i64) -> Result<Vec<f64>, Error> {
     Ok(out)
 }
 
+#[must_use]
 pub fn scale(x: f64, _low: f64, _high: f64, values: &[f64]) -> Vec<f64> {
     let mut out = Vec::with_capacity(values.len());
     for &v in values {
@@ -138,6 +140,7 @@ pub fn scale(x: f64, _low: f64, _high: f64, values: &[f64]) -> Vec<f64> {
     out
 }
 
+#[must_use]
 pub fn positives(a: &[f64], _b: &[f64]) -> Vec<f64> {
     let mut out = Vec::new();
     for &v in a {
@@ -148,6 +151,7 @@ pub fn positives(a: &[f64], _b: &[f64]) -> Vec<f64> {
     out
 }
 
+#[must_use]
 pub fn scaled_positives(a: &[f64], _b: &[f64]) -> Vec<f64> {
     let mut out = Vec::new();
     for &v in a {
@@ -161,6 +165,7 @@ pub fn scaled_positives(a: &[f64], _b: &[f64]) -> Vec<f64> {
     out
 }
 
+#[must_use]
 pub fn sum_of_squares(a: &[f64], _b: &[f64]) -> f64 {
     let mut acc = 0.0;
     for &v in a {
@@ -189,6 +194,7 @@ pub fn differences(a: &[f64], b: &[f64]) -> Result<Vec<f64>, Error> {
     Ok(out)
 }
 
+#[must_use]
 pub fn elementwise(a: &[f64], _b: &[f64]) -> Vec<f64> {
     let mut doubled = Vec::with_capacity(a.len());
     for &v in a {
@@ -201,6 +207,7 @@ pub fn elementwise(a: &[f64], _b: &[f64]) -> Vec<f64> {
     out
 }
 
+#[must_use]
 pub fn doubled(a: &[f64], _b: &[f64]) -> Vec<f64> {
     let n = a.len();
     let mut out = Vec::with_capacity(n);
@@ -210,11 +217,13 @@ pub fn doubled(a: &[f64], _b: &[f64]) -> Vec<f64> {
     out
 }
 
+#[must_use]
 pub fn trivially(_a: &[f64], _b: &[f64]) -> bool {
     true
 }
 
 #[allow(clippy::neg_cmp_op_on_partial_ord)]
+#[must_use]
 pub fn all_positive(a: &[f64], _b: &[f64]) -> bool {
     for &v in a {
         if !(v > 0.0) {
@@ -224,6 +233,7 @@ pub fn all_positive(a: &[f64], _b: &[f64]) -> bool {
     true
 }
 
+#[must_use]
 pub fn any_negative(a: &[f64], _b: &[f64]) -> bool {
     if a.is_empty() {
         return false;
@@ -236,6 +246,7 @@ pub fn any_negative(a: &[f64], _b: &[f64]) -> bool {
     false
 }
 
+#[must_use]
 pub fn none_negative(a: &[f64], _b: &[f64]) -> bool {
     if a.is_empty() {
         return true;
@@ -250,6 +261,7 @@ pub fn none_negative(a: &[f64], _b: &[f64]) -> bool {
     !found
 }
 
+#[must_use]
 pub fn verdict(a: &[f64], _b: &[f64]) -> i64 {
     let mut found = false;
     for &v in a {
@@ -274,6 +286,7 @@ pub fn verdict(a: &[f64], _b: &[f64]) -> i64 {
     -2
 }
 
+#[must_use]
 pub fn contains(a: &[f64], b: &[f64]) -> bool {
     let mut found = false;
     for &v in a {
@@ -292,6 +305,7 @@ pub fn contains(a: &[f64], b: &[f64]) -> bool {
     found
 }
 
+#[must_use]
 pub fn pair_sum(a: &[f64], b: &[f64]) -> f64 {
     let mut acc = 0.0;
     for &x in a {
@@ -304,6 +318,7 @@ pub fn pair_sum(a: &[f64], b: &[f64]) -> f64 {
     acc
 }
 
+#[must_use]
 pub fn positive_sum(a: &[f64], _b: &[f64]) -> f64 {
     let mut acc = 0.0;
     for &x in a {
@@ -315,6 +330,7 @@ pub fn positive_sum(a: &[f64], _b: &[f64]) -> f64 {
 }
 
 #[allow(clippy::neg_cmp_op_on_partial_ord)]
+#[must_use]
 pub fn last_negative(a: &[f64], _b: &[f64]) -> f64 {
     let mut last = 1.0;
     for &x in a {
@@ -348,6 +364,7 @@ pub fn extremes(x: f64, low: f64, high: f64, _values: &[f64]) -> Result<f64, Err
     Ok(largest1 - smallest1)
 }
 
+#[must_use]
 pub fn infinite(x: f64, _low: f64, _high: f64, values: &[f64]) -> Vec<f64> {
     let mut out = Vec::with_capacity(values.len());
     for &v in values {
@@ -357,6 +374,7 @@ pub fn infinite(x: f64, _low: f64, _high: f64, values: &[f64]) -> Vec<f64> {
     out
 }
 
+#[must_use]
 pub fn choose(x: f64, low: f64, high: f64, _values: &[f64]) -> f64 {
     let result = if x < low {
         -low
@@ -370,6 +388,7 @@ pub fn choose(x: f64, low: f64, high: f64, _values: &[f64]) -> f64 {
 }
 
 /// Keywords and predeclared names as parameters and locals.
+#[must_use]
 pub fn names(r#type: f64, len: f64, range: &[f64], math: f64, errors: f64) -> f64 {
     let err = r#type + len;
     let mut int = err;
@@ -379,6 +398,7 @@ pub fn names(r#type: f64, len: f64, range: &[f64], math: f64, errors: f64) -> f6
     int
 }
 
+#[must_use]
 pub fn shadow(x: f64, _low: f64, _high: f64, values: &[f64]) -> f64 {
     let x1 = x + 1.0;
     let x2 = x1 * x1;
@@ -389,6 +409,7 @@ pub fn shadow(x: f64, _low: f64, _high: f64, values: &[f64]) -> f64 {
     low + x1
 }
 
+#[must_use]
 pub fn constant(_x: f64, _low: f64, _high: f64, _values: &[f64]) -> f64 {
     0.6000000000000001
 }

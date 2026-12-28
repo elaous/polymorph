@@ -50,13 +50,15 @@ To CheckedTruncate(double value) {
 }
 
 // JoinParts picks the form of a checked name.
-std::string JoinParts(std::string_view region, std::string_view name);
-std::string AddInt(std::string_view region, std::string_view name);
-std::string Divide(std::string_view name);
-std::string Len(std::string_view text);
-std::string Math(std::string_view text);
-std::int32_t Truncate(double value);
-std::string Delete(std::string_view text);
+[[nodiscard]] std::string JoinParts(std::string_view region,
+                                    std::string_view name);
+[[nodiscard]] std::string AddInt(std::string_view region,
+                                 std::string_view name);
+[[nodiscard]] std::string Divide(std::string_view name);
+[[nodiscard]] std::string Len(std::string_view text);
+[[nodiscard]] std::string Math(std::string_view text);
+[[nodiscard]] std::int32_t Truncate(double value);
+[[nodiscard]] std::string Delete(std::string_view text);
 
 }  // namespace
 

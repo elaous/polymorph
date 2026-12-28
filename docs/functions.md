@@ -68,7 +68,6 @@ listed; an optional field left out stays unset. Field values fail in the order w
 | C++ | `std::optional<T>` | `std::nullopt` |
 | C# | `T?` | `null` |
 
-A C# file with an optional string starts with `#nullable enable`.
 
 In Python only the optional fields after the last required one have a default.
 
@@ -489,7 +488,9 @@ Generated code is meant to be read and reviewed like handwritten code. It MUST:
   --strict`; `-Wall -Wextra -Werror`; `dotnet build -warnaserror`; `python -m py_compile`);
 - use loops rather than chains that allocate intermediate lists, and take inputs without copying
   (`&[f64]`, `std::span<const double>`, `ReadOnlySpan<double>`, `ArrayLike<number>`, `Sequence[float]`);
-- carry a generated-code marker on the first line, and only the helpers the file uses.
+- carry a generated-code marker on the first line, and only the helpers the file uses;
+- mark results that a caller SHOULD NOT drop (`[[nodiscard]]` in C++, `#[must_use]` in Rust), except where the call
+  has effects through a host, and enable nullable analysis in C#.
 
 Index values stay `number` in TypeScript.
 Python writes one package directory, `vector_v1` for `vector.v1`: nested ones can be shadowed by the standard

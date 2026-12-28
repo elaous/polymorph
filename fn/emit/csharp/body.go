@@ -287,7 +287,7 @@ var compound = map[ir.BinaryOp]string{ir.Add: "+=", ir.Sub: "-=", ir.Mul: "*="}
 
 func (b *body) assign(s *ir.Assign) {
 	name := b.vars[s.Var]
-	if parts, ok := emit.Appended(s.Value, s.Var); ok {
+	if parts, ok := emit.Appended(s.Value, s.Var); ok && s.Var.Type.Kind == ir.String {
 		out := make([]string, len(parts))
 		for i, part := range parts {
 			out[i] = b.operand(part, precAdd)
