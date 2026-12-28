@@ -12,6 +12,7 @@
 #include <limits>
 #include <map>
 #include <memory>
+#include <set>
 #include <span>
 #include <sstream>
 #include <string>
@@ -92,6 +93,9 @@ void Decode(std::istream& in, std::vector<T>& out);
 template <typename T>
 void Decode(std::istream& in, std::optional<T>& out);
 
+template <typename T, typename C>
+void Decode(std::istream& in, std::set<T, C>& out);
+
 template <typename K, typename V, typename C>
 void Decode(std::istream& in, std::map<K, V, C>& out);
 
@@ -129,6 +133,17 @@ void Decode(std::istream& in, std::map<K, V, C>& out) {
     V value{};
     Decode(in, value);
     out.insert_or_assign(std::move(key), std::move(value));
+  }
+}
+
+template <typename T, typename C>
+void Decode(std::istream& in, std::set<T, C>& out) {
+  const std::size_t size = std::stoull(Next(in));
+  out.clear();
+  for (std::size_t i = 0; i < size; ++i) {
+    T item{};
+    Decode(in, item);
+    out.insert(std::move(item));
   }
 }
 
@@ -188,6 +203,9 @@ void Encode(std::string& out, const std::vector<T>& value);
 template <typename T>
 void Encode(std::string& out, const std::optional<T>& value);
 
+template <typename T, typename C>
+void Encode(std::string& out, const std::set<T, C>& value);
+
 template <typename K, typename V, typename C>
 void Encode(std::string& out, const std::map<K, V, C>& value);
 
@@ -210,6 +228,15 @@ void Encode(std::string& out, const std::vector<T>& value) {
   out += std::to_string(value.size());
   for (const auto& item : value) {
     Encode(out, static_cast<const T&>(item));
+  }
+}
+
+template <typename T, typename C>
+void Encode(std::string& out, const std::set<T, C>& value) {
+  out += ' ';
+  out += std::to_string(value.size());
+  for (const auto& item : value) {
+    Encode(out, item);
   }
 }
 

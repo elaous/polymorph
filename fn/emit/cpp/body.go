@@ -58,7 +58,7 @@ func (g *generator) newStream(f *ir.Function, held map[*ir.Var]bool) *body {
 		b.params = append(b.params, name)
 		b.rooted[p] = true
 		switch p.Type.Kind {
-		case ir.Record, ir.Map:
+		case ir.Record, ir.Map, ir.Set:
 			// A stream copies what it could outlive.
 			if !f.Stream {
 				b.reprs[p] = asRef
@@ -108,7 +108,7 @@ func (b *body) parameters(definition bool) []string {
 		switch {
 		case b.reprs[p] == byValue && (allocates(p.Type) || b.fn.Stream && p.Type.Kind == ir.Record):
 			t = b.owned(p.Type)
-		case p.Type.Kind == ir.Record || p.Type.Kind == ir.Map:
+		case byReference(p.Type):
 			t = "const " + t + "&"
 		}
 		name := b.params[i]
@@ -167,7 +167,7 @@ func (b *body) inspect() bool {
 				e.Func == ir.StartsWith || e.Func == ir.EndsWith || e.Func == ir.Contains)
 		case *ir.Convert:
 			safe = safe && !allocates(e.Type())
-		case *ir.Clone, *ir.ListValue, *ir.MapValue:
+		case *ir.Clone, *ir.ListValue, *ir.MapValue, *ir.NewSet, *ir.SortedKeys:
 			safe = false
 		case *ir.NewRecord:
 			safe = safe && !slices.ContainsFunc(e.Message.Fields, func(f *ir.Field) bool { return allocates(f.Type) })
@@ -191,10 +191,15 @@ func (b *body) builds(e ir.Expr) bool {
 
 func allocates(t ir.Type) bool {
 	switch t.Kind {
-	case ir.String, ir.Bytes, ir.List, ir.Record, ir.Map:
+	case ir.String, ir.Bytes, ir.List:
 		return true
 	}
-	return false
+	return byReference(t)
+}
+
+// byReference reports the types that no view can stand for.
+func byReference(t ir.Type) bool {
+	return t.Kind == ir.Record || t.Kind == ir.Map || t.Kind == ir.Set
 }
 
 // analyze finds which locals may borrow instead of copying.
@@ -408,7 +413,7 @@ func (b *body) declaredRepr(v *ir.Var) repr {
 	if !allocates(v.Type) || !b.rooted[v] {
 		return byValue
 	}
-	if v.Type.Kind != ir.Record && v.Type.Kind != ir.Map {
+	if !byReference(v.Type) {
 		return asView
 	}
 	if b.reassigned[v] {

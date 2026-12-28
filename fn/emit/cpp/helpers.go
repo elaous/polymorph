@@ -175,6 +175,18 @@ std::vector<K> SortedKeys(const std::map<K, V, std::less<>>& items) {
   return keys;
 }
 `},
+	"setItems": {name: "SortedKeys", includes: []string{"functional", "set", "vector"},
+		source: `template <typename T>
+std::vector<T> SortedKeys(const std::set<T, std::less<>>& items) {
+  return {items.begin(), items.end()};
+}
+`},
+	"toSet": {name: "ToSet", includes: []string{"functional", "set"}, source: `template <typename Items>
+auto ToSet(const Items& items) {
+  return std::set<typename Items::value_type, std::less<>>(items.begin(),
+                                                           items.end());
+}
+`},
 	// A reference parameter for the key trips GCC -Wdangling-reference.
 	"find": {name: "CheckedFind", includes: []string{"map", "string", "string_view", "type_traits"},
 		source: `template <typename K, typename V>

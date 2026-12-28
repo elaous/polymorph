@@ -346,8 +346,14 @@ func (b *body) print(e ir.Expr) (string, int) {
 		b.ordered(e.X, e.Index)
 		x := b.expr(e.X)
 		return b.helper("at") + "(" + x + ", " + b.expr(e.Index) + ")", precAtom
+	case *ir.NewSet:
+		return b.set(e), precAtom
 	case *ir.SortedKeys:
-		return b.helper("keys") + "(" + b.expr(e.X) + ")", precAtom
+		key := "keys"
+		if e.X.Type().Kind == ir.Set {
+			key = "setItems"
+		}
+		return b.helper(key) + "(" + b.expr(e.X) + ")", precAtom
 	case *ir.HasKey:
 		b.ordered(e.Key, e.X)
 		x := b.dot(e.X)
@@ -430,12 +436,27 @@ func (b *body) entries(e *ir.MapValue) string {
 	return "{" + strings.Join(entries, ", ") + "}"
 }
 
+// set builds a set from a literal or from any list.
+func (b *body) set(e *ir.NewSet) string {
+	list, ok := e.X.(*ir.ListValue)
+	if !ok {
+		return b.helper("toSet") + "(" + b.argument(e.X) + ")"
+	}
+	// Braces keep order, but a later item may hoist.
+	b.ordered(list.Items...)
+	items := make([]string, len(list.Items))
+	for i, x := range list.Items {
+		items[i] = b.copied(x)
+	}
+	return b.owned(e.T) + "{" + strings.Join(items, ", ") + "}"
+}
+
 // argument prints e for a parameter that views it.
 func (b *body) argument(e ir.Expr) string {
 	switch {
 	case boolList(e.Type()) && !b.isViewVar(e):
 		return b.helper("boolArray") + "(" + b.copied(e) + ")"
-	case e.Type().Kind == ir.Record || e.Type().Kind == ir.Map || !allocates(e.Type()):
+	case byReference(e.Type()) || !allocates(e.Type()):
 		return b.expr(e)
 	}
 	// Branches of a conditional need one type.

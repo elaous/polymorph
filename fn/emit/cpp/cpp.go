@@ -12,7 +12,7 @@ import (
 	"github.com/elaous/polymorph/fn/ir"
 )
 
-func init() { emit.Register("cpp", Emitter{}, ir.Streams, ir.Maps) }
+func init() { emit.Register("cpp", Emitter{}, ir.Streams, ir.Maps, ir.Sets) }
 
 type Emitter struct{}
 
@@ -299,7 +299,7 @@ func (g *generator) host(out *strings.Builder, h *ir.HostService) {
 		var params []string
 		for _, p := range m.Params {
 			t := g.view(p.Type)
-			if p.Type.Kind == ir.Record || p.Type.Kind == ir.Map {
+			if k := p.Type.Kind; k == ir.Record || k == ir.Map || k == ir.Set {
 				t = "const " + t + "&"
 			}
 			params = append(params, t+" "+names.Unique(snake(p.Name)))
@@ -347,6 +347,9 @@ func (g *generator) owned(t ir.Type) string {
 	case ir.Map:
 		g.include("map", "functional")
 		return "std::map<" + g.owned(*t.Key) + ", " + g.owned(*t.Elem) + ", std::less<>>"
+	case ir.Set:
+		g.include("set", "functional")
+		return "std::set<" + g.owned(*t.Elem) + ", std::less<>>"
 	case ir.Record:
 		return g.types[t.Message]
 	case ir.Index:
@@ -386,7 +389,7 @@ var keywords = strings.Fields(`alignas alignof and and_eq asm auto bitand bitor 
 var helperNames = strings.Fields(`AppendBytes OrEmpty CheckedAdd CheckedSub CheckedMul CheckedDiv CheckedRem CheckedNeg CheckedAbs
 	CheckedCast CheckedTruncate CheckedAt CheckedFind CheckedLeast CheckedGreatest CheckedRangeSize Concat EncodeUtf8 DecodeUtf8
 	CodePointCount BoolArray Join StrCat Split Strip StripEnd ReplaceAll LowerAscii MatchesPattern
-	PatternAtom RequirementError SortedKeys`)
+	PatternAtom RequirementError SortedKeys ToSet`)
 
 func snake(name string) string {
 	s := strings.Join(emit.Words(name), "_")
