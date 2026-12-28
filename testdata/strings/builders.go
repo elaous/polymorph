@@ -465,6 +465,217 @@ func ReadChoice(items []string) string {
 	return acc
 }
 
+func Joined(items []string) string {
+	acc := ""
+	for _, x := range items {
+		if acc == "" {
+			acc = x
+		} else {
+			acc += "," + x
+		}
+	}
+	return acc
+}
+
+func Rejoined(items []string) string {
+	acc := ""
+	for _, x := range items {
+		if acc != "" {
+			acc += "," + x
+		} else {
+			acc = x + "."
+		}
+	}
+	return acc
+}
+
+func Restarted(items []string) string {
+	acc := ""
+	for _, x := range items {
+		if utf8.RuneCountInString(acc) > 1 {
+			acc += x
+		} else {
+			acc = x
+		}
+	}
+	return acc
+}
+
+func Wrapping(items []string) string {
+	acc := ""
+	for _, x := range items {
+		result := ""
+		if utf8.RuneCountInString(acc) > 0 {
+			result = " "
+		}
+		result1 := ""
+		if utf8.RuneCountInString(acc) > 6 {
+			result1 = "\n"
+		}
+		acc += result + x + result1
+	}
+	return acc
+}
+
+func TwiceRead(items []string) int64 {
+	acc := "😀"
+	for _, x := range items {
+		result := "b"
+		if utf8.RuneCountInString(acc) > 2 {
+			result = "é"
+		}
+		acc += x + result
+	}
+	return int64(utf8.RuneCountInString(acc))
+}
+
+func Affixed(items []string) string {
+	acc := ""
+	for _, x := range items {
+		if strings.HasSuffix(acc, x) || strings.HasPrefix(acc, x+"a") {
+			acc += ";"
+		} else {
+			acc += x
+		}
+	}
+	return acc
+}
+
+func Alone(items []string) string {
+	acc := ""
+	for _, x := range items {
+		a := acc + x + "!"
+		if x == "" {
+			acc += "q"
+		} else {
+			acc = a + ";"
+		}
+	}
+	return acc
+}
+
+func Chosen(items []string) string {
+	acc := ""
+	for _, x := range items {
+		y := x + x
+		if acc == "" {
+			acc = y
+		} else {
+			acc = acc + "," + y
+		}
+	}
+	return acc
+}
+
+func CappedBytes(parts [][]byte) []byte {
+	acc := []byte("")
+	for _, p := range parts {
+		if len(acc) > 3 && len(acc) < 40 && !bytes.Equal(acc, p) {
+			acc = concat(concat(acc, acc), p)
+		} else {
+			acc = concat(acc, p)
+		}
+	}
+	return acc
+}
+
+func ListedBytes(head []byte, parts [][]byte) []byte {
+	acc := head
+	for _, p := range parts {
+		if bytes.Equal(acc, []byte("")) {
+			acc = p
+		} else {
+			result := []byte("")
+			if bytes.Compare(acc, p) < 0 {
+				result = []byte("<")
+			}
+			acc = concat(concat(concat(acc, []byte(",")), p), result)
+		}
+	}
+	return bytes.Clone(acc)
+}
+
+func Held(parts [][]byte) []byte {
+	acc := []byte("")
+	for _, p := range parts {
+		n := len(acc)
+		result := []byte("")
+		if n > 2 {
+			result = acc
+		}
+		acc = concat(concat(acc, p), result)
+	}
+	return acc
+}
+
+func GuardedAlias(items []string) string {
+	acc := ""
+	for _, x := range items {
+		t := acc + x
+		var result string
+		if acc == "" {
+			result = t
+		} else {
+			u := t + x
+			result = u + ";"
+		}
+		acc = result
+	}
+	return acc
+}
+
+func SizedAlias(items []string) string {
+	acc := ""
+	for _, x := range items {
+		t := acc + x
+		var result string
+		if utf8.RuneCountInString(acc) > 3 {
+			v := x + x
+			result = t + v
+		} else {
+			result = t
+		}
+		acc = result
+	}
+	return acc
+}
+
+func SizedAliasLoop(parts [][]byte) []byte {
+	acc := []byte("")
+	for _, x := range parts {
+		t := concat(acc, x)
+		var result []byte
+		if len(acc) > 3 {
+			inner := t
+			for _, y := range parts {
+				inner = concat(inner, y)
+			}
+			result = inner
+		} else {
+			result = concat(t, []byte(";"))
+		}
+		acc = result
+	}
+	return acc
+}
+
+func ListedSelf(items []string) (string, error) {
+	acc := ""
+	for range items {
+		inner := acc
+		for _, y := range items {
+			items1 := []string{inner, y}
+			item, err := at(items1, 1)
+			if err != nil {
+				return "", err
+			}
+			inner += item
+		}
+		acc = inner
+	}
+	return acc, nil
+}
+
 func at[T any](s []T, i int64) (T, error) {
 	if i < 0 || i >= int64(len(s)) {
 		var zero T
