@@ -37,7 +37,7 @@ func File(f *load.File) (*ir.File, error) {
 			problems = append(problems, fn.Problem(r.at, r.message))
 		}
 		out.Functions = append(out.Functions, p.function(fn))
-		if usesMaps(fn) && !slices.Contains(out.Features, ir.Maps) {
+		if (usesMaps(fn) || buildsMaps(out.Functions[len(out.Functions)-1])) && !slices.Contains(out.Features, ir.Maps) {
 			out.Features = append(out.Features, ir.Maps)
 		}
 		if fn.Stream && !slices.Contains(out.Features, ir.Streams) {
@@ -51,6 +51,14 @@ func File(f *load.File) (*ir.File, error) {
 		return nil, problems
 	}
 	return out, nil
+}
+
+// buildsMaps reports a map that only the body holds.
+func buildsMaps(fn *ir.Function) (found bool) {
+	ir.Walk(fn.All(), func(ir.Stmt) {}, func(e ir.Expr) {
+		found = found || e.Type().Kind == ir.Map
+	})
+	return found
 }
 
 // uncalled rejects private functions, which targets would warn about.

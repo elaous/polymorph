@@ -790,3 +790,18 @@ func TestRejectedMapLiterals(t *testing.T) {
 		}
 	}
 }
+
+func TestInternalMap(t *testing.T) {
+	const source = "struct BTreeMap { n: int64 }\nfunction f(a: BTreeMap) -> int64 { a.n + size({\"a\": 1}) }"
+	path := filepath.Join(t.TempDir(), "t.poly")
+	if err := os.WriteFile(path, []byte("package t.v1\n\n"+source+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := load.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := lower.File(loaded); err == nil || !strings.Contains(err.Error(), "BTreeMap clashes") {
+		t.Errorf("got %v", err)
+	}
+}
