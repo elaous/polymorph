@@ -51,7 +51,7 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 
 	g.includes = map[string]bool{}
 	var decls strings.Builder
-	if emit.Computed(file) {
+	if UsesRequirementError(file) {
 		g.include("stdexcept", "string")
 		decls.WriteString(strings.ReplaceAll(requirementError, "RequirementError", g.renamed["RequirementError"]) + "\n")
 	}

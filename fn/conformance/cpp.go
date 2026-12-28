@@ -6,7 +6,6 @@ import (
 	"path"
 	"strings"
 
-	"github.com/elaous/polymorph/fn/emit"
 	"github.com/elaous/polymorph/fn/emit/cpp"
 	"github.com/elaous/polymorph/fn/ir"
 )
@@ -75,7 +74,7 @@ func (cppRunner) Program(f *ir.File, generated map[string]string) (Program, erro
 		main.WriteString("}\n")
 	}
 	main.WriteString("\nstd::string driver::Message(const std::exception& error) {\n")
-	if emit.Computed(f) {
+	if cpp.UsesRequirementError(f) {
 		fmt.Fprintf(&main, "  if (auto* failed = dynamic_cast<const %sRequirementError*>(&error)) {\n", scope)
 		main.WriteString("    return failed->message();\n  }\n")
 	}
