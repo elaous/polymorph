@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import operator
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -24,7 +25,9 @@ def total(lines: Sequence[Line]) -> int:
     """total returns the price of the order in cents."""
     sum_ = 0
     for l in lines:
-        sum_ = _int64(sum_ + _int64(l.unit_cents * l.quantity))
+        sum_ = (
+            _int64(sum_ + _int64(operator.index(l.unit_cents) * operator.index(l.quantity)))
+        )
     return sum_
 
 
@@ -32,7 +35,7 @@ def item_count(lines: Sequence[Line]) -> int:
     """item_count returns the number of units in the order."""
     sum_ = 0
     for l in lines:
-        sum_ = _int64(sum_ + l.quantity)
+        sum_ = _int64(sum_ + operator.index(l.quantity))
     return sum_
 
 
@@ -41,7 +44,12 @@ def names(lines: Sequence[Line], min_cents: int) -> list[str]:
 
     min_cents: int64, -2**63 to 2**63 - 1.
     """
-    out = [l for l in lines if _int64(l.unit_cents * l.quantity) >= min_cents]
+    min_cents = operator.index(min_cents)
+    out = [
+        l
+        for l in lines
+        if _int64(operator.index(l.unit_cents) * operator.index(l.quantity)) >= min_cents
+    ]
     return [l.name for l in out]
 
 

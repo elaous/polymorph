@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ctypes
 import math
+import operator
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TypeVar
@@ -37,8 +38,8 @@ def a(
     f: float32.
     """
     if flag:
-        return list(at)
-    return [-x for x in at]
+        return list(map(float, at))
+    return [-x for x in map(float, at)]
 
 
 def bb(
@@ -59,15 +60,16 @@ def bb(
     concat: uint64, 0 to 2**64 - 1.
     f: float32.
     """
+    min_ = operator.index(min_)
     if flag:
         result = len_
     else:
-        out = [x for x in len_ if x > 0]
+        out = [x for x in map(operator.index, len_) if x > 0]
         result = out
     if min_ > 0:
         result1 = min_
     else:
-        result1 = _at(len_, 0)
+        result1 = operator.index(_at(len_, 0))
     return (
         _int64(_int64(len(result) + result1) + (_quotient(min_, 2) if flag else _remainder(min_, 3) if min_ < 0 else 7))
     )
@@ -97,7 +99,7 @@ def c(
     if acc:
         return True
     acc1 = flag
-    for x1 in at:
+    for x1 in map(float, at):
         acc1 = acc1 or x1 > 0.0
     return acc1
 
@@ -120,10 +122,11 @@ def dd(
     concat: uint64, 0 to 2**64 - 1.
     f: float32.
     """
+    b = _bytes(b)
     acc = b
     for q in ps:
-        if q.func > 0:
-            acc = acc + q.err
+        if operator.index(q.func) > 0:
+            acc = acc + _bytes(q.err)
     return _decode(acc)
 
 
@@ -147,7 +150,7 @@ def e(
     """
     best = p
     for q in ps:
-        if q.type > best.type:
+        if float(q.type) > float(best.type):
             best = q
     return best
 
@@ -171,7 +174,7 @@ def ff(
     f: float32.
     """
     r = list(range(len(len_)))
-    return [_int64(_at(len_, i) + i) for i in r]
+    return [_int64(operator.index(_at(len_, i)) + i) for i in r]
 
 
 def g(
@@ -192,6 +195,7 @@ def g(
     concat: uint64, 0 to 2**64 - 1.
     f: float32.
     """
+    concat = operator.index(concat)
     return _uint64(_uint64(min(concat, 5) * max(3, 4)) - (1 if flag else 2))
 
 
@@ -213,6 +217,7 @@ def h(
     concat: uint64, 0 to 2**64 - 1.
     f: float32.
     """
+    f = float(f)
     return _float32(_greatest(math.nan, 1.0) + f)
 
 
@@ -234,6 +239,7 @@ def hh(
     concat: uint64, 0 to 2**64 - 1.
     f: float32.
     """
+    f = float(f)
     return (
         _float32(_divide(_float32(-0.0 * f) if flag else _float32(math.inf - f), 0.0))
     )
@@ -257,12 +263,13 @@ def i2(
     concat: uint64, 0 to 2**64 - 1.
     f: float32.
     """
+    min_ = operator.index(min_)
     left = _int64(abs(min_))
     if len(len_) == 0:
         raise ValueError("empty list")
-    smallest = len_[0]
+    smallest = operator.index(len_[0])
     for i in range(1, len(len_)):
-        smallest = min(smallest, len_[i])
+        smallest = min(smallest, operator.index(len_[i]))
     return _int64(_int64(left + smallest) + max(min(min_, 3), 2, len(s)))
 
 
@@ -288,7 +295,7 @@ def j(
     for i in range(len(at)):
         inner = acc
         for j in range(i):
-            inner += _at(at, j)
+            inner += float(_at(at, j))
         acc = inner
     return acc
 
@@ -311,9 +318,10 @@ def k(
     concat: uint64, 0 to 2**64 - 1.
     f: float32.
     """
+    b = _bytes(b)
     if flag:
         return bytes(b)
-    return p.err + b
+    return _bytes(p.err) + b
 
 
 def ll(
@@ -334,7 +342,8 @@ def ll(
     concat: uint64, 0 to 2**64 - 1.
     f: float32.
     """
-    return [bytes(q.err if flag else b) for q in ps]
+    b = _bytes(b)
+    return [bytes(_bytes(q.err) if flag else b) for q in ps]
 
 
 def m(
@@ -355,7 +364,7 @@ def m(
     concat: uint64, 0 to 2**64 - 1.
     f: float32.
     """
-    return [q for q in ps if q.type > 0.0 and q.func != 0]
+    return [q for q in ps if float(q.type) > 0.0 and operator.index(q.func) != 0]
 
 
 def n(
@@ -376,10 +385,11 @@ def n(
     concat: uint64, 0 to 2**64 - 1.
     f: float32.
     """
+    min_ = operator.index(min_)
     if len(ps) != len(at):
         raise ValueError("requirement failed: size(ps) == size(at)")
-    for at_i, ps_i in zip(at, ps):
-        if at_i != ps_i.type:
+    for at_i, ps_i in zip(map(float, at), ps):
+        if at_i != float(ps_i.type):
             raise ValueError("requirement failed: lists.range(size(ps)).all(i, at[i] == ps[i].type)")
     return not (flag and not min_ > 0) and (s == "a" or len(s) > 1 and s < "m")
 
@@ -404,7 +414,7 @@ def o(
     """
     out = [1.0 for _ in at]
     out1 = list(out)
-    out2 = [_int64(x * 2) for x in len_]
+    out2 = [_int64(x * 2) for x in map(operator.index, len_)]
     acc = 0
     return len(out1) + len(out2) + acc
 
@@ -427,7 +437,8 @@ def pp(
     concat: uint64, 0 to 2**64 - 1.
     f: float32.
     """
-    out = [_int64(x + min_) for x in len_]
+    min_ = operator.index(min_)
+    out = [_int64(x + min_) for x in map(operator.index, len_)]
     acc = 0
     for y in out:
         acc = _int64(acc + y)
@@ -452,8 +463,10 @@ def q(
     concat: uint64, 0 to 2**64 - 1.
     f: float32.
     """
+    min_ = operator.index(min_)
+    b = _bytes(b)
     t = 0
-    for x in len_:
+    for x in map(operator.index, len_):
         t = _int64(t + x)
     return _int64(_int64(_int64(t * t) + _at(b, len(s))) + _int64(-min_))
 
@@ -476,11 +489,12 @@ def rr(
     concat: uint64, 0 to 2**64 - 1.
     f: float32.
     """
+    b = _bytes(b)
     n = len(b)
     found = any(b[i] == 0 for i in range(n))
     if not found:
         return False
-    return all(len_i < len(len_) for len_i in len_)
+    return all(len_i < len(len_) for len_i in map(operator.index, len_))
 
 
 _T = TypeVar("_T")
@@ -490,6 +504,11 @@ def _at(items: Sequence[_T], index: int) -> _T:
     if not 0 <= index < len(items):
         raise IndexError("index out of range")
     return items[index]
+
+
+def _bytes(data: bytes) -> bytes:
+    """Copy anything but bytes, so that its items are int."""
+    return data if type(data) is bytes else bytes(map(operator.index, data))
 
 
 def _decode(data: bytes) -> str:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import operator
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -61,7 +62,8 @@ def lacks(a: str, b: str) -> bool:
 
 def decoded(x: Sequence[bytes], y: bytes) -> bool:
     """decoded reports the first operand that is not UTF-8."""
-    return _decode(_at(x, 0)).find(_decode(y)) >= 0
+    y = _bytes(y)
+    return _decode(_bytes(_at(x, 0))).find(_decode(y)) >= 0
 
 
 def fields(text: str) -> list[str]:
@@ -102,6 +104,7 @@ def rotated(prefix: str, items: Sequence[str]) -> str:
 
 def nth(text: str, index: int) -> str:
     """index: int64, -2**63 to 2**63 - 1."""
+    index = operator.index(index)
     return _at(text.split(":"), index)
 
 
@@ -207,6 +210,11 @@ def _at(items: Sequence[_T], index: int) -> _T:
     if not 0 <= index < len(items):
         raise IndexError("index out of range")
     return items[index]
+
+
+def _bytes(data: bytes) -> bytes:
+    """Copy anything but bytes, so that its items are int."""
+    return data if type(data) is bytes else bytes(map(operator.index, data))
 
 
 def _decode(data: bytes) -> str:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import operator
 from collections.abc import Sequence
 from typing import TypeVar
 
@@ -12,13 +13,15 @@ def total(values: Sequence[int], x: int) -> int:
     x: int64, -2**63 to 2**63 - 1.
     """
     acc = 0
-    for v in values:
+    for v in map(operator.index, values):
         acc = _int64(acc + v)
     return acc
 
 
 def safe_divide(x: int, y: int) -> int:
     """x, y: int64, -2**63 to 2**63 - 1."""
+    x = operator.index(x)
+    y = operator.index(y)
     if y == 0:
         return 0
     return _int64(_quotient(x, y))
@@ -26,6 +29,8 @@ def safe_divide(x: int, y: int) -> int:
 
 def divides(x: int, y: int) -> bool:
     """x, y: int64, -2**63 to 2**63 - 1."""
+    x = operator.index(x)
+    y = operator.index(y)
     if y == 0:
         return False
     return _remainder(x, y, -(2**63)) == 0
@@ -33,6 +38,8 @@ def divides(x: int, y: int) -> bool:
 
 def small(x: int, y: int) -> bool:
     """x, y: int64, -2**63 to 2**63 - 1."""
+    x = operator.index(x)
+    y = operator.index(y)
     if y == 0:
         return True
     return _int64(_quotient(x, y)) < 3
@@ -40,6 +47,8 @@ def small(x: int, y: int) -> bool:
 
 def halve(x: int, y: int) -> int:
     """x, y: int64, -2**63 to 2**63 - 1."""
+    x = operator.index(x)
+    y = operator.index(y)
     q = _int64(_quotient(x, y))
     return _int64(_quotient(q, 2) + _remainder(q, 2))
 
@@ -48,6 +57,7 @@ def proven(values: Sequence[int], x: int) -> int:
     """values: int64 items, -2**63 to 2**63 - 1.
     x: int64, -2**63 to 2**63 - 1.
     """
+    x = operator.index(x)
     return (
         _int64(_int64(len(values) - 1 + len(values) * 2 - _remainder(x, 7)) + _quotient(x, 3))
     )
@@ -57,14 +67,16 @@ def ratios(values: Sequence[int], x: int) -> list[int]:
     """values: int64 items, -2**63 to 2**63 - 1.
     x: int64, -2**63 to 2**63 - 1.
     """
-    return [_int64(_quotient(v, x)) for v in values]
+    x = operator.index(x)
+    return [_int64(_quotient(v, x)) for v in map(operator.index, values)]
 
 
 def all_ratios(values: Sequence[int], x: int) -> bool:
     """values: int64 items, -2**63 to 2**63 - 1.
     x: int64, -2**63 to 2**63 - 1.
     """
-    out = [_int64(_quotient(v, x)) for v in values]
+    x = operator.index(x)
+    out = [_int64(_quotient(v, x)) for v in map(operator.index, values)]
     return all(q > 0 for q in out)
 
 
@@ -72,7 +84,8 @@ def quotients(values: Sequence[int], x: int) -> int:
     """values: int64 items, -2**63 to 2**63 - 1.
     x: int64, -2**63 to 2**63 - 1.
     """
-    out = [v for v in values if _int64(_quotient(v, x)) > 1]
+    x = operator.index(x)
+    out = [v for v in map(operator.index, values) if _int64(_quotient(v, x)) > 1]
     acc = 0
     for w in out:
         acc = _int64(acc + w)
@@ -83,7 +96,8 @@ def pick(values: Sequence[int], x: int) -> int:
     """values: int64 items, -2**63 to 2**63 - 1.
     x: int64, -2**63 to 2**63 - 1.
     """
-    return _at(values, x)
+    x = operator.index(x)
+    return operator.index(_at(values, x))
 
 
 def ends(values: Sequence[int], x: int) -> int:
@@ -92,9 +106,11 @@ def ends(values: Sequence[int], x: int) -> int:
     """
     if len(values) == 0:
         raise ValueError("values must rise")
-    if _at(values, 0) > _at(values, len(values) - 1):
+    if operator.index(_at(values, 0)) > operator.index(_at(values, len(values) - 1)):
         raise ValueError("values must rise")
-    return _int64(_at(values, len(values) - 1) - _at(values, 0))
+    return (
+        _int64(operator.index(_at(values, len(values) - 1)) - operator.index(_at(values, 0)))
+    )
 
 
 def upto(x: int) -> list[int]:
@@ -102,6 +118,7 @@ def upto(x: int) -> list[int]:
 
     x: int64, -2**63 to 2**63 - 1.
     """
+    x = operator.index(x)
     if x > 100:
         raise ValueError("x is too large")
     count = _range_size(x)
@@ -110,6 +127,7 @@ def upto(x: int) -> list[int]:
 
 def squares(x: int) -> list[int]:
     """x: int64, -2**63 to 2**63 - 1."""
+    x = operator.index(x)
     if x > 100:
         raise ValueError("x is too large")
     count = _range_size(x)
@@ -118,6 +136,8 @@ def squares(x: int) -> list[int]:
 
 def range_size(x: int, y: int) -> int:
     """x, y: int64, -2**63 to 2**63 - 1."""
+    x = operator.index(x)
+    y = operator.index(y)
     if x > 100:
         raise ValueError("x is too large")
     count = _range_size(x)
@@ -131,11 +151,15 @@ def range_size(x: int, y: int) -> int:
 
 def root(x: int, y: int) -> float:
     """x, y: int64, -2**63 to 2**63 - 1."""
+    x = operator.index(x)
+    y = operator.index(y)
     return _sqrt(float(x)) + _sqrt(float(_to_uint64(_int64(abs(y)))))
 
 
 def wide(a: int, b: int) -> int:
     """a, b: uint8, 0 to 2**8 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return a + b * b - a
 
 

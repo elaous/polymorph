@@ -34,6 +34,10 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 		return nil, err
 	}
 	g := newGenerator(file)
+	if ns := namespaces(file.Package); ns != nil && cLibrary[ns[0]] {
+		return nil, fmt.Errorf("package %s: namespace %s clashes with a C library name; rename the package",
+			file.Package, ns[0])
+	}
 	base := file.Base()
 	var dirs []string
 	if file.Package != "" {
@@ -103,10 +107,13 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 	var header, source strings.Builder
 	fmt.Fprintf(&header, "%s\n#ifndef %s\n#define %s\n%s", marker, guard, guard, includes(declared))
 	fmt.Fprintf(&source, "%s", marker)
-	if floatProduct {
-		source.WriteString("// Build with -ffp-contract=off: fused multiply-add changes results.\n")
+	if computesFloats(file) {
+		source.WriteString(fastMathGuard)
 	}
 	fmt.Fprintf(&source, "\n#include \"%s.h\"\n%s", base, includes(defined))
+	if floatProduct {
+		source.WriteString(contractionGuard)
+	}
 	if namespace != "" {
 		fmt.Fprintf(&header, "\nnamespace %s {\n", namespace)
 		fmt.Fprintf(&source, "\nnamespace %s {\n", namespace)
@@ -145,6 +152,33 @@ func includes(set map[string]bool) string {
 		fmt.Fprintf(&out, "#include <%s>\n", name)
 	}
 	return out.String()
+}
+
+const fastMathGuard = `
+#if defined(__FAST_MATH__) || defined(__ASSOCIATIVE_MATH__) || \
+    defined(__RECIPROCAL_MATH__) || __FINITE_MATH_ONLY__
+#error "polymorph: build without -ffast-math and its options"
+#endif
+`
+
+// GCC ignores the standard pragma; Clang has no GCC optimize.
+const contractionGuard = `
+// Fused multiply-add changes results. Clang -ffp-contract=fast overrides this.
+#if defined(__clang__)
+#pragma STDC FP_CONTRACT OFF
+#elif defined(__GNUC__)
+#pragma GCC optimize("fp-contract=off")
+#endif
+`
+
+func computesFloats(file *ir.File) bool {
+	found := false
+	for _, f := range file.Functions {
+		ir.Walk(f.Body, func(ir.Stmt) {}, func(e ir.Expr) {
+			found = found || e.Type().Kind.Float()
+		})
+	}
+	return found
 }
 
 func multipliesFloats(body []ir.Stmt) bool {

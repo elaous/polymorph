@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ctypes
+import operator
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TypeVar
@@ -20,6 +21,8 @@ class Item:
 
 def _sum_of(a: int, b: int) -> int:
     """a, b: int64, -2**63 to 2**63 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
     return _int64(a + b)
 
 
@@ -28,6 +31,9 @@ def total(a: int, b: int, c: int) -> int:
 
     a, b, c: int64, -2**63 to 2**63 - 1.
     """
+    a = operator.index(a)
+    b = operator.index(b)
+    c = operator.index(c)
     if b == 7:
         raise ValueError("b is seven")
     arg = _int64(_quotient(a, b))
@@ -39,6 +45,8 @@ def chain(a: int, b: int) -> int:
 
     a, b: int64, -2**63 to 2**63 - 1.
     """
+    a = operator.index(a)
+    b = operator.index(b)
     if a == 0:
         return b
     return total(a, b, a)
@@ -46,17 +54,20 @@ def chain(a: int, b: int) -> int:
 
 def _twice(x: int) -> int:
     """x: int32, -2**31 to 2**31 - 1."""
+    x = operator.index(x)
     return _int32(x * 2)
 
 
 def quadruple(x: int) -> int:
     """x: int32, -2**31 to 2**31 - 1."""
+    x = operator.index(x)
     doubled = _int32(x + x)
     return _twice(doubled)
 
 
 def is_even(x: int) -> bool:
     """x: int32, -2**31 to 2**31 - 1."""
+    x = operator.index(x)
     return _remainder(x, 2) == 0
 
 
@@ -65,11 +76,13 @@ def both_even(x: int, y: int) -> bool:
 
     x, y: int32, -2**31 to 2**31 - 1.
     """
+    x = operator.index(x)
     return _remainder(x, 2) == 0 and is_even(y)
 
 
 def either_even(x: int, y: int) -> bool:
     """x, y: int32, -2**31 to 2**31 - 1."""
+    x = operator.index(x)
     return x > 0 or is_even(y)
 
 
@@ -102,7 +115,8 @@ def _scale(xs: Sequence[float], by: float) -> list[float]:
     """xs: float32 items.
     by: float32.
     """
-    return [_float32(x * by) for x in xs]
+    by = float(by)
+    return [_float32(x * by) for x in map(float, xs)]
 
 
 def scaled(xs: Sequence[float]) -> list[float]:
@@ -114,7 +128,8 @@ def scaled_let(xs: Sequence[float], n: int) -> list[float]:
     """xs: float32 items.
     n: int64, -2**63 to 2**63 - 1.
     """
-    doubled = [_float32(x + x) for x in xs]
+    n = operator.index(n)
+    doubled = [_float32(x + x) for x in map(float, xs)]
     if len(doubled) >= 6:
         raise ValueError("too long")
     return _scale(doubled, _int_to_float32(n))
@@ -122,12 +137,15 @@ def scaled_let(xs: Sequence[float], n: int) -> list[float]:
 
 def _sum_bytes(data: bytes, start: int) -> int:
     """start: int64, -2**63 to 2**63 - 1."""
+    data = _bytes(data)
+    start = operator.index(start)
     return _int64(start + len(data))
 
 
 def stored(item: Item, start: int) -> int:
     """start: int64, -2**63 to 2**63 - 1."""
-    return _sum_bytes(item.data, _quotient(start, 2))
+    start = operator.index(start)
+    return _sum_bytes(_bytes(item.data), _quotient(start, 2))
 
 
 def literal(start: int) -> int:
@@ -137,6 +155,7 @@ def literal(start: int) -> int:
 
 def _item_at(items: Sequence[Item], i: int) -> Item:
     """i: int64, -2**63 to 2**63 - 1."""
+    i = operator.index(i)
     return _at(items, i)
 
 
@@ -158,6 +177,8 @@ def labelled(item: Item, a: str) -> bool:
 
 def _halve(n: int, d: int) -> int:
     """n, d: int64, -2**63 to 2**63 - 1."""
+    n = operator.index(n)
+    d = operator.index(d)
     return _int64(_quotient(n, d))
 
 
@@ -166,6 +187,8 @@ def shadowed(sum_of: int, halve: int) -> int:
 
     sum_of, halve: int64, -2**63 to 2**63 - 1.
     """
+    sum_of = operator.index(sum_of)
+    halve = operator.index(halve)
     if sum_of == 0:
         return halve
     return _halve(sum_of, halve)
@@ -176,6 +199,9 @@ def _narrow(x: int, y: int, z: int) -> int:
     y: uint16, 0 to 2**16 - 1.
     z: uint64, 0 to 2**64 - 1.
     """
+    x = operator.index(x)
+    y = operator.index(y)
+    z = operator.index(z)
     if x < 0:
         return z
     return y
@@ -193,6 +219,11 @@ def _at(items: Sequence[_T], index: int) -> _T:
     if not 0 <= index < len(items):
         raise IndexError("index out of range")
     return items[index]
+
+
+def _bytes(data: bytes) -> bytes:
+    """Copy anything but bytes, so that its items are int."""
+    return data if type(data) is bytes else bytes(map(operator.index, data))
 
 
 def _float32(value: float) -> float:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import operator
 from collections.abc import Sequence
 from typing import TypeVar
 
@@ -12,7 +13,7 @@ def dot(a: Sequence[float], b: Sequence[float]) -> float:
     if len(a) != len(b):
         raise ValueError("a and b must have the same length")
     acc = 0.0
-    for a_i, b_i in zip(a, b):
+    for a_i, b_i in zip(map(float, a), map(float, b)):
         acc += a_i * b_i
     return acc
 
@@ -20,8 +21,8 @@ def dot(a: Sequence[float], b: Sequence[float]) -> float:
 def loose_dot(a: Sequence[float], b: Sequence[float]) -> float:
     """Unchecked dot product: b may be shorter than a."""
     acc = 0.0
-    for i, a_i in enumerate(a):
-        acc = a_i * _at(b, i) + acc
+    for i, a_i in enumerate(map(float, a)):
+        acc = a_i * float(_at(b, i)) + acc
     return acc
 
 
@@ -30,7 +31,7 @@ def mean(a: Sequence[float], b: Sequence[float]) -> float:
     if len(a) == 0:
         raise ValueError("a must not be empty")
     sum_ = 0.0
-    for x in a:
+    for x in map(float, a):
         sum_ += x
     return _divide(sum_, float(len(a)))
 
@@ -40,23 +41,26 @@ def variance(a: Sequence[float], b: Sequence[float]) -> float:
     if len(a) <= 1:
         raise ValueError("a needs two values")
     sum_ = 0.0
-    for x in a:
+    for x in map(float, a):
         sum_ += x
     mean = _divide(sum_, float(len(a)))
     sum1 = 0.0
-    for x in a:
+    for x in map(float, a):
         sum1 += (x - mean) * (x - mean)
     return _divide(sum1, float(len(a) - 1))
 
 
 def norm(a: Sequence[float], b: Sequence[float]) -> float:
     acc = 0.0
-    for x in a:
+    for x in map(float, a):
         acc += x * x
     return _sqrt(acc)
 
 
 def clamp(x: float, low: float, high: float, values: Sequence[float]) -> float:
+    x = float(x)
+    low = float(low)
+    high = float(high)
     if not low <= high:
         raise ValueError("low must not exceed high")
     if x < low:
@@ -69,14 +73,15 @@ def clamp(x: float, low: float, high: float, values: Sequence[float]) -> float:
 def arg_max(a: Sequence[float], b: Sequence[float]) -> int:
     """arg_max returns the first position of the largest value, or 0."""
     best = 0
-    for i, a_i in enumerate(a):
-        if a_i > _at(a, best):
+    for i, a_i in enumerate(map(float, a)):
+        if a_i > float(_at(a, best)):
             best = i
     return best
 
 
 def moving_sum(a: Sequence[float], width: int) -> list[float]:
     """width: int64, -2**63 to 2**63 - 1."""
+    width = operator.index(width)
     if width <= 0:
         raise ValueError("width must be positive")
     count = _range_size(_int64(_int64(len(a) - width) + 1))
@@ -85,22 +90,23 @@ def moving_sum(a: Sequence[float], width: int) -> list[float]:
         count1 = _range_size(width)
         acc = 0.0
         for j in range(count1):
-            acc += _at(a, i + j)
+            acc += float(_at(a, i + j))
         out.append(acc)
     return out
 
 
 def scale(x: float, low: float, high: float, values: Sequence[float]) -> list[float]:
-    return [v * x for v in values]
+    x = float(x)
+    return [v * x for v in map(float, values)]
 
 
 def positives(a: Sequence[float], b: Sequence[float]) -> list[float]:
-    return [v for v in a if v > 0.0]
+    return [v for v in map(float, a) if v > 0.0]
 
 
 def scaled_positives(a: Sequence[float], b: Sequence[float]) -> list[float]:
     out: list[float] = []
-    for v in a:
+    for v in map(float, a):
         if v > 0.0:
             u = v * 2.0
             if u > 1.0:
@@ -110,7 +116,7 @@ def scaled_positives(a: Sequence[float], b: Sequence[float]) -> list[float]:
 
 def sum_of_squares(a: Sequence[float], b: Sequence[float]) -> float:
     acc = 0.0
-    for v in a:
+    for v in map(float, a):
         s = v * v
         if s < 100.0:
             acc += s
@@ -120,20 +126,20 @@ def sum_of_squares(a: Sequence[float], b: Sequence[float]) -> float:
 def differences(a: Sequence[float], b: Sequence[float]) -> list[float]:
     if len(a) != len(b):
         raise ValueError("a must dominate b")
-    for a_i, b_i in zip(a, b):
+    for a_i, b_i in zip(map(float, a), map(float, b)):
         if not a_i >= b_i:
             raise ValueError("a must dominate b")
-    return [a_i - b_i for a_i, b_i in zip(a, b)]
+    return [a_i - b_i for a_i, b_i in zip(map(float, a), map(float, b))]
 
 
 def elementwise(a: Sequence[float], b: Sequence[float]) -> list[float]:
-    doubled = [v + v for v in a]
-    return [doubled_i - a_i for doubled_i, a_i in zip(doubled, a)]
+    doubled = [v + v for v in map(float, a)]
+    return [doubled_i - a_i for doubled_i, a_i in zip(doubled, map(float, a))]
 
 
 def doubled(a: Sequence[float], b: Sequence[float]) -> list[float]:
     n = len(a)
-    return [a_i * 2.0 + float(n) for a_i in a]
+    return [a_i * 2.0 + float(n) for a_i in map(float, a)]
 
 
 def trivially(a: Sequence[float], b: Sequence[float]) -> bool:
@@ -141,27 +147,27 @@ def trivially(a: Sequence[float], b: Sequence[float]) -> bool:
 
 
 def all_positive(a: Sequence[float], b: Sequence[float]) -> bool:
-    return all(v > 0.0 for v in a)
+    return all(v > 0.0 for v in map(float, a))
 
 
 def any_negative(a: Sequence[float], b: Sequence[float]) -> bool:
     if len(a) == 0:
         return False
-    return any(v < 0.0 for v in a)
+    return any(v < 0.0 for v in map(float, a))
 
 
 def none_negative(a: Sequence[float], b: Sequence[float]) -> bool:
     if len(a) == 0:
         return True
-    found = any(v < 0.0 for v in a)
+    found = any(v < 0.0 for v in map(float, a))
     return not found
 
 
 def verdict(a: Sequence[float], b: Sequence[float]) -> int:
-    found = any(v > 1.0 for v in a)
+    found = any(v > 1.0 for v in map(float, a))
     if found:
         return len(a)
-    ok = all(v == v for v in a)
+    ok = all(v == v for v in map(float, a))
     if ok:
         return -1
     return -2
@@ -169,8 +175,8 @@ def verdict(a: Sequence[float], b: Sequence[float]) -> int:
 
 def contains(a: Sequence[float], b: Sequence[float]) -> bool:
     found = False
-    for v in a:
-        found1 = any(v == w for w in b)
+    for v in map(float, a):
+        found1 = any(v == w for w in map(float, b))
         if found1:
             found = True
             break
@@ -179,9 +185,9 @@ def contains(a: Sequence[float], b: Sequence[float]) -> bool:
 
 def pair_sum(a: Sequence[float], b: Sequence[float]) -> float:
     acc = 0.0
-    for x in a:
+    for x in map(float, a):
         inner = x
-        for y in b:
+        for y in map(float, b):
             inner += y * x
         acc += inner
     return acc
@@ -189,7 +195,7 @@ def pair_sum(a: Sequence[float], b: Sequence[float]) -> float:
 
 def positive_sum(a: Sequence[float], b: Sequence[float]) -> float:
     acc = 0.0
-    for x in a:
+    for x in map(float, a):
         if x > 0.0:
             acc += x
     return acc
@@ -197,14 +203,14 @@ def positive_sum(a: Sequence[float], b: Sequence[float]) -> float:
 
 def last_negative(a: Sequence[float], b: Sequence[float]) -> float:
     last = 1.0
-    for x in a:
+    for x in map(float, a):
         if not x >= 0.0:
             last = x
     return last
 
 
 def smallest(a: Sequence[float], b: Sequence[float]) -> float:
-    out = [v * v for v in a]
+    out = [v * v for v in map(float, a)]
     if len(out) == 0:
         raise ValueError("empty list")
     smallest = out[0]
@@ -214,17 +220,24 @@ def smallest(a: Sequence[float], b: Sequence[float]) -> float:
 
 
 def extremes(x: float, low: float, high: float, values: Sequence[float]) -> float:
+    x = float(x)
+    low = float(low)
+    high = float(high)
     return _greatest(_greatest(x, low), high) - _least(_least(x, low), abs(high))
 
 
 def infinite(x: float, low: float, high: float, values: Sequence[float]) -> list[float]:
+    x = float(x)
     return [
         _divide(v, 0.0) + (0.0 if v > math.inf else -0.0) + _divide(x, -0.0)
-        for v in values
+        for v in map(float, values)
     ]
 
 
 def choose(x: float, low: float, high: float, values: Sequence[float]) -> float:
+    x = float(x)
+    low = float(low)
+    high = float(high)
     return (
         1.0 + (-low if x < low else high if x > high else x * 2.0) * (0.5 if x == high else 3.0)
     )
@@ -238,18 +251,23 @@ def names(
     errors: float,
 ) -> float:
     """Keywords and predeclared names as parameters and locals."""
+    type_ = float(type_)
+    len_ = float(len_)
+    math_ = float(math_)
+    errors = float(errors)
     err = type_ + len_
     int_ = err
-    for float64 in range_:
+    for float64 in map(float, range_):
         int_ = int_ + float64 * math_ + errors
     return int_
 
 
 def shadow(x: float, low: float, high: float, values: Sequence[float]) -> float:
+    x = float(x)
     x1 = x + 1.0
     x2 = x1 * x1
     low1 = x2
-    for x3 in values:
+    for x3 in map(float, values):
         low1 += x3
     return low1 + x1
 
