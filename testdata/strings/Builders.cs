@@ -26,10 +26,12 @@ public static class Builders
     public static string Separated(ReadOnlySpan<string> items)
     {
         var acc = "";
+        var accBuilder = new StringBuilder(acc);
         foreach (var x in items)
         {
-            acc = acc + ((CodePointCount(acc) > 0 ? "," : "") + x);
+            accBuilder.Append(accBuilder.Length != 0 ? "," : "").Append(x);
         }
+        acc = accBuilder.ToString();
         return acc;
     }
 
@@ -142,10 +144,14 @@ public static class Builders
     public static byte[] Delimited(ReadOnlySpan<byte> head, ReadOnlySpan<byte[]> parts)
     {
         var acc = head;
+        var accBuffer = new ArrayBufferWriter<byte>();
+        accBuffer.Write(acc);
         foreach (var p in parts)
         {
-            acc = Concat(Concat(acc, acc.Length > 2 ? ","u8 : ""u8), p);
+            accBuffer.Write(accBuffer.WrittenSpan.Length > 2 ? ","u8 : ""u8);
+            accBuffer.Write(p);
         }
+        acc = accBuffer.WrittenSpan;
         return acc.ToArray();
     }
 
@@ -174,26 +180,34 @@ public static class Builders
     public static string Capped(ReadOnlySpan<string> items)
     {
         var acc = "";
+        var accBuilder = new StringBuilder(acc);
+        var accLength = CodePointCount(acc);
         foreach (var x in items)
         {
-            if (CodePointCount(acc) < 5)
+            if (accLength < 5)
             {
-                acc += x;
+                var part = x;
+                accBuilder.Append(part);
+                accLength += CodePointCount(part);
             }
         }
+        acc = accBuilder.ToString();
         return acc;
     }
 
     public static byte[] Bounded(ReadOnlySpan<byte[]> parts)
     {
         var acc = ""u8;
+        var accBuffer = new ArrayBufferWriter<byte>();
+        accBuffer.Write(acc);
         foreach (var p in parts)
         {
-            if (acc.Length < 5)
+            if (accBuffer.WrittenSpan.Length < 5)
             {
-                acc = Concat(acc, p);
+                accBuffer.Write(p);
             }
         }
+        acc = accBuffer.WrittenSpan;
         return acc.ToArray();
     }
 
@@ -379,11 +393,20 @@ public static class Builders
     public static string Forked(ReadOnlySpan<string> items)
     {
         var acc = "";
+        var accBuilder = new StringBuilder(acc);
         foreach (var x in items)
         {
-            var z = acc + x;
-            acc = x == "" ? acc + "1" : z + "2";
+            var part = x;
+            if (x == "")
+            {
+                accBuilder.Append("1");
+            }
+            else
+            {
+                accBuilder.Append(part).Append("2");
+            }
         }
+        acc = accBuilder.ToString();
         return acc;
     }
 
@@ -462,84 +485,357 @@ public static class Builders
     public static string Guarded(ReadOnlySpan<string> items)
     {
         var acc = "";
+        var accBuilder = new StringBuilder(acc);
         for (var i = 0; i < items.Length; i++)
         {
-            if (!acc.StartsWith("#", StringComparison.Ordinal))
+            if (!BuilderStartsWith(accBuilder, "#"))
             {
-                var accBuilder = new StringBuilder(acc);
                 foreach (var y in items)
                 {
                     accBuilder.Append(y);
                 }
-                acc = accBuilder.ToString();
             }
         }
+        acc = accBuilder.ToString();
         return acc;
     }
 
     public static string Limited(ReadOnlySpan<string> items)
     {
         var acc = "";
+        var accBuilder = new StringBuilder(acc);
+        var accLength = CodePointCount(acc);
         for (var i = 0; i < items.Length; i++)
         {
-            var n = CodePointCount(acc);
-            var accBuilder = new StringBuilder(acc);
+            var n = accLength;
             foreach (var y in items)
             {
-                accBuilder.Append(y).Append(n > 9 ? "!" : "");
+                var part = y;
+                var part1 = n > 9 ? "!" : "";
+                accBuilder.Append(part).Append(part1);
+                accLength += CodePointCount(part) + CodePointCount(part1);
             }
-            acc = accBuilder.ToString();
         }
+        acc = accBuilder.ToString();
         return acc;
     }
 
     public static string Either(ReadOnlySpan<string> items)
     {
         var acc = "";
+        var accBuilder = new StringBuilder(acc);
+        var accLength = CodePointCount(acc);
         for (var i = 0; i < items.Length; i++)
         {
-            if (CodePointCount(acc) > 9)
+            if (accLength > 9)
             {
-                var accBuilder = new StringBuilder(acc);
                 foreach (var y in items)
                 {
-                    accBuilder.Append(y);
+                    var part = y;
+                    accBuilder.Append(part);
+                    accLength += CodePointCount(part);
                 }
-                acc = accBuilder.ToString();
             }
             else
             {
-                var accBuilder = new StringBuilder(acc);
                 foreach (var z in items)
                 {
-                    accBuilder.Append(z).Append(";");
+                    var part = z;
+                    accBuilder.Append(part).Append(";");
+                    accLength += CodePointCount(part) + 1;
                 }
-                acc = accBuilder.ToString();
             }
         }
+        acc = accBuilder.ToString();
         return acc;
     }
 
     public static string HalfBound(ReadOnlySpan<string> items)
     {
         var acc = "";
+        var accBuilder = new StringBuilder(acc);
         foreach (var x in items)
         {
-            var a = acc + x;
-            acc = x == "" ? acc + "q" : a + ";";
+            var part = x;
+            if (x == "")
+            {
+                accBuilder.Append("q");
+            }
+            else
+            {
+                accBuilder.Append(part).Append(";");
+            }
         }
+        acc = accBuilder.ToString();
         return acc;
     }
 
     public static string ReadChoice(ReadOnlySpan<string> items)
     {
         var acc = "";
+        var accBuilder = new StringBuilder(acc);
+        var accLength = CodePointCount(acc);
         foreach (var x in items)
         {
-            var a = acc + x;
-            acc = CodePointCount(acc) > 3 ? a : a + ";";
+            var part = x;
+            if (accLength > 3)
+            {
+                var part1 = part;
+                accBuilder.Append(part1);
+                accLength += CodePointCount(part1);
+            }
+            else
+            {
+                var part1 = part;
+                accBuilder.Append(part1).Append(";");
+                accLength += CodePointCount(part1) + 1;
+            }
+        }
+        acc = accBuilder.ToString();
+        return acc;
+    }
+
+    public static string Joined(ReadOnlySpan<string> items)
+    {
+        var acc = "";
+        var accBuilder = new StringBuilder(acc);
+        foreach (var x in items)
+        {
+            if (accBuilder.Length == 0)
+            {
+                accBuilder.Append(x);
+            }
+            else
+            {
+                accBuilder.Append(",").Append(x);
+            }
+        }
+        acc = accBuilder.ToString();
+        return acc;
+    }
+
+    public static string Rejoined(ReadOnlySpan<string> items)
+    {
+        var acc = "";
+        var accBuilder = new StringBuilder(acc);
+        foreach (var x in items)
+        {
+            if (accBuilder.Length != 0)
+            {
+                accBuilder.Append(",").Append(x);
+            }
+            else
+            {
+                accBuilder.Append(x).Append(".");
+            }
+        }
+        acc = accBuilder.ToString();
+        return acc;
+    }
+
+    public static string Restarted(ReadOnlySpan<string> items)
+    {
+        var acc = "";
+        foreach (var x in items)
+        {
+            if (CodePointCount(acc) > 1)
+            {
+                acc += x;
+            }
+            else
+            {
+                acc = x;
+            }
         }
         return acc;
+    }
+
+    public static string Wrapping(ReadOnlySpan<string> items)
+    {
+        var acc = "";
+        var accBuilder = new StringBuilder(acc);
+        var accLength = CodePointCount(acc);
+        foreach (var x in items)
+        {
+            var part = accBuilder.Length != 0 ? " " : "";
+            var part1 = x;
+            var part2 = accLength > 6 ? "\n" : "";
+            accBuilder.Append(part).Append(part1).Append(part2);
+            accLength += CodePointCount(part) + CodePointCount(part1) + CodePointCount(part2);
+        }
+        acc = accBuilder.ToString();
+        return acc;
+    }
+
+    public static long TwiceRead(ReadOnlySpan<string> items)
+    {
+        var acc = "😀";
+        var accBuilder = new StringBuilder(acc);
+        var accLength = CodePointCount(acc);
+        foreach (var x in items)
+        {
+            var part = x;
+            var part1 = accLength > 2 ? "é" : "b";
+            accBuilder.Append(part).Append(part1);
+            accLength += CodePointCount(part) + CodePointCount(part1);
+        }
+        acc = accBuilder.ToString();
+        return CodePointCount(acc);
+    }
+
+    public static string Affixed(ReadOnlySpan<string> items)
+    {
+        var acc = "";
+        var accBuilder = new StringBuilder(acc);
+        foreach (var x in items)
+        {
+            if (BuilderEndsWith(accBuilder, x) || BuilderStartsWith(accBuilder, x + "a"))
+            {
+                accBuilder.Append(";");
+            }
+            else
+            {
+                accBuilder.Append(x);
+            }
+        }
+        acc = accBuilder.ToString();
+        return acc;
+    }
+
+    public static string Alone(ReadOnlySpan<string> items)
+    {
+        var acc = "";
+        var accBuilder = new StringBuilder(acc);
+        foreach (var x in items)
+        {
+            var part = x;
+            if (x == "")
+            {
+                accBuilder.Append("q");
+            }
+            else
+            {
+                accBuilder.Append(part).Append("!").Append(";");
+            }
+        }
+        acc = accBuilder.ToString();
+        return acc;
+    }
+
+    public static string Chosen(ReadOnlySpan<string> items)
+    {
+        var acc = "";
+        var accBuilder = new StringBuilder(acc);
+        foreach (var x in items)
+        {
+            var y = x + x;
+            if (accBuilder.Length == 0)
+            {
+                accBuilder.Append(y);
+            }
+            else
+            {
+                accBuilder.Append(",").Append(y);
+            }
+        }
+        acc = accBuilder.ToString();
+        return acc;
+    }
+
+    public static byte[] CappedBytes(ReadOnlySpan<byte[]> parts)
+    {
+        var acc = ""u8;
+        var accBuffer = new ArrayBufferWriter<byte>();
+        accBuffer.Write(acc);
+        foreach (var p in parts)
+        {
+            if (accBuffer.WrittenSpan.Length > 3 && accBuffer.WrittenSpan.Length < 40 && !accBuffer.WrittenSpan.SequenceEqual(p))
+            {
+                accBuffer.Write(accBuffer.WrittenSpan);
+                accBuffer.Write(p);
+            }
+            else
+            {
+                accBuffer.Write(p);
+            }
+        }
+        acc = accBuffer.WrittenSpan;
+        return acc.ToArray();
+    }
+
+    public static byte[] ListedBytes(ReadOnlySpan<byte> head, ReadOnlySpan<byte[]> parts)
+    {
+        var acc = head;
+        var accBuffer = new ArrayBufferWriter<byte>();
+        accBuffer.Write(acc);
+        foreach (var p in parts)
+        {
+            if (accBuffer.WrittenSpan.SequenceEqual(""u8))
+            {
+                accBuffer.Write(p);
+            }
+            else
+            {
+                var part = p;
+                var part1 = accBuffer.WrittenSpan.SequenceCompareTo(p) < 0 ? "<"u8 : ""u8;
+                accBuffer.Write(","u8);
+                accBuffer.Write(part);
+                accBuffer.Write(part1);
+            }
+        }
+        acc = accBuffer.WrittenSpan;
+        return acc.ToArray();
+    }
+
+    public static byte[] Held(ReadOnlySpan<byte[]> parts)
+    {
+        var acc = ""u8;
+        var accBuffer = new ArrayBufferWriter<byte>();
+        accBuffer.Write(acc);
+        foreach (var p in parts)
+        {
+            var n = accBuffer.WrittenSpan.Length;
+            var part = p;
+            var part1 = n > 2 ? accBuffer.WrittenSpan : ""u8;
+            accBuffer.Write(part);
+            accBuffer.Write(part1);
+        }
+        acc = accBuffer.WrittenSpan;
+        return acc.ToArray();
+    }
+
+    private static bool BuilderEndsWith(
+        global::System.Text.StringBuilder text, string part)
+    {
+        if (part.Length > text.Length)
+        {
+            return false;
+        }
+        for (var i = 0; i < part.Length; i++)
+        {
+            if (text[text.Length - part.Length + i] != part[i])
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static bool BuilderStartsWith(
+        global::System.Text.StringBuilder text, string part)
+    {
+        if (part.Length > text.Length)
+        {
+            return false;
+        }
+        for (var i = 0; i < part.Length; i++)
+        {
+            if (text[i] != part[i])
+            {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static int CodePointCount(string s)

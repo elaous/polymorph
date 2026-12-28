@@ -135,3 +135,47 @@ function half_bound(items: list<string>) -> string {
 function read_choice(items: list<string>) -> string {
   reduce(items, x, acc, '', cel.bind(a, acc + x, size(acc) > 3 ? a : a + ';'))
 }
+
+function joined(items: list<string>) -> string {
+  reduce(items, x, acc, '', acc == '' ? x : acc + ',' + x)
+}
+
+function rejoined(items: list<string>) -> string {
+  reduce(items, x, acc, '', acc != '' ? acc + ',' + x : x + '.')
+}
+
+function restarted(items: list<string>) -> string {
+  reduce(items, x, acc, '', size(acc) > 1 ? acc + x : x)
+}
+
+function wrapping(items: list<string>) -> string {
+  reduce(items, x, acc, '', acc + (size(acc) > 0 ? ' ' : '') + x + (size(acc) > 6 ? '\n' : ''))
+}
+
+function twice_read(items: list<string>) -> int64 {
+  size(reduce(items, x, acc, '😀', acc + x + (size(acc) > 2 ? 'é' : 'b')))
+}
+
+function affixed(items: list<string>) -> string {
+  reduce(items, x, acc, '', acc.endsWith(x) || acc.startsWith(x + 'a') ? acc + ';' : acc + x)
+}
+
+function alone(items: list<string>) -> string {
+  reduce(items, x, acc, '', cel.bind(a, acc + x + '!', x == '' ? acc + 'q' : a + ';'))
+}
+
+function chosen(items: list<string>) -> string {
+  reduce(items, x, acc, '', cel.bind(y, x + x, acc == '' ? y : acc + ',' + y))
+}
+
+function capped_bytes(parts: list<bytes>) -> bytes {
+  reduce(parts, p, acc, b'', size(acc) > 3 && size(acc) < 40 && acc != p ? acc + acc + p : acc + p)
+}
+
+function listed_bytes(head: bytes, parts: list<bytes>) -> bytes {
+  reduce(parts, p, acc, head, acc == b'' ? p : acc + b',' + p + (acc < p ? b'<' : b''))
+}
+
+function held(parts: list<bytes>) -> bytes {
+  reduce(parts, p, acc, b'', cel.bind(n, size(acc), acc + p + (n > 2 ? acc : b'')))
+}

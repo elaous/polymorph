@@ -8,7 +8,7 @@ import (
 
 // accumulate rewrites loop bodies so accumulators are only appended to.
 func accumulate(body []ir.Stmt) []ir.Stmt {
-	return appendOnly(coalesce(body, false), false)
+	return appendOnly(resets(coalesce(body, false), false), false)
 }
 
 // inBlocks copies s with its blocks rewritten.
@@ -46,6 +46,8 @@ func coalesce(stmts []ir.Stmt, inLoop bool) []ir.Stmt {
 		}
 		if merged, ok := merge(out, i, let.Var); ok {
 			out, i = merged, -1
+		} else if expanded, ok := unalias(out, i, let); ok {
+			out, i = expanded, -1
 		}
 	}
 	return out
@@ -90,9 +92,6 @@ func handsOver(s ir.Stmt, u, d *ir.Var) bool {
 	case *ir.Assign:
 		return s.Var == d && rooted(s.Value, u) && !reads(s.Value, d)
 	case *ir.If:
-		if reads(s.Cond, d) {
-			return false
-		}
 		return !slices.ContainsFunc([][]ir.Stmt{s.Then, s.Else}, func(block []ir.Stmt) bool {
 			i := slices.IndexFunc(block, func(s ir.Stmt) bool { return mentions(s, d) })
 			return i < 0 || !handsOver(block[i], u, d) ||
@@ -115,7 +114,7 @@ func seeds(stmts []ir.Stmt, u, d *ir.Var, written bool) (bool, bool) {
 			written = written || value != nil
 		case !mentions(s, d):
 			written = written || mentions(s, u)
-		case isIf && !written && !reads(branch.Cond, d):
+		case isIf && !written:
 			ok1, then := seeds(branch.Then, u, d, false)
 			ok2, other := seeds(branch.Else, u, d, false)
 			if !ok1 || !ok2 {
@@ -195,7 +194,7 @@ func rooted(e ir.Expr, v *ir.Var) bool {
 		return false
 	}
 	if c, ok := head.(*ir.Cond); ok {
-		return !reads(c.If, v) && rooted(c.Then, v) && rooted(c.Else, v)
+		return rooted(c.Then, v) && rooted(c.Else, v)
 	}
 	return isRef(head, v)
 }

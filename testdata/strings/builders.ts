@@ -382,9 +382,134 @@ export function readChoice(items: readonly string[]): string {
   return acc;
 }
 
+export function joined(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    if (acc === "") {
+      acc = x;
+    } else {
+      acc += "," + x;
+    }
+  }
+  return acc;
+}
+
+export function rejoined(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    if (acc !== "") {
+      acc += "," + x;
+    } else {
+      acc = x + ".";
+    }
+  }
+  return acc;
+}
+
+export function restarted(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    if (countCodePoints(acc) > 1) {
+      acc += x;
+    } else {
+      acc = x;
+    }
+  }
+  return acc;
+}
+
+export function wrapping(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    acc += (countCodePoints(acc) > 0 ? " " : "") + x + (countCodePoints(acc) > 6 ? "\n" : "");
+  }
+  return acc;
+}
+
+export function twiceRead(items: readonly string[]): bigint {
+  let acc = "😀";
+  for (const x of items) {
+    acc += x + (countCodePoints(acc) > 2 ? "é" : "b");
+  }
+  return BigInt(countCodePoints(acc));
+}
+
+export function affixed(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    if (acc.endsWith(x) || acc.startsWith(x + "a")) {
+      acc += ";";
+    } else {
+      acc += x;
+    }
+  }
+  return acc;
+}
+
+export function alone(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    const a = acc + x + "!";
+    acc = x === "" ? acc + "q" : a + ";";
+  }
+  return acc;
+}
+
+export function chosen(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    const y = x + x;
+    acc = acc === "" ? y : acc + "," + y;
+  }
+  return acc;
+}
+
+export function cappedBytes(parts: readonly Uint8Array[]): Uint8Array {
+  let acc: Uint8Array = new Uint8Array(0);
+  for (const p of parts) {
+    if (acc.length > 3 && acc.length < 40 && !equalBytes(acc, p)) {
+      acc = concatBytes(concatBytes(acc, acc), p);
+    } else {
+      acc = concatBytes(acc, p);
+    }
+  }
+  return acc;
+}
+
+export function listedBytes(head: Uint8Array, parts: readonly Uint8Array[]): Uint8Array {
+  let acc: Uint8Array = head;
+  for (const p of parts) {
+    if (equalBytes(acc, new Uint8Array(0))) {
+      acc = p;
+    } else {
+      acc = concatBytes(concatBytes(concatBytes(acc, utf8Encoder.encode(",")), p), compareBytes(acc, p) < 0 ? utf8Encoder.encode("<") : new Uint8Array(0));
+    }
+  }
+  return new Uint8Array(acc);
+}
+
+export function held(parts: readonly Uint8Array[]): Uint8Array {
+  let acc: Uint8Array = new Uint8Array(0);
+  for (const p of parts) {
+    const n = acc.length;
+    acc = concatBytes(concatBytes(acc, p), n > 2 ? acc : new Uint8Array(0));
+  }
+  return acc;
+}
+
 const utf8Decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 const utf8Encoder = new TextEncoder();
+
+function compareBytes(a: Uint8Array, b: Uint8Array): number {
+  const length = Math.min(a.length, b.length);
+  for (let i = 0; i < length; i++) {
+    if (a[i] !== b[i]) {
+      return a[i]! - b[i]!;
+    }
+  }
+  return a.length - b.length;
+}
 
 function concatBytes(a: Uint8Array, b: Uint8Array): Uint8Array {
   const out = new Uint8Array(a.length + b.length);
