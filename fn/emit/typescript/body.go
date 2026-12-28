@@ -195,13 +195,14 @@ func (b *body) let(s *ir.Let) {
 	value := b.expr(s.Value)
 	keyword, name := "const", b.name(s.Var)
 	// Inference would narrow a message literal to its set fields.
-	if s.Var.Type.Kind == ir.Record {
+	_, literal := s.Value.(*ir.ListValue)
+	if s.Var.Type.Kind == ir.Record || literal {
 		name += ": " + b.annotation(s.Var)
 	}
 	if b.assigned[s.Var] {
 		keyword = "let"
 		// Inference would be too narrow for later assignments.
-		if k := s.Var.Type.Kind; k == ir.List || k == ir.Bytes {
+		if k := s.Var.Type.Kind; !literal && (k == ir.List || k == ir.Bytes) {
 			name += ": " + b.annotation(s.Var)
 		}
 	}

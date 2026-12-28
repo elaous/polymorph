@@ -1367,7 +1367,7 @@ void lists() {
 }
 ```
 
-**polymorph**: No list literals: a list comes from a parameter, `lists.range`, `filter`, `map` or `split`.
+**polymorph**: A list comes from a value such as `[a, b]`, a parameter, `lists.range`, `filter`, `map` or `split`.
 
 ```text
 function pick(xs: list<int64>, at: int64) -> int64 {

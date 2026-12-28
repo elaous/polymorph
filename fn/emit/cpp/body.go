@@ -136,7 +136,7 @@ func (b *body) inspect() bool {
 				e.Func == ir.StartsWith || e.Func == ir.EndsWith || e.Func == ir.Contains)
 		case *ir.Convert:
 			safe = safe && !allocates(e.Type())
-		case *ir.Clone:
+		case *ir.Clone, *ir.ListValue:
 			safe = false
 		case *ir.NewRecord:
 			safe = safe && !slices.ContainsFunc(e.Message.Fields, func(f *ir.Field) bool { return allocates(f.Type) })

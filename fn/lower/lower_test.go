@@ -89,7 +89,12 @@ func TestRejectedBodies(t *testing.T) {
 		{"bool", "n in [1, 2]", "operator in is not supported"},
 		{"string", "string(n)", "function string on int64 is not supported"},
 		{"string", "s - s", "no matching overload"},
-		{"int64", "size([1, 2])", "list literals are not supported"},
+		{"int64", "size([1, 2.0])", "the elements of a list must have one type, found int64 and float64"},
+		{"int64", "size([n, int32(1)])", "the elements of a list must have one type"},
+		{"int64", "size([])", "the type of this empty list cannot be told"},
+		{"int64", "size([].map(x, x))", "the type of this empty list cannot be told"},
+		{"int64", "size([[1]])", "a list of lists is not supported yet"},
+		{"int64", "size([?n])", "unsupported syntax"},
 		{"int64", "size({1: 2})", "map literals are not supported"},
 		{"double", "t.v1.Point{}.x", "Point needs the field x"},
 		{"bool", "has(p.x)", "has needs an optional field"},
@@ -120,7 +125,7 @@ func TestRejectedBodies(t *testing.T) {
 		{"int64", "size(lists.range(-1))", "range size out of bounds"},
 		{"int64", "reduce(a, x, x, 0, x)", "two different names"},
 		{"int64", "reduce(a, 1, acc, 0, acc)", "simple name"},
-		{"int64", "size(a.map(x, [x]))", "list literals are not supported"},
+		{"int64", "size(a.map(x, [x]))", "a list of lists is not supported yet"},
 		{"int64", "", "body is empty"},
 	} {
 		_, err := compile(t, function(c.result, c.body))

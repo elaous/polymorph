@@ -15,6 +15,8 @@ func Operands(e Expr) []Expr {
 			}
 		}
 		return out
+	case *ListValue:
+		return e.Items
 	case *Len:
 		return []Expr{e.X}
 	case *RuneCount:

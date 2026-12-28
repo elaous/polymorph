@@ -440,6 +440,9 @@ func elseIf(stmts []ir.Stmt) (*ir.If, bool) {
 func (b *body) stmt(s ir.Stmt, tail bool) {
 	switch s := s.(type) {
 	case *ir.Let:
+		if l, ok := s.Value.(*ir.ListValue); ok && len(l.Items) > 0 {
+			b.allow("clippy::useless_vec")
+		}
 		b.let(s)
 	case *ir.Assign:
 		b.assign(s.Var, s.Value)

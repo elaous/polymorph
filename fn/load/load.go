@@ -511,7 +511,7 @@ func (l *loader) define(fn *Function, m protoreflect.MethodDescriptor, option pr
 		fn.Statements = append(fn.Statements, Statement{Source: source, Message: message, AST: ast})
 	}
 	if ast := l.compile(fn, env, "body", field(option, "body").String()); ast != nil {
-		if got, want := ast.OutputType().String(), CELType(fn.Result).String(); got != want {
+		if got, want := ast.OutputType().String(), CELType(fn.Result).String(); got != want && !emptyList(got, want) {
 			what := "the response field is"
 			if fn.Result.Kind == ir.Record && m.Output().Fields().Len() > 1 {
 				what = "the response is"
@@ -520,6 +520,11 @@ func (l *loader) define(fn *Function, m protoreflect.MethodDescriptor, option pr
 		}
 		fn.Body = ast
 	}
+}
+
+// emptyList reports a [] that only lowering can type.
+func emptyList(got, want string) bool {
+	return got == "list(dyn)" && strings.HasPrefix(want, "list(")
 }
 
 var (

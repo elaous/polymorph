@@ -172,7 +172,11 @@ func (b *body) stmt(s ir.Stmt) {
 			return
 		}
 		value := b.expr(s.Value)
-		b.set(b.declare(s.Var)+" = ", value)
+		name := b.declare(s.Var)
+		if l, ok := s.Value.(*ir.ListValue); ok && len(l.Items) == 0 {
+			name += ": " + b.typeName(s.Var.Type, false)
+		}
+		b.set(name+" = ", value)
 	case *ir.Assign:
 		b.assign(s.Var, s.Value)
 	case *ir.If:
