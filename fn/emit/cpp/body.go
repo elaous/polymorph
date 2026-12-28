@@ -308,7 +308,7 @@ func (b *body) stmt(s ir.Stmt) {
 			b.line("throw %s(%s);", b.renamed["RequirementError"], b.copied(s.Text))
 		case cutShort(s):
 			b.line("throw %s(std::string(%s, %d));", b.renamed["RequirementError"], quote(s.Message), len(s.Message))
-		case s.Kind == ir.RequireFailed && emit.ComputesMessage(b.fn.Body):
+		case s.Kind == ir.RequireFailed && b.requirement:
 			b.line("throw %s(%s);", b.renamed["RequirementError"], quote(s.Message))
 		default:
 			b.line("%s", b.throw(s.Kind, s.Message))
