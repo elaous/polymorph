@@ -48,6 +48,50 @@ namespace builders::v1 {
 
 [[nodiscard]] std::string Marked(std::span<const std::string> items);
 
+[[nodiscard]] std::string Seeded(std::span<const std::string> items);
+
+[[nodiscard]] std::string Bound(std::span<const std::string> items);
+
+[[nodiscard]] std::string Suffixed(std::span<const std::string> items);
+
+[[nodiscard]] std::string FailingPart(
+    std::span<const std::vector<std::uint8_t>> parts);
+
+[[nodiscard]] std::string FailingThen(
+    std::span<const std::vector<std::uint8_t>> parts);
+
+[[nodiscard]] std::string NestedBound(std::span<const std::string> items);
+
+[[nodiscard]] std::vector<std::uint8_t> NestedBytes(
+    std::span<const std::vector<std::uint8_t>> parts);
+
+[[nodiscard]] std::string KeptBranch(std::span<const std::string> items);
+
+[[nodiscard]] std::string Repeated(std::span<const std::string> items);
+
+[[nodiscard]] std::string Prepended(std::span<const std::string> items);
+
+[[nodiscard]] std::string Forked(std::span<const std::string> items);
+
+[[nodiscard]] std::string Searched(std::span<const std::string> items);
+
+[[nodiscard]] std::string BoundChoice(std::span<const std::string> items);
+
+[[nodiscard]] std::string NestedChoice(std::span<const std::string> items);
+
+[[nodiscard]] std::string FailingChoice(
+    std::span<const std::vector<std::uint8_t>> parts);
+
+[[nodiscard]] std::string Guarded(std::span<const std::string> items);
+
+[[nodiscard]] std::string Limited(std::span<const std::string> items);
+
+[[nodiscard]] std::string Either(std::span<const std::string> items);
+
+[[nodiscard]] std::string HalfBound(std::span<const std::string> items);
+
+[[nodiscard]] std::string ReadChoice(std::span<const std::string> items);
+
 }  // namespace builders::v1
 
 #endif  // BUILDERS_V1_BUILDERS_H_

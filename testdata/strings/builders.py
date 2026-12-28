@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import operator
 from collections.abc import Sequence
+from typing import TypeVar
 
 
 def listed(items: Sequence[str]) -> str:
@@ -127,6 +128,220 @@ def marked(items: Sequence[str]) -> str:
     return acc
 
 
+def seeded(items: Sequence[str]) -> str:
+    acc = ""
+    for _ in items:
+        inner = acc + ","
+        for y in items:
+            inner += y
+        acc = inner + ";"
+    return acc
+
+
+def bound(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        y = x + x
+        if y != "":
+            acc += y
+    return acc
+
+
+def suffixed(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        acc = (acc if x == "" else acc + x) + ";"
+    return acc
+
+
+def failing_part(parts: Sequence[bytes]) -> str:
+    acc = ""
+    for x in map(_bytes, parts):
+        left = acc + _decode(x)
+        if x == b"":
+            result = "a"
+        else:
+            result = _decode(x)
+        acc = left + result
+    return acc
+
+
+def failing_then(parts: Sequence[bytes]) -> str:
+    acc = ""
+    for x in map(_bytes, parts):
+        if x == b"":
+            result = acc
+        else:
+            result = acc + _decode(x)
+        acc = result + ";"
+    return acc
+
+
+def nested_bound(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        if x == "":
+            result = acc
+        else:
+            inner = acc
+            for z in items:
+                inner += z
+            result = inner
+        acc = result
+    return acc
+
+
+def nested_bytes(parts: Sequence[bytes]) -> bytes:
+    acc = b""
+    for x in map(_bytes, parts):
+        inner = acc
+        for y in map(_bytes, parts):
+            inner = inner + x + y
+        acc = inner
+    return acc
+
+
+def kept_branch(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        if x == "":
+            _ = _at(items, 0) == "a"
+        else:
+            acc += x
+    return acc
+
+
+def repeated(items: Sequence[str]) -> str:
+    z = ""
+    for x in items:
+        z += x + z
+    return z
+
+
+def prepended(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        z = acc + x
+        acc += z
+    return acc
+
+
+def forked(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        z = acc + x
+        acc = acc + "1" if x == "" else z + "2"
+    return acc
+
+
+def searched(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        found = any(y == x + x for y in items)
+        acc += x if found else ""
+    return acc
+
+
+def bound_choice(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        a = acc + x
+        acc = a if x == "" else a + ";"
+    return acc
+
+
+def nested_choice(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        t = acc
+        for y in items:
+            t += y
+        acc = t if x == "" else t + ";"
+    return acc
+
+
+def failing_choice(parts: Sequence[bytes]) -> str:
+    acc = ""
+    for x in map(_bytes, parts):
+        a = acc + _decode(x)
+        if x == b"":
+            result = a
+        else:
+            result = a + _decode(x)
+        acc = result
+    return acc
+
+
+def guarded(items: Sequence[str]) -> str:
+    acc = ""
+    for _ in items:
+        if not acc.startswith("#"):
+            inner = acc
+            for y in items:
+                inner += y
+            acc = inner
+    return acc
+
+
+def limited(items: Sequence[str]) -> str:
+    acc = ""
+    for _ in items:
+        n = len(acc)
+        inner = acc
+        for y in items:
+            inner += y + ("!" if n > 9 else "")
+        acc = inner
+    return acc
+
+
+def either(items: Sequence[str]) -> str:
+    acc = ""
+    for _ in items:
+        if len(acc) > 9:
+            a = acc
+            for y in items:
+                a += y
+            acc = a
+        else:
+            b = acc
+            for z in items:
+                b += z + ";"
+            acc = b
+    return acc
+
+
+def half_bound(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        a = acc + x
+        acc = acc + "q" if x == "" else a + ";"
+    return acc
+
+
+def read_choice(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        a = acc + x
+        acc = a if len(acc) > 3 else a + ";"
+    return acc
+
+
+_T = TypeVar("_T")
+
+
+def _at(items: Sequence[_T], index: int) -> _T:
+    if not 0 <= index < len(items):
+        raise IndexError("index out of range")
+    return items[index]
+
+
 def _bytes(data: bytes) -> bytes:
     """Copy anything but bytes, so that its items are int."""
     return data if type(data) is bytes else bytes(map(operator.index, data))
+
+
+def _decode(data: bytes) -> str:
+    try:
+        return data.decode()
+    except UnicodeDecodeError:
+        raise ValueError("invalid UTF-8") from None
