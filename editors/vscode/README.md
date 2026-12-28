@@ -8,7 +8,7 @@ The grammar also highlights syntax that the compiler on `main` MAY still reject,
 
 ## Install
 
-The extension is not published to a marketplace. With Node.js 20 or newer:
+The extension is not published to a marketplace. With Node.js 22 or newer:
 
 ```sh
 cd editors/vscode
