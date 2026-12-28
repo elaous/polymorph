@@ -44,6 +44,31 @@ func helperOf(e ir.Expr) string {
 }
 
 var fixedHelpers = map[string]string{
+	"started": `fn started<T, I: Iterator<Item = Result<T, Error>>>(
+    start: impl FnOnce() -> Result<I, Error>,
+) -> impl Iterator<Item = Result<T, Error>> {
+    std::iter::once_with(start).flat_map(|source| {
+        let (items, failure) = match source {
+            Ok(items) => (Some(items), None),
+            Err(error) => (None, Some(Err(error))),
+        };
+        items.into_iter().flatten().chain(failure)
+    })
+}`,
+	"until_error": `/// Ends the items after the first failure.
+fn until_error<T>(
+    mut items: impl Iterator<Item = Result<T, Error>>,
+) -> impl Iterator<Item = Result<T, Error>> {
+    let mut failed = false;
+    std::iter::from_fn(move || {
+        if failed {
+            return None;
+        }
+        let item = items.next()?;
+        failed = item.is_err();
+        Some(item)
+    })
+}`,
 	"item_at": `fn item_at<T>(items: &[T], index: i64) -> Result<&T, Error> {
     usize::try_from(index)
         .ok()

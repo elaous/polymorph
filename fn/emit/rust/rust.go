@@ -11,7 +11,7 @@ import (
 	"github.com/elaous/polymorph/fn/ir"
 )
 
-func init() { emit.Register("rust", Emitter{}) }
+func init() { emit.Register("rust", Emitter{}, ir.Streams) }
 
 type Emitter struct{}
 
@@ -157,7 +157,11 @@ func newGenerator(file *ir.File) *generator {
 }
 
 func (g *generator) declareNames() {
-	types := emit.NewNamer(taken...)
+	reserved := slices.Clone(taken)
+	if slices.Contains(g.file.Features, ir.Streams) {
+		reserved = append(reserved, "Iterator", "FnOnce")
+	}
+	types := emit.NewNamer(reserved...)
 	if len(emit.Patterns(g.file)) > 0 {
 		types.Unique("Atom")
 	}
@@ -182,7 +186,12 @@ func (g *generator) declareNames() {
 	for _, f := range g.file.Functions {
 		count[snake(f.Name)]++
 	}
-	funcs := emit.NewNamer(helperNames()...)
+	helpers := helperNames()
+	if !slices.Contains(g.file.Features, ir.Streams) {
+		// Only stream files define these.
+		helpers = slices.DeleteFunc(helpers, func(n string) bool { return n == "started" || n == "until_error" })
+	}
+	funcs := emit.NewNamer(helpers...)
 	for _, f := range g.file.Functions {
 		name := snake(f.Name)
 		if count[name] > 1 {
@@ -197,10 +206,13 @@ func (g *generator) declareNames() {
 
 func namer(f *ir.Function, funcs map[*ir.Function]string) *emit.Namer {
 	reserved := slices.Clone(taken)
-	for _, c := range emit.Calls(f.Body) {
+	if f.Stream {
+		reserved = append(reserved, "started", "until_error")
+	}
+	for _, c := range emit.Calls(f.All()) {
 		reserved = append(reserved, funcs[c])
 	}
-	ir.Walk(f.Body, func(ir.Stmt) {}, func(e ir.Expr) {
+	ir.Walk(f.All(), func(ir.Stmt) {}, func(e ir.Expr) {
 		if name := helperOf(e); name != "" {
 			reserved = append(reserved, name)
 		}

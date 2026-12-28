@@ -127,12 +127,46 @@ fn answer<T: Token>(result: T) -> String {
 fn fallible<T: Token, E: std::error::Error>(result: Result<T, E>) -> String {
     match result {
         Ok(value) => answer(value),
-        Err(error) => {
-            let mut out = String::from("fail");
-            hex(&mut out, error.to_string().as_bytes());
-            out
-        }
+        Err(error) => failure(error),
     }
+}
+
+fn failure<E: std::error::Error>(error: E) -> String {
+    let mut out = String::from("fail");
+    hex(&mut out, error.to_string().as_bytes());
+    out
+}
+
+#[allow(dead_code)]
+fn values<T: Token>(items: impl Iterator<Item = T>, most: i64) -> String {
+    results(items.map(Ok::<T, std::fmt::Error>), most)
+}
+
+#[allow(dead_code)]
+fn results<T: Token, E: std::error::Error>(
+    mut items: impl Iterator<Item = Result<T, E>>,
+    most: i64,
+) -> String {
+    let mut given = String::new();
+    let mut end = String::from(" stop");
+    let mut count = 0;
+    while count != most {
+        match items.next() {
+            None => end = String::from(" end"),
+            Some(Err(error)) => {
+                end = String::from(" fail");
+                hex(&mut end, error.to_string().as_bytes());
+            }
+            Some(Ok(item)) => {
+                item.encode(&mut given);
+                count += 1;
+                continue;
+            }
+        }
+        assert!(items.next().is_none(), "the stream went on after it ended");
+        break;
+    }
+    format!("stream {count}{given}{end}")
 }
 
 fn main() {

@@ -33,6 +33,9 @@ type body struct {
 	// counters maps a loop variable to the items it walks.
 	counters map[*ir.Var]map[string]*binding
 	allows   map[string]bool
+	// some wraps an item inside a filtering closure.
+	some     string
+	fallible bool
 	// typing is positive inside arithmetic on literals alone.
 	typing int
 }
@@ -59,13 +62,24 @@ func (g *generator) function(out *strings.Builder, f *ir.Function) {
 			v.form = scalar
 		}
 		b.vars[p] = v
-		params = append(params, v.name+": "+g.borrowedType(p.Type))
+		kind := g.borrowedType(p.Type)
+		if _, named := lifetime(f); f.Stream && named {
+			kind = strings.Replace(kind, "&", "&'a ", 1)
+		}
+		params = append(params, v.name+": "+kind)
 	}
 	if f.Host != nil {
 		b.host = b.names.Unique("host")
 	}
-	b.stmts(f.Body, true)
-	result, wide := g.typeName(f.Result), g.wideResults(f.Result.Message)
+	b.stmts(f.Body, !f.Stream)
+	var result string
+	wide := g.wideResults(f.Result.Message)
+	if f.Stream {
+		result = b.streamType()
+		b.streamItems()
+	} else {
+		result = g.typeName(f.Result)
+	}
 	switch {
 	case f.Host != nil:
 		result = "Result<" + result + ", " + g.generic + "::Error>"
@@ -98,10 +112,15 @@ func (g *generator) function(out *strings.Builder, f *ir.Function) {
 		slices.Sort(lints)
 		out.WriteString(attribute("allow", lints))
 	}
-	if !f.Private && !f.Fails {
+	// Iterators carry must_use themselves.
+	if !f.Private && !f.Fails && (!f.Stream || f.Items == nil) {
 		out.WriteString("#[must_use]\n")
 	}
-	head := "fn " + g.funcs[f] + "("
+	name := g.funcs[f]
+	if _, named := lifetime(f); f.Stream && named {
+		name += "<'a>"
+	}
+	head := "fn " + name + "("
 	if f.Host != nil {
 		head = "async fn " + g.funcs[f] + "<" + g.generic + ": " + g.hosts[f.Host] + ">("
 	}
@@ -113,6 +132,9 @@ func (g *generator) function(out *strings.Builder, f *ir.Function) {
 		line = head + "\n"
 		for _, p := range params {
 			line += pad(tab) + p + ",\n"
+		}
+		if f.Stream && f.Fails && width(") -> "+result+" {") > maxWidth {
+			result = "Result<\n    " + strings.TrimSuffix(strings.TrimPrefix(result, "Result<"), ", Error>") + ",\n    Error,\n>"
 		}
 		line += ") -> " + result + " {"
 	}
@@ -370,7 +392,7 @@ func (b *body) letIf(v *ir.Var, s *ir.If) {
 	// Taken before the branches declare names.
 	name := b.names.Unique(ident(hint))
 	lhs := "let " + name + " ="
-	if b.assigned[v] && assignedAfter(b.fn.Body, v, s) {
+	if b.assigned[v] && assignedAfter(b.fn.All(), v, s) {
 		lhs = "let mut " + name + " ="
 	}
 	b.vars[v] = &binding{name: name, form: form}
@@ -510,6 +532,8 @@ func (b *body) stmt(s ir.Stmt, tail bool) {
 			value = b.owned(s.Value)
 		}
 		b.statement("", method(leaf(b.vars[s.Var].name), "push", value), ";")
+	case *ir.Yield:
+		b.statement("return", b.given(s.Value, b.fallible, b.some), ";")
 	case *ir.Break:
 		b.line("break;")
 	case *ir.Return:
@@ -913,7 +937,7 @@ func simple(e ir.Expr) bool {
 func (b *body) newList(s *ir.NewList) {
 	list := "Vec"
 	// Without an append nothing fixes the element type.
-	if !appended(b.fn.Body, s.Var) {
+	if !appended(b.fn.All(), s.Var) {
 		list = "Vec::<" + b.typeName(*s.Var.Type.Elem) + ">"
 	}
 	var value *node

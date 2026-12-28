@@ -65,6 +65,21 @@ func (rustRunner) Program(f *ir.File, generated map[string]string) (Program, err
 		if fn.Fails {
 			answer = "fallible"
 		}
+		if fn.Stream {
+			read := "values"
+			if fn.ItemsFail {
+				read = "results"
+			}
+			fmt.Fprintf(&main, "            let most: i64 = Token::decode(tokens);\n")
+			result := fmt.Sprintf("generated::%s(%s)", names.Functions[i], strings.Join(args, ", "))
+			if fn.Fails {
+				fmt.Fprintf(&main, "            let answer = match %s {\n                Ok(items) => %s(items, most),\n", result, read)
+				main.WriteString("                Err(error) => failure(error),\n            };\n            answer\n        }\n")
+				continue
+			}
+			fmt.Fprintf(&main, "            %s(%s, most)\n        }\n", read, result)
+			continue
+		}
 		fmt.Fprintf(&main, "            %s(generated::%s(%s))\n        }\n", answer, names.Functions[i], strings.Join(args, ", "))
 	}
 	main.WriteString("        _ => panic!(\"unknown function\"),\n    }\n}\n")

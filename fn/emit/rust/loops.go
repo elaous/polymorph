@@ -263,6 +263,10 @@ func (b *body) analyze() {
 			switch s := s.(type) {
 			case *ir.ForRange:
 				p := planLoop(s)
+				// The items of a stream are not walked by a for loop.
+				if yields(s) {
+					p = &plan{counter: true}
+				}
 				b.loops[s] = p
 				if replaced = len(p.lists) > 0; replaced && !p.counter {
 					walked = s
@@ -290,8 +294,8 @@ func (b *body) analyze() {
 			}
 		}
 	}
-	reading(b.fn.Body)
-	ir.Walk(b.fn.Body, func(ir.Stmt) {}, func(e ir.Expr) {
+	reading(b.fn.All())
+	ir.Walk(b.fn.All(), func(ir.Stmt) {}, func(e ir.Expr) {
 		var x ir.Expr
 		switch e := e.(type) {
 		case *ir.Call:
@@ -325,7 +329,7 @@ func (b *body) ownership() {
 				mark(b.ownedVars, v)
 			}
 		}
-		ir.Walk(b.fn.Body, func(s ir.Stmt) {
+		ir.Walk(b.fn.All(), func(s ir.Stmt) {
 			switch s := s.(type) {
 			case *ir.Let:
 				give(s.Var, s.Value)

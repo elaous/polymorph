@@ -1,6 +1,6 @@
 # Next language features
 
-Status: proposal. Only list values (section 2), constants (section 7), reserved words (section 8), the feature gate, calls in `let`, named results and, for every target but Rust, streams of a list value or a `map`/`filter` chain are built. It extends [syntax.md](syntax.md) and [functions.md](functions.md). The owner's
+Status: proposal. Only list values (section 2), constants (section 7), reserved words (section 8), the feature gate, calls in `let`, named results and streams of a list value or a `map`/`filter` chain are built. It extends [syntax.md](syntax.md) and [functions.md](functions.md). The owner's
 decisions are in [section 14](#14-decisions).
 
 | # | Feature | Source | Decision |
