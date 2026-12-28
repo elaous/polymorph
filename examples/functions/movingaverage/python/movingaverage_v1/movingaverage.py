@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import operator
 from collections.abc import Sequence
 from typing import TypeVar
 
@@ -12,6 +13,7 @@ def moving_average(values: Sequence[float], width: int) -> list[float]:
 
     width: int64, -2**63 to 2**63 - 1.
     """
+    width = operator.index(width)
     if width <= 0:
         raise ValueError("width must be positive")
     if width > len(values):
@@ -22,7 +24,7 @@ def moving_average(values: Sequence[float], width: int) -> list[float]:
         count1 = _range_size(width)
         acc = 0.0
         for j in range(count1):
-            acc += _at(values, i + j)
+            acc += float(_at(values, i + j))
         out.append(_divide(acc, float(width)))
     return out
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import operator
 import re
 from collections.abc import Sequence
 from typing import TypeVar
@@ -54,6 +55,7 @@ def third_part(items: Sequence[str], index: int) -> str:
 
     index: int64, -2**63 to 2**63 - 1.
     """
+    index = operator.index(index)
     for item in items:
         if item == "b":
             all_ = "has b:"
@@ -66,6 +68,7 @@ def third_part(items: Sequence[str], index: int) -> str:
 
 def or_third(items: Sequence[str], index: int) -> str:
     """index: int64, -2**63 to 2**63 - 1."""
+    index = operator.index(index)
     if index < 0:
         return ""
     out = [item.strip(" ") for item in items]
@@ -101,6 +104,8 @@ def total(n: int, step: int) -> int:
 
     n, step: int64, -2**63 to 2**63 - 1.
     """
+    n = operator.index(n)
+    step = operator.index(step)
     count = _range_size(n)
     acc = 0
     for _ in range(count):
@@ -110,6 +115,8 @@ def total(n: int, step: int) -> int:
 
 def average(n: int, step: int) -> int:
     """n, step: int64, -2**63 to 2**63 - 1."""
+    n = operator.index(n)
+    step = operator.index(step)
     arg = _int64(_quotient(100, n))
     return total(arg, _int64(step + 1))
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import operator
 from dataclasses import dataclass
 
 
@@ -14,4 +15,4 @@ class Item:
 
 def shadowed(item: Item) -> int:
     """shadowed keeps a parameter named like a message."""
-    return item.x
+    return operator.index(item.x)

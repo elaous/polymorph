@@ -1,0 +1,128 @@
+package conformance
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/elaous/polymorph/fn/emit"
+	"github.com/elaous/polymorph/fn/ir"
+)
+
+// halve is a minimal file of one package.
+func halve(pkg string) *ir.File {
+	a := &ir.Var{Name: "a", Type: ir.Scalar(ir.Float64)}
+	return &ir.File{Source: "a.poly", Name: "a", Package: pkg, Functions: []*ir.Function{{
+		Name: "half", Params: []*ir.Var{a}, Result: a.Type,
+		Body: []ir.Stmt{&ir.Return{Value: &ir.Ref{Var: a}}},
+	}}}
+}
+
+func requireTools(t *testing.T, tools ...string) {
+	t.Helper()
+	for _, tool := range tools {
+		if _, err := exec.LookPath(tool); err != nil {
+			if os.Getenv("POLYMORPH_REQUIRE_TOOLCHAINS") == "1" {
+				t.Fatalf("%s is required: %v", tool, err)
+			}
+			t.Skipf("%s is not on the path", tool)
+		}
+	}
+}
+
+func output(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	cmd := exec.Command(args[0], args[1:]...)
+	cmd.Dir = dir
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("%s: %v\n%.3000s", strings.Join(args, " "), err, out)
+	}
+	return string(out)
+}
+
+const headers = `#include <algorithm>
+#include <cmath>
+#include <complex>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <ctime>
+#include <memory>
+#include <string>
+#include <thread>
+#include <assert.h>
+#include <fenv.h>
+#include <inttypes.h>
+#include <locale.h>
+#include <math.h>
+#include <setjmp.h>
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+#include <uchar.h>
+#include <wchar.h>
+#include <wctype.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <sys/mman.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+`
+
+// Every word of the system headers is rejected or usable as a namespace.
+func TestAcceptedPackagesCompileAsNamespaces(t *testing.T) {
+	requireTools(t, "g++", "clang++")
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "std.h"), []byte(headers), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	words := []string{"linux", "unix", "log", "system"}
+	for _, compiler := range []string{"g++", "clang++"} {
+		text := output(t, dir, compiler, "-std=gnu++20", "-E", "-P", "-x", "c++", "std.h")
+		words = append(words, regexp.MustCompile(`\b[a-z][a-z0-9]*\b`).FindAllString(text, -1)...)
+	}
+	slices.Sort(words)
+	cpp, ok := emit.Lookup("cpp")
+	if !ok {
+		t.Fatal("no cpp emitter")
+	}
+	probe := `#include "std.h"` + "\n"
+	namespace := regexp.MustCompile(`(?m)^namespace (\w+) \{$`)
+	for _, word := range slices.Compact(words) {
+		files, err := cpp.Emit(halve(word))
+		if err != nil {
+			continue
+		}
+		probe += "namespace " + namespace.FindStringSubmatch(files[word+"/a.h"])[1] + " {}\n"
+	}
+	if err := os.WriteFile(filepath.Join(dir, "probe.cc"), []byte(probe), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, compiler := range []string{"g++", "clang++"} {
+		output(t, dir, compiler, "-std=gnu++20", "-Wall", "-Werror", "-fsyntax-only", "probe.cc")
+	}
+}
+
+func TestPythonRejectsEveryStandardModule(t *testing.T) {
+	requireTools(t, "python3")
+	names := output(t, t.TempDir(), "python3", "-c",
+		"import sys; print(*(n for n in getattr(sys, 'stdlib_module_names', ()) if n[0] != '_'))")
+	python, ok := emit.Lookup("python")
+	if !ok {
+		t.Fatal("no python emitter")
+	}
+	for _, name := range strings.Fields(names) {
+		if _, err := python.Emit(halve(name)); err == nil {
+			t.Errorf("package %s is accepted", name)
+		}
+	}
+}

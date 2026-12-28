@@ -18,11 +18,11 @@ def summarize(a: Sequence[float]) -> Stats:
     if len(a) == 0:
         raise ValueError("a is empty")
     acc = 0.0
-    for x in a:
+    for x in map(float, a):
         acc += x
     mean = _divide(acc, float(len(a)))
     squares = 0.0
-    for x in a:
+    for x in map(float, a):
         squares += (x - mean) * (x - mean)
     return Stats(mean=mean, variance=_divide(squares, float(len(a))))
 
