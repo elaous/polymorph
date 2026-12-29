@@ -38,6 +38,9 @@ func view(t ir.Type) string {
 	return "as_slice"
 }
 
+// Borrowed records, maps and sets need no view.
+func whole(k ir.Kind) bool { return k == ir.Record || k == ir.Map || k == ir.Set }
+
 func borrow(x *node) *node { return unary("&", atLeast(x, precUnary)) }
 
 func receiver(x *node) *node {
@@ -56,9 +59,9 @@ func (b *body) borrowed(e ir.Expr) *node {
 	if isCopy(e.Type()) {
 		return b.value(e)
 	}
-	record := e.Type().Kind == ir.Record
+	record := whole(e.Type().Kind)
 	if c, ok := e.(*ir.Cond); ok && b.temps[e] == nil && b.borrowable(c) {
-		return choose(b.value(c.If), b.borrowed(c.Then), b.borrowed(c.Else))
+		return b.choose(b.value(c.If), b.borrowed(c.Then), b.borrowed(c.Else))
 	}
 	x, f := b.natural(e)
 	switch {
@@ -76,7 +79,7 @@ func (b *body) coerced(e ir.Expr) *node {
 		return b.value(e)
 	}
 	if c, ok := e.(*ir.Cond); ok && b.temps[e] == nil && b.borrowable(c) {
-		return choose(b.value(c.If), b.borrowed(c.Then), b.borrowed(c.Else))
+		return b.choose(b.value(c.If), b.borrowed(c.Then), b.borrowed(c.Else))
 	}
 	if l, ok := e.(*ir.ListValue); ok && b.temps[e] == nil {
 		if len(l.Items) == 1 && !isCopy(*l.T.Elem) {
@@ -100,7 +103,7 @@ func (b *body) owned(e ir.Expr) *node {
 		if b.temps[e] != nil {
 			break
 		}
-		return choose(b.value(c.If), b.owned(c.Then), b.owned(c.Else))
+		return b.choose(b.value(c.If), b.owned(c.Then), b.owned(c.Else))
 	case *ir.Clone:
 		return b.owned(c.X)
 	}
@@ -108,7 +111,7 @@ func (b *body) owned(e ir.Expr) *node {
 	switch {
 	case f == temp:
 		return x
-	case e.Type().Kind == ir.Record || f == place || f == refOwned:
+	case whole(e.Type().Kind) || f == place || f == refOwned:
 		return method(receiver(x), "clone")
 	case e.Type().Kind == ir.String:
 		return method(receiver(x), "to_string")
@@ -129,6 +132,63 @@ func (b *body) items(e *ir.ListValue) []*node {
 	return items
 }
 
+// The first entry's literals fix the map's type.
+func (b *body) mapValue(e *ir.MapValue) *node {
+	b.mapped = true
+	if len(e.Keys) == 0 {
+		return callOf("BTreeMap::<" + b.typeName(*e.T.Key) + ", " + b.typeName(*e.T.Elem) + ">::new")
+	}
+	list := &node{shape: array, text: "[", prec: precAtom}
+	for i, k := range e.Keys {
+		pair := []ir.Expr{k, e.Values[i]}
+		parts := make([]*node, len(pair))
+		for j, x := range pair {
+			if i == 0 && isCopy(x.Type()) {
+				parts[j] = b.typed(x)
+			} else {
+				parts[j] = b.owned(x)
+			}
+		}
+		list.kids = append(list.kids, &node{shape: entry, prec: precAtom, kids: parts})
+	}
+	return callOf("BTreeMap::from", list)
+}
+
+func (b *body) newSet(e *ir.NewSet) *node {
+	b.setted = true
+	if l, ok := e.X.(*ir.ListValue); ok && b.temps[e.X] == nil {
+		if len(l.Items) == 0 {
+			return callOf("BTreeSet::<" + b.typeName(*e.T.Elem) + ">::new")
+		}
+		return callOf("BTreeSet::from", &node{shape: array, text: "[", prec: precAtom, kids: b.items(l)})
+	}
+	return b.gathered(e.X, "BTreeSet<_>")
+}
+
+// gathered collects the items of a list or set.
+func (b *body) gathered(e ir.Expr, into string) *node {
+	collect := "collect::<" + into + ">"
+	x, f := b.natural(e)
+	// Collecting twice would be a needless collect.
+	if x.shape == chain && x.links[len(x.links)-1].name == "collect::<Vec<_>>" && !x.links[len(x.links)-1].try {
+		out := *x
+		out.links = slices.Clone(x.links)
+		out.links[len(out.links)-1].name = collect
+		return &out
+	}
+	if f == temp {
+		return method(method(receiver(x), "into_iter"), collect)
+	}
+	return method(method(method(receiver(x), "iter"), copying(*e.Type().Elem)), collect)
+}
+
+func copying(t ir.Type) string {
+	if t.Kind == ir.String {
+		return "cloned"
+	}
+	return "copied"
+}
+
 // For literals whose type nothing else fixes.
 func (b *body) typed(e ir.Expr) *node {
 	if b.temps[e] != nil {
@@ -141,20 +201,33 @@ func (b *body) typed(e ir.Expr) *node {
 		}
 	case *ir.Cond:
 		if isCopy(c.Type()) {
-			return choose(b.value(c.If), b.typed(c.Then), b.typed(c.Else))
+			return b.choose(b.value(c.If), b.typed(c.Then), b.typed(c.Else))
 		}
 	}
 	return b.value(e)
 }
 
-func choose(cond, then, other *node) *node {
+// discard evaluates a condition whose branches agree.
+func (b *body) discard(cond *node) { b.statement("let _ =", cond, ";") }
+
+func (b *body) choose(cond, then, other *node) *node {
+	if then.flat() == other.flat() {
+		b.discard(cond)
+		// A lone vec! read as a slice is useless_vec.
+		if then.shape == array && then.text == "vec![" {
+			return method(&node{shape: array, text: "[", prec: precAtom, kids: then.kids}, "to_vec")
+		}
+		return then
+	}
 	switch then.flat() + " " + other.flat() {
 	case "true false":
 		return cond
 	case "false true":
 		return negate(cond)
 	}
-	return &node{shape: choice, prec: precOr, kids: []*node{cond, then, other}}
+	// Clippy rejects equal neighbors in an else-if chain.
+	nested := other.shape == choice && other.kids[1].flat() == then.flat()
+	return &node{shape: choice, prec: precOr, kids: []*node{cond, then, other}, nested: nested}
 }
 
 func negate(x *node) *node {
@@ -368,6 +441,8 @@ func (b *body) natural(e ir.Expr) (*node, form) {
 			return callOf("Vec::<" + b.typeName(*e.T.Elem) + ">::new"), temp
 		}
 		return &node{shape: array, text: "vec![", prec: precAtom, kids: b.items(e)}, temp
+	case *ir.MapValue:
+		return b.mapValue(e), temp
 	case *ir.NewRecord:
 		fields := make([]*node, len(e.Fields))
 		for i, f := range e.Message.Fields {
@@ -392,6 +467,23 @@ func (b *body) natural(e ir.Expr) (*node, form) {
 		return method(field(receiver(b.value(e.X)), b.fields[e.Field]), "is_some"), scalar
 	case *ir.Len:
 		return method(receiver(b.sized(e.X)), "len"), scalar
+	case *ir.NewSet:
+		return b.newSet(e), temp
+	case *ir.SortedKeys:
+		// B-trees are already in order.
+		if e.X.Type().Kind == ir.Set {
+			return b.gathered(e.X, "Vec<_>"), temp
+		}
+		keys := method(method(receiver(b.value(e.X)), "keys"), copying(*e.X.Type().Key))
+		return method(keys, "collect::<Vec<_>>"), temp
+	case *ir.HasKey:
+		test := "contains_key"
+		if e.X.Type().Kind == ir.Set {
+			test = "contains"
+		}
+		return method(receiver(b.value(e.X)), test, b.key(e.Key)), scalar
+	case *ir.Lookup:
+		return b.lookup(e)
 	case *ir.RuneCount:
 		return method(method(receiver(b.value(e.X)), "chars"), "count"), scalar
 	case *ir.At:
@@ -431,7 +523,7 @@ func (b *body) natural(e ir.Expr) (*node, form) {
 		return b.binary(e), scalar
 	case *ir.Cond:
 		if isCopy(e.Type()) {
-			return choose(b.value(e.If), b.value(e.Then), b.value(e.Else)), scalar
+			return b.choose(b.value(e.If), b.value(e.Then), b.value(e.Else)), scalar
 		}
 		if b.borrowable(e) {
 			return b.borrowed(e), ref
@@ -448,6 +540,44 @@ func (b *body) natural(e ir.Expr) (*node, form) {
 		return b.funcCall(e), held(temp)
 	}
 	panic(fmt.Sprintf("rust: expression %T", e))
+}
+
+// key is a reference to a map key.
+func (b *body) key(e ir.Expr) *node {
+	if !isCopy(e.Type()) {
+		return b.coerced(e)
+	}
+	x := b.value(e)
+	if x.shape == prefix && x.text == "*" {
+		return x.kids[0]
+	}
+	return borrow(x)
+}
+
+func (b *body) lookup(e *ir.Lookup) (*node, form) {
+	x := receiver(b.value(e.X))
+	key := b.key(e.Key)
+	copied := isCopy(e.Type())
+	if !e.Checked {
+		out := &node{shape: index, prec: precAtom, kids: []*node{x, key}}
+		if copied {
+			return out, scalar
+		}
+		return out, place
+	}
+	out := method(x, "get", key)
+	if copied {
+		out = method(out, "copied")
+	}
+	b.errors[ir.KeyNotFound] = true
+	out = try(method(out, "ok_or", leaf("Error::"+variants[ir.KeyNotFound])))
+	switch {
+	case copied:
+		return out, scalar
+	case e.Type().Kind == ir.Record:
+		return out, ref
+	}
+	return out, refOwned
 }
 
 func (b *body) funcCall(e *ir.FuncCall) *node {
@@ -827,13 +957,7 @@ func emptyConstant(c *ir.Const) bool {
 func sameOperands(x, y ir.Expr) bool {
 	a, aok := x.(*ir.Binary)
 	b, bok := y.(*ir.Binary)
-	return aok && bok && a.Op.Comparison() && b.Op.Comparison() && same(a.X, b.X) && same(a.Y, b.Y)
-}
-
-func same(x, y ir.Expr) bool {
-	a, aok := x.(*ir.Ref)
-	b, bok := y.(*ir.Ref)
-	return aok && bok && a.Var == b.Var
+	return aok && bok && a.Op.Comparison() && b.Op.Comparison() && emit.SameRead(a.X, b.X) && emit.SameRead(a.Y, b.Y)
 }
 
 func (b *body) trivia(e *ir.Binary) {

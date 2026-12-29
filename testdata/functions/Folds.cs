@@ -206,7 +206,7 @@ public static class Folds
         return Greatest(Greatest(x, y), value);
     }
 
-    public static bool Any(
+    public static bool AnyOf(
         ReadOnlySpan<sbyte> narrow,
         ReadOnlySpan<byte> levels,
         ReadOnlySpan<long> wide,

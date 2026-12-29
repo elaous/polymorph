@@ -25,6 +25,8 @@
 namespace limits::v1 {
 namespace {
 
+constexpr std::int64_t kMath = 2;
+
 constexpr std::int64_t kLimit = 10;
 
 template <std::signed_integral T>

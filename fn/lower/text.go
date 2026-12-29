@@ -7,6 +7,7 @@ import (
 	"cel.dev/cel-go/common/ast"
 	"cel.dev/cel-go/common/types"
 	"github.com/elaous/polymorph/fn/ir"
+	"github.com/elaous/polymorph/fn/load"
 )
 
 func stringConst(s string) ir.Expr { return &ir.Const{T: ir.Scalar(ir.String), Value: s} }
@@ -49,23 +50,66 @@ func (l *lowerer) isSplit(x ir.Expr) bool {
 	return false
 }
 
-// replace lowers s.replace(old, new), both literals.
-func (l *lowerer) replace(x ir.Expr, args []ast.Expr) ir.Expr {
+// fixedValue reads a literal or a constant.
+func fixedValue(e ast.Expr, env *scope) (any, bool) {
+	switch e.Kind() {
+	case ast.LiteralKind:
+		switch v := e.AsLiteral().Value().(type) {
+		case int64, uint64, string:
+			return v, true
+		}
+	case ast.CallKind:
+		call := e.AsCall()
+		to, ok := conversions[call.FunctionName()]
+		if !ok || call.IsMemberFunction() || len(call.Args()) != 1 || !to.Integer() {
+			break
+		}
+		value, ok := fixedValue(call.Args()[0], env)
+		if _, text := value.(string); !ok || text {
+			break
+		}
+		from := ir.Int64
+		if _, unsigned := value.(uint64); unsigned {
+			from = ir.Uint64
+		}
+		if v := load.Convert(to, load.Value(from, value)); !types.IsError(v) {
+			return load.GoValue(v), true
+		}
+	case ast.IdentKind:
+		for s := env; s != nil; s = s.parent {
+			if s.name != e.AsIdent() {
+				continue
+			}
+			c, ok := s.value.(*ir.Const)
+			if !ok || c.Named == nil {
+				break
+			}
+			return c.Value, true
+		}
+	}
+	return nil, false
+}
+
+// fixedString reads a string literal or constant.
+func fixedString(e ast.Expr, env *scope) (string, bool) {
+	value, _ := fixedValue(e, env)
+	text, ok := value.(string)
+	return text, ok
+}
+
+// replace lowers s.replace(old, new), both literals or constants.
+func (l *lowerer) replace(x ir.Expr, args []ast.Expr, env *scope) ir.Expr {
 	if len(args) != 2 {
 		l.fail("replace with a limit is not supported")
 	}
 	var texts [2]string
 	for i, arg := range args {
-		var text types.String
-		literal := arg.Kind() == ast.LiteralKind
-		if literal {
-			text, literal = arg.AsLiteral().(types.String)
-		}
+		text, fixed := fixedString(arg, env)
 		l.at = arg.ID()
-		if !literal || i == 0 && text == "" {
-			l.fail("replace takes two string literals, the first not empty")
+		if !fixed || i == 0 && text == "" {
+			l.fail("replace takes two string literals or constants, the first not empty")
 		}
-		texts[i] = string(text)
+		texts[i] = text
 	}
 	if c, ok := x.(*ir.Const); ok {
 		return stringConst(strings.ReplaceAll(c.Value.(string), texts[0], texts[1]))
@@ -77,41 +121,37 @@ var literalArguments = map[string]string{
 	ir.Matches: "pattern", ir.Split: "separator", ir.Strip: "cutset", ir.Rstrip: "cutset",
 }
 
-// stringLibrary lowers the functions whose argument is a literal.
-func (l *lowerer) stringLibrary(name string, x ir.Expr, args []ast.Expr) ir.Expr {
+// stringLibrary lowers the functions whose argument is fixed.
+func (l *lowerer) stringLibrary(name string, x ir.Expr, args []ast.Expr, env *scope) ir.Expr {
 	if len(args) != 1 {
 		l.fail("%s with a limit is not supported", name)
 	}
-	var text types.String
-	literal := args[0].Kind() == ast.LiteralKind
-	if literal {
-		text, literal = args[0].AsLiteral().(types.String)
-	}
+	text, fixed := fixedString(args[0], env)
 	l.at = args[0].ID()
-	if !literal || text == "" {
-		l.fail("the %s of %s must be a non-empty string literal", literalArguments[name], name)
+	if !fixed || text == "" {
+		l.fail("the %s of %s must be a non-empty string literal or constant", literalArguments[name], name)
 	}
 	c, folds := x.(*ir.Const)
-	call := &ir.Call{Func: name, Args: []ir.Expr{x, stringConst(string(text))}, T: ir.Scalar(ir.String)}
+	call := &ir.Call{Func: name, Args: []ir.Expr{x, stringConst(text)}, T: ir.Scalar(ir.String)}
 	switch name {
 	case ir.Matches:
-		pattern, err := portablePattern(string(text))
+		pattern, err := portablePattern(text)
 		if err != nil {
 			l.fail("the pattern of matches %v", err)
 		}
 		if folds {
-			return boolConst(regexp.MustCompile(string(text)).MatchString(c.Value.(string)))
+			return boolConst(regexp.MustCompile(text).MatchString(c.Value.(string)))
 		}
 		call.Args[1], call.T = stringConst(pattern), ir.Scalar(ir.Bool)
 	case ir.Split:
 		call.T = ir.ListOf(ir.Scalar(ir.String))
 	case ir.Strip:
 		if folds {
-			return stringConst(strings.Trim(c.Value.(string), string(text)))
+			return stringConst(strings.Trim(c.Value.(string), text))
 		}
 	case ir.Rstrip:
 		if folds {
-			return stringConst(strings.TrimRight(c.Value.(string), string(text)))
+			return stringConst(strings.TrimRight(c.Value.(string), text))
 		}
 	}
 	return call

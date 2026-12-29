@@ -186,6 +186,25 @@ func (b *body) print(e ir.Expr) (string, int) {
 			items[i] = b.expr(x)
 		}
 		return b.typeName(e.T) + "{" + strings.Join(items, ", ") + "}", precAtom
+	case *ir.MapValue:
+		entries := make([]string, len(e.Keys))
+		for i, k := range e.Keys {
+			key := b.expr(k)
+			entries[i] = key + ": " + b.expr(e.Values[i])
+		}
+		return b.typeName(e.T) + "{" + strings.Join(entries, ", ") + "}", precAtom
+	case *ir.NewSet:
+		return b.helper("toSet") + "(" + b.expr(e.X) + ")", precAtom
+	case *ir.SortedKeys:
+		return b.helper("sortedKeys") + "(" + b.expr(e.X) + ")", precAtom
+	case *ir.HasKey:
+		key := b.expr(e.Key)
+		return b.helper("hasKey") + "(" + b.expr(e.X) + ", " + key + ")", precAtom
+	case *ir.Lookup:
+		if e.Checked {
+			panic("golang: a checked lookup is hoisted")
+		}
+		return b.operand(e.X, precAtom) + "[" + b.expr(e.Key) + "]", precAtom
 	case *ir.Len:
 		return "len(" + b.expr(e.X) + ")", precAtom
 	case *ir.RuneCount:
@@ -232,6 +251,10 @@ func (b *body) print(e ir.Expr) (string, int) {
 		if e.Type().Kind == ir.Bytes {
 			b.imports["bytes"] = true
 			return "bytes.Clone(" + b.expr(e.X) + ")", precAtom
+		}
+		if k := e.Type().Kind; k == ir.Map || k == ir.Set {
+			b.imports["maps"] = true
+			return "maps.Clone(" + b.expr(e.X) + ")", precAtom
 		}
 		b.imports["slices"] = true
 		return "slices.Clone(" + b.expr(e.X) + ")", precAtom
@@ -307,6 +330,8 @@ func (b *body) hoist(e ir.Expr) string {
 	switch e := e.(type) {
 	case *ir.CheckedAt:
 		hint = "item"
+	case *ir.Lookup:
+		hint = "entry"
 	case *ir.Count:
 		hint = "n"
 	case *ir.Binary:

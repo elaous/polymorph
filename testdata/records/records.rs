@@ -103,7 +103,7 @@ pub fn split_path(path: &str) -> Result<Path, Error> {
     checked(path, &result, path.ends_with("/*"))
 }
 
-pub fn checked(path: &str, prefix: &str, all: bool) -> Result<Path, Error> {
+pub fn checked(path: &str, prefix: &str, whole: bool) -> Result<Path, Error> {
     if prefix.is_empty() {
         return Err(Error::RequirementFailed(
             ["empty path: ", path].concat().into(),
@@ -112,7 +112,7 @@ pub fn checked(path: &str, prefix: &str, all: bool) -> Result<Path, Error> {
     let parts = prefix.split('/').map(str::to_string).collect::<Vec<_>>();
     Ok(Path {
         prefix: prefix.to_string(),
-        all,
+        all: whole,
         parts,
     })
 }
@@ -221,7 +221,7 @@ pub fn probe(layouts: &[Layout], n: i64) -> Result<String, Error> {
     Ok([result, result1, result2].concat())
 }
 
-pub fn default(name: &str) -> Result<Layout, Error> {
+pub fn fallback(name: &str) -> Result<Layout, Error> {
     if name.is_empty() {
         return Ok(Layout {
             sort: None,

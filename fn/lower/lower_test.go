@@ -1,6 +1,7 @@
 package lower_test
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -75,8 +76,8 @@ func TestRejectedBodies(t *testing.T) {
 		{"uint64", "uint(n)", "uint() is not supported, use uint64()"},
 		{"uint32", "raw[0]", "use b.at(i)"},
 		{"string", "s.substring(1)", "function substring is not supported"},
-		{"string", "s.replace('', 'b')", "replace takes two string literals, the first not empty"},
-		{"string", "s.replace('a', s)", "replace takes two string literals, the first not empty"},
+		{"string", "s.replace('', 'b')", "replace takes two string literals or constants, the first not empty"},
+		{"string", "s.replace('a', s)", "replace takes two string literals or constants, the first not empty"},
 		{"string", "s.replace('a', 'b', 1)", "replace with a limit is not supported"},
 		{"bool", "s.matches('a')", "the pattern of matches must start with ^"},
 		{"bool", "s.matches(s)", "the pattern of matches must be a non-empty string literal"},
@@ -86,7 +87,7 @@ func TestRejectedBodies(t *testing.T) {
 		{"int64", "size(s.split(',', 2))", "split with a limit is not supported"},
 		{"string", "s.strip('')", "the cutset of strip must be a non-empty string literal"},
 		{"string", "s.strip(s)", "the cutset of strip must be a non-empty string literal"},
-		{"bool", "n in [1, 2]", "operator in is not supported"},
+		{"bool", "n in [1, 2]", "in needs a map or a set, not list(int64)"},
 		{"string", "string(n)", "function string on int64 is not supported"},
 		{"string", "s - s", "no matching overload"},
 		{"int64", "size([1, 2.0])", "the elements of a list must have one type, found int64 and float64"},
@@ -102,7 +103,6 @@ func TestRejectedBodies(t *testing.T) {
 		{"int64", "size(reduce(a, x, acc, a, x > 0.0 ? [x] + acc : acc))", "the step of reduce cannot use + on a list"},
 		{"int64", "size(reduce(a, x, acc, a, cel.bind(q, acc, q + [x])))", "the step of reduce cannot use + on a list"},
 		{"int64", "size(reduce(a, x, acc, a, acc.map(y, y) + [x]))", "the step of reduce cannot use + on a list"},
-		{"int64", "size({1: 2})", "map literals are not supported"},
 		{"double", "t.v1.Point{}.x", "Point needs the field x"},
 		{"bool", "has(p.x)", "has needs an optional field"},
 		{"bool", "a == b", "comparing list(float64) values is not supported"},
@@ -121,6 +121,10 @@ func TestRejectedBodies(t *testing.T) {
 		{"int64", "reduce(lists.range(n), i, acc, 0, 10 / i)", "its step does not always use acc"},
 		{"int64", "reduce(a, x, acc, 1 / n, 2)", "its step does not always use acc"},
 		{"double", "reduce(a, x, acc, 0.0, x > 0.0 ? acc : a[0])", "its step does not always use acc"},
+		{"int64", "reduce(a, x, acc, 1 / n, 1 % n + acc)", "the initial value of reduce can fail"},
+		{"int64", `reduce([s], x, acc, {s: 1, "": 2}["q"], {"a": 1}[x] + acc)`, "the initial value of reduce can fail"},
+		{"int64", "reduce(a, x, acc, 1 / n, cel.bind(t, acc * 2, 1 % n + t))", "the initial value of reduce can fail"},
+		{"int64", "reduce(a, x, acc, 1 / n, (acc > 0 && n > 0 ? 1 : 1 % n) + acc)", "the initial value of reduce can fail"},
 		{"int64", "cel.bind(q, 1 / n, 5)", "does not always use it"},
 		{"int64", "cel.bind(q, 1 / n, n > 0 ? q : 0)", "does not always use it"},
 		{"bool", "cel.bind(q, 1 / n, q > 0 && false)", "does not always use it"},
@@ -169,7 +173,8 @@ func TestRejectedDeclarations(t *testing.T) {
 	}
 	for name, c := range map[string]struct{ source, want string }{
 		"client stream":    {declare("rpc F(stream Req) returns (Res) { option (polymorph.v1.function) = { body: \"n\" }; }", res+request), "cannot stream"},
-		"server stream":    {declare("rpc F(Req) returns (stream Res) { option (polymorph.v1.function) = { body: \"n\" }; }", res+request), "cannot stream"},
+		"stream of two":    {declare("rpc F(Req) returns (stream Res) { option (polymorph.v1.function) = { body: \"[n]\" }; }", "message Res { int64 value = 1; int64 other = 2; }\n"+request), "the response message of a stream has one field"},
+		"stream of lists":  {declare("rpc F(Req) returns (stream Res) { option (polymorph.v1.function) = { body: \"[n]\" }; }", "message Res { repeated int64 value = 1; }\n"+request), "a stream of lists is not supported"},
 		"two results":      {declare(plain, "message Res { int64 value = 1; int64 other = 2; }\n"+request), "body has type int64, the response is Res"},
 		"no result":        {declare(plain, "message Res {}\n"+request), "has no field"},
 		"sint32":           {field("sint32 x = 2;", ""), "type sint32 is not supported"},
@@ -177,7 +182,7 @@ func TestRejectedDeclarations(t *testing.T) {
 		"fixed32":          {field("fixed32 x = 2;", ""), "type fixed32 is not supported"},
 		"sfixed64":         {field("sfixed64 x = 2;", ""), "type sfixed64 is not supported"},
 		"enum":             {field("E x = 2;", "enum E { E_UNSPECIFIED = 0; }\n"), "type enum is not supported"},
-		"map":              {field("map<string, int64> x = 2;", ""), "a map is not supported"},
+		"map":              {field("map<bool, int64> x = 2;", ""), "a map with bool keys is not supported"},
 		"optional":         {field("optional int64 x = 2;", ""), "an optional field is not supported"},
 		"oneof":            {field("oneof o { int64 x = 2; }", ""), "a oneof is not supported"},
 		"optional result":  {declare(plain, "message Res { optional int64 value = 1; }\n"+request), "an optional field is not supported"},
@@ -661,6 +666,301 @@ function f(a: int64) -> int64 {
 		}
 		if (want == "") != (got == "") || !strings.Contains(got, want) {
 			t.Errorf("%q: got %q, want %q", body, got, want)
+		}
+	}
+}
+
+func TestMaps(t *testing.T) {
+	const source = `package a.v1
+function f(m: map<string, int64>, a: list<string>, s: string) -> int64 {
+  BODY
+}
+`
+	for body, want := range map[string]string{
+		"m[s]":                         "",
+		"size(m)":                      "",
+		"s in m && m[s] > 0 ? 1 : 0":   "",
+		"m == m ? 1 : 0":               "comparing map(string, int64) values is not supported",
+		"m.name":                       `a map is read with m["name"], not m.name`,
+		"m[1]":                         "found no matching overload",
+		"s in a ? 1 : 0":               "in needs a map or a set, not list(string)",
+		"size([m])":                    "a list of maps is not supported yet",
+		"s in m ? m[s] : m[s + s] + 1": "",
+	} {
+		path := filepath.Join(t.TempDir(), "a.poly")
+		if err := os.WriteFile(path, []byte(strings.Replace(source, "BODY", strings.ReplaceAll(body, `\n`, "\n"), 1)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		loaded, err := load.Load(path)
+		if err == nil {
+			_, err = lower.File(loaded)
+		}
+		got := ""
+		if err != nil {
+			got = err.Error()
+		}
+		if (want == "") != (got == "") || !strings.Contains(got, want) {
+			t.Errorf("%q: got %q, want %q", body, got, want)
+		}
+	}
+}
+
+func TestStreams(t *testing.T) {
+	const source = `package a.v1
+host Bus { function put(a: int64) -> int64 }
+function g(a: list<int64>) -> stream<int64> { a.map(x, x) }
+function f(a: list<int64>) -> stream<int64> {
+  BODY
+}
+`
+	for body, want := range map[string]string{
+		"a.map(x, x)":                 "",
+		"[]":                          "",
+		"[size(a)]":                   "",
+		"a":                           "",
+		"size(a) > 0 ? [1] : []":      "",
+		"[1] + [2] + g(a)":            "",
+		"size(a) > 0 ? g(a) : a":      "",
+		"a.map(x, put(x))":            "the host method put can only be the whole result",
+		"let b = g(a)\n  b.map(x, x)": "a stream call can only be a part of the body",
+		"g(a).map(x, x)":              "the function g can only be the whole result",
+		"let n = size(a)\n  [1]":      "n is not used",
+	} {
+		path := filepath.Join(t.TempDir(), "a.poly")
+		if err := os.WriteFile(path, []byte(strings.Replace(source, "BODY", body, 1)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		loaded, err := load.Load(path)
+		if err == nil {
+			_, err = lower.File(loaded)
+		}
+		got := ""
+		if err != nil {
+			got = err.Error()
+		}
+		if (want == "") != (got == "") || !strings.Contains(got, want) {
+			t.Errorf("%q: got %q, want %q", body, got, want)
+		}
+	}
+}
+
+func TestPublicClashes(t *testing.T) {
+	for _, c := range []struct{ source, want string }{
+		{"struct Iterator { n: int64 }\nfunction f(a: Iterator) -> int64 { a.n }", "type Iterator clashes with a built-in name in Python; rename it"},
+		{"struct IEnumerable { n: int64 }\nfunction f(a: IEnumerable) -> int64 { a.n }", "type IEnumerable clashes with a built-in name in C#"},
+		{"struct Generator { n: int64 }\nfunction f(a: Generator) -> int64 { a.n }", "name in TypeScript"},
+		{"struct S { dict: int64 }\nfunction f(a: S) -> int64 { a.dict }", "S: field dict clashes"},
+		{"function f(a: int64) -> (count: int64, item1: int64) { (count: a, item1: a) }", "result item1 clashes with a built-in name in C#"},
+		{"function f(a: int64) -> (class: int64, b: int64) { (class: a, b: a) }", "name in C++ and Python"},
+		{"const MATH = 1\nfunction f() -> int64 { MATH }", "constant MATH clashes"},
+		{"private const MATH = 1\nfunction f() -> int64 { MATH }", ""},
+		{"struct Stream { n: int64 }\nfunction f(a: Stream) -> int64 { a.n }", ""},
+		{"struct Stream { n: int64 }\nfunction f(a: Stream) -> stream<int64> { [a.n] }", "name in C++"},
+		{"private function g(a: int64) -> (count: int64, n: int64) { (count: a, n: a) }\nfunction f(a: int64) -> int64 {\n  let (count) = g(a)\n  count\n}", ""},
+	} {
+		path := filepath.Join(t.TempDir(), "t.poly")
+		if err := os.WriteFile(path, []byte("package t.v1\n\n"+c.source+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		loaded, err := load.Load(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = lower.File(loaded)
+		if c.want == "" && err != nil || c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)) {
+			t.Errorf("%s: got %v, want %q", c.source, err, c.want)
+		}
+	}
+}
+
+func TestRejectedMapLiterals(t *testing.T) {
+	for _, c := range []struct{ source, want string }{
+		{"function f() -> map<string, int64> { {\"a\": 1, \"a\": 2} }", "a map literal repeats a key"},
+		{"const A = \"a\"\nfunction f() -> map<string, int64> { {A: 1, \"a\": 2} }", "a map literal repeats a key"},
+		{"function f() -> map<string, int64> { {\"a\": 1, \"b\": \"c\"} }", "body has type"},
+		{"function f(x: bool) -> int64 { size({x: 1}) }", "a map key is a string or an integer"},
+		{"function f() -> int64 { size({}) }", "the type of this empty map cannot be told"},
+		{"function f(a: list<int64>) -> int64 { size({\"a\": a}) }", "a map of lists is not supported yet"},
+	} {
+		path := filepath.Join(t.TempDir(), "t.poly")
+		if err := os.WriteFile(path, []byte("package t.v1\n\n"+c.source+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		loaded, err := load.Load(path)
+		if err == nil {
+			_, err = lower.File(loaded)
+		}
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: got %v, want %q", c.source, err, c.want)
+		}
+	}
+}
+
+func TestRejectedSets(t *testing.T) {
+	for _, c := range []struct{ source, want string }{
+		{"function f(s: set<bool>) -> int64 { size(s) }", "a set item is a string or an integer, not bool"},
+		{"function f(s: list<set<int64>>) -> int64 { size(s) }", "a list of sets is not supported yet"},
+		{"function f(s: map<int64, set<int64>>) -> int64 { size(s) }", "a map of sets is not supported yet"},
+		{"function f(x: double) -> int64 { size(set([x])) }", "there is no double"},
+		{"function f(x: float64) -> int64 { size(set([x])) }", "a set item is a string or an integer"},
+		{"function f() -> int64 { size(set([])) }", "the type of this empty set cannot be told"},
+		{"function f(s: set<int64>) -> list<int64> { s.map(x, x) }", "expression of type 'set"},
+		{"function f(s: set<int64>) -> bool { s == s }", "comparing set(int64) values is not supported"},
+		{"function f(s: set<int64>) -> bool { \"a\" in s }", "found no matching overload"},
+		{"function f(a: list<int64>) -> int64 { size(list(a)) }", "found no matching overload"},
+		{"struct Set { n: int64 }\nfunction f(a: Set, s: set<int64>) -> int64 { a.n + size(s) }", "type Set clashes"},
+		{"struct BTreeSet { n: int64 }\nfunction f(a: BTreeSet) -> int64 { a.n + size(set([1])) }", "BTreeSet clashes"},
+	} {
+		path := filepath.Join(t.TempDir(), "t.poly")
+		if err := os.WriteFile(path, []byte("package t.v1\n\n"+c.source+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		loaded, err := load.Load(path)
+		if err == nil {
+			_, err = lower.File(loaded)
+		}
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: got %v, want %q", c.source, err, c.want)
+		}
+	}
+}
+
+func TestInternalMap(t *testing.T) {
+	const source = "struct BTreeMap { n: int64 }\nfunction f(a: BTreeMap) -> int64 { a.n + size({\"a\": 1}) }"
+	path := filepath.Join(t.TempDir(), "t.poly")
+	if err := os.WriteFile(path, []byte("package t.v1\n\n"+source+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := load.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := lower.File(loaded); err == nil || !strings.Contains(err.Error(), "BTreeMap clashes") {
+		t.Errorf("got %v", err)
+	}
+}
+
+func TestOlderRenamesClash(t *testing.T) {
+	const shop = "host Shop { function ask(a: int64) -> int64 }\n"
+	const host = shop + "function f(%s: int64) -> int64 { ask(%[1]s) }"
+	for _, c := range []struct{ source, want string }{
+		{"struct Task { n: int64 }\nfunction f(a: Task) -> int64 { a.n }", "type Task clashes with a built-in name in C#"},
+		{"struct Error { n: int64 }\nfunction f(a: Error) -> int64 { a.n }", "type Error clashes with a built-in name in Rust and TypeScript"},
+		{"struct ToString { n: int64 }\nfunction f(a: ToString) -> int64 { a.n }", "type ToString clashes with a built-in name in C#"},
+		{"struct Exception { n: int64 }\nfunction f(a: Exception) -> int64 { a.n }", "type Exception clashes with a built-in name in Python"},
+		{"struct AbstractSet { n: int64 }\nfunction f(a: AbstractSet) -> int64 { a.n }", ""},
+		{"struct Atom { n: int64 }\nfunction f(a: Atom) -> int64 { a.n }", ""},
+		{"struct Atom { n: int64 }\nfunction f(a: Atom, s: string) -> bool { s.matches(\"^a$\") && a.n > 0 }", "type Atom clashes with a built-in name in Rust"},
+		{"struct PartialOrd { n: int64 }\nfunction f(a: PartialOrd) -> int64 { a.n }", ""},
+		{"struct PartialOrd { n: int64 }\nfunction f(a: PartialOrd, x: float64) -> float64 { math.least(x, 1.0) }", "PartialOrd clashes with a built-in name in Rust"},
+		{"struct From { n: int64 }\nfunction f(a: From) -> int64 { a.n }", ""},
+		{shop + "struct From { n: int64 }\nfunction f(a: From) -> int64 { ask(a.n + 1) }", "From clashes with a built-in name in Rust"},
+		{shop + "struct IShopHost { n: int64 }\nfunction f(a: IShopHost) -> int64 { ask(a.n) }", "the C# interface of host Shop"},
+		{"struct RequirementError { n: int64 }\nfunction f(a: RequirementError) -> int64 { a.n }", ""},
+		{"struct RequirementError { n: int64 }\nfunction f(a: RequirementError, s: string) -> int64 {\n  require a.n > 0, s\n  a.n\n}", "RequirementError clashes with a built-in name in C++"},
+
+		{"struct S { equals: int64 }\nfunction f(a: S) -> int64 { a.equals }", "field equals clashes with a built-in name in C#"},
+		{"struct S { class: int64 }\nfunction f(a: S) -> int64 { a.class }", "field class clashes with a built-in name in C++ and Python"},
+		{"struct S { self: int64 }\nfunction f(a: S) -> int64 { a.self }", "field self clashes with a built-in name in Rust"},
+		{"struct Price { price: int64 }\nfunction f(a: Price) -> int64 { a.price }", "field price clashes with its struct's name in C#"},
+		{"struct S { type: int64 }\nfunction f(a: S) -> int64 { a.type }", ""},
+		{"struct S { set: int64 }\nfunction f(a: S) -> int64 { a.set }", ""},
+		{"struct S { set: int64 }\nfunction f(a: S) -> int64 { a.set + size(set([a.set])) }", "field set clashes with a built-in name in Python"},
+
+		{"function len(a: int64) -> int64 { a }", "function len clashes with a built-in name in Python"},
+		{"function delete(a: int64) -> int64 { a }", "function delete clashes with a built-in name in TypeScript"},
+		{"function crate(a: int64) -> int64 { a }", "function crate clashes with a built-in name in Rust"},
+		{"function to_u8(a: int64) -> int64 { a }", "function to_u8 clashes with a built-in name in Rust"},
+		{"function started(a: int64) -> int64 { a }", ""},
+		{"function stream(a: int64) -> int64 { a }", ""},
+		{"function stream(a: int64) -> stream<int64> { [a] }", "function stream clashes with a built-in name in C++"},
+		{"function lower_ascii(s: string) -> string { s }", ""},
+		{"function lower_ascii(s: string) -> string { s.lowerAscii() }", "function lower_ascii clashes with a built-in name in TypeScript"},
+		{"private function len(a: int64) -> int64 { a }\nfunction f(a: int64) -> int64 { len(a) }", ""},
+
+		{"function f(id: int64) -> int64 { id }", "parameter id clashes with a built-in name in Python"},
+		{"function f(type: int64) -> int64 { type }", "parameter type clashes with a built-in name in Python"},
+		{"function f(out: int64) -> int64 { out }", "parameter out clashes with a built-in name in C#"},
+		{"function f(new: int64) -> int64 { new }", ""},
+		{"private function g(len: int64) -> int64 { len }\nfunction f(a: int64) -> int64 { g(a) }", ""},
+		{"function f(host: int64) -> int64 { host }", ""},
+		{fmt.Sprintf(host, "host"), "parameter host clashes with a built-in name in C# and Python"},
+		{fmt.Sprintf(host, "cancellation_token"), "parameter cancellation_token clashes with a built-in name in C#"},
+		{"function g(a: int64) -> int64 { a }\nfunction f(g: int64) -> int64 { g(g) }", "parameter g clashes with a function it calls"},
+
+		{"host H { function constructor(a: int64) -> int64 }\nfunction f(a: int64) -> int64 { constructor(a) }", "host method constructor clashes with a built-in name in TypeScript"},
+		{"host H { function str(a: int64) -> int64 }\nfunction f(a: int64) -> int64 { str(a) }", "host method str clashes with a built-in name in Python"},
+		{"host H { function ask(self: int64) -> int64 }\nfunction f(a: int64) -> int64 { ask(a) }", "H.ask: parameter self clashes"},
+		{"host H { function ask(len: int64) -> int64 }\nfunction f(a: int64) -> int64 { ask(a) }", ""},
+		{"struct Line { n: int64 }\nhost H { function line(a: int64) -> int64 }\nfunction f(a: Line) -> int64 { line(a.n) }", "host method line clashes with a type name in C++"},
+	} {
+		check(t, "t.v1", c.source, c.want)
+	}
+}
+
+func TestKeywordPackageClashes(t *testing.T) {
+	const source = "function f(a: int64) -> int64 { a }"
+	for pkg, want := range map[string]string{
+		"a.default.v1": "package a.default.v1 clashes with a built-in name in C++",
+		"del":          "package del clashes with a built-in name in Python",
+		"func":         "package func clashes with a built-in name in Go",
+		"go.v1":        "",
+	} {
+		check(t, pkg, source, want)
+	}
+}
+
+func check(t *testing.T, pkg, source, want string) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "t.poly")
+	if err := os.WriteFile(path, []byte("package "+pkg+"\n\n"+source+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := load.Load(path)
+	if err != nil {
+		t.Error(err)
+		return
+	}
+	_, err = lower.File(loaded)
+	if want == "" && err != nil || want != "" && (err == nil || !strings.Contains(err.Error(), want)) {
+		t.Errorf("%s %s: got %v, want %q", pkg, source, err, want)
+	}
+}
+
+func TestReviewedRejections(t *testing.T) {
+	for _, c := range []struct{ source, want string }{
+		{"function f(x: int64) -> int64 { size({b\"a\": x, b\"b\": x}) }", "a map key is a string or an integer, not bytes"},
+		{"function f(a: int64) -> map<int32, int64> { {int32(1): a, int32(1): a} }", "a map literal repeats a key"},
+		{"const ONE = 1\nfunction f(a: int64) -> map<uint8, int64> { {uint8(ONE): a, uint8(1u): a} }", "a map literal repeats a key"},
+		{"function f(a: int64) -> map<int8, int64> { {int8(300): a, int8(1): a} }", "constant expression always fails"},
+		{"struct Array { a: int64 }\nfunction f(x: Array) -> int64 { x.a }", "type Array clashes with a built-in name in TypeScript"},
+		{"struct S { clone: int64 }\nfunction f(s: S) -> int64 { s.clone }", "S: field clone clashes with a built-in name in C#"},
+	} {
+		check(t, "t.v1", c.source, c.want)
+	}
+}
+
+func TestGuardedLookupsCannotFail(t *testing.T) {
+	for _, source := range []string{
+		"function f(a: list<string>, m: map<string, int64>) -> int64 { reduce(a, k, acc, 0, k in m ? m[k] : acc) }",
+		"function f(a: list<string>, m: map<string, string>) -> string { reduce(a, k, acc, \"\", k in m ? acc + m[k] : acc) }",
+		"function f(a: list<int64>, m: map<int64, int64>) -> int64 {\n  let n = size(a)\n  n in m ? m[n] : 0\n}",
+		"function f(a: list<int64>, m: map<int64, int64>) -> int64 { size(a) in m ? m[size(a)] : 0 }",
+		"function f(m: map<int64, int64>) -> list<int64> { lists.range(5).map(n, n in m ? m[n] : 0) }",
+	} {
+		path := filepath.Join(t.TempDir(), "t.poly")
+		if err := os.WriteFile(path, []byte("package t.v1\n\n"+source+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		loaded, err := load.Load(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		file, err := lower.File(loaded)
+		if err != nil {
+			t.Errorf("%s: %v", source, err)
+		} else if file.Functions[0].Fails {
+			t.Errorf("%s: can fail", source)
 		}
 	}
 }

@@ -111,7 +111,7 @@ def every(a: Sequence[int], b: Sequence[int]) -> bool:
     return all(v > 0 for v in map(operator.index, items))
 
 
-def sum_(a: Sequence[int], b: Sequence[int]) -> int:
+def summed(a: Sequence[int], b: Sequence[int]) -> int:
     """a, b: int64 items, -2**63 to 2**63 - 1."""
     items = [*list(map(operator.index, a)), *list(map(operator.index, b))]
     acc = 0

@@ -24,62 +24,62 @@ impl std::error::Error for Error {}
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Words {
     pub r#match: i32,
-    pub switch: i32,
-    pub case: i32,
-    pub r#yield: i32,
-    pub r#await: i32,
-    pub r#try: i32,
-    pub catch: i32,
-    pub throw: i32,
+    pub r#let: i32,
+    pub r#loop: i32,
+    pub var: i32,
+    pub function: i32,
+    pub package: i32,
     pub defer: i32,
     pub guard: i32,
     pub r#mut: i32,
     pub set: i32,
-    pub list: Vec<i32>,
+    pub items: Vec<i32>,
     pub note: Option<String>,
 }
 
-pub fn total(set: &Words) -> Result<i32, Error> {
-    let sum = set.r#match.checked_add(set.switch).ok_or(Error::Overflow)?;
-    let sum1 = sum.checked_add(set.case).ok_or(Error::Overflow)?;
-    let sum2 = sum1.checked_add(set.r#yield).ok_or(Error::Overflow)?;
-    let list = sum2.checked_add(set.r#await).ok_or(Error::Overflow)?;
-    let sum3 = set.r#try.checked_add(set.catch).ok_or(Error::Overflow)?;
-    let sum4 = sum3.checked_add(set.throw).ok_or(Error::Overflow)?;
-    let sum5 = sum4.checked_add(set.defer).ok_or(Error::Overflow)?;
-    let sets = sum5.checked_add(set.guard).ok_or(Error::Overflow)?;
-    let sum6 = list.checked_add(sets).ok_or(Error::Overflow)?;
-    let sum7 = sum6.checked_add(set.r#mut).ok_or(Error::Overflow)?;
-    sum7.checked_add(set.set).ok_or(Error::Overflow)
+pub fn total(value: &Words) -> Result<i32, Error> {
+    let sum = value
+        .r#match
+        .checked_add(value.r#let)
+        .ok_or(Error::Overflow)?;
+    let sum1 = sum.checked_add(value.r#loop).ok_or(Error::Overflow)?;
+    let sum2 = sum1.checked_add(value.var).ok_or(Error::Overflow)?;
+    let list = sum2.checked_add(value.function).ok_or(Error::Overflow)?;
+    let sum3 = value
+        .package
+        .checked_add(value.defer)
+        .ok_or(Error::Overflow)?;
+    let sets = sum3.checked_add(value.guard).ok_or(Error::Overflow)?;
+    let sum4 = list.checked_add(sets).ok_or(Error::Overflow)?;
+    let sum5 = sum4.checked_add(value.r#mut).ok_or(Error::Overflow)?;
+    sum5.checked_add(value.set).ok_or(Error::Overflow)
 }
 
-pub fn first(list: &Words) -> Result<i32, Error> {
-    if list.list.is_empty() {
+pub fn first(value: &Words) -> Result<i32, Error> {
+    if value.items.is_empty() {
         return Err(Error::RequirementFailed("list is empty"));
     }
-    Ok(*item_at(&list.list, 0)?)
+    Ok(*item_at(&value.items, 0)?)
 }
 
 #[must_use]
-pub fn swapped(set: &Words, list: &[i32]) -> Words {
-    let mut out = Vec::with_capacity(list.len());
-    for &set1 in list {
-        out.push(set1);
+pub fn swapped(value: &Words, items: &[i32]) -> Words {
+    let mut out = Vec::with_capacity(items.len());
+    for &set in items {
+        out.push(set);
     }
     Words {
-        r#match: set.switch,
-        switch: set.r#match,
-        case: set.r#yield,
-        r#yield: set.case,
-        r#await: set.r#try,
-        r#try: set.r#await,
-        catch: set.throw,
-        throw: set.catch,
-        defer: set.guard,
-        guard: set.defer,
-        r#mut: set.set,
-        set: set.r#mut,
-        list: out.clone(),
+        r#match: value.r#let,
+        r#let: value.r#match,
+        r#loop: value.var,
+        var: value.r#loop,
+        function: value.package,
+        package: value.function,
+        defer: value.guard,
+        guard: value.defer,
+        r#mut: value.set,
+        set: value.r#mut,
+        items: out.clone(),
         note: Some("swapped".to_string()),
     }
 }

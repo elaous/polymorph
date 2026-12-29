@@ -120,7 +120,7 @@ func (c *class) declarePatterns(taken *emit.Namer) {
 		if f.Service != c.service {
 			continue
 		}
-		ir.Walk(f.Body, func(ir.Stmt) {}, func(e ir.Expr) {
+		ir.Walk(f.All(), func(ir.Stmt) {}, func(e ir.Expr) {
 			call, ok := e.(*ir.Call)
 			if !ok || call.Func != ir.Matches || c.patterns[emit.PatternOf(call)] != "" {
 				return
@@ -283,9 +283,9 @@ func (b *body) stringCall(c *ir.Call) (string, int) {
 	return name + "(" + b.expr(c.Args[0]) + ")", precAtom
 }
 
-// framework also qualifies a type that a member of the class hides.
+// framework also qualifies a type that a member or declaration hides.
 func (c *class) framework(name string) string {
-	if c.members[name] {
+	if c.members[name] || c.declared(name) {
 		return qualified(name)
 	}
 	return c.generator.framework(name)

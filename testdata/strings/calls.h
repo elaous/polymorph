@@ -46,11 +46,11 @@ class RequirementError : public std::invalid_argument {
                                   std::int64_t index);
 
 // Shadowed has parameters named like what its body calls.
-[[nodiscard]] std::string Shadowed(std::string_view path,
+[[nodiscard]] std::string Shadowed(std::string_view route,
                                    std::string_view strings,
                                    std::string_view regexp,
                                    std::string_view regexp_pattern,
-                                   std::string_view re);
+                                   std::string_view pattern);
 
 // Checked uses a constant message and one that can hold any text.
 [[nodiscard]] std::string Checked(std::string_view region,

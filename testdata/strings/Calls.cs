@@ -108,17 +108,17 @@ public static partial class Topics
     /// Shadowed has parameters named like what its body calls.
     /// </summary>
     public static string Shadowed(
-        string path,
+        string route,
         string strings,
         string regexp,
         string regexpPattern,
-        string re)
+        string pattern)
     {
-        if (!RegexpPattern().IsMatch(regexp) || !strings.Contains(re))
+        if (!RegexpPattern().IsMatch(regexp) || !strings.Contains(pattern))
         {
-            throw new ArgumentException(regexpPattern + path);
+            throw new ArgumentException(regexpPattern + route);
         }
-        return Path(path.Trim('/'), strings, regexp);
+        return Path(route.Trim('/'), strings, regexp);
     }
 
     /// <summary>

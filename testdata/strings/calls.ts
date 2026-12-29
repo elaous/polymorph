@@ -72,16 +72,16 @@ export function orThird(items: readonly string[], index: bigint): string {
 
 /** shadowed has parameters named like what its body calls. */
 export function shadowed(
-  path1: string,
+  route: string,
   strings: string,
   regexp: string,
   regexpPattern: string,
-  re: string,
+  pattern: string,
 ): string {
-  if (!/^[a-z\/]*$/u.test(regexp) || !strings.includes(re)) {
-    throw new Error(regexpPattern + path1);
+  if (!/^[a-z\/]*$/u.test(regexp) || !strings.includes(pattern)) {
+    throw new Error(regexpPattern + route);
   }
-  return path(stripCodePoints(path1, "/"), strings, regexp);
+  return path(stripCodePoints(route, "/"), strings, regexp);
 }
 
 /** checked uses a constant message and one that can hold any text. */

@@ -74,6 +74,11 @@ func (cppRunner) Program(f *ir.File, generated map[string]string) (Program, erro
 		}
 		main.WriteString("}\n")
 	}
+	for i, name := range names.Functions {
+		if pointer := names.Pointers[i]; pointer != "" && !f.Functions[i].Private {
+			fmt.Fprintf(&main, "inline constexpr auto polymorph_%s =\n    static_cast<%s>(&%s);\n", name, pointer, name)
+		}
+	}
 	if names.Namespace != "" {
 		main.WriteString("}\n")
 	}
@@ -86,6 +91,10 @@ func (cppRunner) Program(f *ir.File, generated map[string]string) (Program, erro
 	main.WriteString("\nint main() {\n  static constexpr driver::Handler functions[] = {\n")
 	for i, name := range names.Functions {
 		if f.Functions[i].Private {
+			continue
+		}
+		if f.Functions[i].Stream {
+			fmt.Fprintf(&main, "      [](std::istream& in) { return driver::Read(%spolymorph_%s, in); },\n", scope, name)
 			continue
 		}
 		fmt.Fprintf(&main, "      [](std::istream& in) { return driver::Call(&%s%s, in); },\n", scope, name)

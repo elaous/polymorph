@@ -34,6 +34,10 @@ func (pythonRunner) Program(f *ir.File, generated map[string]string) (Program, e
 		switch t.Kind {
 		case ir.List:
 			return fmt.Sprintf("[%s]", describe(*t.Elem))
+		case ir.Set:
+			return fmt.Sprintf(`{"set": %s}`, describe(*t.Elem))
+		case ir.Map:
+			return fmt.Sprintf(`{"map": (%s, %s)}`, describe(*t.Key), describe(*t.Elem))
 		case ir.Record:
 			var fields strings.Builder
 			for _, field := range t.Message.Fields {
@@ -63,7 +67,11 @@ func (pythonRunner) Program(f *ir.File, generated map[string]string) (Program, e
 		for _, p := range fn.Params {
 			params.WriteString(describe(p.Type) + ", ")
 		}
-		fmt.Fprintf(&list, "    (generated.%s, (%s), %s),\n", name, params.String(), describe(fn.Result))
+		result, stream := fn.Result, "False"
+		if fn.Stream {
+			result, stream = *fn.Result.Elem, "True"
+		}
+		fmt.Fprintf(&list, "    (generated.%s, (%s), %s, %s),\n", name, params.String(), describe(result), stream)
 	}
 	list.WriteString("]\n")
 	files["functions.py"] = list.String()

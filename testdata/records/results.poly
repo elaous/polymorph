@@ -50,9 +50,9 @@ function chosen(a: int64, b: int64) -> (quotient: int64, remainder: int64) {
   a > b ? (b == 0 ? (quotient: 0, remainder: 0) : divided(a, b)) : (quotient: a, remainder: a / (b - b + 1))
 }
 
-function shadow(total: int64, a: list<int64>) -> (total: int64, count: int64) {
+function shadow(total: int64, a: list<int64>) -> (total: int64, tally: int64) {
   let count = reduce(a, x, acc, 0, acc + x)
-  (total: total, count: count)
+  (total: total, tally: count)
 }
 
 function typed(a: list<int64>) -> (size_of: string, sum: int64) {
@@ -61,18 +61,28 @@ function typed(a: list<int64>) -> (size_of: string, sum: int64) {
   (size_of: size_of > 0 ? "some" : "none", sum: size(sum) + size_of)
 }
 
-function hidden(err: int64, ctx: int64) -> (errors: int64, math: int64, len: int64, index: int64) {
+function hidden(err: int64, ctx: int64) -> (errors: int64, math: int64, len: int64, position: int64) {
   let len = err + ctx
   let errors = len * 2
-  (errors: errors, math: ctx, len: len, index: err / ctx)
+  (errors: errors, math: ctx, len: len, position: err / ctx)
 }
 
-function members(a: int64) -> (item1: int64, rest: int64, equals: int64, to_string: string, item3: int64, count: int64) {
+private function members(a: int64) -> (item1: int64, rest: int64, equals: int64, to_string: string, item3: int64, count: int64) {
   (item1: a, rest: a, equals: a, to_string: "x", item3: a, count: a)
 }
 
-function keywords(a: int64) -> (from: int64, type: int64, int: int64, class: int64) {
+function member_sum(a: int64) -> int64 {
+  let (item1, rest, equals, to_string, item3, count) = members(a)
+  item1 + rest + equals + size(to_string) + item3 + count
+}
+
+private function keywords(a: int64) -> (from: int64, type: int64, int: int64, class: int64) {
   (from: a, type: a, int: a, class: a)
+}
+
+function keyword_sum(a: int64) -> int64 {
+  let (from, type, int: whole, class) = keywords(a)
+  from + type + whole + class
 }
 
 function accumulate(a: list<int64>) -> (acc: int64, out: int64) {
@@ -91,10 +101,10 @@ function hoisted(a: int64) -> (arg: int64, sum: int64, acc: int64, out: int64) {
   (arg: a + 1, sum: a + 2, acc: a + 3, out: a + 4)
 }
 
-function rebound(a: int64) -> (total: int64, count: int64) {
+function rebound(a: int64) -> (total: int64, tally: int64) {
   let total = a + 1
   let count = cel.bind(total, a * 2, total + 1) + total
-  (total: total, count: count)
+  (total: total, tally: count)
 }
 
 function many(a: int64, s: string) -> (b: int64, c: int64, d: int64, e: int64, f: int64, g: string, h: list<string>, j: bytes, k: list<bytes>, l: string, m: string, n: list<float64>, o: bool) {

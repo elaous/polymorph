@@ -44,8 +44,12 @@ function math(text: string): string {
   return text + "!";
 }
 
-/** toInt321 shares its name with a generated helper. */
-export function toInt321(value: number): number {
+/** narrowed calls a function that a generated helper is named like. */
+export function narrowed(value: number): number {
+  return toInt321(value);
+}
+
+function toInt321(value: number): number {
   return truncate(value);
 }
 

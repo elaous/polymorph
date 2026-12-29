@@ -41,8 +41,8 @@ service EventBus {
     option (polymorph.v1.function) = { body: "'dropped ' + detail" };
   }
 
-  // Sum calls the host with arguments that can fail.
-  rpc Sum(Pair) returns (Total) {
+  // Tally calls the host with arguments that can fail.
+  rpc Tally(Pair) returns (Total) {
     option (polymorph.v1.function) = {
       body: "Count(100 / a, values.map(v, v + b))"
     };

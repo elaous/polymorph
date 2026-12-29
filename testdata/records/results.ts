@@ -127,13 +127,13 @@ export function chosen(
 export function shadow(
   total: bigint,
   a: ArrayLike<bigint>,
-): { readonly total: bigint; readonly count: bigint } {
+): { readonly total: bigint; readonly tally: bigint } {
   let count = 0n;
   for (let i = 0; i < a.length; i++) {
     const x = a[i]!;
     count = checkInt64(count + x);
   }
-  return { total, count };
+  return { total, tally: count };
 }
 
 /** @param a int64 values, -(2^63) to 2^63 - 1 */
@@ -154,24 +154,36 @@ export function typed(a: ArrayLike<bigint>): { readonly sizeOf: string; readonly
 export function hidden(
   err: bigint,
   ctx: bigint,
-): { readonly errors: bigint; readonly math: bigint; readonly len: bigint; readonly index: bigint } {
+): { readonly errors: bigint; readonly math: bigint; readonly len: bigint; readonly position: bigint } {
   const len = checkInt64(err + ctx);
   const errors = checkInt64(len * 2n);
-  return { errors, math: ctx, len, index: divideInt64(err, ctx) };
+  return { errors, math: ctx, len, position: divideInt64(err, ctx) };
 }
 
 /** @param a int64, -(2^63) to 2^63 - 1 */
-export function members(
+function members(
   a: bigint,
 ): { readonly item1: bigint; readonly rest: bigint; readonly equals: bigint; readonly toString: string; readonly item3: bigint; readonly count: bigint } {
   return { item1: a, rest: a, equals: a, toString: "x", item3: a, count: a };
 }
 
 /** @param a int64, -(2^63) to 2^63 - 1 */
-export function keywords(
+export function memberSum(a: bigint): bigint {
+  const { item1, rest, equals, toString, item3, count } = members(a);
+  return checkInt64(checkInt64(checkInt64(checkInt64(checkInt64(item1 + rest) + equals) + BigInt(countCodePoints(toString))) + item3) + count);
+}
+
+/** @param a int64, -(2^63) to 2^63 - 1 */
+function keywords(
   a: bigint,
 ): { readonly from: bigint; readonly type: bigint; readonly int: bigint; readonly class: bigint } {
   return { from: a, type: a, int: a, class: a };
+}
+
+/** @param a int64, -(2^63) to 2^63 - 1 */
+export function keywordSum(a: bigint): bigint {
+  const { from, type, int: whole, class: class1 } = keywords(a);
+  return checkInt64(checkInt64(checkInt64(from + type) + whole) + class1);
 }
 
 /** @param a int64 values, -(2^63) to 2^63 - 1 */
@@ -214,11 +226,11 @@ export function hoisted(
 }
 
 /** @param a int64, -(2^63) to 2^63 - 1 */
-export function rebound(a: bigint): { readonly total: bigint; readonly count: bigint } {
+export function rebound(a: bigint): { readonly total: bigint; readonly tally: bigint } {
   const total = checkInt64(a + 1n);
   const total1 = checkInt64(a * 2n);
   const count = checkInt64(checkInt64(total1 + 1n) + total);
-  return { total, count };
+  return { total, tally: count };
 }
 
 /** @param a int64, -(2^63) to 2^63 - 1 */
@@ -234,6 +246,14 @@ function checkInt64(value: bigint): bigint {
     throw new RangeError("integer overflow");
   }
   return value;
+}
+
+function countCodePoints(text: string): number {
+  let count = 0;
+  for (const _ of text) {
+    count++;
+  }
+  return count;
 }
 
 function divideInt64(a: bigint, b: bigint): bigint {

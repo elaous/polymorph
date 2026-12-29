@@ -137,7 +137,7 @@ pub fn every(a: &[i64], b: &[i64]) -> bool {
     true
 }
 
-pub fn sum(a: &[i64], b: &[i64]) -> Result<i64, Error> {
+pub fn summed(a: &[i64], b: &[i64]) -> Result<i64, Error> {
     let items = [a, b].concat();
     let mut acc = 0_i64;
     for &v in &items {

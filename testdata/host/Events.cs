@@ -83,9 +83,9 @@ public static class EventBus
     }
 
     /// <summary>
-    /// SumAsync calls the host with arguments that can fail.
+    /// TallyAsync calls the host with arguments that can fail.
     /// </summary>
-    public static async Task<long> SumAsync(
+    public static async Task<long> TallyAsync(
         IEventBusHost host,
         long a,
         long b,

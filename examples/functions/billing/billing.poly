@@ -1,0 +1,30 @@
+package billing.v1
+
+// split_tax splits a price that includes tax into the net price and the tax.
+function split_tax(gross_cents: int64, tax_percent: int64) -> (net_cents: int64, tax_cents: int64) {
+  require gross_cents >= 0, "gross_cents is negative"
+  require tax_percent >= 0, "tax_percent is negative"
+  let net = gross_cents * 100 / (100 + tax_percent)
+  (net_cents: net, tax_cents: gross_cents - net)
+}
+
+// add_tip returns the amount with a tip on top, rounded down to a cent.
+function add_tip(amount_cents: int64, tip_percent: int64) -> int64 {
+  require tip_percent >= 0, "tip_percent is negative"
+  amount_cents + amount_cents * tip_percent / 100
+}
+
+// share_per_guest returns what each guest pays, rounded up to a cent.
+function share_per_guest(bill_cents: int64, tip_percent: int64, guests: int64) -> int64 {
+  require bill_cents >= 0, "bill_cents is negative"
+  require guests > 0, "guests must be positive"
+  let with_tip = add_tip(bill_cents, tip_percent)
+  (with_tip + guests - 1) / guests
+}
+
+// tip_before_tax returns the amount to pay when the tip is on the net price only.
+function tip_before_tax(gross_cents: int64, tax_percent: int64, tip_percent: int64) -> int64 {
+  let (net_cents: net, tax_cents: tax) = split_tax(gross_cents, tax_percent)
+  let with_tip = add_tip(net, tip_percent)
+  with_tip + tax
+}

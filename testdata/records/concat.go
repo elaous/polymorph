@@ -119,7 +119,7 @@ func Every(a, b []int64) bool {
 	return true
 }
 
-func Sum(a, b []int64) (int64, error) {
+func Summed(a, b []int64) (int64, error) {
 	var err error
 	items := join(a, b)
 	acc := int64(0)

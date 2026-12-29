@@ -23,7 +23,7 @@ type P struct {
 	Err  []byte
 }
 
-func A(at1 []float64, len1 []int64, min1 int64, concat1 uint64, f float32, ps []P, p P, b []byte, s string, flag bool, flags []bool) []float64 {
+func A(at1 []float64, sizes []int64, least1 int64, concat1 uint64, f float32, ps []P, p P, b []byte, s string, flag bool, flags []bool) []float64 {
 	if flag {
 		return slices.Clone(at1)
 	}
@@ -34,14 +34,14 @@ func A(at1 []float64, len1 []int64, min1 int64, concat1 uint64, f float32, ps []
 	return out
 }
 
-func Bb(at1 []float64, len1 []int64, min1 int64, concat1 uint64, f float32, ps []P, p P, b []byte, s string, flag bool, flags []bool) (int64, error) {
+func Bb(at1 []float64, sizes []int64, least1 int64, concat1 uint64, f float32, ps []P, p P, b []byte, s string, flag bool, flags []bool) (int64, error) {
 	var err error
 	var result []int64
 	if flag {
-		result = len1
+		result = sizes
 	} else {
 		var out []int64
-		for _, x := range len1 {
+		for _, x := range sizes {
 			if x > 0 {
 				out = append(out, x)
 			}
@@ -49,10 +49,10 @@ func Bb(at1 []float64, len1 []int64, min1 int64, concat1 uint64, f float32, ps [
 		result = out
 	}
 	var result1 int64
-	if min1 > 0 {
-		result1 = min1
+	if least1 > 0 {
+		result1 = least1
 	} else {
-		result1, err = at(len1, 0)
+		result1, err = at(sizes, 0)
 		if err != nil {
 			return 0, err
 		}
@@ -63,16 +63,16 @@ func Bb(at1 []float64, len1 []int64, min1 int64, concat1 uint64, f float32, ps [
 	}
 	var result2 int64
 	if flag {
-		result2 = min1 / 2
-	} else if min1 < 0 {
-		result2 = min1 % 3
+		result2 = least1 / 2
+	} else if least1 < 0 {
+		result2 = least1 % 3
 	} else {
 		result2 = 7
 	}
 	return addInt(sum, result2)
 }
 
-func C(at1 []float64, len1 []int64, min1 int64, concat1 uint64, f float32, ps []P, p P, b []byte, s string, flag bool, flags []bool) bool {
+func C(at1 []float64, sizes []int64, least1 int64, concat1 uint64, f float32, ps []P, p P, b []byte, s string, flag bool, flags []bool) bool {
 	acc := true
 	for _, x := range flags {
 		acc = acc && x
@@ -87,7 +87,7 @@ func C(at1 []float64, len1 []int64, min1 int64, concat1 uint64, f float32, ps []
 	return acc1
 }
 
-func Dd(at1 []float64, len1 []int64, min1 int64, concat1 uint64, f float32, ps []P, p P, b []byte, s string, flag bool, flags []bool) (string, error) {
+func Dd(at1 []float64, sizes []int64, least1 int64, concat1 uint64, f float32, ps []P, p P, b []byte, s string, flag bool, flags []bool) (string, error) {
 	acc := b
 	for _, q := range ps {
 		if q.Func > 0 {
@@ -97,7 +97,7 @@ func Dd(at1 []float64, len1 []int64, min1 int64, concat1 uint64, f float32, ps [
 	return decode(acc)
 }
 
-func E(at1 []float64, len1 []int64, min1 int64, concat1 uint64, f float32, ps []P, p P, b []byte, s string, flag bool, flags []bool) P {
+func E(at1 []float64, sizes []int64, least1 int64, concat1 uint64, f float32, ps []P, p P, b []byte, s string, flag bool, flags []bool) P {
 	best := p
 	for _, q := range ps {
 		if q.Type > best.Type {
@@ -107,14 +107,14 @@ func E(at1 []float64, len1 []int64, min1 int64, concat1 uint64, f float32, ps []
 	return best
 }
 
-func Ff(at1 []float64, len1 []int64, min1 int64, concat1 uint64, f float32, ps []P, p P, b []byte, s string, flag bool, flags []bool) ([]int64, error) {
-	r := make([]int64, len(len1))
-	for i := range len1 {
+func Ff(at1 []float64, sizes []int64, least1 int64, concat1 uint64, f float32, ps []P, p P, b []byte, s string, flag bool, flags []bool) ([]int64, error) {
+	r := make([]int64, len(sizes))
+	for i := range sizes {
 		r[i] = int64(i)
 	}
 	out := make([]int64, len(r))
 	for i, i1 := range r {
-		item, err := at(len1, i1)
+		item, err := at(sizes, i1)
 		if err != nil {
 			return nil, err
 		}
@@ -127,7 +127,7 @@ func Ff(at1 []float64, len1 []int64, min1 int64, concat1 uint64, f float32, ps [
 	return out, nil
 }
 
-func G(at1 []float64, len1 []int64, min1 int64, concat1 uint64, f float32, ps []P, p P, b []byte, s string, flag bool, flags []bool) (uint64, error) {
+func G(at1 []float64, sizes []int64, least1 int64, concat1 uint64, f float32, ps []P, p P, b []byte, s string, flag bool, flags []bool) (uint64, error) {
 	product, err := mulUint(min(concat1, 5), max(uint64(3), 4))
 	if err != nil {
 		return 0, err
@@ -139,7 +139,7 @@ func G(at1 []float64, len1 []int64, min1 int64, concat1 uint64, f float32, ps []
 	return subUint(product, result)
 }
 
-func H(at1 []float64, len1 []int64, min1 int64, concat1 uint64, f float32, ps []P, p P, b []byte, s string, flag bool, flags []bool) (float32, error) {
+func H(at1 []float64, sizes []int64, least1 int64, concat1 uint64, f float32, ps []P, p P, b []byte, s string, flag bool, flags []bool) (float32, error) {
 	largest, err := greatest(float32(math.NaN()), 1.0)
 	if err != nil {
 		return 0, err
@@ -147,7 +147,7 @@ func H(at1 []float64, len1 []int64, min1 int64, concat1 uint64, f float32, ps []
 	return largest + f, nil
 }
 
-func Hh(at1 []float64, len1 []int64, min1 int64, concat1 uint64, f float32, ps []P, p P, b []byte, s string, flag bool, flags []bool) float32 {
+func Hh(at1 []float64, sizes []int64, least1 int64, concat1 uint64, f float32, ps []P, p P, b []byte, s string, flag bool, flags []bool) float32 {
 	result := float32(math.Inf(1)) - f
 	if flag {
 		result = float32(float32(math.Copysign(0, -1)) * f)
@@ -155,26 +155,26 @@ func Hh(at1 []float64, len1 []int64, min1 int64, concat1 uint64, f float32, ps [
 	return result / float32(math.Copysign(0, 1))
 }
 
-func I2(at1 []float64, len1 []int64, min1 int64, concat1 uint64, f float32, ps []P, p P, b []byte, s string, flag bool, flags []bool) (int64, error) {
-	left, err := absInt(min1)
+func I2(at1 []float64, sizes []int64, least1 int64, concat1 uint64, f float32, ps []P, p P, b []byte, s string, flag bool, flags []bool) (int64, error) {
+	left, err := absInt(least1)
 	if err != nil {
 		return 0, err
 	}
-	if len(len1) == 0 {
+	if len(sizes) == 0 {
 		return 0, errors.New("empty list")
 	}
-	smallest := len1[0]
-	for i := 1; i < len(len1); i++ {
-		smallest = min(smallest, len1[i])
+	smallest := sizes[0]
+	for i := 1; i < len(sizes); i++ {
+		smallest = min(smallest, sizes[i])
 	}
 	sum, err := addInt(left, smallest)
 	if err != nil {
 		return 0, err
 	}
-	return addInt(sum, max(max(min(min1, 3), 2), int64(utf8.RuneCountInString(s))))
+	return addInt(sum, max(max(min(least1, 3), 2), int64(utf8.RuneCountInString(s))))
 }
 
-func J(at1 []float64, len1 []int64, min1 int64, concat1 uint64, f float32, ps []P, p P, b []byte, s string, flag bool, flags []bool) (float64, error) {
+func J(at1 []float64, sizes []int64, least1 int64, concat1 uint64, f float32, ps []P, p P, b []byte, s string, flag bool, flags []bool) (float64, error) {
 	acc := 0.0
 	for i := range at1 {
 		inner := acc
@@ -190,14 +190,14 @@ func J(at1 []float64, len1 []int64, min1 int64, concat1 uint64, f float32, ps []
 	return acc, nil
 }
 
-func K(at1 []float64, len1 []int64, min1 int64, concat1 uint64, f float32, ps []P, p P, b []byte, s string, flag bool, flags []bool) []byte {
+func K(at1 []float64, sizes []int64, least1 int64, concat1 uint64, f float32, ps []P, p P, b []byte, s string, flag bool, flags []bool) []byte {
 	if flag {
 		return bytes.Clone(b)
 	}
 	return concat(p.Err, b)
 }
 
-func Ll(at1 []float64, len1 []int64, min1 int64, concat1 uint64, f float32, ps []P, p P, b []byte, s string, flag bool, flags []bool) [][]byte {
+func Ll(at1 []float64, sizes []int64, least1 int64, concat1 uint64, f float32, ps []P, p P, b []byte, s string, flag bool, flags []bool) [][]byte {
 	out := make([][]byte, len(ps))
 	for i, q := range ps {
 		result := b
@@ -209,7 +209,7 @@ func Ll(at1 []float64, len1 []int64, min1 int64, concat1 uint64, f float32, ps [
 	return out
 }
 
-func M(at1 []float64, len1 []int64, min1 int64, concat1 uint64, f float32, ps []P, p P, b []byte, s string, flag bool, flags []bool) []P {
+func M(at1 []float64, sizes []int64, least1 int64, concat1 uint64, f float32, ps []P, p P, b []byte, s string, flag bool, flags []bool) []P {
 	var out []P
 	for _, q := range ps {
 		if q.Type > 0.0 && q.Func != 0 {
@@ -219,7 +219,7 @@ func M(at1 []float64, len1 []int64, min1 int64, concat1 uint64, f float32, ps []
 	return out
 }
 
-func N(at1 []float64, len1 []int64, min1 int64, concat1 uint64, f float32, ps []P, p P, b []byte, s string, flag bool, flags []bool) (bool, error) {
+func N(at1 []float64, sizes []int64, least1 int64, concat1 uint64, f float32, ps []P, p P, b []byte, s string, flag bool, flags []bool) (bool, error) {
 	if len(ps) != len(at1) {
 		return false, errors.New("requirement failed: size(ps) == size(at)")
 	}
@@ -228,10 +228,10 @@ func N(at1 []float64, len1 []int64, min1 int64, concat1 uint64, f float32, ps []
 			return false, errors.New("requirement failed: lists.range(size(ps)).all(i, at[i] == ps[i].type)")
 		}
 	}
-	return !(flag && !(min1 > 0)) && (s == "a" || utf8.RuneCountInString(s) > 1 && s < "m"), nil
+	return !(flag && !(least1 > 0)) && (s == "a" || utf8.RuneCountInString(s) > 1 && s < "m"), nil
 }
 
-func O(at1 []float64, len1 []int64, min1 int64, concat1 uint64, f float32, ps []P, p P, b []byte, s string, flag bool, flags []bool) (int64, error) {
+func O(at1 []float64, sizes []int64, least1 int64, concat1 uint64, f float32, ps []P, p P, b []byte, s string, flag bool, flags []bool) (int64, error) {
 	out := make([]float64, len(at1))
 	for i := range at1 {
 		out[i] = 1.0
@@ -240,8 +240,8 @@ func O(at1 []float64, len1 []int64, min1 int64, concat1 uint64, f float32, ps []
 	for _, y := range out {
 		out1 = append(out1, y)
 	}
-	out2 := make([]int64, len(len1))
-	for i, x := range len1 {
+	out2 := make([]int64, len(sizes))
+	for i, x := range sizes {
 		product, err := mulInt(x, 2)
 		if err != nil {
 			return 0, err
@@ -252,11 +252,11 @@ func O(at1 []float64, len1 []int64, min1 int64, concat1 uint64, f float32, ps []
 	return int64(len(out1)) + int64(len(out2)) + acc, nil
 }
 
-func Pp(at1 []float64, len1 []int64, min1 int64, concat1 uint64, f float32, ps []P, p P, b []byte, s string, flag bool, flags []bool) (int64, error) {
+func Pp(at1 []float64, sizes []int64, least1 int64, concat1 uint64, f float32, ps []P, p P, b []byte, s string, flag bool, flags []bool) (int64, error) {
 	var err error
-	out := make([]int64, len(len1))
-	for i, x := range len1 {
-		sum, err := addInt(x, min1)
+	out := make([]int64, len(sizes))
+	for i, x := range sizes {
+		sum, err := addInt(x, least1)
 		if err != nil {
 			return 0, err
 		}
@@ -272,10 +272,10 @@ func Pp(at1 []float64, len1 []int64, min1 int64, concat1 uint64, f float32, ps [
 	return acc, nil
 }
 
-func Q(at1 []float64, len1 []int64, min1 int64, concat1 uint64, f float32, ps []P, p P, b []byte, s string, flag bool, flags []bool) (int64, error) {
+func Q(at1 []float64, sizes []int64, least1 int64, concat1 uint64, f float32, ps []P, p P, b []byte, s string, flag bool, flags []bool) (int64, error) {
 	var err error
 	t := int64(0)
-	for _, x := range len1 {
+	for _, x := range sizes {
 		t, err = addInt(t, x)
 		if err != nil {
 			return 0, err
@@ -293,14 +293,14 @@ func Q(at1 []float64, len1 []int64, min1 int64, concat1 uint64, f float32, ps []
 	if err != nil {
 		return 0, err
 	}
-	negated, err := negInt(min1)
+	negated, err := negInt(least1)
 	if err != nil {
 		return 0, err
 	}
 	return addInt(sum, negated)
 }
 
-func Rr(at1 []float64, len1 []int64, min1 int64, concat1 uint64, f float32, ps []P, p P, b []byte, s string, flag bool, flags []bool) bool {
+func Rr(at1 []float64, sizes []int64, least1 int64, concat1 uint64, f float32, ps []P, p P, b []byte, s string, flag bool, flags []bool) bool {
 	n := len(b)
 	found := false
 	for i := 0; i < n; i++ {
@@ -312,8 +312,8 @@ func Rr(at1 []float64, len1 []int64, min1 int64, concat1 uint64, f float32, ps [
 	if !found {
 		return false
 	}
-	for i := range len1 {
-		if len1[i] >= int64(len(len1)) {
+	for i := range sizes {
+		if sizes[i] >= int64(len(sizes)) {
 			return false
 		}
 	}

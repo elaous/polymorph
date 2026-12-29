@@ -69,10 +69,10 @@ def split_path(path: str) -> Path:
     )
 
 
-def checked(path: str, prefix: str, all_: bool) -> Path:
+def checked(path: str, prefix: str, whole: bool) -> Path:
     if prefix == "":
         raise ValueError("empty path: " + path)
-    return Path(prefix=prefix, all=all_, parts=prefix.split("/"))
+    return Path(prefix=prefix, all=whole, parts=prefix.split("/"))
 
 
 def domain(path: str) -> str:
@@ -125,7 +125,7 @@ def probe(layouts: Sequence[Layout], n: int) -> str:
     )
 
 
-def default(name: str) -> Layout:
+def fallback(name: str) -> Layout:
     if name == "":
         return Layout(sort=None, limit=None, kind="string", ttl=None, strict=None)
     return (

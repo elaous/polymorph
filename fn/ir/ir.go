@@ -25,6 +25,12 @@ type File struct {
 // Feature names something that only some backends translate.
 type Feature string
 
+const (
+	Streams Feature = "streams"
+	Maps    Feature = "maps"
+	Sets    Feature = "sets"
+)
+
 type Constant struct {
 	// Service is the class that holds it in C#.
 	Service, Name, Doc string
@@ -69,6 +75,17 @@ type Function struct {
 	Host *HostService
 	// Fails says whether any statement or expression in Body can fail.
 	Fails bool
+	// Stream marks a function that gives Result, a list, item by item.
+	Stream bool
+	// Items yield the stream; nil when Body always fails.
+	// Body then falls through to them instead of returning.
+	Items     []Stmt
+	ItemsFail bool
+}
+
+// All returns every statement of the function.
+func (f *Function) All() []Stmt {
+	return append(f.Body[:len(f.Body):len(f.Body)], f.Items...)
 }
 
 // Var is identified by pointer; local names may repeat.
@@ -94,12 +111,15 @@ const (
 	InvalidUTF8
 	HostFailed
 	CallFailed
+	KeyNotFound
+	DuplicateKey
 )
 
 var failMessages = [...]string{
 	"", "requirement failed", "integer overflow", "division by zero", "modulus by zero",
 	"index out of range", "range size out of bounds", "value out of range for conversion",
-	"NaN values cannot be ordered", "empty list", "invalid UTF-8", "host call failed", "function call failed",
+	"NaN values cannot be ordered", "empty list", "invalid UTF-8", "host call failed", "function call failed", "key not found",
+	"duplicate key",
 }
 
 // Message is every backend's text, except for RequireFailed.

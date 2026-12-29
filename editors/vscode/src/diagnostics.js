@@ -5,8 +5,8 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const positioned = /^(.+?\.poly):(\d+):(\d+): (.*)$/;
-const unpositioned = /^(.+?\.poly): (.*)$/;
+const positioned = /^(.+?\.poly):(\d+):(\d+): (.*)$/i;
+const unpositioned = /^(.+?\.poly): (.*)$/i;
 const structsOnly = 'the files declare no function';
 
 function parseLine(line, name) {

@@ -3,6 +3,7 @@ package audit.v1
 host AuditLog {
   // Writes one entry and returns its id.
   function write(entry: string) -> string
+  function append(entry: string) -> string
 }
 
 // record writes a checked entry.
@@ -14,4 +15,13 @@ function record(user: string, action: string) -> string {
 // send reaches the host for its callers.
 private function send(entry: string) -> string {
   write(entry)
+}
+
+// A name long enough to wrap the host bound.
+function record_the_action_of_a_user_under_a_name_long_enough_to_wrap_the_bound(user: string) -> string {
+  record(user, "seen")
+}
+
+function record_twice(user: string) -> string {
+  append(user)
 }

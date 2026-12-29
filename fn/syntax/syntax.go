@@ -51,6 +51,8 @@ type Field struct {
 type Type struct {
 	Pos  Pos
 	Name string
+	// Key is set for a map, Elem for a map or list.
+	Key  *Type
 	Elem *Type
 }
 
@@ -73,6 +75,8 @@ type Signature struct {
 	Results []*Param
 	// Blocks holds at most one native body for each language.
 	Blocks []*Block
+	// Stream marks stream<T>; Result is then list<T>.
+	Stream bool
 }
 
 type Param struct {

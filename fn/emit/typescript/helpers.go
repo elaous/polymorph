@@ -56,6 +56,18 @@ function stripEndCodePoints(text: string, cutset: string): string {
 function lowerAscii(text: string): string {
   return text.replace(/[A-Z]/g, (c) => c.toLowerCase());
 }`},
+	"sortedKeys": {source: `function sortedKeys<K extends number | bigint>(entries: ReadonlyMap<K, unknown>): K[] {
+  return [...entries.keys()].sort((a, b) => (a < b ? -1 : 1));
+}`},
+	"sortedStringKeys": {needs: []string{"compareStrings"}, source: `function sortedStringKeys(entries: ReadonlyMap<string, unknown>): string[] {
+  return [...entries.keys()].sort(compareStrings);
+}`},
+	"sortedItems": {source: `function sortedItems<T extends number | bigint>(items: ReadonlySet<T>): T[] {
+  return [...items].sort((a, b) => (a < b ? -1 : 1));
+}`},
+	"sortedStringItems": {needs: []string{"compareStrings"}, source: `function sortedStringItems(items: ReadonlySet<string>): string[] {
+  return [...items].sort(compareStrings);
+}`},
 	"compareStrings": {source: `/** Orders by code point, unlike the < operator. */
 function compareStrings(a: string, b: string): number {
   const length = Math.min(a.length, b.length);
@@ -99,6 +111,25 @@ function compareStrings(a: string, b: string): number {
     throw new RangeError("index out of range");
   }
   return items[Number(index)]!;
+}`},
+	"valueAt": {source: `function valueAt<K, V>(entries: ReadonlyMap<K, V>, key: K): V {
+  const value = entries.get(key);
+  if (value === undefined) {
+    throw new Error("key not found");
+  }
+  return value;
+}`},
+	"insertUnique": {source: `function insertUnique<K, V>(entries: Map<K, V>, key: K, value: V): void {
+  if (entries.has(key)) {
+    throw new Error("duplicate key");
+  }
+  entries.set(key, value);
+}`},
+	"hasKey": {source: `function hasKey<K>(key: K, entries: ReadonlyMap<K, unknown>): boolean {
+  return entries.has(key);
+}`},
+	"hasItem": {source: `function hasItem<T>(item: T, items: ReadonlySet<T>): boolean {
+  return items.has(item);
 }`},
 	"checkRange": {source: `function checkRange(size: bigint): number {
   if (size < 0n || size > 2147483647n) {

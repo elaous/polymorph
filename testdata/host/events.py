@@ -45,8 +45,8 @@ def name(detail: str) -> str:
     return "dropped " + detail
 
 
-def sum_(host: EventBusHost, a: int, b: int, values: Sequence[int]) -> int:
-    """sum_ calls the host with arguments that can fail.
+def tally(host: EventBusHost, a: int, b: int, values: Sequence[int]) -> int:
+    """tally calls the host with arguments that can fail.
 
     a, b: int64, -2**63 to 2**63 - 1.
     values: int64 items, -2**63 to 2**63 - 1.

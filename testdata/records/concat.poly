@@ -45,7 +45,7 @@ function doubled(a: list<int64>) -> list<int64> { (a + a).map(v, v * 2) }
 
 function every(a: list<int64>, b: list<int64>) -> bool { (a + b).all(v, v > 0) }
 
-function sum(a: list<int64>, b: list<int64>) -> int64 { reduce(a + b, v, acc, 0, acc + v) }
+function summed(a: list<int64>, b: list<int64>) -> int64 { reduce(a + b, v, acc, 0, acc + v) }
 
 function greatest(a: list<int64>) -> int64 { math.greatest(a + [0]) }
 

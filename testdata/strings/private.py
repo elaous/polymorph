@@ -45,8 +45,12 @@ def _math(text: str) -> str:
     return text + "!"
 
 
-def to_int32(value: float) -> int:
-    """to_int32 shares its name with a generated helper."""
+def narrowed(value: float) -> int:
+    """narrowed calls a function that a generated helper is named like."""
+    return _to_int321(value)
+
+
+def _to_int321(value: float) -> int:
     return _truncate(value)
 
 

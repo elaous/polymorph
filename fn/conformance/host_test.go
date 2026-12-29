@@ -58,12 +58,12 @@ func main() {
 	show(events.Relay(ctx, host{}, false, "b/much too long a detail"))
 	show(events.Relay(ctx, host{}, true, "d"))
 	show(events.Relay(ctx, host{}, false, ""))
-	show(events.Sum(ctx, host{}, 5, 1, []int64{1, 2}))
-	show(events.Sum(ctx, host{}, 0, 9223372036854775807, []int64{1}))
+	show(events.Tally(ctx, host{}, 5, 1, []int64{1, 2}))
+	show(events.Tally(ctx, host{}, 0, 9223372036854775807, []int64{1}))
 }
 `
 
-const pythonHostDriver = `from events_v1.events import publish, relay, route, sum_
+const pythonHostDriver = `from events_v1.events import publish, relay, route, tally
 
 
 class Host:
@@ -93,11 +93,11 @@ show(lambda: relay(Host(), False, "bad/d"))
 show(lambda: relay(Host(), False, "b/much too long a detail"))
 show(lambda: relay(Host(), True, "d"))
 show(lambda: relay(Host(), False, ""))
-show(lambda: sum_(Host(), 5, 1, [1, 2]))
-show(lambda: sum_(Host(), 0, 9223372036854775807, [1]))
+show(lambda: tally(Host(), 5, 1, [1, 2]))
+show(lambda: tally(Host(), 0, 9223372036854775807, [1]))
 `
 
-const typescriptHostDriver = `import { publish, relay, route, sum, type EventBusHost } from "./events.js";
+const typescriptHostDriver = `import { publish, relay, route, tally, type EventBusHost } from "./events.js";
 
 const host: EventBusHost = {
   async putEvent(bus, detail) {
@@ -127,8 +127,8 @@ await show(() => relay(host, false, "bad/d"));
 await show(() => relay(host, false, "b/much too long a detail"));
 await show(() => relay(host, true, "d"));
 await show(() => relay(host, false, ""));
-await show(() => sum(host, 5n, 1n, [1n, 2n]));
-await show(() => sum(host, 0n, 9223372036854775807n, [1n]));
+await show(() => tally(host, 5n, 1n, [1n, 2n]));
+await show(() => tally(host, 0n, 9223372036854775807n, [1n]));
 `
 
 const rustHostDriver = `#[allow(dead_code)]
@@ -200,8 +200,8 @@ fn main() {
     show(events::relay(&Host, false, "b/much too long a detail"));
     show(events::relay(&Host, true, "d"));
     show(events::relay(&Host, false, ""));
-    show(events::sum(&Host, 5, 1, &[1, 2]));
-    show(events::sum(&Host, 0, 9223372036854775807, &[1]));
+    show(events::tally(&Host, 5, 1, &[1, 2]));
+    show(events::tally(&Host, 0, 9223372036854775807, &[1]));
 }
 `
 
@@ -257,8 +257,8 @@ int main() {
   Show([&] { return Relay(host, false, "b/much too long a detail"); });
   Show([&] { return Relay(host, true, "d"); });
   Show([&] { return Relay(host, false, ""); });
-  Show([&] { return Sum(host, 5, 1, two); });
-  Show([&] { return Sum(host, 0, 9223372036854775807, one); });
+  Show([&] { return Tally(host, 5, 1, two); });
+  Show([&] { return Tally(host, 0, 9223372036854775807, one); });
 }
 `
 
@@ -307,8 +307,8 @@ internal static class Driver
         await Show(() => EventBus.RelayAsync(host, false, "b/much too long a detail"));
         await Show(() => EventBus.RelayAsync(host, true, "d"));
         await Show(() => EventBus.RelayAsync(host, false, ""));
-        await Show(() => EventBus.SumAsync(host, 5, 1, [1, 2]));
-        await Show(() => EventBus.SumAsync(host, 0, 9223372036854775807, [1]));
+        await Show(() => EventBus.TallyAsync(host, 5, 1, [1, 2]));
+        await Show(() => EventBus.TallyAsync(host, 0, 9223372036854775807, [1]));
     }
 }
 `
