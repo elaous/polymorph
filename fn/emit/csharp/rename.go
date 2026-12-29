@@ -8,13 +8,18 @@ import (
 
 // renamed copies stmts with u replaced by v; the IR is shared.
 func renamed(stmts []ir.Stmt, u, v *ir.Var) []ir.Stmt {
+	return replaced(stmts, u, v, &ir.Ref{Var: v})
+}
+
+// replaced writes to v instead of u and reads with instead.
+func replaced(stmts []ir.Stmt, u, v *ir.Var, with ir.Expr) []ir.Stmt {
 	swap := func(x *ir.Var) *ir.Var {
 		if x == u {
 			return v
 		}
 		return x
 	}
-	expr := func(e ir.Expr) ir.Expr { return renamedExpr(e, u, v) }
+	expr := func(e ir.Expr) ir.Expr { return renamedExpr(e, u, with) }
 	var out []ir.Stmt
 	for _, s := range stmts {
 		switch s := s.(type) {
@@ -30,15 +35,15 @@ func renamed(stmts []ir.Stmt, u, v *ir.Var) []ir.Stmt {
 				out = append(out, &ir.Assign{Var: swap(s.Var), Value: value})
 			}
 		case *ir.If:
-			then, other := renamed(s.Then, u, v), renamed(s.Else, u, v)
+			then, other := replaced(s.Then, u, v, with), replaced(s.Else, u, v, with)
 			out = append(out, branch(v, expr(s.Cond), then, other))
 		case *ir.ForEach:
 			c := *s
-			c.List, c.Body = expr(s.List), renamed(s.Body, u, v)
+			c.List, c.Body = expr(s.List), replaced(s.Body, u, v, with)
 			out = append(out, &c)
 		case *ir.ForRange:
 			c := *s
-			c.Count, c.Body = expr(s.Count), renamed(s.Body, u, v)
+			c.Count, c.Body = expr(s.Count), replaced(s.Body, u, v, with)
 			out = append(out, &c)
 		case *ir.NewList:
 			out = append(out, &ir.NewList{Var: s.Var, Cap: expr(s.Cap)})
@@ -65,11 +70,11 @@ func renamed(stmts []ir.Stmt, u, v *ir.Var) []ir.Stmt {
 	return out
 }
 
-func renamedExpr(e ir.Expr, u, v *ir.Var) ir.Expr {
+func renamedExpr(e ir.Expr, u *ir.Var, with ir.Expr) ir.Expr {
 	if e == nil || !reads(e, u) {
 		return e
 	}
-	x := func(e ir.Expr) ir.Expr { return renamedExpr(e, u, v) }
+	x := func(e ir.Expr) ir.Expr { return renamedExpr(e, u, with) }
 	all := func(list []ir.Expr) []ir.Expr {
 		out := make([]ir.Expr, len(list))
 		for i, e := range list {
@@ -79,7 +84,7 @@ func renamedExpr(e ir.Expr, u, v *ir.Var) ir.Expr {
 	}
 	switch e := e.(type) {
 	case *ir.Ref:
-		return &ir.Ref{Var: v}
+		return with
 	case *ir.Select:
 		c := *e
 		c.X = x(e.X)

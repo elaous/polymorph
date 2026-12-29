@@ -495,14 +495,192 @@ std::string ReadChoice(std::span<const std::string> items) {
   return acc;
 }
 
-std::string NestedList(std::span<const std::string> a,
-                       std::span<const std::string> b) {
+std::string Joined(std::span<const std::string> items) {
   std::string acc = "";
-  for ([[maybe_unused]] const auto& item : a) {
+  for (const std::string& x : items) {
+    if (acc == "") {
+      acc = x;
+    } else {
+      acc += ",";
+      acc += x;
+    }
+  }
+  return acc;
+}
+
+std::string Rejoined(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    if (acc != "") {
+      acc += ",";
+      acc += x;
+    } else {
+      acc = StrCat({x, "."});
+    }
+  }
+  return acc;
+}
+
+std::string Restarted(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    if (CodePointCount(acc) > 1) {
+      acc += x;
+    } else {
+      acc = x;
+    }
+  }
+  return acc;
+}
+
+std::string Wrapping(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    acc =
+        StrCat(
+            {acc, CodePointCount(acc) > 0 ? " " : "", x,
+                CodePointCount(acc) > 6 ? "\n" : ""});
+  }
+  return acc;
+}
+
+std::int64_t TwiceRead(std::span<const std::string> items) {
+  std::string acc = "😀";
+  for (const std::string& x : items) {
+    acc = StrCat({acc, x, CodePointCount(acc) > 2 ? "é" : "b"});
+  }
+  return static_cast<std::int64_t>(CodePointCount(acc));
+}
+
+std::string Affixed(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    if (acc.ends_with(x) || acc.starts_with(StrCat({x, "a"}))) {
+      acc += ";";
+    } else {
+      acc += x;
+    }
+  }
+  return acc;
+}
+
+std::string Alone(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    std::string a = StrCat({acc, x, "!"});
+    acc = x == "" ? StrCat({acc, "q"}) : StrCat({a, ";"});
+  }
+  return acc;
+}
+
+std::string Chosen(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    std::string y = StrCat({x, x});
+    acc = acc == "" ? y : StrCat({acc, ",", y});
+  }
+  return acc;
+}
+
+std::vector<std::uint8_t> CappedBytes(
+    std::span<const std::vector<std::uint8_t>> parts) {
+  std::vector<std::uint8_t> acc = std::vector<std::uint8_t>{};
+  for (const std::vector<std::uint8_t>& p : parts) {
+    if (acc.size() > 3 && acc.size() < 40 && !std::ranges::equal(acc, p)) {
+      acc = Concat(Concat(acc, acc), p);
+    } else {
+      AppendBytes(acc, p);
+    }
+  }
+  return acc;
+}
+
+std::vector<std::uint8_t> ListedBytes(
+    std::span<const std::uint8_t> head,
+    std::span<const std::vector<std::uint8_t>> parts) {
+  std::vector<std::uint8_t> acc(head.begin(), head.end());
+  for (const std::vector<std::uint8_t>& p : parts) {
+    if (std::ranges::equal(acc, std::vector<std::uint8_t>{})) {
+      acc = p;
+    } else {
+      acc =
+          Concat(Concat(Concat(acc, std::vector<std::uint8_t>{0x2c}), p),
+              std::ranges::lexicographical_compare(acc, p) ?
+              std::vector<std::uint8_t>{0x3c} : std::vector<std::uint8_t>{});
+    }
+  }
+  return acc;
+}
+
+std::vector<std::uint8_t> Held(
+    std::span<const std::vector<std::uint8_t>> parts) {
+  std::vector<std::uint8_t> acc = std::vector<std::uint8_t>{};
+  for (const std::vector<std::uint8_t>& p : parts) {
+    const std::size_t n = acc.size();
+    acc = Concat(Concat(acc, p), n > 2 ? acc : std::vector<std::uint8_t>{});
+  }
+  return acc;
+}
+
+std::string GuardedAlias(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    std::string t = StrCat({acc, x});
+    std::string result;
+    if (acc == "") {
+      result = t;
+    } else {
+      std::string u = StrCat({t, x});
+      result = StrCat({u, ";"});
+    }
+    acc = result;
+  }
+  return acc;
+}
+
+std::string SizedAlias(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    std::string t = StrCat({acc, x});
+    std::string result;
+    if (CodePointCount(acc) > 3) {
+      std::string v = StrCat({x, x});
+      result = StrCat({t, v});
+    } else {
+      result = t;
+    }
+    acc = result;
+  }
+  return acc;
+}
+
+std::vector<std::uint8_t> SizedAliasLoop(
+    std::span<const std::vector<std::uint8_t>> parts) {
+  std::vector<std::uint8_t> acc = std::vector<std::uint8_t>{};
+  for (const std::vector<std::uint8_t>& x : parts) {
+    std::vector<std::uint8_t> t = Concat(acc, x);
+    std::vector<std::uint8_t> result;
+    if (acc.size() > 3) {
+      std::vector<std::uint8_t> inner = t;
+      for (const std::vector<std::uint8_t>& y : parts) {
+        AppendBytes(inner, y);
+      }
+      result = inner;
+    } else {
+      result = Concat(t, std::vector<std::uint8_t>{0x3b});
+    }
+    acc = result;
+  }
+  return acc;
+}
+
+std::string ListedSelf(std::span<const std::string> items) {
+  std::string acc = "";
+  for ([[maybe_unused]] const auto& item : items) {
     std::string inner = acc;
-    for (const std::string& y : b) {
-      std::vector<std::string> items = std::vector<std::string>{y, inner};
-      inner += CheckedAt(items, 0);
+    for (const std::string& y : items) {
+      std::vector<std::string> items1 = std::vector<std::string>{inner, y};
+      inner += CheckedAt(items1, 1);
     }
     acc = inner;
   }

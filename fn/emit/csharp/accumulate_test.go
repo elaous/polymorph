@@ -79,3 +79,50 @@ func emitted(t *testing.T, result, body string) string {
 	}
 	return files["A.cs"]
 }
+
+func TestAccumulatorsThatAreReadGrowInPlace(t *testing.T) {
+	for name, c := range map[string]struct{ result, body string }{
+		"separator": {"string", `reduce(xs, x, acc, '', acc == '' ? x : acc + ',' + x)`},
+		"sizeZero":  {"string", `reduce(xs, x, acc, '', size(acc) == 0 ? x : acc + ',' + x)`},
+		"ternary":   {"string", `reduce(xs, x, acc, '', acc + (size(acc) > 0 ? ',' : '') + x)`},
+		"wrapped":   {"string", `reduce(xs, x, acc, '', acc + x + (size(acc) > 8 ? '!' : ''))`},
+		"affixes":   {"string", `reduce(xs, x, acc, '', acc.endsWith(';') || acc.startsWith('#') ? acc + x : acc + ';')`},
+		"oneBranch": {"string", `reduce(xs, x, acc, '', cel.bind(a, acc + x + '!', x == '' ? acc + 'q' : a + ';'))`},
+		"boundSep":  {"string", `reduce(xs, x, acc, '', cel.bind(y, x + x, acc == '' ? y : acc + ',' + y))`},
+		"bytesRead": {"bytes", `reduce(bs, x, acc, b'', size(acc) > 3 && acc != x ? acc + acc + x : acc + x)`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			code := emitted(t, c.result, c.body)
+			grows := strings.Contains(code, ".Append(") || strings.Contains(code, ".Write(")
+			copies := strings.Contains(code, "acc + ") || strings.Contains(code, "acc += ") ||
+				strings.Contains(code, "acc = x;") || strings.Contains(code, "Concat(") ||
+				strings.Contains(code, "CodePointCount(acc) >") && strings.Contains(code, "acc = acc")
+			if !grows || copies {
+				t.Errorf("accumulator is copied:\n%s", code)
+			}
+		})
+	}
+}
+
+func TestListValueReadingARenamedAccumulator(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "a.poly")
+	source := `package a.v1
+function f(xs: list<string>) -> string {
+  reduce(xs, x, acc, '', reduce(xs, y, inner, acc, inner + [inner, y][1]))
+}
+`
+	if err := os.WriteFile(path, []byte(source), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := load.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, err := lower.File(loaded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := (Emitter{}).Emit(file); err != nil {
+		t.Fatal(err)
+	}
+}

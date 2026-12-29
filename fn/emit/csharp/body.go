@@ -27,6 +27,8 @@ type body struct {
 	memory map[*ir.Var]bool
 	// iterator is set while the items are written.
 	iterator bool
+	// counts names the code point count of a built string.
+	counts map[*ir.Var]string
 }
 
 // C# rejects a name declared after a nested block used it.
@@ -84,7 +86,7 @@ func (c *class) function(out *strings.Builder, f *ir.Function) {
 	b := &body{
 		class: c, fn: f, depth: 2, scopes: []*scope{newScope()}, vars: map[*ir.Var]string{},
 		reads: emit.Reads(append(slices.Clone(code), items...)), builders: map[*ir.Var]string{},
-		decided: map[*ir.Var]bool{}, memory: map[*ir.Var]bool{},
+		counts: map[*ir.Var]string{}, decided: map[*ir.Var]bool{}, memory: map[*ir.Var]bool{},
 	}
 	planned := append(slices.Clone(code), items...)
 	b.plan(f, planned)
@@ -395,11 +397,11 @@ var compound = map[ir.BinaryOp]string{ir.Add: "+=", ir.Sub: "-=", ir.Mul: "*="}
 
 func (b *body) assign(s *ir.Assign) {
 	name := b.vars[s.Var]
-	parts, ok := emit.Appended(s.Value, s.Var)
-	if ok && b.builders[s.Var] != "" {
+	if parts, ok := appendsTo(s.Value, s.Var); ok && b.builders[s.Var] != "" {
 		b.append(s.Var, parts)
 		return
 	}
+	parts, ok := emit.Appended(s.Value, s.Var)
 	if ok && s.Var.Type.Kind == ir.String {
 		out := make([]string, len(parts))
 		for i, part := range parts {
