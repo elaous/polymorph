@@ -176,6 +176,25 @@ export function replaced(s: ReadonlySet<string>, a: readonly string[]): Set<stri
   return new Set(acc);
 }
 
+/**
+ * The returned set has no guaranteed order.
+ *
+ * @param xs int64 values, -(2^63) to 2^63 - 1
+ * @param ys int64 values, -(2^63) to 2^63 - 1
+ */
+export function joinedNumbers(xs: ArrayLike<bigint>, ys: ArrayLike<bigint>): Set<bigint> {
+  return new Set([...Array.from(xs), ...Array.from(ys)]);
+}
+
+/**
+ * The returned set has no guaranteed order.
+ *
+ * @param x int64, -(2^63) to 2^63 - 1
+ */
+export function joinedLiterals(x: bigint): Set<bigint> {
+  return new Set([...[x, 2n], ...[3n]]);
+}
+
 function checkInt64(value: bigint): bigint {
   if (value < -(1n << 63n) || value > (1n << 63n) - 1n) {
     throw new RangeError("integer overflow");

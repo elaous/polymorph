@@ -159,6 +159,19 @@ struct DividedFlagsResult {
 [[nodiscard]] bool ConstantComparisonsCompared(std::int64_t n,
                                                const Flags& p) noexcept;
 
+[[nodiscard]] bool ChosenByABool(bool x) noexcept;
+
+[[nodiscard]] bool RefusedByAComparison(std::int64_t n) noexcept;
+
+[[nodiscard]] bool RefusedUnlessOneOfTwo(bool a, bool b) noexcept;
+
+[[nodiscard]] bool RefusedUnlessEither(bool a, bool b) noexcept;
+
+[[nodiscard]] std::int64_t LongestText(
+    std::span<const std::string> xs) noexcept;
+
+[[nodiscard]] std::int64_t DistinctLetters();
+
 }  // namespace strict::v1
 
 #endif  // STRICT_V1_STRICT_H_

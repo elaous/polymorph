@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 import operator
-from collections.abc import Iterator
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from typing import Final, NamedTuple
@@ -126,8 +125,7 @@ def lazily(s: AbstractSet[int]) -> Iterator[int]:
 
     def items() -> Iterator[int]:
         items1 = sorted(map(operator.index, s))
-        for item in items1:
-            yield item
+        yield from items1
 
     return items()
 
@@ -173,6 +171,25 @@ def replaced(s: AbstractSet[str], a: Sequence[str]) -> set[str]:
         if x in s:
             acc = s
     return set(acc)
+
+
+def joined_numbers(xs: Sequence[int], ys: Sequence[int]) -> set[int]:
+    """The returned set has no guaranteed order.
+
+    xs, ys: int64 items, -2**63 to 2**63 - 1.
+    """
+    return (
+        set(map(operator.index, [*list(map(operator.index, xs)), *list(map(operator.index, ys))]))
+    )
+
+
+def joined_literals(x: int) -> set[int]:
+    """The returned set has no guaranteed order.
+
+    x: int64, -2**63 to 2**63 - 1.
+    """
+    x = operator.index(x)
+    return set(map(operator.index, [*[x, 2], *[3]]))
 
 
 def _int64(value: int) -> int:

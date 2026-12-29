@@ -33,4 +33,4 @@ def replaced(s: str) -> str:
 
 
 def folded() -> bool:
-    return "a,b".split(",")[0] == "a"
+    return ["a", "b"][0] == "a"

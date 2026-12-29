@@ -3,6 +3,7 @@
 #nullable enable
 
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 
 namespace Strict.V1;
@@ -315,6 +316,48 @@ public static class Strict
         return (n < 1).Equals(n < 1) && !(p.N < 1).Equals(p.N < 1);
     }
 
+    public static bool ChosenByABool(bool x)
+    {
+        var r = x ? true : false;
+        return r;
+    }
+
+    public static bool RefusedByAComparison(long n)
+    {
+        var r = n > 0 ? false : true;
+        return r;
+    }
+
+    public static bool RefusedUnlessOneOfTwo(bool a, bool b)
+    {
+        var r = !a && b ? false : true;
+        return r;
+    }
+
+    public static bool RefusedUnlessEither(bool a, bool b)
+    {
+        var r = !a || b ? false : true;
+        return r;
+    }
+
+    public static long LongestText(ReadOnlySpan<string> xs)
+    {
+        var acc = 0L;
+        foreach (var x in xs)
+        {
+            if (CodePointCount(x) > acc)
+            {
+                acc = CodePointCount(x);
+            }
+        }
+        return acc;
+    }
+
+    public static long DistinctLetters()
+    {
+        return new SortedSet<string>("a,b,a".Split(','), CodePointOrder.Instance).Count;
+    }
+
     private static int CodePointCount(string s)
     {
         var count = 0;
@@ -323,6 +366,17 @@ public static class Strict
             count++;
         }
         return count;
+    }
+
+    private sealed class CodePointOrder : Comparer<string>
+    {
+        public static readonly CodePointOrder Instance = new();
+
+        public override int Compare(string? x, string? y) => CompareCodePoints(x!, y!);
+
+        public override bool Equals(object? obj) => obj is "polymorph code point order" || base.Equals(obj);
+
+        public override int GetHashCode() => base.GetHashCode();
     }
 
     private static int CompareCodePoints(string x, string y)

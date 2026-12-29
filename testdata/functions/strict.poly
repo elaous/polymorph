@@ -237,3 +237,31 @@ function narrowed_through_a_constant(a: bool, p: Flags) -> int64 {
 function constant_comparisons_compared(n: int64, p: Flags) -> bool {
   (n < 1) == (n < 1) && (p.n < 1) != (p.n < 1)
 }
+
+function chosen_by_a_bool(x: bool) -> bool {
+  let r = x ? true : false
+  r
+}
+
+function refused_by_a_comparison(n: int64) -> bool {
+  let r = n > 0 ? false : true
+  r
+}
+
+function refused_unless_one_of_two(a: bool, b: bool) -> bool {
+  let r = (!a && b) ? false : true
+  r
+}
+
+function refused_unless_either(a: bool, b: bool) -> bool {
+  let r = (!a || b) ? false : true
+  r
+}
+
+function longest_text(xs: list<string>) -> int64 {
+  reduce(xs, x, acc, 0, size(x) > acc ? size(x) : acc)
+}
+
+function distinct_letters() -> int64 {
+  size(set("a,b,a".split(",")))
+}

@@ -21,7 +21,7 @@ for a language whose tools are missing:
 | Language | Tools |
 | --- | --- |
 | Go | `go` |
-| Python | `python3` |
+| Python | `python3`, `ruff` 0.16.9, `mypy` 2.3.1 |
 | TypeScript | `node`, `tsc` |
 | Rust | `rustc`, `rustfmt`, `clippy-driver` |
 | C++ | `g++`, `clang++` |
@@ -38,7 +38,7 @@ go mod tidy -diff
 POLYMORPH_REQUIRE_TOOLCHAINS=1 go test ./...
 ```
 
-With `POLYMORPH_REQUIRE_TOOLCHAINS=1` a missing tool fails the conformance tests instead of skipping them.
+With `POLYMORPH_REQUIRE_TOOLCHAINS=1` a missing tool fails the conformance and Python lint tests instead of skipping them.
 
 ## Generated files
 

@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 import operator
-from collections.abc import Iterator
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from typing import Final, TypeVar
 
@@ -61,10 +60,8 @@ def concat(a: Sequence[int], b: Sequence[int]) -> Iterator[int]:
     """
 
     def items() -> Iterator[int]:
-        for item in map(operator.index, a):
-            yield item
-        for item in map(operator.index, b):
-            yield item
+        yield from map(operator.index, a)
+        yield from map(operator.index, b)
 
     return items()
 
@@ -103,8 +100,7 @@ def choose(a: Sequence[int], b: Sequence[int], x: int) -> Iterator[int]:
                 yield v1
         else:
             yield x
-            for item in map(operator.index, b):
-                yield item
+            yield from map(operator.index, b)
 
     return items()
 
@@ -136,8 +132,7 @@ def ranged(n: int) -> Iterator[int]:
 
     def items() -> Iterator[int]:
         count = _range_size(n)
-        for item in range(count):
-            yield item
+        yield from range(count)
 
     return items()
 
@@ -152,8 +147,7 @@ def split(text: str) -> Iterator[str]:
 
     def items() -> Iterator[str]:
         parts = text.split(",")
-        for item in parts:
-            yield item
+        yield from parts
 
     return items()
 
@@ -203,8 +197,7 @@ def _tagged(item: Item, joined: Sequence[str]) -> Iterator[str]:
         for t in item.tags:
             t1 = head + t
             yield t1
-        for item1 in joined:
-            yield item1
+        yield from joined
         yield head
 
     return items()
@@ -226,8 +219,7 @@ def records(item: Item, extra: Sequence[str]) -> Iterator[str]:
 
     def items() -> Iterator[str]:
         yield from _tagged(item, all_)
-        for item1 in all_:
-            yield item1
+        yield from all_
         yield from _tagged(Item(name=item.name + "!", tags=all_), item.tags)
         yield item.name
 
@@ -260,8 +252,7 @@ def conditions(values: Sequence[int], x: int) -> Iterator[int]:
 
     def items() -> Iterator[int]:
         if _int64(_quotient(100, x)) > 1:
-            for item in map(operator.index, values):
-                yield item
+            yield from map(operator.index, values)
         else:
             yield x
             yield x
@@ -270,8 +261,7 @@ def conditions(values: Sequence[int], x: int) -> Iterator[int]:
                 v1 = _int64(_quotient(v, x))
                 yield v1
         else:
-            for item in map(operator.index, values):
-                yield item
+            yield from map(operator.index, values)
 
     return items()
 
@@ -285,8 +275,7 @@ def ranges(n: int) -> Iterator[int]:
 
     def items() -> Iterator[int]:
         count = _range_size(_remainder(n, 5))
-        for item in range(count):
-            yield item
+        yield from range(count)
         count1 = _range_size(_remainder(n, 3))
         for i in range(count1):
             i1 = i * 2
@@ -319,8 +308,7 @@ def shared(text: str) -> Iterator[str]:
         for p in parts:
             p1 = p + whole
             yield p1
-        for item in parts:
-            yield item
+        yield from parts
         yield whole
         for p in parts:
             if p != whole:
@@ -350,8 +338,7 @@ def wide_range(every_value_of_the_first_long_list: Sequence[int]) -> Iterator[in
     """
 
     def items() -> Iterator[int]:
-        for item in range(len(every_value_of_the_first_long_list)):
-            yield item
+        yield from range(len(every_value_of_the_first_long_list))
 
     return items()
 
@@ -364,8 +351,7 @@ def wide_choice(every_value_of_a_list: Sequence[int]) -> Iterator[int]:
 
     def items() -> Iterator[int]:
         if len(every_value_of_a_list) > 0:
-            for item in map(operator.index, every_value_of_a_list):
-                yield item
+            yield from map(operator.index, every_value_of_a_list)
         else:
             yield from ranged(1)
 

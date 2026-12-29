@@ -363,6 +363,39 @@ def constant_comparisons_compared(n: int, p: Flags) -> bool:
     return (n < 1) == (n < 1) and (operator.index(p.n) < 1) != (operator.index(p.n) < 1)
 
 
+def chosen_by_a_bool(x: bool) -> bool:
+    r = x
+    return r
+
+
+def refused_by_a_comparison(n: int) -> bool:
+    """n: int64, -2**63 to 2**63 - 1."""
+    n = operator.index(n)
+    r = not n > 0
+    return r
+
+
+def refused_unless_one_of_two(a: bool, b: bool) -> bool:
+    r = not (not a and b)
+    return r
+
+
+def refused_unless_either(a: bool, b: bool) -> bool:
+    r = not (not a or b)
+    return r
+
+
+def longest_text(xs: Sequence[str]) -> int:
+    acc = 0
+    for x in xs:
+        acc = max(acc, len(x))
+    return acc
+
+
+def distinct_letters() -> int:
+    return len({"a", "b"})
+
+
 _T = TypeVar("_T")
 
 

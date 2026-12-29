@@ -3,6 +3,7 @@ package python
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -67,6 +68,12 @@ func (b *body) call(name string, args ...ir.Expr) (string, int) {
 	out := make([]string, len(args))
 	for i, a := range args {
 		out[i] = b.expr(a)
+	}
+	// ruff rejects a call whose only argument is parenthesized.
+	if len(args) == 1 {
+		if _, ok := args[0].(*ir.Select); ok && strings.HasPrefix(out[0], "(") {
+			out[0] = out[0][1 : len(out[0])-1]
+		}
 	}
 	return name + "(" + strings.Join(out, ", ") + ")", precAtom
 }
@@ -175,7 +182,12 @@ func (b *body) print(e ir.Expr) (string, int) {
 					return b.match(inner) + " is None", precCompare
 				}
 			}
-			return "not " + b.operand(e.X, precNot), precNot
+			x := b.operand(e.X, precNot)
+			// A negated NaN test prints its own "not".
+			if rest, ok := strings.CutPrefix(x, "not "); ok {
+				return rest, precNot
+			}
+			return "not " + x, precNot
 		}
 		x := b.operand(e.X, precUnary)
 		if strings.HasPrefix(x, "-") {
@@ -196,7 +208,24 @@ func (b *body) print(e ir.Expr) (string, int) {
 		return b.binary(e)
 	case *ir.Cond:
 		then := b.operand(e.Then, precOr)
-		cond := b.operand(e.If, precOr)
+		// Printing the condition once keeps nesting linear.
+		cond, prec := b.print(e.If)
+		if value, ok := boolArms(e); ok {
+			if value {
+				return cond, prec
+			}
+			// Only a whole negation starts with its own "not".
+			if rest, ok := strings.CutPrefix(cond, "not "); ok && prec == precNot {
+				return rest, precNot
+			}
+			if prec < precNot {
+				cond = "(" + cond + ")"
+			}
+			return "not " + cond, precNot
+		}
+		if prec < precOr {
+			cond = "(" + cond + ")"
+		}
 		other := b.operand(e.Else, precCond)
 		// ruff rejects equal arms; the condition still runs.
 		if other == then {
@@ -228,11 +257,37 @@ func (b *body) print(e ir.Expr) (string, int) {
 			return b.copied(e.X), precAtom
 		}
 		if e.Type().Kind == ir.Set {
-			return "set(" + b.narrowed(e.X) + ")", precAtom
+			return setOf(e.X, b.narrowed(e.X)), precAtom
 		}
 		return "list(" + b.each(b.expr(e.X), e.X) + ")", precAtom
 	}
 	panic(fmt.Sprintf("python: expression %T", e))
+}
+
+// boolArms matches "True if x else False" and its reverse.
+func boolArms(e *ir.Cond) (then, ok bool) {
+	x, first := e.Then.(*ir.Const)
+	y, second := e.Else.(*ir.Const)
+	if !first || !second {
+		return false, false
+	}
+	then, first = x.Value.(bool)
+	other, second := y.Value.(bool)
+	return then, first && second && then != other
+}
+
+// displayed reports a list that prints as one display.
+func displayed(e ir.Expr) bool {
+	switch e := e.(type) {
+	case *ir.ListValue:
+		return true
+	case *ir.Binary:
+		return e.Op == ir.Add && e.Type().Kind == ir.List
+	case *ir.Call:
+		_, ok := literalSplit(e)
+		return ok
+	}
+	return false
 }
 
 // newSet writes a display for listed items, else set().
@@ -243,7 +298,23 @@ func (b *body) newSet(e *ir.NewSet) string {
 		}
 		return "{" + strings.Join(b.elements(list), ", ") + "}"
 	}
-	return "set(" + b.each(b.expr(e.X), e.X) + ")"
+	return setOf(e.X, b.each(b.expr(e.X), e.X))
+}
+
+// setOf writes a set display where the items print as a list one.
+func setOf(e ir.Expr, items string) string {
+	if c, ok := e.(*ir.Call); ok {
+		if parts, ok := splitParts(c); ok {
+			// ruff refuses a repeated display item.
+			slices.Sort(parts)
+			return "{" + strings.Join(slices.Compact(parts), ", ") + "}"
+		}
+	}
+	// A converted list prints as map(...), not in brackets.
+	if displayed(e) && strings.HasPrefix(items, "[") && items != "[]" {
+		return "{" + items[1:len(items)-1] + "}"
+	}
+	return "set(" + items + ")"
 }
 
 func (b *body) elements(list *ir.ListValue) []string {
@@ -477,6 +548,9 @@ func (b *body) library(c *ir.Call) (string, int) {
 	case ir.LowerASCII:
 		return b.call(b.helper("_ascii_lower"), c.Args[0])
 	case ir.StartsWith, ir.EndsWith, ir.Split, ir.Strip, ir.Rstrip:
+		if items, ok := literalSplit(c); ok {
+			return items, precAtom
+		}
 		return b.method(stringMethods[c.Func], c), precAtom
 	case ir.Replace:
 		x := b.operand(c.Args[0], precAtom)
@@ -641,4 +715,27 @@ func (b *body) each(iterable string, list ir.Expr) string {
 		}
 	}
 	return iterable
+}
+
+// literalSplit writes the result of splitting one constant by another.
+func literalSplit(c *ir.Call) (string, bool) {
+	parts, ok := splitParts(c)
+	return "[" + strings.Join(parts, ", ") + "]", ok
+}
+
+// splitParts quotes the pieces of a constant split.
+func splitParts(c *ir.Call) ([]string, bool) {
+	if c.Func != ir.Split || len(c.Args) != 2 {
+		return nil, false
+	}
+	text, first := c.Args[0].(*ir.Const)
+	sep, second := c.Args[1].(*ir.Const)
+	if !first || !second || sep.Value == "" {
+		return nil, false
+	}
+	parts := strings.Split(text.Value.(string), sep.Value.(string))
+	for i, part := range parts {
+		parts[i] = strconv.Quote(part)
+	}
+	return parts, true
 }

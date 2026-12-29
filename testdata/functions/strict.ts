@@ -311,6 +311,41 @@ export function constantComparisonsCompared(n: bigint, p: Flags): boolean {
   return (n < 1n) === (n < 1n) && (p.n < 1n) !== (p.n < 1n);
 }
 
+export function chosenByABool(x: boolean): boolean {
+  const r = x ? true : false;
+  return r;
+}
+
+/** @param n int64, -(2^63) to 2^63 - 1 */
+export function refusedByAComparison(n: bigint): boolean {
+  const r = n > 0n ? false : true;
+  return r;
+}
+
+export function refusedUnlessOneOfTwo(a: boolean, b: boolean): boolean {
+  const r = !a && b ? false : true;
+  return r;
+}
+
+export function refusedUnlessEither(a: boolean, b: boolean): boolean {
+  const r = !a || b ? false : true;
+  return r;
+}
+
+export function longestText(xs: readonly string[]): bigint {
+  let acc = 0n;
+  for (const x of xs) {
+    if (BigInt(countCodePoints(x)) > acc) {
+      acc = BigInt(countCodePoints(x));
+    }
+  }
+  return acc;
+}
+
+export function distinctLetters(): bigint {
+  return BigInt(new Set("a,b,a".split(",")).size);
+}
+
 function checkInt64(value: bigint): bigint {
   if (value < -(1n << 63n) || value > (1n << 63n) - 1n) {
     throw new RangeError("integer overflow");

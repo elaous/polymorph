@@ -43,7 +43,7 @@ def read_name(o: Options) -> str:
 
 
 def name_size(o: Options) -> int:
-    return len((o.name or "")) + len((o.name or "") + o.label)
+    return len(o.name or "") + len((o.name or "") + o.label)
 
 
 def count_or(o: Options, fallback: int) -> int:
@@ -97,7 +97,7 @@ def names(items: Sequence[Options]) -> list[str]:
 def longest(items: Sequence[Options]) -> str:
     acc = ""
     for x in items:
-        if len((x.name or "")) > len(acc):
+        if len(x.name or "") > len(acc):
             acc = (x.name or "")
     return acc
 

@@ -215,6 +215,23 @@ pub fn replaced(s: &BTreeSet<String>, a: &[String]) -> BTreeSet<String> {
     acc
 }
 
+/// The returned set has no guaranteed order.
+#[rustfmt::skip]
+#[must_use]
+pub fn joined_numbers(xs: &[i64], ys: &[i64]) -> BTreeSet<i64> {
+    [xs, ys].concat().into_iter().collect::<BTreeSet<_>>()
+}
+
+/// The returned set has no guaranteed order.
+#[rustfmt::skip]
+#[must_use]
+pub fn joined_literals(x: i64) -> BTreeSet<i64> {
+    [vec![x, 2].as_slice(), &[3_i64]]
+        .concat()
+        .into_iter()
+        .collect::<BTreeSet<_>>()
+}
+
 fn div_i64(a: i64, b: i64) -> Result<i64, Error> {
     if b == 0 {
         return Err(Error::DivisionByZero);

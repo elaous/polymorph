@@ -5,6 +5,7 @@ package strictv1
 import (
 	"errors"
 	"math"
+	"strings"
 	"unicode/utf8"
 )
 
@@ -366,6 +367,52 @@ func ConstantComparisonsCompared(n int64, p Flags) bool {
 	return (n < 1) == (n < 1) && (p.N < 1) != (p.N < 1)
 }
 
+func ChosenByABool(x bool) bool {
+	r := false
+	if x {
+		r = true
+	}
+	return r
+}
+
+func RefusedByAComparison(n int64) bool {
+	r := true
+	if n > 0 {
+		r = false
+	}
+	return r
+}
+
+func RefusedUnlessOneOfTwo(a, b bool) bool {
+	r := true
+	if !a && b {
+		r = false
+	}
+	return r
+}
+
+func RefusedUnlessEither(a, b bool) bool {
+	r := true
+	if !a || b {
+		r = false
+	}
+	return r
+}
+
+func LongestText(xs []string) int64 {
+	acc := int64(0)
+	for _, x := range xs {
+		if int64(utf8.RuneCountInString(x)) > acc {
+			acc = int64(utf8.RuneCountInString(x))
+		}
+	}
+	return acc
+}
+
+func DistinctLetters() int64 {
+	return int64(len(toSet(strings.Split("a,b,a", ","))))
+}
+
 type signed interface {
 	~int8 | ~int16 | ~int32 | ~int64
 }
@@ -390,4 +437,12 @@ func divInt[T signed](a, b T) (T, error) {
 		return 0, errOverflow
 	}
 	return a / b, nil
+}
+
+func toSet[T comparable](items []T) map[T]struct{} {
+	set := make(map[T]struct{}, len(items))
+	for _, item := range items {
+		set[item] = struct{}{}
+	}
+	return set
 }

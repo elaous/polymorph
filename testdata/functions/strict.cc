@@ -14,6 +14,7 @@
 #include <functional>
 #include <initializer_list>
 #include <limits>
+#include <set>
 #include <stdexcept>
 #include <utility>
 
@@ -62,6 +63,19 @@ T CheckedDiv(T a, T b) {
   return static_cast<T>(a / b);
 }
 
+std::vector<std::string> Split(std::string_view text,
+                               std::string_view separator) {
+  std::vector<std::string> parts;
+  std::size_t start = 0;
+  for (std::size_t end = text.find(separator); end != std::string_view::npos;
+       end = text.find(separator, start)) {
+    parts.emplace_back(text.substr(start, end - start));
+    start = end + separator.size();
+  }
+  parts.emplace_back(text.substr(start));
+  return parts;
+}
+
 std::string StrCat(std::initializer_list<std::string_view> parts) {
   std::size_t size = 0;
   for (std::string_view part : parts) {
@@ -73,6 +87,12 @@ std::string StrCat(std::initializer_list<std::string_view> parts) {
     out.append(part);
   }
   return out;
+}
+
+template <typename Items>
+auto ToSet(const Items& items) {
+  return std::set<typename Items::value_type, std::less<>>(items.begin(),
+                                                           items.end());
 }
 
 }  // namespace
@@ -330,6 +350,40 @@ std::int64_t NarrowedThroughAConstant(bool a, const Flags& p) noexcept {
 bool ConstantComparisonsCompared(std::int64_t n, const Flags& p) noexcept {
   return std::equal_to<>{}(n < 1, n < 1) &&
       std::not_equal_to<>{}(p.n < 1, p.n < 1);
+}
+
+bool ChosenByABool(bool x) noexcept {
+  const bool r = x ? true : false;
+  return r;
+}
+
+bool RefusedByAComparison(std::int64_t n) noexcept {
+  const bool r = n > 0 ? false : true;
+  return r;
+}
+
+bool RefusedUnlessOneOfTwo(bool a, bool b) noexcept {
+  const bool r = !a && b ? false : true;
+  return r;
+}
+
+bool RefusedUnlessEither(bool a, bool b) noexcept {
+  const bool r = !a || b ? false : true;
+  return r;
+}
+
+std::int64_t LongestText(std::span<const std::string> xs) noexcept {
+  std::int64_t acc = 0;
+  for (const std::string& x : xs) {
+    if (static_cast<std::int64_t>(CodePointCount(x)) > acc) {
+      acc = static_cast<std::int64_t>(CodePointCount(x));
+    }
+  }
+  return acc;
+}
+
+std::int64_t DistinctLetters() {
+  return static_cast<std::int64_t>(ToSet(Split("a,b,a", ",")).size());
 }
 
 }  // namespace strict::v1

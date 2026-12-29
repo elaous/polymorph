@@ -313,6 +313,10 @@ func (b *body) stmts(stmts []ir.Stmt) {
 			i += n
 			continue
 		}
+		if b.extremum(stmts[i]) {
+			i++
+			continue
+		}
 		b.stmt(stmts[i])
 		i++
 	}
@@ -355,6 +359,62 @@ func returnedBool(stmts []ir.Stmt) (value, ok bool) {
 	return value, ok
 }
 
+// delegates reports a loop that only yields its items.
+func (b *body) delegates(target string, inner []ir.Stmt) bool {
+	if b.host != "" || len(inner) != 1 {
+		return false
+	}
+	y, ok := inner[0].(*ir.Yield)
+	if !ok || y.Value == nil {
+		return false
+	}
+	// A converted index prints as the bare name.
+	return b.expr(y.Value) == target
+}
+
+// extremum writes an assignment under a comparison as max or min.
+func (b *body) extremum(s ir.Stmt) bool {
+	branch, ok := s.(*ir.If)
+	if !ok || len(branch.Then) != 1 || len(branch.Else) != 0 {
+		return false
+	}
+	assign, ok := branch.Then[0].(*ir.Assign)
+	if !ok {
+		return false
+	}
+	test, ok := branch.Cond.(*ir.Binary)
+	if !ok || test.Op != ir.Gt && test.Op != ir.Lt {
+		return false
+	}
+	old, ok := test.Y.(*ir.Ref)
+	if !ok || old.Var != assign.Var || !isName(assign.Value) && !isCall(assign.Value) {
+		return false
+	}
+	value := b.expr(assign.Value)
+	if b.expr(test.X) != value {
+		return false
+	}
+	name := "max"
+	if test.Op == ir.Lt {
+		name = "min"
+	}
+	target := b.vars[assign.Var]
+	b.set(target+" = ", name+"("+target+", "+value+")")
+	return true
+}
+
+// isCall reports whether e prints as a call.
+func isCall(e ir.Expr) bool {
+	if converted, ok := e.(*ir.IndexToInt64); ok {
+		e = converted.X
+	}
+	switch e.(type) {
+	case *ir.Call, *ir.Len, *ir.RuneCount:
+		return true
+	}
+	return false
+}
+
 func (b *body) stmt(s ir.Stmt) {
 	switch s := s.(type) {
 	case *ir.Let:
@@ -390,8 +450,12 @@ func (b *body) stmt(s ir.Stmt) {
 	case *ir.ForEach, *ir.ForRange:
 		b.push()
 		target, iterable, inner := b.header(s)
-		b.line("for %s in %s:", target, iterable)
-		b.block(func() { b.stmts(inner) })
+		if b.delegates(target, inner) {
+			b.set("yield from ", iterable)
+		} else {
+			b.line("for %s in %s:", target, iterable)
+			b.block(func() { b.stmts(inner) })
+		}
 		b.pop()
 	case *ir.NewList:
 		name := b.declare(s.Var)
