@@ -145,12 +145,10 @@ func (b *body) forEach(s *ir.ForEach) {
 			pattern = "&" + v.name
 		}
 	}
-	b.indent--
 	b.header("for "+pattern+" in ", list)
-	b.indent++
 	b.stmts(s.Body, false)
 	b.close()
-	b.end()
+	b.line("}")
 }
 
 // emptyRange allows the 0..0 that lists.range(0) asks for.
@@ -173,16 +171,10 @@ func (b *body) forRange(s *ir.ForRange) {
 			b.vars[s.Var] = v
 			name = v.name
 		}
-		b.indent--
-		ind := b.indent * tab
-		start := strconv.Itoa(s.Start)
-		prefix := "for " + name + " in "
-		from := atLeast(count, precAdd)
-		b.out.WriteString(pad(ind) + prefix + start + ".." + from.render(ind, ind+len(prefix)+len(start)+2, 2) + " {\n")
-		b.indent++
+		b.line("for %s in %d..%s {", name, s.Start, atLeast(count, precAdd).flat())
 		b.stmts(s.Body, false)
 		b.close()
-		b.end()
+		b.line("}")
 		return
 	}
 
@@ -246,13 +238,11 @@ func (b *body) forRange(s *ir.ForRange) {
 }
 
 func (b *body) loop(pattern string, over *node, s *ir.ForRange) {
-	b.indent--
 	b.header("for "+pattern+" in ", over)
-	b.indent++
 	b.stmts(s.Body, false)
 	b.close()
 	delete(b.counters, s.Var)
-	b.end()
+	b.line("}")
 }
 
 func (b *body) analyze() {

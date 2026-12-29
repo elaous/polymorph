@@ -191,6 +191,36 @@ namespace builders::v1 {
 
 [[nodiscard]] std::string BoundNeedle(std::span<const std::string> items);
 
+[[nodiscard]] std::string TriedEqual(std::span<const std::string> items);
+
+[[nodiscard]] std::string TriedOrder(std::span<const std::string> items);
+
+[[nodiscard]] std::string AccOrder(std::span<const std::string> items);
+
+[[nodiscard]] std::string TriedContains(std::span<const std::string> items);
+
+[[nodiscard]] std::string TriedSearch(std::span<const std::string> items);
+
+[[nodiscard]] std::string TriedAffixes(std::span<const std::string> items);
+
+[[nodiscard]] std::string TriedMatch(std::span<const std::string> items);
+
+[[nodiscard]] std::string TriedSplit(std::span<const std::string> items);
+
+[[nodiscard]] std::string TriedReplace(std::span<const std::string> items);
+
+[[nodiscard]] std::string TriedStrip(std::span<const std::string> items);
+
+[[nodiscard]] std::string TriedLower(std::span<const std::string> items);
+
+[[nodiscard]] std::string TriedSuffix(std::span<const std::string> items);
+
+[[nodiscard]] std::vector<std::uint8_t> TriedBytes(
+    std::span<const std::vector<std::uint8_t>> parts);
+
+[[nodiscard]] std::string FailingNeedlePart(
+    std::span<const std::vector<std::uint8_t>> parts);
+
 }  // namespace builders::v1
 
 #endif  // BUILDERS_V1_BUILDERS_H_

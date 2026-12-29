@@ -1613,6 +1613,366 @@ public static class Builders
         return acc;
     }
 
+    public static string TriedEqual(ReadOnlySpan<string> items)
+    {
+        var acc = "";
+        var accBuilder = new StringBuilder(acc);
+        var accLength = CodePointCount(acc);
+        foreach (var x in items)
+        {
+            var part = x;
+            if (!(JoinedEquals(accBuilder, new string[] { part }, x) || JoinedEquals(accBuilder, new string[] { part }, x + x) || !JoinedEquals(accBuilder, new string[] { part }, x + "a" + x) && accLength + CodePointCount(part) > 6))
+            {
+                var part1 = part;
+                accBuilder.Append(part1);
+                accLength += CodePointCount(part1);
+            }
+        }
+        acc = accBuilder.ToString();
+        return acc;
+    }
+
+    public static string TriedOrder(ReadOnlySpan<string> items)
+    {
+        var acc = "";
+        var accBuilder = new StringBuilder(acc);
+        foreach (var x in items)
+        {
+            var part = x;
+            if (JoinedCompare(accBuilder, new string[] { part }, x + "b") < 0 || JoinedCompare(accBuilder, new string[] { part }, x + "é") <= 0 && JoinedCompare(accBuilder, new string[] { part }, "c") <= 0 || JoinedCompare(accBuilder, new string[] { part }, "b") > 0)
+            {
+                accBuilder.Append(part);
+            }
+            else
+            {
+                accBuilder.Append("z");
+            }
+        }
+        acc = accBuilder.ToString();
+        return acc;
+    }
+
+    public static string AccOrder(ReadOnlySpan<string> items)
+    {
+        var acc = "";
+        var accBuilder = new StringBuilder(acc);
+        var accLower = new StringBuilder(LowerAscii(acc));
+        foreach (var x in items)
+        {
+            if (JoinedCompare(accBuilder, new string[] {  }, x) < 0 || JoinedCompare(accBuilder, new string[] {  }, x + "😀") < 0 && JoinedCompare(accLower, new string[] {  }, x) <= 0)
+            {
+                var part = x;
+                accBuilder.Append(part);
+                accLower.Append(LowerAscii(part));
+            }
+            else
+            {
+                accBuilder.Append("q");
+                accLower.Append(LowerAscii("q"));
+            }
+        }
+        acc = accBuilder.ToString();
+        return acc;
+    }
+
+    public static string TriedContains(ReadOnlySpan<string> items)
+    {
+        var acc = "";
+        var accBuilder = new StringBuilder(acc);
+        var accFind = new Occurrences("a.");
+        accFind.Append(acc);
+        var accFind1 = new Occurrences("😀,");
+        accFind1.Append(acc);
+        var accFind2 = new Occurrences("aa");
+        accFind2.Append(acc);
+        foreach (var x in items)
+        {
+            var part = x;
+            if (!(JoinedFound(accFind.Count > 0, accBuilder, new string[] { part, "." }, "a.") || JoinedFound(accFind1.Count > 0, accBuilder, new string[] { part, "." }, "😀,") || accFind2.Count > 0))
+            {
+                var part1 = part;
+                accBuilder.Append(part1).Append(".");
+                accFind.Append(part1);
+                accFind.Append(".");
+                accFind1.Append(part1);
+                accFind1.Append(".");
+                accFind2.Append(part1);
+                accFind2.Append(".");
+            }
+        }
+        acc = accBuilder.ToString();
+        return acc;
+    }
+
+    public static string TriedSearch(ReadOnlySpan<string> items)
+    {
+        var acc = "ab";
+        var accBuilder = new StringBuilder(acc);
+        var accSearch = new TextSearch();
+        accSearch.Append(acc);
+        foreach (var x in items)
+        {
+            var part = x;
+            if (JoinedContains(accSearch, accBuilder, new string[] { part }, x + x) || accSearch.Contains(x + "a") || JoinedContains(accSearch, accBuilder, new string[] { part }, "") && x == "")
+            {
+                accBuilder.Append(";");
+                accSearch.Append(";");
+            }
+            else
+            {
+                var part1 = part;
+                accBuilder.Append(part1);
+                accSearch.Append(part1);
+            }
+        }
+        acc = accBuilder.ToString();
+        return acc;
+    }
+
+    public static string TriedAffixes(ReadOnlySpan<string> items)
+    {
+        var acc = "";
+        var accBuilder = new StringBuilder(acc);
+        var accLength = CodePointCount(acc);
+        foreach (var x in items)
+        {
+            var part = x;
+            if (!(JoinedStartsWith(accBuilder, new string[] { part }, x + x) || JoinedEndsWith(accBuilder, new string[] { part }, "a" + x) || JoinedStartsWith(accBuilder, new string[] { part }, "") && accLength + CodePointCount(part) > 5))
+            {
+                var part1 = part;
+                accBuilder.Append(part1);
+                accLength += CodePointCount(part1);
+            }
+        }
+        acc = accBuilder.ToString();
+        return acc;
+    }
+
+    public static string TriedMatch(ReadOnlySpan<string> items)
+    {
+        var acc = "";
+        var accBuilder = new StringBuilder(acc);
+        var accMatch = new PatternRun(new int[][] { new[] { 0, -1, 97, 99 }, new[] { 0, 1, 44, 44 }, new[] { 0, 3, 0, 43, 45, 55295, 57344, 1114111 } });
+        accMatch.Append(acc);
+        var accMatch1 = new PatternRun(new int[][] { new[] { 1, -1, 97, 97 } });
+        accMatch1.Append(acc);
+        foreach (var x in items)
+        {
+            var part = x;
+            if (accMatch.With(part).IsMatch() && !accMatch1.IsMatch())
+            {
+                var part1 = part;
+                accBuilder.Append(part1);
+                accMatch.Append(part1);
+                accMatch1.Append(part1);
+            }
+            else
+            {
+                accBuilder.Append("a");
+                accMatch.Append("a");
+                accMatch1.Append("a");
+            }
+        }
+        acc = accBuilder.ToString();
+        return acc;
+    }
+
+    public static string TriedSplit(ReadOnlySpan<string> items)
+    {
+        var acc = "";
+        var accBuilder = new StringBuilder(acc);
+        var accFind = new Occurrences(",");
+        accFind.Append(acc);
+        foreach (var x in items)
+        {
+            var part = x;
+            if (!(accFind.With(",", part).Count + 1 > 3 || accFind.Count + 1 > 2 && x == ""))
+            {
+                var part1 = part;
+                accBuilder.Append(",").Append(part1);
+                accFind.Append(",");
+                accFind.Append(part1);
+            }
+        }
+        acc = accBuilder.ToString();
+        return acc;
+    }
+
+    public static string TriedReplace(ReadOnlySpan<string> items)
+    {
+        var acc = "";
+        var accBuilder = new StringBuilder(acc);
+        var accLength = CodePointCount(acc);
+        var accFind = new Occurrences("aa");
+        accFind.Append(acc);
+        var accFind1 = new Occurrences("a");
+        accFind1.Append(acc);
+        foreach (var x in items)
+        {
+            var part = x;
+            if (accLength + CodePointCount(part) + 1 - accFind.With(part, "a").Count * 1 > 6 || accLength + CodePointCount(part) + 1 + accFind1.With(part, "a").Count * 1 < 3)
+            {
+                var part1 = part;
+                accBuilder.Append(part1).Append("a");
+                accLength += CodePointCount(part1) + 1;
+                accFind.Append(part1);
+                accFind.Append("a");
+                accFind1.Append(part1);
+                accFind1.Append("a");
+            }
+            else
+            {
+                var part1 = x;
+                accBuilder.Append(part1);
+                accLength += CodePointCount(part1);
+                accFind.Append(part1);
+                accFind1.Append(part1);
+            }
+        }
+        acc = accBuilder.ToString();
+        return acc;
+    }
+
+    public static string TriedStrip(ReadOnlySpan<string> items)
+    {
+        var acc = " ";
+        var accBuilder = new StringBuilder(acc);
+        var accMargins = new Margins(" a");
+        accMargins.Append(acc);
+        var accMargins1 = new Margins("😀 ");
+        accMargins1.Append(acc);
+        foreach (var x in items)
+        {
+            var part = x;
+            if (accMargins.With(part).Stripped > 3 || accMargins1.With(part).StrippedEnd < 2)
+            {
+                accBuilder.Append("b");
+                accMargins.Append("b");
+                accMargins1.Append("b");
+            }
+            else
+            {
+                var part1 = part;
+                accBuilder.Append(part1).Append(" ");
+                accMargins.Append(part1);
+                accMargins.Append(" ");
+                accMargins1.Append(part1);
+                accMargins1.Append(" ");
+            }
+        }
+        acc = accBuilder.ToString();
+        return acc;
+    }
+
+    public static string TriedLower(ReadOnlySpan<string> items)
+    {
+        var acc = "A";
+        var accBuilder = new StringBuilder(acc);
+        var accLength = CodePointCount(acc);
+        var accLower = new StringBuilder(LowerAscii(acc));
+        var accSearch = new TextSearch();
+        accSearch.Append(LowerAscii(acc));
+        foreach (var x in items)
+        {
+            var part = x;
+            if (JoinedEquals(accLower, new string[] { LowerAscii(part), LowerAscii("B") }, x) || JoinedContains(accSearch, accLower, new string[] { LowerAscii(part), LowerAscii("B") }, x + "b") || JoinedEndsWith(accLower, new string[] { LowerAscii(part), LowerAscii("B") }, x) && accLength + CodePointCount(part) + 1 > 4 || JoinedStartsWith(accLower, new string[] { LowerAscii(part), LowerAscii("B") }, x + "a") || JoinedCompare(accLower, new string[] { LowerAscii(part), LowerAscii("B") }, x) < 0)
+            {
+                accBuilder.Append("Q");
+                accLength += 1;
+                accLower.Append(LowerAscii("Q"));
+                accSearch.Append(LowerAscii("Q"));
+            }
+            else
+            {
+                var part1 = part;
+                accBuilder.Append(part1).Append("B");
+                accLength += CodePointCount(part1) + 1;
+                accLower.Append(LowerAscii(part1));
+                accLower.Append(LowerAscii("B"));
+                accSearch.Append(LowerAscii(part1));
+                accSearch.Append(LowerAscii("B"));
+            }
+        }
+        acc = accBuilder.ToString();
+        return acc;
+    }
+
+    public static string TriedSuffix(ReadOnlySpan<string> items)
+    {
+        var acc = "";
+        var accBuilder = new StringBuilder(acc);
+        var accSearch = new TextSearch();
+        accSearch.Append(acc);
+        foreach (var x in items)
+        {
+            var t = "";
+            var tBuilder = new StringBuilder(t);
+            foreach (var y in items)
+            {
+                tBuilder.Append(y);
+            }
+            t = tBuilder.ToString();
+            if (JoinedContains(accSearch, accBuilder, new string[] { t }, x + x) || JoinedEquals(accBuilder, new string[] { t }, x))
+            {
+                var part = x;
+                accBuilder.Append(part);
+                accSearch.Append(part);
+            }
+            else
+            {
+                var part = t;
+                accBuilder.Append(part);
+                accSearch.Append(part);
+            }
+        }
+        acc = accBuilder.ToString();
+        return acc;
+    }
+
+    public static byte[] TriedBytes(ReadOnlySpan<byte[]> parts)
+    {
+        var acc = ""u8;
+        var accBuffer = new ArrayBufferWriter<byte>();
+        accBuffer.Write(acc);
+        foreach (var p in parts)
+        {
+            var part = p;
+            if (JoinedBytesEquals(accBuffer.WrittenSpan, new byte[][] { part }, p) || !JoinedBytesEquals(accBuffer.WrittenSpan, new byte[][] { part }, Concat(p, p)) && JoinedBytesCompare(accBuffer.WrittenSpan, new byte[][] { part }, Concat(p, "b"u8)) < 0 || JoinedBytesCompare(accBuffer.WrittenSpan, new byte[][] { part }, Concat(p, "a"u8)) <= 0)
+            {
+                accBuffer.Write(part);
+            }
+            else
+            {
+                accBuffer.Write("z"u8);
+            }
+        }
+        acc = accBuffer.WrittenSpan;
+        return acc.ToArray();
+    }
+
+    public static string FailingNeedlePart(ReadOnlySpan<byte[]> parts)
+    {
+        var acc = "";
+        var accBuilder = new StringBuilder(acc);
+        var accFind = new Occurrences("a");
+        accFind.Append(acc);
+        foreach (var p in parts)
+        {
+            if (JoinedFound(accFind.Count > 0, accBuilder, new string[] { DecodeUtf8(p) }, "a"))
+            {
+                accBuilder.Append("a");
+                accFind.Append("a");
+            }
+            else
+            {
+                accBuilder.Append("b");
+                accFind.Append("b");
+            }
+        }
+        acc = accBuilder.ToString();
+        return acc;
+    }
+
     private static bool BuilderEndsWith(
         global::System.Text.StringBuilder text, string part)
     {
@@ -1657,6 +2017,18 @@ public static class Builders
         return count;
     }
 
+    private static int CompareCodePoints(string x, string y)
+    {
+        var i = x.AsSpan().CommonPrefixLength(y);
+        if (i == x.Length || i == y.Length)
+        {
+            return x.Length.CompareTo(y.Length);
+        }
+        // Surrogates sort above the rest of the BMP.
+        static int Rank(char c) => char.IsSurrogate(c) ? c + 0x10000 : c;
+        return Rank(x[i]).CompareTo(Rank(y[i]));
+    }
+
     private static byte[] Concat(ReadOnlySpan<byte> x, ReadOnlySpan<byte> y)
     {
         var result = new byte[x.Length + y.Length];
@@ -1679,6 +2051,85 @@ public static class Builders
         (ulong)index < (ulong)items.Length
             ? items[(int)index]
             : throw new IndexOutOfRangeException("index out of range");
+
+    private static byte[] JoinedBytes(
+        ReadOnlySpan<byte> text, byte[][] parts, int length)
+    {
+        var joined = new byte[length];
+        var size = global::System.Math.Min(text.Length, length);
+        text.Slice(0, size).CopyTo(joined);
+        foreach (var part in parts)
+        {
+            var kept = global::System.Math.Min(part.Length, length - size);
+            global::System.Array.Copy(part, 0, joined, size, kept);
+            size += kept;
+        }
+        global::System.Array.Resize(ref joined, size);
+        return joined;
+    }
+
+    private static int JoinedBytesCompare(
+        ReadOnlySpan<byte> text, byte[][] parts, ReadOnlySpan<byte> other)
+    {
+        return ((ReadOnlySpan<byte>)JoinedBytes(text, parts, other.Length + 1)).SequenceCompareTo(other);
+    }
+
+    private static bool JoinedBytesEquals(
+        ReadOnlySpan<byte> text, byte[][] parts, ReadOnlySpan<byte> other)
+    {
+        return ((ReadOnlySpan<byte>)JoinedBytes(text, parts, other.Length + 1)).SequenceEqual(other);
+    }
+
+    private static int JoinedCompare(
+        global::System.Text.StringBuilder text, string[] parts, string other)
+    {
+        return CompareCodePoints(JoinedStart(text, parts, other.Length + 1), other);
+    }
+
+    private static bool JoinedContains(
+        TextSearch search, global::System.Text.StringBuilder text, string[] parts, string other)
+    {
+        return search.Contains(other)
+            || JoinedEnd(text, parts, other.Length - 1).Contains(other, StringComparison.Ordinal);
+    }
+
+    private static string JoinedEnd(
+        global::System.Text.StringBuilder text, string[] parts, int length)
+    {
+        var kept = length < 0 ? 0 : length < text.Length ? length : text.Length;
+        return text.ToString(text.Length - kept, kept) + string.Concat(parts);
+    }
+
+    private static bool JoinedEndsWith(
+        global::System.Text.StringBuilder text, string[] parts, string other)
+    {
+        return JoinedEnd(text, parts, other.Length).EndsWith(other, StringComparison.Ordinal);
+    }
+
+    private static bool JoinedEquals(
+        global::System.Text.StringBuilder text, string[] parts, string other)
+    {
+        return JoinedStart(text, parts, other.Length + 1) == other;
+    }
+
+    private static bool JoinedFound(
+        bool found, global::System.Text.StringBuilder text, string[] parts, string other)
+    {
+        return found
+            || JoinedEnd(text, parts, other.Length - 1).Contains(other, StringComparison.Ordinal);
+    }
+
+    private static string JoinedStart(
+        global::System.Text.StringBuilder text, string[] parts, int length)
+    {
+        return text.Length >= length ? text.ToString(0, length) : text.ToString() + string.Concat(parts);
+    }
+
+    private static bool JoinedStartsWith(
+        global::System.Text.StringBuilder text, string[] parts, string other)
+    {
+        return JoinedStart(text, parts, other.Length).StartsWith(other, StringComparison.Ordinal);
+    }
 
     private static string LowerAscii(string text) =>
         string.Create(text.Length, text, static (output, input) =>
@@ -1705,6 +2156,16 @@ public static class Builders
         public int Stripped => leading == total ? 0 : total - leading - trailing;
 
         public int StrippedEnd => total - trailing;
+
+        public Margins With(params string[] texts)
+        {
+            var copy = (Margins)MemberwiseClone();
+            foreach (var text in texts)
+            {
+                copy.Append(text);
+            }
+            return copy;
+        }
 
         public void Append(string text)
         {
@@ -1749,6 +2210,16 @@ public static class Builders
                 }
                 back[i] = k;
             }
+        }
+
+        public Occurrences With(params string[] texts)
+        {
+            var copy = (Occurrences)MemberwiseClone();
+            foreach (var text in texts)
+            {
+                copy.Append(text);
+            }
+            return copy;
         }
 
         public void Append(string text)
@@ -1802,6 +2273,18 @@ public static class Builders
         public bool IsMatch()
         {
             return at[atoms.Count];
+        }
+
+        public PatternRun With(params string[] texts)
+        {
+            var copy = (PatternRun)MemberwiseClone();
+            copy.at = (bool[])at.Clone();
+            copy.next = new bool[next.Length];
+            foreach (var text in texts)
+            {
+                copy.Append(text);
+            }
+            return copy;
         }
 
         public void Append(string text)

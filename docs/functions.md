@@ -717,6 +717,9 @@ machine, so run it only on files you trust.
 
 - A function that reaches a [host](#host-methods) is skipped, and host implementations are not built. A private
   function is checked through the functions that call it, and is named as skipped when no checked one does.
+- A Python [block](native-blocks.md#in-a-function) gets the items of a list, set or map and the fields of a struct
+  as the caller passed them. So when a file has one and NumPy 2 is installed, Python runs every case a second time
+  with NumPy numbers and bytes. Bools stay Python bools.
 - Each language needs its tools on the path: `go`; `python3`; `tsc` and `node`; `rustc`; `g++`, `clang++` and
   `sh`; `dotnet`.
 - `cel-go` and each language's build and run have five minutes each. `cel-go` builds every list in memory, so a

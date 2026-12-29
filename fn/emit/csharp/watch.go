@@ -1,6 +1,7 @@
 package csharp
 
 import (
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -36,12 +37,18 @@ type read struct {
 	// count asks for the code point count.
 	count    bool
 	operands []ir.Expr
+	// parts follow the accumulator in what is read.
+	parts []ir.Expr
+	// text reads the content, without search state.
+	text, lowered bool
 }
 
-// viewOf matches v, or v in lower case.
-func viewOf(e ir.Expr, v *ir.Var) (lowered, ok bool) {
+// viewOf matches v plus parts, or that in lower case.
+func viewOf(e ir.Expr, v *ir.Var) (parts []ir.Expr, lowered, ok bool) {
 	x := unlowered(e)
-	return x != e, isRef(x, v)
+	head, parts := chain(x)
+	ok = isRef(head, v) && !slices.ContainsFunc(parts, func(p ir.Expr) bool { return reads(p, v) })
+	return parts, x != e, ok
 }
 
 // unlowered strips lowerAscii calls; repeating it changes nothing.
@@ -55,52 +62,85 @@ func unlowered(e ir.Expr) ir.Expr {
 	}
 }
 
+// inert reports whether evaluating the parts cannot fail.
+func inert(parts []ir.Expr) bool {
+	return !slices.ContainsFunc(parts, func(p ir.Expr) bool {
+		switch p.(type) {
+		case *ir.Ref, *ir.Const:
+			return false
+		}
+		return true
+	})
+}
+
+// comparison matches a view of v on either side.
+func comparison(e *ir.Binary, v *ir.Var) (parts []ir.Expr, lowered, swapped bool, other ir.Expr, ok bool) {
+	if !e.Op.Comparison() {
+		return
+	}
+	if parts, lowered, ok = viewOf(e.X, v); ok && !reads(e.Y, v) {
+		return parts, lowered, false, e.Y, true
+	}
+	parts, lowered, ok = viewOf(e.Y, v)
+	// The other side must still be evaluated first.
+	return parts, lowered, true, e.X, ok && !reads(e.X, v) && inert(parts)
+}
+
 func readOf(e ir.Expr, v *ir.Var) (read, bool) {
+	if b, ok := e.(*ir.Binary); ok && v.Type.Kind == ir.Bytes {
+		parts, _, _, other, ok := comparison(b, v)
+		if !ok || len(parts) == 0 {
+			return read{}, false
+		}
+		return read{text: true, parts: parts, operands: []ir.Expr{other}}, true
+	}
 	if v.Type.Kind != ir.String {
 		return read{}, false
 	}
-	state := func(kind watchKind, arg string, lowered bool, operands ...ir.Expr) (read, bool) {
-		return read{state: &watch{kind, arg, lowered}, operands: operands}, true
+	state := func(kind watchKind, arg string, parts []ir.Expr, lowered bool, operands ...ir.Expr) (read, bool) {
+		w := &watch{kind, arg, lowered}
+		return read{state: w, parts: parts, lowered: lowered, operands: operands}, true
 	}
-	copied := func(x ir.Expr, operands ...ir.Expr) (read, bool) {
-		if lowered, ok := viewOf(x, v); ok && lowered {
-			return state(watchLower, "", true, operands...)
+	content := func(parts []ir.Expr, lowered bool, operand ir.Expr) (read, bool) {
+		if lowered {
+			return state(watchLower, "", parts, true, operand)
 		}
-		return read{}, false
+		return read{text: true, parts: parts, operands: []ir.Expr{operand}}, true
 	}
 	switch e := e.(type) {
 	case *ir.Binary:
-		if e.Op != ir.Eq && e.Op != ir.Ne {
+		parts, lowered, _, other, ok := comparison(e, v)
+		// Plain equality is the builder's own.
+		if !ok || !lowered && len(parts) == 0 && (e.Op == ir.Eq || e.Op == ir.Ne) {
 			break
 		}
-		if r, ok := copied(e.X, e.Y); ok && !reads(e.Y, v) {
-			return r, true
-		}
-		if r, ok := copied(e.Y, e.X); ok && !reads(e.X, v) {
-			return r, true
-		}
+		return content(parts, lowered, other)
 	case *ir.Call:
+		if len(e.Args) == 0 {
+			break
+		}
+		parts, lowered, ok := viewOf(e.Args[0], v)
+		if !ok {
+			break
+		}
 		switch e.Func {
 		case ir.StartsWith, ir.EndsWith:
-			return copied(e.Args[0], e.Args[1])
-		case ir.Contains:
-			lowered, ok := viewOf(e.Args[0], v)
-			if !ok {
+			if !lowered && len(parts) == 0 {
 				break
 			}
+			return content(parts, lowered, e.Args[1])
+		case ir.Contains:
 			if c, constant := e.Args[1].(*ir.Const); constant && c.Value != "" {
-				return state(watchFind, c.Value.(string), lowered)
+				return state(watchFind, c.Value.(string), parts, lowered)
 			}
-			return state(watchSearch, "", lowered, e.Args[1])
+			return state(watchSearch, "", parts, lowered, e.Args[1])
 		case ir.Matches:
-			if lowered, ok := viewOf(e.Args[0], v); ok {
-				return state(watchMatch, emit.PatternOf(e), lowered)
-			}
+			return state(watchMatch, emit.PatternOf(e), parts, lowered)
 		}
 	case *ir.Len:
 		if c, ok := e.X.(*ir.Call); ok && c.Func == ir.Split {
-			if lowered, ok := viewOf(c.Args[0], v); ok {
-				return state(watchFind, c.Args[1].(*ir.Const).Value.(string), lowered)
+			if parts, lowered, ok := viewOf(c.Args[0], v); ok {
+				return state(watchFind, c.Args[1].(*ir.Const).Value.(string), parts, lowered)
 			}
 		}
 	case *ir.RuneCount:
@@ -108,21 +148,19 @@ func readOf(e ir.Expr, v *ir.Var) (read, bool) {
 		if !ok || len(c.Args) == 0 {
 			break
 		}
-		lowered, ok := viewOf(c.Args[0], v)
-		if !ok {
+		parts, lowered, ok := viewOf(c.Args[0], v)
+		if !ok || c.Func == ir.LowerASCII {
 			// Lowering keeps the count.
-			_, ok = viewOf(c, v)
-			return read{count: true}, ok
+			parts, _, ok = viewOf(c, v)
+			return read{count: true, operands: parts}, ok
 		}
 		switch c.Func {
 		case ir.Replace:
-			r, _ := state(watchFind, c.Args[1].(*ir.Const).Value.(string), lowered)
+			r, _ := state(watchFind, c.Args[1].(*ir.Const).Value.(string), parts, lowered)
 			r.count = true
 			return r, true
 		case ir.Strip, ir.Rstrip:
-			return state(watchMargins, c.Args[1].(*ir.Const).Value.(string), lowered)
-		case ir.LowerASCII:
-			return read{count: true}, true
+			return state(watchMargins, c.Args[1].(*ir.Const).Value.(string), parts, lowered)
 		}
 	}
 	return read{}, false
@@ -133,8 +171,17 @@ func watches(loop ir.Stmt, v *ir.Var) []watch {
 	var out []watch
 	var visit func(e ir.Expr)
 	visit = func(e ir.Expr) {
-		if r, ok := readOf(e, v); ok && r.state != nil && !slices.Contains(out, *r.state) {
-			out = append(out, *r.state)
+		if r, ok := readOf(e, v); ok && r.state != nil {
+			need := []watch{*r.state}
+			// The joined text ends in a copy kept in lower case.
+			if r.lowered && len(r.parts) > 0 && (r.state.kind == watchSearch || r.state.kind == watchFind) {
+				need = append(need, watch{kind: watchLower, lowered: true})
+			}
+			for _, w := range need {
+				if !slices.Contains(out, w) {
+					out = append(out, w)
+				}
+			}
 		}
 		for _, o := range ir.Operands(e) {
 			visit(o)
@@ -215,9 +262,25 @@ func steps(pattern string) string {
 
 // answered renders a read that the state of an accumulator answers.
 func (b *body) answered(e ir.Expr) (string, int, bool) {
-	for v := range b.watched {
+	// Two accumulators can both match; the order must be fixed.
+	vars := slices.SortedFunc(maps.Keys(b.builders), func(x, y *ir.Var) int {
+		return strings.Compare(b.builders[x], b.builders[y])
+	})
+	for _, v := range vars {
 		r, ok := readOf(e, v)
-		if !ok || r.state == nil || r.state.kind == watchLower {
+		if !ok || r.state == nil && !r.text {
+			continue
+		}
+		if len(r.parts) > 0 {
+			s, prec := b.joinedRead(e, v, r)
+			return s, prec, true
+		}
+		if r.text || r.state.kind == watchLower {
+			// Builders answer the rest themselves.
+			if binary, ok := e.(*ir.Binary); ok && binary.Op != ir.Eq && binary.Op != ir.Ne {
+				s, prec := b.joinedRead(e, v, r)
+				return s, prec, true
+			}
 			continue
 		}
 		name := b.watched[v][*r.state]
@@ -233,22 +296,103 @@ func (b *body) answered(e ir.Expr) (string, int, bool) {
 		case *ir.Len:
 			return name + ".Count + 1", precAdd, true
 		case *ir.RuneCount:
-			c := e.X.(*ir.Call)
-			if c.Func == ir.Strip {
-				return name + ".Stripped", precAtom, true
-			}
-			if c.Func == ir.Rstrip {
-				return name + ".StrippedEnd", precAtom, true
-			}
-			change := utf8.RuneCountInString(c.Args[2].(*ir.Const).Value.(string)) - utf8.RuneCountInString(r.state.arg)
-			switch {
-			case change == 0:
-				return b.counts[v], precAtom, true
-			case change < 0:
-				return b.counts[v] + " - " + name + ".Count * " + strconv.Itoa(-change), precAdd, true
-			}
-			return b.counts[v] + " + " + name + ".Count * " + strconv.Itoa(change), precAdd, true
+			s, prec := b.sized(e, v, r, name)
+			return s, prec, true
 		}
 	}
 	return "", 0, false
+}
+
+// sized is the size of a stripped or replaced view.
+func (b *body) sized(e *ir.RuneCount, v *ir.Var, r read, state string) (string, int) {
+	c := e.X.(*ir.Call)
+	if c.Func == ir.Strip {
+		return state + ".Stripped", precAtom
+	}
+	if c.Func == ir.Rstrip {
+		return state + ".StrippedEnd", precAtom
+	}
+	total, prec := b.counts[v], precAtom
+	if len(r.parts) > 0 {
+		total, _ = b.size(c.Args[0])
+		prec = precAdd
+	}
+	change := utf8.RuneCountInString(c.Args[2].(*ir.Const).Value.(string)) - utf8.RuneCountInString(r.state.arg)
+	switch {
+	case change == 0:
+		return total, prec
+	case change < 0:
+		return total + " - " + state + ".Count * " + strconv.Itoa(-change), precAdd
+	}
+	return total + " + " + state + ".Count * " + strconv.Itoa(change), precAdd
+}
+
+// joinedRead reads an accumulator plus parts without joining them.
+func (b *body) joinedRead(e ir.Expr, v *ir.Var, r read) (string, int) {
+	bytes := v.Type.Kind == ir.Bytes
+	texts := make([]string, len(r.parts))
+	for i, p := range r.parts {
+		if bytes {
+			texts[i] = b.value(p, repArray)
+			continue
+		}
+		texts[i] = b.lowered(b.expr(p), r.lowered)
+	}
+	builder := b.builders[v]
+	if r.lowered {
+		builder = b.watched[v][watch{kind: watchLower, lowered: true}]
+	}
+	parts := "new string[] { " + strings.Join(texts, ", ") + " }"
+	if bytes {
+		parts = "new byte[][] { " + strings.Join(texts, ", ") + " }"
+		builder += ".WrittenSpan"
+	}
+	var state string
+	if r.state != nil && r.state.kind != watchLower {
+		state = b.watched[v][*r.state]
+	}
+	with := func() string { return state + ".With(" + strings.Join(texts, ", ") + ")" }
+	switch e := e.(type) {
+	case *ir.Len:
+		return with() + ".Count + 1", precAdd
+	case *ir.RuneCount:
+		return b.sized(e, v, r, with())
+	case *ir.Call:
+		call := func(h helper, first ...string) (string, int) {
+			name := b.use(h)
+			args := append(first, builder, parts, b.expr(e.Args[1]))
+			return name + "(" + strings.Join(args, ", ") + ")", precAtom
+		}
+		switch e.Func {
+		case ir.StartsWith:
+			return call(partsStart)
+		case ir.EndsWith:
+			return call(partsEnd)
+		case ir.Contains:
+			if r.state.kind == watchSearch {
+				return call(partsContain, state)
+			}
+			// A helper call evaluates the parts even once found.
+			return call(partsFound, state+".Count > 0")
+		}
+		return with() + ".IsMatch()", precAtom
+	}
+	binary := e.(*ir.Binary)
+	_, _, swapped, other, _ := comparison(binary, v)
+	equals, compare := partsEqual, partsCompare
+	if bytes {
+		equals, compare = bytesEqual, bytesCompare
+	}
+	args := "(" + builder + ", " + parts + ", " + b.expr(other) + ")"
+	switch binary.Op {
+	case ir.Eq:
+		return b.use(equals) + args, precAtom
+	case ir.Ne:
+		return "!" + b.use(equals) + args, precUnary
+	}
+	op := binary.Op
+	if swapped {
+		op = map[ir.BinaryOp]ir.BinaryOp{ir.Lt: ir.Gt, ir.Gt: ir.Lt, ir.Le: ir.Ge, ir.Ge: ir.Le}[op]
+	}
+	return b.use(compare) + args + " " + operators[op].text + " 0", operators[op].prec
 }

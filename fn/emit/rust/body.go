@@ -20,11 +20,10 @@ type body struct {
 	// host names the parameter that implements the host.
 	host string
 	*generator
-	fn     *ir.Function
-	out    strings.Builder
-	indent int
-	names  *emit.Namer
-	vars   map[*ir.Var]*binding
+	fn    *ir.Function
+	out   strings.Builder
+	names *emit.Namer
+	vars  map[*ir.Var]*binding
 	// temps names the operations already stored in a local.
 	temps map[ir.Expr]*binding
 	// How each variable is used.
@@ -50,7 +49,7 @@ func (b *body) allow(lint string) { b.allows[lint] = true }
 
 func (g *generator) function(out *strings.Builder, f *ir.Function, owning bool) {
 	b := &body{
-		generator: g, fn: f, owning: owning, names: namer(f, g.funcs), indent: 1,
+		generator: g, fn: f, owning: owning, names: namer(f, g.funcs),
 		vars: map[*ir.Var]*binding{}, temps: map[ir.Expr]*binding{},
 		reads: map[*ir.Var]bool{}, assigned: map[*ir.Var]bool{}, receivers: map[*ir.Var]bool{},
 		ownedVars: map[*ir.Var]bool{}, pinned: map[*ir.Var]bool{},
@@ -116,7 +115,6 @@ func (g *generator) function(out *strings.Builder, f *ir.Function, owning bool) 
 		b.allow("clippy::needless_bool")
 	}
 	var result string
-	wide := g.wideResults(f.Result.Message)
 	if f.Stream {
 		result = b.streamType()
 		b.streamItems()
@@ -127,10 +125,6 @@ func (g *generator) function(out *strings.Builder, f *ir.Function, owning bool) 
 	case f.Host != nil:
 		result = "Result<" + result + ", " + g.generic + "::Error>"
 		params = append([]string{b.host + ": &" + g.generic}, params...)
-	case wide && f.Fails:
-		result = "Result<\n    " + g.tupleType(f.Result.Message, tab) + ",\n    Error,\n>"
-	case wide:
-		result = g.tupleType(f.Result.Message, 0)
 	case f.Fails:
 		result = "Result<" + result + ", Error>"
 	}
@@ -179,45 +173,9 @@ func (g *generator) function(out *strings.Builder, f *ir.Function, owning bool) 
 	if !f.Private && !owning {
 		head = "pub " + head
 	}
-	line := head + strings.Join(params, ", ") + ") -> " + result + " {"
-	if (wide || width(line) > maxWidth) && len(params) > 0 {
-		if i := strings.IndexByte(head, '<'); f.Host != nil && width(head) >= maxWidth {
-			head = head[:i+1] + "\n" + pad(tab) + strings.TrimSuffix(head[i+1:], ">(") + ",\n>("
-		}
-		line = head + "\n"
-		for _, p := range params {
-			line += pad(tab) + splitType(p) + ",\n"
-		}
-		if f.Stream && f.Fails && width(") -> "+result+" {") > maxWidth {
-			result = "Result<\n    " + strings.TrimSuffix(strings.TrimPrefix(result, "Result<"), ", Error>") + ",\n    Error,\n>"
-		}
-		line += ") -> " + result + " {"
-	}
-	out.WriteString(line + "\n")
+	out.WriteString(head + strings.Join(params, ", ") + ") -> " + result + " {\n")
 	out.WriteString(b.out.String())
 	out.WriteString("}\n")
-}
-
-// splitType puts each generic argument of an overlong parameter on a line.
-func splitType(p string) string {
-	open := strings.IndexByte(p, '<')
-	if width(p)+tab+1 <= maxWidth || open < 0 || !strings.HasSuffix(p, ">") {
-		return p
-	}
-	out, depth, from := p[:open+1], 0, open+1
-	for i := from; i < len(p); i++ {
-		switch p[i] {
-		case '<', '(', '[':
-			depth++
-		case '>', ')', ']':
-			depth--
-		}
-		if i == len(p)-1 || depth == 0 && p[i] == ',' {
-			out += "\n" + pad(2*tab) + strings.TrimSpace(p[from:i]) + ","
-			from = i + 1
-		}
-	}
-	return out + "\n" + pad(tab) + ">"
 }
 
 func complexResults(m *ir.Message) bool {
@@ -225,22 +183,6 @@ func complexResults(m *ir.Message) bool {
 		slices.ContainsFunc(m.Fields, func(f *ir.Field) bool {
 			return f.Type.Kind == ir.List || f.Type.Kind == ir.Bytes || f.Type.Kind == ir.Map
 		}))
-}
-
-// wideResults reports a result tuple that rustfmt splits.
-func (g *generator) wideResults(m *ir.Message) bool {
-	if m == nil || !m.Results {
-		return false
-	}
-	return width(strings.TrimSuffix(strings.TrimPrefix(g.typeName(ir.RecordOf(m)), "("), ")")) > argsWidth
-}
-
-func (g *generator) tupleType(m *ir.Message, ind int) string {
-	out := "(\n"
-	for _, f := range m.Fields {
-		out += pad(ind+tab) + g.typeName(f.Type) + ",\n"
-	}
-	return out + pad(ind) + ")"
 }
 
 // resultOrder names a result tuple, which loses the names.
@@ -263,37 +205,23 @@ func attribute(name string, items []string) string {
 }
 
 func (b *body) line(format string, args ...any) {
-	b.out.WriteString(pad(b.indent*tab) + fmt.Sprintf(format, args...) + "\n")
+	b.out.WriteString(fmt.Sprintf(format, args...) + "\n")
 }
 
 func (b *body) statement(lhs string, rhs *node, end string) {
-	b.out.WriteString(statement(lhs, rhs, end, b.indent*tab) + "\n")
+	if lhs != "" {
+		lhs += " "
+	}
+	b.out.WriteString(lhs + rhs.flat() + end + "\n")
 }
 
 func (b *body) header(keyword string, x *node) {
-	ind := b.indent * tab
-	b.out.WriteString(pad(ind) + x.header(keyword, ind, ind) + "\n")
+	b.out.WriteString(keyword + x.flat() + " {\n")
 }
 
-func (b *body) open() {
-	b.names.Push()
-	b.indent++
-}
+func (b *body) open() { b.names.Push() }
 
-func (b *body) close() {
-	b.names.Pop()
-	b.indent--
-}
-
-// end closes a block, joining an empty one.
-func (b *body) end() {
-	if text := b.out.String(); strings.HasSuffix(text, " {\n") {
-		b.out.Reset()
-		b.out.WriteString(strings.TrimSuffix(text, "\n") + "}\n")
-		return
-	}
-	b.line("}")
-}
+func (b *body) close() { b.names.Pop() }
 
 func (b *body) block(stmts []ir.Stmt, tail bool) {
 	b.open()
@@ -683,41 +611,13 @@ func (b *body) valueIf(lhs string, cond *node, v *ir.Var, s *ir.If, end string) 
 		lines, value := b.branch(v, stmts)
 		tail := b.printed(func() {
 			if value != nil {
-				b.indent++
 				b.statement("", value, "")
-				b.indent--
 			}
 		})
 		return block{text: lines + tail, plain: lines == "", value: value}
 	}
-	if lhs != "" && !cond.fits(b.indent*tab+width(lhs+" if "), 0) && movesDown(lhs, cond, b.indent*tab) && !b.agree(s, branch) {
-		b.line("%s", lhs)
-		b.indent++
-		b.valueIf("", cond, v, s, end)
-		b.indent--
-		return
-	}
 	next := func(x *ir.If) (*node, []ir.Stmt) { return b.value(x.Cond), x.Then }
 	b.ifElse(lhs, cond, s.Then, s.Else, next, branch, end)
-}
-
-// movesDown reports that rustfmt puts if below let.
-func movesDown(lhs string, cond *node, ind int) bool {
-	if cond.shape != binary {
-		return true
-	}
-	same := cond.header(lhs+" if ", ind, ind)
-	// The next line gives up a column to the semicolon.
-	next := cond.header("if ", ind+tab, ind+tab+1)
-	return overlong(pad(ind)+same, maxWidth) || prefersNextLine(same, next)
-}
-
-// agree reports two branches that print the same.
-func (b *body) agree(s *ir.If, branch func([]ir.Stmt) block) bool {
-	if _, chained := elseIf(s.Else); chained {
-		return false
-	}
-	return branch(s.Then).text == branch(s.Else).text
 }
 
 // block is the printed inside of a braced branch.
@@ -768,16 +668,12 @@ func (b *body) ifElse(lhs string, cond *node, then, other []ir.Stmt,
 	}
 	if len(other) > 0 && last.text == blocks[n].text {
 		if n > 0 {
-			b.indent++
 			last.text = b.printed(func() { b.discard(conds[n]) }) + last.text
-			b.indent--
 			conds, blocks = conds[:n], blocks[:n]
 		} else {
 			b.discard(cond)
 			if lhs == "" {
-				b.indent--
-				b.out.WriteString(branch(other).text)
-				b.indent++
+				b.out.WriteString(last.text)
 			} else {
 				b.line("%s {", lhs)
 				b.out.WriteString(last.text)
@@ -873,7 +769,7 @@ func (b *body) stmt(s ir.Stmt, tail bool) {
 		}
 		b.errors[s.Kind] = true
 		if b.fn.Host != nil {
-			// Converting in place defeats the rustfmt layout.
+			// Only a message makes the error worth naming.
 			if s.Kind == ir.RequireFailed {
 				name := b.names.Unique("error")
 				b.statement("let "+name+" =", variant, ";")
@@ -924,10 +820,6 @@ func (b *body) letResults(s *ir.LetResults) {
 		}
 	}
 	lhs := "let (" + strings.Join(names, ", ") + ") ="
-	// rustfmt does not count the " =" against the width.
-	if width(lhs)+b.indent*tab > maxWidth+1 {
-		lhs = "let (\n" + pad((b.indent+1)*tab) + strings.Join(names, ",\n"+pad((b.indent+1)*tab)) + ",\n" + pad(b.indent*tab) + ") ="
-	}
 	b.statement(lhs, value, ";")
 }
 
