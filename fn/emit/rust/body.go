@@ -33,6 +33,8 @@ type body struct {
 	// counters maps a loop variable to the items it walks.
 	counters map[*ir.Var]map[string]*binding
 	allows   map[string]bool
+	// constants are locals that clippy can evaluate.
+	constants map[*ir.Var]bool
 	// typing is positive inside arithmetic on literals alone.
 	typing int
 }
@@ -46,6 +48,7 @@ func (g *generator) function(out *strings.Builder, f *ir.Function) {
 		reads: map[*ir.Var]bool{}, assigned: map[*ir.Var]bool{}, receivers: map[*ir.Var]bool{},
 		ownedVars: map[*ir.Var]bool{}, pinned: map[*ir.Var]bool{},
 		loops: map[*ir.ForRange]*plan{}, counters: map[*ir.Var]map[string]*binding{}, allows: map[string]bool{},
+		constants: map[*ir.Var]bool{},
 	}
 	b.analyze()
 	var params []string
@@ -557,6 +560,7 @@ func (b *body) let(s *ir.Let) {
 		return
 	}
 	b.hoist(s.Value)
+	b.constants[s.Var] = !b.assigned[s.Var] && b.evaluable(s.Value)
 	value := b.initial(s.Var, s.Value)
 	b.statement(b.declare(s.Var), value, ";")
 }
