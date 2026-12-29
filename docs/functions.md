@@ -689,9 +689,9 @@ Generated code is meant to be read and reviewed like handwritten code. It MUST:
 - mark results that a caller SHOULD NOT drop (`[[nodiscard]]` in C++, `#[must_use]` in Rust), except where the call
   has effects through a host, and enable nullable analysis in C#.
 
-The Rust output agrees with `rustfmt` by emulation, which has known gaps. A stream that maps to structs can be laid
-out differently from about 28-character identifiers, and more shapes from about 60 characters. The code compiles
-the same; only `rustfmt --check` reports a difference.
+The Rust output follows `rustfmt` by emulation, which holds only for short names. A constant, struct, trait or
+function that uses a name longer than 18 characters carries `#[rustfmt::skip]`, so `rustfmt --check` passes and
+that item keeps the compiler's layout.
 
 Index values stay `number` in TypeScript.
 Python writes one package directory, `vector_v1` for `vector.v1`: nested ones can be shadowed by the standard

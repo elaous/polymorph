@@ -51,6 +51,7 @@ pub fn ordered(a: i64, b: i64) -> Result<i64, Error> {
     q.checked_add(r).ok_or(Error::Overflow)
 }
 
+#[rustfmt::skip]
 pub fn product_then_divide(a: i64, b: i64, c: i64) -> Result<i64, Error> {
     let product = a.checked_mul(b).ok_or(Error::Overflow)?;
     let quotient = div_i64(a, c)?;

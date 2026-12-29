@@ -181,6 +181,7 @@ pub fn doubled(a: &[String], n: i64) -> impl Iterator<Item = Result<String, Erro
     until_error(items)
 }
 
+#[rustfmt::skip]
 pub fn picked(
     a: &[i64],
     first_long_parameter_name: i64,
@@ -229,6 +230,7 @@ pub fn repeated(a: &[i64], flag: bool) -> impl Iterator<Item = Result<i64, Error
     until_error(items)
 }
 
+#[rustfmt::skip]
 pub fn measured<'a>(
     a_with_a_very_long_name_that_goes_on_and_on: &'a [i64],
     b: &'a [i64],

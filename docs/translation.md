@@ -2574,7 +2574,7 @@ The `.proto`, Go and NumPy items come from the change that fixed the other name 
 
 ## Design points, not bugs
 
-- The Rust output can differ from `rustfmt` in long lines; see [functions.md](functions.md#output).
+- A Rust item with a name longer than 18 characters is not laid out by `rustfmt`; see [functions.md](functions.md#output).
 - A `bytes` accumulator, `reduce(parts, p, acc, start, acc + p)`, allocates a new buffer each step in Go, Python,
   TypeScript and C#; Rust and C++ append in place. Results are equal, run time is not.
 - With extra flags beyond the promised ones (`tsc --noUnusedParameters`), unused source parameters are reported.

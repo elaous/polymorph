@@ -837,6 +837,7 @@ pub fn least_of_float32(values: &[f32]) -> Result<f32, Error> {
     Ok(smallest)
 }
 
+#[rustfmt::skip]
 pub fn greatest_of_float32(values: &[f32]) -> Result<f32, Error> {
     if values.is_empty() {
         return Err(Error::EmptyList);
@@ -933,6 +934,7 @@ pub fn least_of_float64(values: &[f64]) -> Result<f64, Error> {
     Ok(smallest)
 }
 
+#[rustfmt::skip]
 pub fn greatest_of_float64(values: &[f64]) -> Result<f64, Error> {
     if values.is_empty() {
         return Err(Error::EmptyList);

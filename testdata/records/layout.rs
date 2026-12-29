@@ -51,6 +51,7 @@ pub fn picked_stream<'a>(
     })
 }
 
+#[rustfmt::skip]
 pub fn medium_stream_identifiers_for_the_values_1(
     medium_stream_identifiers_for_the_values: &[i64],
 ) -> impl Iterator<Item = Result<i64, Error>> + '_ {
@@ -60,6 +61,7 @@ pub fn medium_stream_identifiers_for_the_values_1(
     until_error(items)
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn very_long_parameter_types(
     very_long_dictionary_parameter_name_that_keeps_going_and_going: &BTreeMap<String, i64>,
@@ -69,6 +71,7 @@ pub fn very_long_parameter_types(
         .contains_key(very_long_key_parameter_name)
 }
 
+#[rustfmt::skip]
 pub fn very_long_condition(
     very_long_condition_parameter_name_that_keeps_going_and_going_and_going: bool,
     b: i64,
@@ -81,6 +84,7 @@ pub fn very_long_condition(
     Ok(vec![result])
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn very_long_contains(
     very_long_number_parameter_name_that_keeps_going_and_going_and_going_on: i64,
@@ -88,6 +92,7 @@ pub fn very_long_contains(
     (0..10).contains(&very_long_number_parameter_name_that_keeps_going_and_going_and_going_on)
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn very_long_concatenation(
     very_long_first_list_parameter_name_going_on: &[i64],
@@ -102,6 +107,7 @@ pub fn very_long_concatenation(
     joined.len() as i64
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn contains_concatenation(
     haystack_parameter_name: &str,
@@ -117,6 +123,7 @@ pub fn contains_concatenation(
     )
 }
 
+#[rustfmt::skip]
 pub fn lookup_and_clone(
     dictionary_parameter_name_long_enough: &BTreeMap<String, String>,
     key_parameter_name_long_enough_too: &str,

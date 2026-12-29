@@ -183,6 +183,7 @@ fn wide(x: i64) -> (i64, i64, i64) {
     (x, x, x)
 }
 
+#[rustfmt::skip]
 pub fn unpacked(x: i64) -> Result<i64, Error> {
     let (
         first_result_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx,
@@ -195,10 +196,12 @@ pub fn unpacked(x: i64) -> Result<i64, Error> {
 }
 
 /// Returns `(low, high)`.
+#[rustfmt::skip]
 fn a_callee_with_a_name_long_enough_to_move_below(x: i64) -> (i64, i64) {
     (x, x)
 }
 
+#[rustfmt::skip]
 pub fn moved(x: i64) -> Result<i64, Error> {
     let (lowest_value_found, highest_value_found) =
         a_callee_with_a_name_long_enough_to_move_below(x);

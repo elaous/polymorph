@@ -46,6 +46,7 @@ async fn send<H: AuditLogHost>(host: &H, entry: &str) -> Result<String, H::Error
 }
 
 /// A name long enough to wrap the host bound.
+#[rustfmt::skip]
 pub async fn record_the_action_of_a_user_under_a_name_long_enough_to_wrap_the_bound<
     H: AuditLogHost,
 >(

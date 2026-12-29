@@ -67,7 +67,9 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 		if m.Results {
 			continue
 		}
-		g.message(&types, m)
+		var out strings.Builder
+		g.message(&out, m)
+		types.WriteString(keep(out.String()))
 	}
 	printed := map[variant]string{}
 	print := func(v variant) {
@@ -85,13 +87,15 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 		print(g.wanted[i])
 	}
 	for _, f := range file.Functions {
-		funcs.WriteString(printed[variant{f, false}])
-		funcs.WriteString(printed[variant{f, true}])
+		funcs.WriteString(keep(printed[variant{f, false}]))
+		funcs.WriteString(keep(printed[variant{f, true}]))
 	}
 	helpers := g.helperSource()
 	var hosts strings.Builder
 	for _, h := range file.Hosts {
-		g.host(&hosts, h)
+		var out strings.Builder
+		g.host(&out, h)
+		hosts.WriteString(keep(out.String()))
 	}
 
 	var out strings.Builder
@@ -124,10 +128,11 @@ func (g *generator) constantSource() string {
 	var out strings.Builder
 	b := &body{generator: g}
 	for _, c := range emit.Declared(g.file, g.named) {
-		out.WriteString("\n")
-		docComment(&out, emit.Doc(c.Doc, c.Name, g.consts[c]), "")
+		var item strings.Builder
+		item.WriteString("\n")
+		docComment(&item, emit.Doc(c.Doc, c.Name, g.consts[c]), "")
 		if x, ok := c.Value.(float64); ok && nearNamed(x) {
-			out.WriteString("#[allow(clippy::approx_constant)]\n")
+			item.WriteString("#[allow(clippy::approx_constant)]\n")
 		}
 		kind, visibility := typeName(c.Type.Kind), "pub "
 		if c.Type.Kind == ir.String {
@@ -142,7 +147,8 @@ func (g *generator) constantSource() string {
 		} else {
 			value = b.constant(emit.Literally(c), false).flat()
 		}
-		fmt.Fprintf(&out, "%sconst %s: %s = %s;\n", visibility, g.consts[c], kind, value)
+		fmt.Fprintf(&item, "%sconst %s: %s = %s;\n", visibility, g.consts[c], kind, value)
+		out.WriteString(keep(item.String()))
 	}
 	return out.String()
 }

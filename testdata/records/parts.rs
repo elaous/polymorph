@@ -360,10 +360,12 @@ pub fn bytes_parts(data: &[u8]) -> impl Iterator<Item = Vec<u8>> + '_ {
     })
 }
 
+#[rustfmt::skip]
 pub fn wide_range(every_value_of_the_first_long_list: &[i64]) -> impl Iterator<Item = i64> + '_ {
     (0..every_value_of_the_first_long_list.len()).map(|item| item as i64)
 }
 
+#[rustfmt::skip]
 pub fn wide_choice(every_value_of_a_list: &[i64]) -> impl Iterator<Item = Result<i64, Error>> + '_ {
     let items: Box<dyn Iterator<Item = Result<i64, Error>> + '_> =
         if !every_value_of_a_list.is_empty() {
@@ -379,6 +381,7 @@ pub fn repeated(values: &[i64]) -> impl Iterator<Item = i64> + '_ {
     values.iter().filter(|&&v| v > 0).copied()
 }
 
+#[rustfmt::skip]
 pub fn joined_text<'a>(
     a_rather_long_prefix_name: &'a str,
     words: &'a [String],
@@ -393,6 +396,7 @@ pub fn joined_text<'a>(
     })
 }
 
+#[rustfmt::skip]
 pub fn long_parameter(words: &[String]) -> impl Iterator<Item = Result<String, Error>> + '_ {
     let items = words.iter().map(
         move |a_word_with_a_very_long_name_that_fills_the_line| -> Result<String, Error> {

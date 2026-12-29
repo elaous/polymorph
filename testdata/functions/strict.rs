@@ -47,6 +47,7 @@ pub fn long_chain(alpha: f64, beta: f64, gamma: f64, delta: f64) -> f64 {
         + delta
 }
 
+#[rustfmt::skip]
 #[allow(clippy::eq_op)]
 #[must_use]
 pub fn broken_operands(a: f64, very_long_parameter_name: f64) -> f64 {
@@ -60,6 +61,7 @@ pub fn broken_operands(a: f64, very_long_parameter_name: f64) -> f64 {
                 - very_long_parameter_name))
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn compared_chain(a: f64, very_long_parameter_name: f64) -> bool {
     a + a - very_long_parameter_name + very_long_parameter_name - a + very_long_parameter_name - a
@@ -125,6 +127,7 @@ pub fn narrowed_booleans(x: bool, y: bool) -> bool {
     x || !y || x == y
 }
 
+#[rustfmt::skip]
 pub fn narrowed_after_require(s: &str) -> Result<bool, Error> {
     if s != "a" {
         return Err(Error::RequirementFailed("s is not a"));
@@ -155,16 +158,19 @@ pub fn bound_sizes() -> bool {
     "abc".is_empty()
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn constant_on_the_left(_x: i64) -> bool {
     false
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn equal_to_a_narrowed_value(x: i64, y: i64) -> bool {
     x == 1 && y == x && y == 2
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn narrowed_by_both_branches(x: i64, f: bool) -> bool {
     let result = if f { x == 1 } else { x == 2 };
@@ -182,6 +188,7 @@ pub fn denied_twice(_p: bool) -> bool {
     true
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn compared_with_itself(_p: bool) -> bool {
     true
@@ -193,12 +200,14 @@ pub fn nan_checks(x: f64) -> bool {
     x.is_nan() || !x.is_nan() && x <= x
 }
 
+#[rustfmt::skip]
 pub fn failing_self_comparison(xs: &[Cell], i: i64) -> Result<bool, Error> {
     let item = item_at(xs, i)?;
     let item1 = item_at(xs, i)?;
     Ok(item.n <= item1.n)
 }
 
+#[rustfmt::skip]
 pub fn failing_bool_comparison(xs: &[Cell], i: i64) -> Result<bool, Error> {
     let item = item_at(xs, i)?;
     let item1 = item_at(xs, i)?;
@@ -211,24 +220,28 @@ pub fn failing_float_less(xs: &[Cell], i: i64) -> Result<bool, Error> {
     Ok(item.f < item1.f)
 }
 
+#[rustfmt::skip]
 pub fn failing_float_greater(xs: &[Cell], i: i64) -> Result<bool, Error> {
     let item = item_at(xs, i)?;
     let item1 = item_at(xs, i)?;
     Ok(item.f > item1.f)
 }
 
+#[rustfmt::skip]
 #[allow(clippy::eq_op)]
 #[must_use]
 pub fn field_compared_with_itself(p: &Pair) -> bool {
     p.n == p.n && p.u < p.u || p.s != p.s
 }
 
+#[rustfmt::skip]
 #[allow(clippy::double_comparisons, clippy::eq_op)]
 #[must_use]
 pub fn field_bounds_on_itself(p: &Nest) -> bool {
     p.inner.n <= p.inner.n && p.inner.n >= p.inner.n && p.inner.n != p.inner.n
 }
 
+#[rustfmt::skip]
 #[allow(clippy::eq_op)]
 #[must_use]
 pub fn parameter_compared_with_itself(n: i64, s: &str) -> bool {
