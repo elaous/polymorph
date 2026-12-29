@@ -309,3 +309,11 @@ function lower_ends(items: list<string>) -> string {
 function lower_searched(items: list<string>) -> string {
   reduce(items, x, acc, 'AB', acc.lowerAscii().contains(x) || size(acc.lowerAscii().split('q')) > 2 ? acc + 'Q' : acc + x)
 }
+
+function lower_twice(items: list<string>) -> string {
+  reduce(items, x, acc, '', size(acc.lowerAscii().lowerAscii()) > 3 && !acc.lowerAscii().lowerAscii().contains(x) ? acc + 'a' : acc + x)
+}
+
+function bound_needle(items: list<string>) -> string {
+  reduce(items, x, acc, '', cel.bind(n, x + 'a', acc.contains(n) || acc == n ? acc + 'b' : acc + n))
+}

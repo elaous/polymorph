@@ -1561,6 +1561,58 @@ public static class Builders
         return acc;
     }
 
+    public static string LowerTwice(ReadOnlySpan<string> items)
+    {
+        var acc = "";
+        var accBuilder = new StringBuilder(acc);
+        var accLength = CodePointCount(acc);
+        var accSearch = new TextSearch();
+        accSearch.Append(LowerAscii(acc));
+        foreach (var x in items)
+        {
+            if (accLength > 3 && !accSearch.Contains(x))
+            {
+                accBuilder.Append("a");
+                accLength += 1;
+                accSearch.Append(LowerAscii("a"));
+            }
+            else
+            {
+                var part = x;
+                accBuilder.Append(part);
+                accLength += CodePointCount(part);
+                accSearch.Append(LowerAscii(part));
+            }
+        }
+        acc = accBuilder.ToString();
+        return acc;
+    }
+
+    public static string BoundNeedle(ReadOnlySpan<string> items)
+    {
+        var acc = "";
+        var accBuilder = new StringBuilder(acc);
+        var accSearch = new TextSearch();
+        accSearch.Append(acc);
+        foreach (var x in items)
+        {
+            var n = x + "a";
+            if (accSearch.Contains(n) || accBuilder.Equals(n))
+            {
+                accBuilder.Append("b");
+                accSearch.Append("b");
+            }
+            else
+            {
+                var part = n;
+                accBuilder.Append(part);
+                accSearch.Append(part);
+            }
+        }
+        acc = accBuilder.ToString();
+        return acc;
+    }
+
     private static bool BuilderEndsWith(
         global::System.Text.StringBuilder text, string part)
     {

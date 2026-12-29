@@ -1152,4 +1152,27 @@ std::string LowerSearched(std::span<const std::string> items) {
   return acc;
 }
 
+std::string LowerTwice(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    if (CodePointCount(LowerAscii(LowerAscii(acc))) > 3 &&
+            !(LowerAscii(LowerAscii(acc)).find(x) != std::string_view::npos)) {
+      acc += "a";
+    } else {
+      acc += x;
+    }
+  }
+  return acc;
+}
+
+std::string BoundNeedle(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    std::string n = StrCat({x, "a"});
+    acc = acc.find(n) != std::string_view::npos || acc == n ?
+        StrCat({acc, "b"}) : StrCat({acc, n});
+  }
+  return acc;
+}
+
 }  // namespace builders::v1

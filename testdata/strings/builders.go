@@ -1034,6 +1034,31 @@ func LowerSearched(items []string) string {
 	return acc
 }
 
+func LowerTwice(items []string) string {
+	acc := ""
+	for _, x := range items {
+		if utf8.RuneCountInString(lowerASCII(lowerASCII(acc))) > 3 && !strings.Contains(lowerASCII(lowerASCII(acc)), x) {
+			acc += "a"
+		} else {
+			acc += x
+		}
+	}
+	return acc
+}
+
+func BoundNeedle(items []string) string {
+	acc := ""
+	for _, x := range items {
+		n := x + "a"
+		if strings.Contains(acc, n) || acc == n {
+			acc += "b"
+		} else {
+			acc += n
+		}
+	}
+	return acc
+}
+
 func at[T any](s []T, i int64) (T, error) {
 	if i < 0 || i >= int64(len(s)) {
 		var zero T

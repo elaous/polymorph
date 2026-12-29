@@ -187,6 +187,10 @@ namespace builders::v1 {
 
 [[nodiscard]] std::string LowerSearched(std::span<const std::string> items);
 
+[[nodiscard]] std::string LowerTwice(std::span<const std::string> items);
+
+[[nodiscard]] std::string BoundNeedle(std::span<const std::string> items);
+
 }  // namespace builders::v1
 
 #endif  // BUILDERS_V1_BUILDERS_H_

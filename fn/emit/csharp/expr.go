@@ -273,6 +273,9 @@ func (b *body) print(e ir.Expr) (string, int) {
 		if e.Var.Type.Kind == ir.Bytes && b.builders[e.Var] != "" {
 			return b.builders[e.Var] + ".WrittenSpan", precAtom
 		}
+		if b.builders[e.Var] != "" {
+			panic("csharp: stale accumulator " + b.vars[e.Var])
+		}
 		return b.vars[e.Var], precAtom
 	case *ir.Select:
 		field := b.operand(e.X, precAtom) + "." + b.fields[e.Field]

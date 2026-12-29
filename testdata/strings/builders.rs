@@ -1088,6 +1088,40 @@ pub fn lower_searched(items: &[String]) -> String {
     acc
 }
 
+#[must_use]
+pub fn lower_twice(items: &[String]) -> String {
+    let mut acc = "".to_string();
+    for x in items {
+        if acc
+            .to_ascii_lowercase()
+            .to_ascii_lowercase()
+            .chars()
+            .count()
+            > 3
+            && !acc.to_ascii_lowercase().to_ascii_lowercase().contains(x)
+        {
+            acc.push('a');
+        } else {
+            acc.push_str(x);
+        }
+    }
+    acc
+}
+
+#[must_use]
+pub fn bound_needle(items: &[String]) -> String {
+    let mut acc = "".to_string();
+    for x in items {
+        let n = [x.as_str(), "a"].concat();
+        acc = if acc.contains(&n) || acc == n {
+            [acc.as_str(), "b"].concat()
+        } else {
+            [acc.as_str(), &n].concat()
+        };
+    }
+    acc
+}
+
 fn item_at<T>(items: &[T], index: i64) -> Result<&T, Error> {
     usize::try_from(index)
         .ok()

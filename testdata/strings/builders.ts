@@ -889,6 +889,27 @@ export function lowerSearched(items: readonly string[]): string {
   return acc;
 }
 
+export function lowerTwice(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    if (countCodePoints(lowerAscii(lowerAscii(acc))) > 3 && !lowerAscii(lowerAscii(acc)).includes(x)) {
+      acc += "a";
+    } else {
+      acc += x;
+    }
+  }
+  return acc;
+}
+
+export function boundNeedle(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    const n = x + "a";
+    acc = acc.includes(n) || acc === n ? acc + "b" : acc + n;
+  }
+  return acc;
+}
+
 const utf8Decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 const utf8Encoder = new TextEncoder();

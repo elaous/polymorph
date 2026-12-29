@@ -66,8 +66,9 @@ func onlyAppended(loop ir.Stmt, v *ir.Var) bool {
 	appends := 0
 	changing := map[*ir.Var]bool{}
 	ir.Walk([]ir.Stmt{loop}, func(s ir.Stmt) {
-		target, _ := assigned(s)
-		changing[target] = true
+		if a, ok := s.(*ir.Assign); ok {
+			changing[a.Var] = true
+		}
 	}, func(ir.Expr) {})
 	var served func(stmts []ir.Stmt) bool
 	served = func(stmts []ir.Stmt) bool {
@@ -284,8 +285,8 @@ func (b *body) append(v *ir.Var, parts []ir.Expr) {
 
 // size is the size of a built value plus what follows it.
 func (b *body) size(e ir.Expr) (string, bool) {
-	if c, ok := e.(*ir.Call); ok && c.Func == ir.LowerASCII {
-		if r, ok := c.Args[0].(*ir.Ref); ok && b.counts[r.Var] != "" {
+	if x := unlowered(e); x != e {
+		if r, ok := x.(*ir.Ref); ok && b.counts[r.Var] != "" {
 			return b.counts[r.Var], true
 		}
 	}

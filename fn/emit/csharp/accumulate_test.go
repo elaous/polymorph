@@ -188,3 +188,17 @@ func TestAccumulatorsThatAreSearchedGrowInPlace(t *testing.T) {
 		})
 	}
 }
+
+func TestTwiceLoweredAccumulatorIsNotStale(t *testing.T) {
+	code := emitted(t, "string", `reduce(xs, x, acc, '', size(acc.lowerAscii().lowerAscii()) > 3 ? acc + 'a' : acc + x)`)
+	if strings.Contains(code, "acc += ") || strings.Contains(code, "LowerAscii(acc))) >") {
+		t.Errorf("accumulator is copied:\n%s", code)
+	}
+}
+
+func TestNeedleBoundInTheLoopIsSearched(t *testing.T) {
+	code := emitted(t, "string", `reduce(xs, x, acc, '', cel.bind(n, x + 'a', acc.contains(n) ? acc + 'b' : acc + n))`)
+	if strings.Contains(code, "acc.Contains") {
+		t.Errorf("accumulator is copied:\n%s", code)
+	}
+}

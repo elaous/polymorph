@@ -40,10 +40,19 @@ type read struct {
 
 // viewOf matches v, or v in lower case.
 func viewOf(e ir.Expr, v *ir.Var) (lowered, ok bool) {
-	if c, isCall := e.(*ir.Call); isCall && c.Func == ir.LowerASCII {
-		return true, isRef(c.Args[0], v)
+	x := unlowered(e)
+	return x != e, isRef(x, v)
+}
+
+// unlowered strips lowerAscii calls; repeating it changes nothing.
+func unlowered(e ir.Expr) ir.Expr {
+	for {
+		c, ok := e.(*ir.Call)
+		if !ok || c.Func != ir.LowerASCII {
+			return e
+		}
+		e = c.Args[0]
 	}
-	return false, isRef(e, v)
 }
 
 func readOf(e ir.Expr, v *ir.Var) (read, bool) {

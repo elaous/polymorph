@@ -760,6 +760,24 @@ def lower_searched(items: Sequence[str]) -> str:
     return acc
 
 
+def lower_twice(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        if len(_ascii_lower(_ascii_lower(acc))) > 3 and x not in _ascii_lower(_ascii_lower(acc)):
+            acc += "a"
+        else:
+            acc += x
+    return acc
+
+
+def bound_needle(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        n = x + "a"
+        acc = acc + "b" if n in acc or acc == n else acc + n
+    return acc
+
+
 def _ascii_lower(text: str) -> str:
     """Lower A to Z alone."""
     return "".join(c.lower() if "A" <= c <= "Z" else c for c in text)
