@@ -70,17 +70,18 @@ func TestLongExpressionsEmitPolynomially(t *testing.T) {
 			terms := join(n, " || ", func(i int) string { return fmt.Sprintf("x == %d && y != %d", i, i) })
 			return "function f(x: int64, y: int64) -> bool { x == 0 && y != 0 || " + terms + " }"
 		},
-		"right sum":      nested("int64", "a", func(x string) string { return "a + (" + x + ")" }),
-		"float equality": nested("bool", "a == a", func(x string) string { return "(" + x + ") == b" }),
-		"float order":    nested("float64", "a", func(x string) string { return "(" + x + ") < a ? a : b * 2.0" }),
-		"conditional":    nested("int64", "a", func(x string) string { return "a > 0 ? (" + x + ") : b" }),
-		"condition":      nested("bool", "a == 0.0", func(x string) string { return "(" + x + ") ? a < b : b < a" }),
-		"negation":       nested("bool", "a == b", func(x string) string { return "!((" + x + ") && a != b)" }),
-		"calls":          nested("int64", "a", func(x string) string { return "math.greatest(math.abs(" + x + "), b)" }),
-		"index":          nested("int64", "a", func(x string) string { return "[a, b][" + x + "]" }),
-		"concat":         nested("string", "a", func(x string) string { return "(" + x + ") + b" }),
-		"string order":   nested("bool", "a < b", func(x string) string { return "(" + x + ") != (a < b)" }),
-		"list concat":    nested("list<int64>", "a", func(x string) string { return "(" + x + ") + b" }),
+		"right sum":        nested("int64", "a", func(x string) string { return "a + (" + x + ")" }),
+		"float equality":   nested("bool", "a == a", func(x string) string { return "(" + x + ") == b" }),
+		"float self order": nested("float64", "a", func(x string) string { return "a < (" + x + ") ? a : b" }),
+		"float order":      nested("float64", "a", func(x string) string { return "(" + x + ") < a ? a : b * 2.0" }),
+		"conditional":      nested("int64", "a", func(x string) string { return "a > 0 ? (" + x + ") : b" }),
+		"condition":        nested("bool", "a == 0.0", func(x string) string { return "(" + x + ") ? a < b : b < a" }),
+		"negation":         nested("bool", "a == b", func(x string) string { return "!((" + x + ") && a != b)" }),
+		"calls":            nested("int64", "a", func(x string) string { return "math.greatest(math.abs(" + x + "), b)" }),
+		"index":            nested("int64", "a", func(x string) string { return "[a, b][" + x + "]" }),
+		"concat":           nested("string", "a", func(x string) string { return "(" + x + ") + b" }),
+		"string order":     nested("bool", "a < b", func(x string) string { return "(" + x + ") != (a < b)" }),
+		"list concat":      nested("list<int64>", "a", func(x string) string { return "(" + x + ") + b" }),
 	} {
 		t.Run(name, func(t *testing.T) {
 			lowered := func(n int) *ir.File {
