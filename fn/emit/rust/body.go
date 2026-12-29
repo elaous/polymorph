@@ -284,7 +284,7 @@ func (b *body) stmts(stmts []ir.Stmt, tail bool) {
 						if value, ok := returned(rest[1], let.Var); ok {
 							x := returning(s, value).(*ir.If)
 							b.hoist(x.Cond)
-							b.ifStmt("if ", x, tail)
+							b.ifStmt(x, tail)
 							return
 						}
 					}
@@ -606,48 +606,112 @@ func (b *body) ending(stmts []ir.Stmt, value ir.Expr, fails bool, write func(ir.
 }
 
 func (b *body) valueIf(lhs string, cond *node, v *ir.Var, s *ir.If, end string) {
-	if lhs != "" && !cond.fits(b.indent*tab+width(lhs+" if "), 0) {
+	branch := func(stmts []ir.Stmt) block {
+		lines, value := b.branch(v, stmts)
+		tail := b.printed(func() {
+			if value != nil {
+				b.indent++
+				b.statement("", value, "")
+				b.indent--
+			}
+		})
+		return block{text: lines + tail, plain: lines == "", value: value}
+	}
+	if lhs != "" && !cond.fits(b.indent*tab+width(lhs+" if "), 0) && !b.agree(s, branch) {
 		b.line("%s", lhs)
 		b.indent++
 		b.valueIf("", cond, v, s, end)
 		b.indent--
 		return
 	}
-	thenLines, then := b.branch(v, s.Then)
-	next, chained := elseIf(s.Else)
-	var otherLines string
-	var other *node
-	if !chained {
-		otherLines, other = b.branch(v, s.Else)
-		if lhs != "" && thenLines+otherLines == "" && then != nil && other != nil {
-			b.statement(lhs, choose(cond, then, other), end)
+	next := func(x *ir.If) (*node, []ir.Stmt) { return b.value(x.Cond), x.Then }
+	b.ifElse(lhs, cond, s.Then, s.Else, next, branch, end)
+}
+
+// agree reports two branches that print the same.
+func (b *body) agree(s *ir.If, branch func([]ir.Stmt) block) bool {
+	if _, chained := elseIf(s.Else); chained {
+		return false
+	}
+	return branch(s.Then).text == branch(s.Else).text
+}
+
+// block is the printed inside of a braced branch.
+type block struct {
+	text string
+	// plain says that value is all of it.
+	plain bool
+	value *node
+}
+
+func (b *body) printed(write func()) string {
+	outer := b.out
+	b.out = strings.Builder{}
+	write()
+	text := b.out.String()
+	b.out = outer
+	return text
+}
+
+// ifElse writes a chain in which no neighbors print the same.
+func (b *body) ifElse(lhs string, cond *node, then, other []ir.Stmt,
+	split func(*ir.If) (*node, []ir.Stmt), branch func([]ir.Stmt) block, end string) {
+	conds, blocks := []*node{cond}, []block{branch(then)}
+	for {
+		next, ok := elseIf(other)
+		if !ok {
+			break
+		}
+		cond, then := split(next)
+		found := branch(then)
+		if found.text == blocks[len(blocks)-1].text {
+			break
+		}
+		conds, blocks = append(conds, cond), append(blocks, found)
+		other = next.Else
+	}
+	var last block
+	if len(other) > 0 {
+		last = branch(other)
+	}
+	n := len(conds) - 1
+	if lhs != "" && n == 0 && blocks[0].plain && last.plain && blocks[0].value != nil && last.value != nil {
+		b.statement(lhs, b.choose(cond, blocks[0].value, last.value), end)
+		return
+	}
+	if len(other) > 0 && last.text == blocks[n].text {
+		if n > 0 {
+			b.indent++
+			last.text = b.printed(func() { b.discard(conds[n]) }) + last.text
+			b.indent--
+			conds, blocks = conds[:n], blocks[:n]
+		} else {
+			b.discard(cond)
+			if lhs == "" {
+				b.indent--
+				b.out.WriteString(branch(other).text)
+				b.indent++
+			} else {
+				b.line("%s {", lhs)
+				b.out.WriteString(last.text)
+				b.line("}%s", end)
+			}
 			return
 		}
 	}
+	keyword := "if "
 	if lhs != "" {
-		b.header(lhs+" if ", cond)
-	} else {
-		b.header("if ", cond)
+		keyword = lhs + " if "
 	}
-	finish := func(lines string, tail *node) {
-		b.out.WriteString(lines)
-		if tail != nil {
-			b.indent++
-			b.statement("", tail, "")
-			b.indent--
-		}
+	for i, cond := range conds {
+		b.header(keyword, cond)
+		b.out.WriteString(blocks[i].text)
+		keyword = "} else if "
 	}
-	finish(thenLines, then)
-	for chained {
-		b.header("} else if ", b.value(next.Cond))
-		finish(b.branch(v, next.Then))
-		last := next
-		if next, chained = elseIf(last.Else); !chained {
-			otherLines, other = b.branch(v, last.Else)
-		}
+	if len(other) > 0 {
+		b.line("} else {")
+		b.out.WriteString(last.text)
 	}
-	b.line("} else {")
-	finish(otherLines, other)
 	b.line("}%s", end)
 }
 
@@ -675,7 +739,7 @@ func (b *body) stmt(s ir.Stmt, tail bool) {
 		b.assign(s.Var, s.Value)
 	case *ir.If:
 		b.hoist(s.Cond)
-		b.ifStmt("if ", s, tail)
+		b.ifStmt(s, tail)
 	case *ir.ForEach:
 		b.forEach(s)
 	case *ir.ForRange:
@@ -852,21 +916,12 @@ func reads(e ir.Expr, v *ir.Var) bool {
 	return slices.ContainsFunc(ir.Operands(e), func(o ir.Expr) bool { return reads(o, v) })
 }
 
-func (b *body) ifStmt(keyword string, s *ir.If, tail bool) {
+func (b *body) ifStmt(s *ir.If, tail bool) {
 	cond, then := b.conjunction(s)
-	b.header(keyword, cond)
-	b.block(then, tail)
-	if len(s.Else) == 0 {
-		b.line("}")
-		return
+	branch := func(stmts []ir.Stmt) block {
+		return block{text: b.printed(func() { b.block(stmts, tail) })}
 	}
-	if next, ok := elseIf(s.Else); ok {
-		b.ifStmt("} else if ", next, tail)
-		return
-	}
-	b.line("} else {")
-	b.block(s.Else, tail)
-	b.line("}")
+	b.ifElse("", cond, then, s.Else, b.conjunction, branch, "")
 }
 
 // Nested ifs without else read as one condition.
@@ -923,20 +978,33 @@ func (b *body) ret(value ir.Expr, tail bool) {
 		y, yok := boolValue(c.Else)
 		if !xok || !yok || x == y {
 			b.hoist(c.If)
-			b.header("if ", b.value(c.If))
-			b.open()
-			b.ret(c.Then, tail)
-			b.close()
-			if tail {
-				b.line("} else {")
-				b.open()
-				b.ret(c.Else, tail)
-				b.close()
+			cond := b.value(c.If)
+			branch := func(x ir.Expr) string {
+				return b.printed(func() {
+					b.open()
+					b.ret(x, tail)
+					b.close()
+				})
+			}
+			then := branch(c.Then)
+			if !tail {
+				b.header("if ", cond)
+				b.out.WriteString(then)
 				b.line("}")
+				b.ret(c.Else, tail)
 				return
 			}
+			other := branch(c.Else)
+			if then == other {
+				b.discard(cond)
+				b.ret(c.Then, tail)
+				return
+			}
+			b.header("if ", cond)
+			b.out.WriteString(then)
+			b.line("} else {")
+			b.out.WriteString(other)
 			b.line("}")
-			b.ret(c.Else, tail)
 			return
 		}
 	}

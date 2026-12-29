@@ -1,0 +1,35 @@
+package branches.v1
+
+struct Item { data: bytes, name: string, tags: list<string> }
+
+function words(a: list<string>, n: int64) -> list<string> { 10 / n > 0 ? a.map(v, v) : a }
+
+function text(a: string, n: int64) -> string { 10 / n > 0 ? a : a }
+
+function joined(a: bytes, n: int64) -> bytes { (n > 0 ? a : a) + a }
+
+function entries(a: map<string, int64>, n: int64) -> map<string, int64> { 10 / n > 0 ? a : a }
+
+function members(a: set<int64>, n: int64) -> bool { 1 in (10 / n > 0 ? a : a) }
+
+function fields(i: Item, n: int64) -> Item {
+  Item{data: n > 0 ? i.data : i.data, name: n > 0 ? i.name : i.name, tags: n > 0 ? i.tags : i.tags}
+}
+
+function chained(a: string, n: int64) -> bool { (n > 0 ? "x" : n > 1 ? "x" : a) == "x" }
+
+function later(a: list<int64>, n: int64) -> int64 { (n > 0 ? a[1] : n > 1 ? a[0] : a[0]) + 1 }
+
+function lone(a: list<int64>, n: int64) -> int64 { size(10 / n > 0 ? [a[0]] : [a[0]]) }
+
+function each(a: list<int64>, n: int64) -> list<int64> { a.map(v, n > v ? 10 / v : 10 / v) }
+
+function kept(a: list<int64>, n: int64) -> list<int64> { a.filter(v, n > v ? v > 0 : v > 0) }
+
+function copied(a: list<int64>, flag: bool) -> stream<int64> { flag ? a.map(v, v) : a }
+
+function lazy(a: list<string>, n: int64) -> stream<string> { [""] + (10 / n > 0 ? a.map(v, v) : a) }
+
+function split(s: string, n: int64) -> stream<string> { 10 / n > 0 ? s.split(",") : s.split(",") }
+
+function doubled(a: list<string>, n: int64) -> stream<string> { lazy(a + a, n) }

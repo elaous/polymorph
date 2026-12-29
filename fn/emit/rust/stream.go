@@ -391,11 +391,26 @@ func (b *body) choice(x *ir.If, later captures, hint string) (writer, string) {
 		}
 		b.close()
 	}
+	at := b.indent
+	then := b.printed(func() { arm(x.Then) })
+	other := b.printed(func() { arm(x.Else) })
+	if then == other {
+		b.discard(cond)
+		return b.sequence(x.Then, later, hint)
+	}
+	// Reprinting nested choices would take exponential time.
+	reuse := func(text string, stmts []ir.Stmt) {
+		if b.indent == at {
+			b.out.WriteString(text)
+			return
+		}
+		arm(stmts)
+	}
 	return func(s slot) {
 		b.condition(cond, s)
-		arm(x.Then)
+		reuse(then, x.Then)
 		b.line("} else {")
-		arm(x.Else)
+		reuse(other, x.Else)
 		b.line("}")
 	}, ": " + kind + ">"
 }

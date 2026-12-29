@@ -61,7 +61,7 @@ func (b *body) borrowed(e ir.Expr) *node {
 	}
 	record := whole(e.Type().Kind)
 	if c, ok := e.(*ir.Cond); ok && b.temps[e] == nil && b.borrowable(c) {
-		return choose(b.value(c.If), b.borrowed(c.Then), b.borrowed(c.Else))
+		return b.choose(b.value(c.If), b.borrowed(c.Then), b.borrowed(c.Else))
 	}
 	x, f := b.natural(e)
 	switch {
@@ -79,7 +79,7 @@ func (b *body) coerced(e ir.Expr) *node {
 		return b.value(e)
 	}
 	if c, ok := e.(*ir.Cond); ok && b.temps[e] == nil && b.borrowable(c) {
-		return choose(b.value(c.If), b.borrowed(c.Then), b.borrowed(c.Else))
+		return b.choose(b.value(c.If), b.borrowed(c.Then), b.borrowed(c.Else))
 	}
 	if l, ok := e.(*ir.ListValue); ok && b.temps[e] == nil {
 		if len(l.Items) == 1 && !isCopy(*l.T.Elem) {
@@ -103,7 +103,7 @@ func (b *body) owned(e ir.Expr) *node {
 		if b.temps[e] != nil {
 			break
 		}
-		return choose(b.value(c.If), b.owned(c.Then), b.owned(c.Else))
+		return b.choose(b.value(c.If), b.owned(c.Then), b.owned(c.Else))
 	case *ir.Clone:
 		return b.owned(c.X)
 	}
@@ -201,20 +201,33 @@ func (b *body) typed(e ir.Expr) *node {
 		}
 	case *ir.Cond:
 		if isCopy(c.Type()) {
-			return choose(b.value(c.If), b.typed(c.Then), b.typed(c.Else))
+			return b.choose(b.value(c.If), b.typed(c.Then), b.typed(c.Else))
 		}
 	}
 	return b.value(e)
 }
 
-func choose(cond, then, other *node) *node {
+// discard evaluates a condition whose branches agree.
+func (b *body) discard(cond *node) { b.statement("let _ =", cond, ";") }
+
+func (b *body) choose(cond, then, other *node) *node {
+	if then.flat() == other.flat() {
+		b.discard(cond)
+		// A lone vec! read as a slice is useless_vec.
+		if then.shape == array && then.text == "vec![" {
+			return method(&node{shape: array, text: "[", prec: precAtom, kids: then.kids}, "to_vec")
+		}
+		return then
+	}
 	switch then.flat() + " " + other.flat() {
 	case "true false":
 		return cond
 	case "false true":
 		return negate(cond)
 	}
-	return &node{shape: choice, prec: precOr, kids: []*node{cond, then, other}}
+	// Clippy rejects equal neighbors in an else-if chain.
+	nested := other.shape == choice && other.kids[1].flat() == then.flat()
+	return &node{shape: choice, prec: precOr, kids: []*node{cond, then, other}, nested: nested}
 }
 
 func negate(x *node) *node {
@@ -510,7 +523,7 @@ func (b *body) natural(e ir.Expr) (*node, form) {
 		return b.binary(e), scalar
 	case *ir.Cond:
 		if isCopy(e.Type()) {
-			return choose(b.value(e.If), b.value(e.Then), b.value(e.Else)), scalar
+			return b.choose(b.value(e.If), b.value(e.Then), b.value(e.Else)), scalar
 		}
 		if b.borrowable(e) {
 			return b.borrowed(e), ref

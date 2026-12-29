@@ -61,6 +61,8 @@ type node struct {
 	links []link
 	// try appends ? to a call.
 	try bool
+	// nested braces an else that is itself an if.
+	nested bool
 }
 
 type link struct {
@@ -160,7 +162,7 @@ func (n *node) flat() string {
 		return n.text + joined(n.kids) + "]"
 	case choice:
 		other := "{ " + n.kids[2].flat() + " }"
-		if n.kids[2].shape == choice {
+		if n.kids[2].shape == choice && !n.nested {
 			other = n.kids[2].flat()
 		}
 		return "if " + n.kids[0].flat() + " { " + n.kids[1].flat() + " } else " + other
@@ -344,7 +346,7 @@ func (n *node) render(ind, col, trail int) string {
 func (n *node) renderChoice(ind, col int) string {
 	head := n.kids[0].header("if ", ind, col)
 	out := head + "\n" + pad(ind+tab) + n.kids[1].tail(ind+tab) + "\n" + pad(ind) + "} else "
-	if n.kids[2].shape == choice {
+	if n.kids[2].shape == choice && !n.nested {
 		return out + n.kids[2].renderChoice(ind, ind+len("} else "))
 	}
 	return out + "{\n" + pad(ind+tab) + n.kids[2].tail(ind+tab) + "\n" + pad(ind) + "}"
