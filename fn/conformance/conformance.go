@@ -28,10 +28,14 @@ type Program struct {
 	// Build commands run once, in the directory, before Run.
 	Build [][]string
 	Run   []string
-	// Also holds further builds of the driver, which must answer alike.
+	// Also holds further runs of the driver, which must answer alike.
 	Also map[string][]string
+	// Label names Run's answers when Also has others.
+	Label string
 	// Env is added to the environment of every command.
 	Env []string
+	// Note says what the runs leave unchecked.
+	Note string
 }
 
 // Runner builds the driver of one language. Register it from an init function.
@@ -58,6 +62,7 @@ type Result struct {
 	Mismatches []string
 	// Skipped names the private functions that no checked one calls.
 	Skipped []string
+	Note    string
 }
 
 // Tested reports whether fn is run: private ones are tested through their
@@ -105,7 +110,7 @@ func CheckFiles(ctx context.Context, paths []string, runner Runner, seed uint64,
 	}
 
 	labels := labels(public.Functions)
-	result := &Result{Succeeded: map[string]int{}}
+	result := &Result{Succeeded: map[string]int{}, Note: program.Note}
 	for _, fn := range emit.Unchecked(file, runner.Language(), Tested) {
 		result.Skipped = append(result.Skipped, fn.Name)
 	}
@@ -317,8 +322,8 @@ func execute(ctx context.Context, program Program, dir, input string) ([]driverR
 		return nil, err
 	}
 	name := ""
-	if len(program.Also) > 0 {
-		name = filepath.Base(program.Run[0]) + ":"
+	if program.Label != "" {
+		name = program.Label + ":"
 	}
 	out := []driverRun{{name, output}}
 	for _, other := range slices.Sorted(maps.Keys(program.Also)) {
