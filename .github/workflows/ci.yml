@@ -29,6 +29,8 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "8.0.x"
+      - name: NumPy
+        run: pip install numpy==2.5.3
       - name: TypeScript
         run: npm install --global typescript@6.0.3
       - name: Rust
