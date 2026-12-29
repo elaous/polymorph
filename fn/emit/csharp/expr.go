@@ -493,7 +493,7 @@ func (b *body) binary(e *ir.Binary) (string, int) {
 		x = b.operand(e.X, left)
 		y = b.operand(e.Y, right)
 	}
-	if e.Op.Comparison() && x == y && (k.Numeric() || k == ir.Bool || k == ir.String && e.Op <= ir.Ne) {
+	if e.Op.Comparison() && x == y && (k.Numeric() || k == ir.Index || k == ir.Bool || k == ir.String && e.Op <= ir.Ne) {
 		return selfComparison(e.Op, k, b.operand(e.X, precAtom), b.expr(e.X))
 	}
 	s := x + " " + op.text + " " + y
