@@ -242,6 +242,10 @@ func (p *parser) found(t token) string {
 		return "the end of the file"
 	case newline:
 		return "the end of the line"
+	case nativeBlock:
+		return "a native block"
+	case nativeClient:
+		return "a native client"
 	}
 	return fmt.Sprintf("%q", p.lit(t))
 }
@@ -281,9 +285,20 @@ func (p *parser) endLine() {
 func (p *parser) declaration(file *File) {
 	doc := p.doc()
 	t := p.next()
+	switch t.kind {
+	case nativeBlock:
+		b, imports := p.block(t)
+		if !imports {
+			p.fail(t, "a native block goes inside a function or a host method")
+		}
+		file.NativeImports = append(file.NativeImports, b)
+		return
+	case nativeClient:
+		p.fail(t, "a native client goes inside a host")
+	}
 	switch p.lit(t) {
 	case "import":
-		if len(file.Structs)+len(file.Hosts)+len(file.Functions)+len(file.Constants) > 0 {
+		if len(file.Structs)+len(file.Hosts)+len(file.Functions)+len(file.Constants)+len(file.NativeImports) > 0 {
 			p.fail(t, "imports come before declarations")
 		}
 		s := p.word()
@@ -489,7 +504,24 @@ func (p *parser) host(pos Pos, doc string) *Host {
 	for {
 		p.blank()
 		if len(out.Methods) > 0 && p.accept("}") {
+			p.paired(out)
 			return out
+		}
+		switch t := p.peek(); t.kind {
+		case nativeClient:
+			p.next()
+			p.client(out, t)
+			p.endLine()
+			continue
+		case nativeBlock:
+			p.next()
+			b, imports := p.block(t)
+			if !imports {
+				p.fail(t, "a native block goes inside a method: function name() -> T { ... }")
+			}
+			out.Imports = append(out.Imports, b)
+			p.endLine()
+			continue
 		}
 		doc := p.doc()
 		t := p.expect("function")
@@ -500,11 +532,103 @@ func (p *parser) host(pos Pos, doc string) *Host {
 		if s.Stream {
 			p.fail(t, "%s: a host method cannot return a stream", s.Name)
 		}
+		if p.lit(p.peek()) == "{" {
+			p.method(&s)
+		}
 		out.Methods = append(out.Methods, &s)
 		if next := p.peek(); next.kind != newline && p.lit(next) != "}" {
 			p.fail(next, "expected a new line, found %s", p.found(next))
 		}
 	}
+}
+
+// block reads a native block and reports whether it holds imports.
+func (p *parser) block(t token) (*Block, bool) {
+	line := p.src[t.pos.Offset:lineEnd(p.src, t.pos.Offset)]
+	p.language(t, nativeLine.FindStringSubmatch(line)[1])
+	read := readBlock(p.src, t.pos.Offset)
+	head := blockOpening.FindStringSubmatch(line)
+	if read.problem != "" {
+		at := position(p.src, read.at)
+		panic(failure{at.Line, at.Column, read.problem})
+	}
+	return &Block{t.pos, head[1], read.code, position(p.src, read.codeAt)}, head[2] != ""
+}
+
+func (p *parser) language(t token, name string) {
+	if !languages[name] {
+		p.fail(t, "there is no language %q: use go, python, typescript, rust, cpp or csharp", name)
+	}
+}
+
+func (p *parser) client(h *Host, t token) {
+	lang := nativeLine.FindStringSubmatch(p.lit(t))[1]
+	p.language(t, lang)
+	name, _, _ := strings.Cut(clientLine.FindStringSubmatch(p.lit(t))[1], "//")
+	if name = strings.TrimSpace(name); name == "" {
+		p.fail(t, "write the client type after \"client\"")
+	}
+	for _, c := range h.Clients {
+		if c.Lang == lang {
+			p.fail(t, "the host already has a %s client", lang)
+		}
+	}
+	h.Clients = append(h.Clients, &Client{t.pos, lang, name})
+}
+
+// paired rejects a client or imports for a language without blocks.
+func (p *parser) paired(h *Host) {
+	written := map[string]bool{}
+	for _, m := range h.Methods {
+		for _, b := range m.Blocks {
+			written[b.Lang] = true
+		}
+	}
+	check := func(at Pos, lang, what string) {
+		if !written[lang] {
+			panic(failure{at.Line, at.Column, fmt.Sprintf("%s has %s %s but no %s block", h.Name, lang, what, lang)})
+		}
+	}
+	for _, c := range h.Clients {
+		check(c.Pos, c.Lang, "client")
+	}
+	for _, b := range h.Imports {
+		check(b.Pos, b.Lang, "imports")
+	}
+}
+
+// method reads the native blocks of a host method.
+func (p *parser) method(s *Signature) {
+	open := p.expect("{")
+	for {
+		p.blank()
+		t := p.next()
+		switch {
+		case t.kind == nativeBlock:
+			p.body(s, t)
+		case p.lit(t) == "}" && len(s.Blocks) > 0:
+			return
+		case t.kind == eof:
+			p.fail(open, "%q is not closed", "{")
+		default:
+			p.fail(t, "a host method holds only native blocks, found %s", p.found(t))
+		}
+		p.endLine()
+	}
+}
+
+// body adds one language's block to a function or host method.
+func (p *parser) body(s *Signature, t token) {
+	b, imports := p.block(t)
+	if imports {
+		p.fail(t, "imports go at the top level or directly in a host")
+	}
+	for _, other := range s.Blocks {
+		if other.Lang == b.Lang {
+			p.fail(t, "%s already has a %s block", s.Name, b.Lang)
+		}
+	}
+	s.Blocks = append(s.Blocks, b)
 }
 
 func (p *parser) signature(pos Pos, doc string) Signature {
@@ -564,6 +688,15 @@ func (p *parser) function(pos Pos, doc string) *Function {
 		t := p.peek()
 		if t.kind == eof || p.declares() {
 			p.fail(open, "%q is not closed", "{")
+		}
+		if t.kind == nativeBlock {
+			p.next()
+			p.body(&out.Signature, t)
+			p.endLine()
+			continue
+		}
+		if len(out.Blocks) > 0 && (p.lit(t) == "require" || p.lit(t) == "let") {
+			p.fail(t, "%s comes before the native blocks", p.lit(t))
 		}
 		switch p.lit(t) {
 		case "require":
@@ -639,6 +772,10 @@ func (p *parser) expression(statement, comma bool) Expr {
 		switch {
 		case t.kind == unterminated:
 			p.fail(t, "")
+		case t.kind == nativeClient:
+			p.fail(t, "a native client goes inside a host")
+		case t.kind == nativeBlock:
+			p.fail(t, "native blocks come before the result")
 		case t.kind == eof || p.declares():
 			if len(open) > 0 {
 				o := open[len(open)-1]

@@ -128,6 +128,11 @@ func loadPoly(dir string, names []string) (*File, error) {
 			inputs = append(inputs, f)
 		}
 	}
+	for _, f := range p.opened {
+		if at, ok := firstNative(f.tree); ok {
+			p.fail(f.name, at, "native blocks are not supported yet")
+		}
+	}
 	if len(p.file.Problems) > 0 {
 		return nil, p.file.Problems
 	}
@@ -179,6 +184,33 @@ func loadPoly(dir string, names []string) (*File, error) {
 		return nil, p.file.Problems
 	}
 	return p.file, nil
+}
+
+// firstNative finds the first native block or client of a file.
+func firstNative(f *syntax.File) (syntax.Pos, bool) {
+	var all []syntax.Pos
+	add := func(blocks []*syntax.Block) {
+		for _, b := range blocks {
+			all = append(all, b.Pos)
+		}
+	}
+	add(f.NativeImports)
+	for _, h := range f.Hosts {
+		add(h.Imports)
+		for _, c := range h.Clients {
+			all = append(all, c.Pos)
+		}
+		for _, m := range h.Methods {
+			add(m.Blocks)
+		}
+	}
+	for _, fn := range f.Functions {
+		add(fn.Blocks)
+	}
+	if len(all) == 0 {
+		return syntax.Pos{}, false
+	}
+	return slices.MinFunc(all, func(a, b syntax.Pos) int { return a.Offset - b.Offset }), true
 }
 
 // open parses a file and what it imports, once.
