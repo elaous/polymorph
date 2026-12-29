@@ -179,7 +179,12 @@ func (b *body) print(e ir.Expr) (string, int) {
 	case *ir.Cond:
 		then := b.operand(e.Then, precOr)
 		cond := b.operand(e.If, precOr)
-		return then + " if " + cond + " else " + b.operand(e.Else, precCond), precCond
+		other := b.operand(e.Else, precCond)
+		// ruff rejects equal arms; the condition still runs.
+		if other == then {
+			return "(" + cond + ", " + then + ")[1]", precAtom
+		}
+		return then + " if " + cond + " else " + other, precCond
 	case *ir.Call:
 		return b.library(e)
 	case *ir.HostCall:
@@ -247,10 +252,26 @@ func isName(e ir.Expr) bool {
 // comparisons name the functions of the operator module.
 var comparisons = map[ir.BinaryOp]string{ir.Eq: "eq", ir.Ne: "ne", ir.Lt: "lt", ir.Le: "le", ir.Gt: "gt", ir.Ge: "ge"}
 
+// readsParam reports a read that leaves no local unused.
+func (b *body) readsParam(e ir.Expr) bool {
+	for {
+		switch x := e.(type) {
+		case *ir.Select:
+			e = x.X
+		case *ir.Ref:
+			return b.params[x.Var]
+		default:
+			return false
+		}
+	}
+}
+
 // selfComparison holds for everything or nothing but NaN.
 func (b *body) selfComparison(op ir.BinaryOp, x string) (string, int) {
+	// ruff rejects a local that nothing reads.
 	if op == ir.Lt || op == ir.Gt {
-		return "False", precAtom
+		b.imports["operator"] = true
+		return "bool(operator." + comparisons[op] + "(" + x + ", " + x + "))", precAtom
 	}
 	b.imports["math"] = true
 	if op == ir.Ne {
@@ -276,6 +297,9 @@ func (b *body) binary(e *ir.Binary) (string, int) {
 	// Rendering an operand twice doubles the work per level.
 	if e.Op.Comparison() && k.Float() && isName(e.X) && !ir.CanFail([]ir.Stmt{&ir.Return{Value: e.X}}) {
 		if x := b.operand(e.X, precAtom); x == b.operand(e.Y, precAtom) {
+			if (e.Op == ir.Lt || e.Op == ir.Gt) && b.readsParam(e.X) {
+				return "False", precAtom
+			}
 			return b.selfComparison(e.Op, x)
 		}
 	}

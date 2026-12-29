@@ -236,9 +236,7 @@ def any_(
     wide: int64 items, -2**63 to 2**63 - 1.
     n: int64, -2**63 to 2**63 - 1.
     """
-    if len(values) != 0:
-        return True
-    return False
+    return len(values) != 0
 
 
 def none(
@@ -259,9 +257,7 @@ def none(
     if len(values) != 0:
         raise ValueError("values must be empty")
     count = _range_size(n)
-    if count != 0:
-        return True
-    return False
+    return count != 0
 
 
 _T = TypeVar("_T")

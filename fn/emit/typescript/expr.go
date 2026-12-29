@@ -418,7 +418,13 @@ func (b *body) infer(e ir.Expr) narrowing {
 	case *ir.Ref, *ir.Select:
 		if e.Type().Kind == ir.Bool {
 			name := []string{b.expr(e)}
-			return narrowing{name, name}
+			found := narrowing{name, name}
+			// tsc also narrows through a constant condition.
+			if r, ok := e.(*ir.Ref); ok && b.defined[r.Var] != nil {
+				def := b.facts(b.defined[r.Var])
+				found = narrowing{union(name, def.whenTrue), union(name, def.whenFalse)}
+			}
+			return found
 		}
 	case *ir.Unary:
 		if e.Op == ir.Not {

@@ -2,6 +2,8 @@ package rust
 
 import (
 	"fmt"
+	"math"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -68,6 +70,10 @@ func (g *generator) function(out *strings.Builder, f *ir.Function) {
 		b.host = b.names.Unique("host")
 	}
 	b.stmts(f.Body, true)
+	if sameBranches(f.Body) {
+		b.allow("clippy::if_same_then_else")
+		b.allow("clippy::needless_bool")
+	}
 	result, wide := g.typeName(f.Result), g.wideResults(f.Result.Message)
 	switch {
 	case f.Host != nil:
@@ -233,6 +239,45 @@ func (b *body) stmts(stmts []ir.Stmt, tail bool) {
 		}
 		b.stmt(stmts[i], tail && len(rest) == 0)
 	}
+}
+
+// sameBranches finds an if and else that clippy rejects as equal.
+func sameBranches(body []ir.Stmt) bool {
+	found := false
+	// A choice between a local and itself prints no branches.
+	unprinted := map[ir.Expr]bool{}
+	ir.Walk(body, func(s ir.Stmt) {
+		switch s := s.(type) {
+		case *ir.Assign:
+			if c, ok := selfChoice(s.Var, s.Value); ok {
+				unprinted[c] = true
+			}
+		case *ir.If:
+			found = found || len(s.Else) > 0 && equalBlocks(s.Then, s.Else)
+		}
+	}, func(e ir.Expr) {
+		if c, ok := e.(*ir.Cond); ok && !unprinted[e] {
+			found = found || equalBlocks([]ir.Stmt{&ir.Return{Value: c.Then}}, []ir.Stmt{&ir.Return{Value: c.Else}})
+		}
+	})
+	return found
+}
+
+func equalBlocks(x, y []ir.Stmt) bool {
+	return reflect.DeepEqual(x, y) && slices.Equal(floatBits(x), floatBits(y))
+}
+
+// floatBits tells apart zeros that compare equal.
+func floatBits(body []ir.Stmt) []uint64 {
+	var out []uint64
+	ir.Walk(body, func(ir.Stmt) {}, func(e ir.Expr) {
+		if c, ok := e.(*ir.Const); ok {
+			if f, ok := c.Value.(float64); ok {
+				out = append(out, math.Float64bits(f))
+			}
+		}
+	})
+	return out
 }
 
 func boolBranches(s ir.Stmt, rest []ir.Stmt, tail bool) bool {

@@ -11,6 +11,7 @@ import (
 
 type body struct {
 	*generator
+	params map[*ir.Var]bool
 	lines  []string
 	indent int
 	vars   map[*ir.Var]string
@@ -73,7 +74,9 @@ func (g *generator) function(f *ir.Function) string {
 		b.host = b.fresh("host", ir.Scalar(ir.Bool))
 		params = append(params, b.host+": "+g.hosts[f.Host])
 	}
+	b.params = map[*ir.Var]bool{}
 	for _, p := range f.Params {
+		b.params[p] = true
 		name := b.declare(p)
 		names, types = append(names, name), append(types, p.Type)
 		params = append(params, name+": "+g.typeName(p.Type, true))
@@ -155,9 +158,51 @@ func (b *body) stmts(stmts []ir.Stmt) {
 			i += n
 			continue
 		}
+		if cond, n := returnedCondition(stmts[i:]); n > 0 {
+			b.set("return ", b.expr(cond))
+			i += n
+			continue
+		}
 		b.stmt(stmts[i])
 		i++
 	}
+}
+
+// returnedCondition matches branches returning True and False, as ruff does.
+func returnedCondition(stmts []ir.Stmt) (ir.Expr, int) {
+	s, ok := stmts[0].(*ir.If)
+	if !ok {
+		return nil, 0
+	}
+	other, n := s.Else, 1
+	if len(other) == 0 && len(stmts) > 1 {
+		other, n = stmts[1:2], 2
+	}
+	then, first := returnedBool(s.Then)
+	otherwise, second := returnedBool(other)
+	switch {
+	case !first || !second || then == otherwise:
+		return nil, 0
+	case then:
+		return s.Cond, n
+	}
+	return negation(s.Cond), n
+}
+
+func returnedBool(stmts []ir.Stmt) (value, ok bool) {
+	if len(stmts) != 1 {
+		return false, false
+	}
+	r, ok := stmts[0].(*ir.Return)
+	if !ok {
+		return false, false
+	}
+	c, ok := r.Value.(*ir.Const)
+	if !ok {
+		return false, false
+	}
+	value, ok = c.Value.(bool)
+	return value, ok
 }
 
 func (b *body) stmt(s ir.Stmt) {

@@ -244,4 +244,48 @@ bool FallibleLocalReadElsewhere(std::span<const bool> xs, std::int64_t i) {
   return b;
 }
 
+bool SameBranchesBehindAFailure(std::span<const bool> xs, std::int64_t i) {
+  const bool a = CheckedAt(xs, i);
+  const bool r = a ? true : true;
+  return r;
+}
+
+std::int64_t SameValuesBehindAFailure(std::span<const bool> xs, std::int64_t i) {
+  const bool a = CheckedAt(xs, i);
+  const std::int64_t r = a ? 1 : 1;
+  return r;
+}
+
+bool EveryItemDiffers(std::span<const bool> v) noexcept {
+  if (!v.empty()) {
+    return false;
+  }
+  return true;
+}
+
+bool FloatLocalBelowItself(const Flags& p) noexcept {
+  const double a = p.f;
+  return a < a;
+}
+
+bool ComparisonsCompared(const Flags& p) noexcept {
+  return std::equal_to<>{}(p.f == p.f, p.f == p.f) &&
+      std::cmp_less_equal(p.n, p.n) != std::cmp_greater_equal(p.n, p.n);
+}
+
+std::int64_t NarrowedThroughAConstant(bool a, const Flags& p) noexcept {
+  const bool either = a || p.c;
+  const bool both = p.a;
+  if (both) {
+    if (either) {
+      return 1;
+    }
+    if (both != a) {
+      return 2;
+    }
+    return 3;
+  }
+  return 4;
+}
+
 }  // namespace strict::v1

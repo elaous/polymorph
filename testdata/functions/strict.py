@@ -41,6 +41,16 @@ class Row:
     items: Sequence[int]
 
 
+@dataclass(frozen=True)
+class Flags:
+    """n: int64, -2**63 to 2**63 - 1."""
+
+    n: int
+    f: float
+    a: bool
+    c: bool
+
+
 def long_chain(alpha: float, beta: float, gamma: float, delta: float) -> float:
     """Cases whose output once failed a formatter or linter."""
     alpha = float(alpha)
@@ -259,6 +269,49 @@ def fallible_local_read_elsewhere(xs: Sequence[bool], i: int) -> bool:
     i = operator.index(i)
     b = _at(xs, i)
     return b
+
+
+def same_branches_behind_a_failure(xs: Sequence[bool], i: int) -> bool:
+    """i: int64, -2**63 to 2**63 - 1."""
+    i = operator.index(i)
+    a = _at(xs, i)
+    r = (a, True)[1]
+    return r
+
+
+def same_values_behind_a_failure(xs: Sequence[bool], i: int) -> int:
+    """i: int64, -2**63 to 2**63 - 1."""
+    i = operator.index(i)
+    a = _at(xs, i)
+    r = (a, 1)[1]
+    return r
+
+
+def every_item_differs(v: Sequence[bool]) -> bool:
+    return len(v) == 0
+
+
+def float_local_below_itself(p: Flags) -> bool:
+    a = float(p.f)
+    return bool(operator.lt(a, a))
+
+
+def comparisons_compared(p: Flags) -> bool:
+    return (
+        (not math.isnan(float(p.f))) == (not math.isnan(float(p.f))) and (operator.index(p.n) <= operator.index(p.n)) != (operator.index(p.n) >= operator.index(p.n))
+    )
+
+
+def narrowed_through_a_constant(a: bool, p: Flags) -> int:
+    either = a or p.c
+    both = p.a
+    if both:
+        if either:
+            return 1
+        if both != a:
+            return 2
+        return 3
+    return 4
 
 
 _T = TypeVar("_T")

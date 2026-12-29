@@ -42,6 +42,14 @@ pub struct Row {
     pub items: Vec<i64>,
 }
 
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Flags {
+    pub n: i64,
+    pub f: f64,
+    pub a: bool,
+    pub c: bool,
+}
+
 /// Cases whose output once failed a formatter or linter.
 #[must_use]
 pub fn long_chain(alpha: f64, beta: f64, gamma: f64, delta: f64) -> f64 {
@@ -264,6 +272,64 @@ pub fn fallible_local_before_a_constant(xs: &[bool], i: i64) -> Result<bool, Err
 
 pub fn fallible_local_read_elsewhere(xs: &[bool], i: i64) -> Result<bool, Error> {
     Ok(*item_at(xs, i)?)
+}
+
+#[allow(clippy::if_same_then_else, clippy::needless_bool)]
+pub fn same_branches_behind_a_failure(xs: &[bool], i: i64) -> Result<bool, Error> {
+    let a = *item_at(xs, i)?;
+    if a {
+        Ok(true)
+    } else {
+        Ok(true)
+    }
+}
+
+#[allow(clippy::if_same_then_else, clippy::needless_bool)]
+pub fn same_values_behind_a_failure(xs: &[bool], i: i64) -> Result<i64, Error> {
+    let a = *item_at(xs, i)?;
+    if a {
+        Ok(1)
+    } else {
+        Ok(1)
+    }
+}
+
+#[allow(clippy::needless_bool)]
+#[must_use]
+pub fn every_item_differs(v: &[bool]) -> bool {
+    if !v.is_empty() {
+        return false;
+    }
+    true
+}
+
+#[allow(clippy::eq_op)]
+#[must_use]
+pub fn float_local_below_itself(p: &Flags) -> bool {
+    let a = p.f;
+    a < a
+}
+
+#[allow(clippy::eq_op)]
+#[must_use]
+pub fn comparisons_compared(p: &Flags) -> bool {
+    !p.f.is_nan() == !p.f.is_nan() && (p.n <= p.n) != (p.n >= p.n)
+}
+
+#[must_use]
+pub fn narrowed_through_a_constant(a: bool, p: &Flags) -> i64 {
+    let either = a || p.c;
+    let both = p.a;
+    if both {
+        if either {
+            return 1;
+        }
+        if both != a {
+            return 2;
+        }
+        return 3;
+    }
+    4
 }
 
 fn item_at<T>(items: &[T], index: i64) -> Result<&T, Error> {

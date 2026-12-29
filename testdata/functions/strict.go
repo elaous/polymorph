@@ -32,6 +32,13 @@ type Row struct {
 	Items []int64
 }
 
+type Flags struct {
+	N int64
+	F float64
+	A bool
+	C bool
+}
+
 // Cases whose output once failed a formatter or linter.
 func LongChain(alpha, beta, gamma, delta float64) float64 {
 	return alpha + beta - gamma + delta - alpha + beta - gamma + delta - alpha + beta - gamma + delta - alpha + beta - gamma + delta
@@ -263,6 +270,61 @@ func FallibleLocalReadElsewhere(xs []bool, i int64) (bool, error) {
 		return false, err
 	}
 	return b, nil
+}
+
+func SameBranchesBehindAFailure(xs []bool, i int64) (bool, error) {
+	a, err := at(xs, i)
+	if err != nil {
+		return false, err
+	}
+	r := true
+	if a {
+		r = true
+	}
+	return r, nil
+}
+
+func SameValuesBehindAFailure(xs []bool, i int64) (int64, error) {
+	a, err := at(xs, i)
+	if err != nil {
+		return 0, err
+	}
+	r := int64(1)
+	if a {
+		r = 1
+	}
+	return r, nil
+}
+
+func EveryItemDiffers(v []bool) bool {
+	if len(v) != 0 {
+		return false
+	}
+	return true
+}
+
+func FloatLocalBelowItself(p Flags) bool {
+	a := p.F
+	return a < a
+}
+
+func ComparisonsCompared(p Flags) bool {
+	return (p.F == p.F) == (p.F == p.F) && (p.N <= p.N) != (p.N >= p.N)
+}
+
+func NarrowedThroughAConstant(a bool, p Flags) int64 {
+	either := a || p.C
+	both := p.A
+	if both {
+		if either {
+			return 1
+		}
+		if both != a {
+			return 2
+		}
+		return 3
+	}
+	return 4
 }
 
 func at[T any](s []T, i int64) (T, error) {

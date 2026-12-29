@@ -31,6 +31,13 @@ struct Row {
   std::vector<std::int64_t> items;
 };
 
+struct Flags {
+  std::int64_t n = 0;
+  double f = 0;
+  bool a = false;
+  bool c = false;
+};
+
 // Cases whose output once failed a formatter or linter.
 [[nodiscard]] double LongChain(double alpha, double beta, double gamma,
                                double delta) noexcept;
@@ -118,6 +125,21 @@ struct Row {
 
 [[nodiscard]] bool FallibleLocalReadElsewhere(std::span<const bool> xs,
                                               std::int64_t i);
+
+[[nodiscard]] bool SameBranchesBehindAFailure(std::span<const bool> xs,
+                                              std::int64_t i);
+
+[[nodiscard]] std::int64_t SameValuesBehindAFailure(std::span<const bool> xs,
+                                                    std::int64_t i);
+
+[[nodiscard]] bool EveryItemDiffers(std::span<const bool> v) noexcept;
+
+[[nodiscard]] bool FloatLocalBelowItself(const Flags& p) noexcept;
+
+[[nodiscard]] bool ComparisonsCompared(const Flags& p) noexcept;
+
+[[nodiscard]] std::int64_t NarrowedThroughAConstant(bool a,
+                                                    const Flags& p) noexcept;
 
 }  // namespace strict::v1
 

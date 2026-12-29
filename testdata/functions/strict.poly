@@ -177,3 +177,41 @@ function fallible_local_read_elsewhere(xs: list<bool>, i: int64) -> bool {
   let b = xs[i]
   b && false || b
 }
+
+struct Flags {
+  n: int64
+  f: float64
+  a: bool
+  c: bool
+}
+
+function same_branches_behind_a_failure(xs: list<bool>, i: int64) -> bool {
+  let a = xs[i]
+  let r = a ? true : true
+  r
+}
+
+function same_values_behind_a_failure(xs: list<bool>, i: int64) -> int64 {
+  let a = xs[i]
+  let r = a ? 1 : 1
+  r
+}
+
+function every_item_differs(v: list<bool>) -> bool {
+  v.all(x, x != x)
+}
+
+function float_local_below_itself(p: Flags) -> bool {
+  let a = p.f
+  a < a
+}
+
+function comparisons_compared(p: Flags) -> bool {
+  (p.f == p.f) == (p.f == p.f) && (p.n <= p.n) != (p.n >= p.n)
+}
+
+function narrowed_through_a_constant(a: bool, p: Flags) -> int64 {
+  let either = a || p.c
+  let both = p.a
+  both ? (either ? 1 : (both != a ? 2 : 3)) : 4
+}
