@@ -393,6 +393,18 @@ pub fn refused_by_a_comparison(n: i64) -> bool {
     !(n > 0)
 }
 
+#[rustfmt::skip]
+#[must_use]
+pub fn refused_unless_one_of_two(a: bool, b: bool) -> bool {
+    !(!a && b)
+}
+
+#[rustfmt::skip]
+#[must_use]
+pub fn refused_unless_either(a: bool, b: bool) -> bool {
+    !(!a || b)
+}
+
 fn item_at<T>(items: &[T], index: i64) -> Result<&T, Error> {
     usize::try_from(index)
         .ok()

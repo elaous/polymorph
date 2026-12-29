@@ -229,3 +229,13 @@ function refused_by_a_comparison(n: int64) -> bool {
   let r = n > 0 ? false : true
   r
 }
+
+function refused_unless_one_of_two(a: bool, b: bool) -> bool {
+  let r = (!a && b) ? false : true
+  r
+}
+
+function refused_unless_either(a: bool, b: bool) -> bool {
+  let r = (!a || b) ? false : true
+  r
+}

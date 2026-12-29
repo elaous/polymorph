@@ -296,6 +296,18 @@ public static class Strict
         return r;
     }
 
+    public static bool RefusedUnlessOneOfTwo(bool a, bool b)
+    {
+        var r = !a && b ? false : true;
+        return r;
+    }
+
+    public static bool RefusedUnlessEither(bool a, bool b)
+    {
+        var r = !a || b ? false : true;
+        return r;
+    }
+
     private static int CodePointCount(string s)
     {
         var count = 0;

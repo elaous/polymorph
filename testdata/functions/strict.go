@@ -347,6 +347,22 @@ func RefusedByAComparison(n int64) bool {
 	return r
 }
 
+func RefusedUnlessOneOfTwo(a, b bool) bool {
+	r := true
+	if !a && b {
+		r = false
+	}
+	return r
+}
+
+func RefusedUnlessEither(a, b bool) bool {
+	r := true
+	if !a || b {
+		r = false
+	}
+	return r
+}
+
 func at[T any](s []T, i int64) (T, error) {
 	if i < 0 || i >= int64(len(s)) {
 		var zero T

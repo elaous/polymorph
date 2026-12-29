@@ -280,6 +280,16 @@ export function refusedByAComparison(n: bigint): boolean {
   return r;
 }
 
+export function refusedUnlessOneOfTwo(a: boolean, b: boolean): boolean {
+  const r = !a && b ? false : true;
+  return r;
+}
+
+export function refusedUnlessEither(a: boolean, b: boolean): boolean {
+  const r = !a || b ? false : true;
+  return r;
+}
+
 /** Orders by code point, unlike the < operator. */
 function compareStrings(a: string, b: string): number {
   const length = Math.min(a.length, b.length);

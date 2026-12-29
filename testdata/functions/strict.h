@@ -148,6 +148,10 @@ struct Flags {
 
 [[nodiscard]] bool RefusedByAComparison(std::int64_t n) noexcept;
 
+[[nodiscard]] bool RefusedUnlessOneOfTwo(bool a, bool b) noexcept;
+
+[[nodiscard]] bool RefusedUnlessEither(bool a, bool b) noexcept;
+
 }  // namespace strict::v1
 
 #endif  // STRICT_V1_STRICT_H_

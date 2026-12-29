@@ -332,6 +332,16 @@ def refused_by_a_comparison(n: int) -> bool:
     return r
 
 
+def refused_unless_one_of_two(a: bool, b: bool) -> bool:
+    r = not (not a and b)
+    return r
+
+
+def refused_unless_either(a: bool, b: bool) -> bool:
+    r = not (not a or b)
+    return r
+
+
 _T = TypeVar("_T")
 
 

@@ -303,4 +303,14 @@ bool RefusedByAComparison(std::int64_t n) noexcept {
   return r;
 }
 
+bool RefusedUnlessOneOfTwo(bool a, bool b) noexcept {
+  const bool r = !a && b ? false : true;
+  return r;
+}
+
+bool RefusedUnlessEither(bool a, bool b) noexcept {
+  const bool r = !a || b ? false : true;
+  return r;
+}
+
 }  // namespace strict::v1

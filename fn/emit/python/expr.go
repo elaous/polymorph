@@ -213,7 +213,8 @@ func (b *body) print(e ir.Expr) (string, int) {
 			if value {
 				return cond, prec
 			}
-			if rest, ok := strings.CutPrefix(cond, "not "); ok {
+			// Only a whole negation starts with its own "not".
+			if rest, ok := strings.CutPrefix(cond, "not "); ok && prec == precNot {
 				return rest, precNot
 			}
 			if prec < precNot {
