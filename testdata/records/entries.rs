@@ -28,8 +28,10 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
+#[rustfmt::skip]
 pub const FIRST: &str = "a";
 
+#[rustfmt::skip]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Item {
     pub name: String,
@@ -37,18 +39,21 @@ pub struct Item {
 }
 
 /// The returned map has no guaranteed order.
+#[rustfmt::skip]
 #[must_use]
 pub fn axes(x: i32, y: i32) -> BTreeMap<String, i32> {
     BTreeMap::from([("x".to_string(), x), ("y".to_string(), y)])
 }
 
 /// The returned map has no guaranteed order.
+#[rustfmt::skip]
 #[must_use]
 pub fn empty() -> BTreeMap<i64, String> {
     BTreeMap::<i64, String>::new()
 }
 
 /// The returned map has no guaranteed order.
+#[rustfmt::skip]
 pub fn sums(x: i64, y: i64) -> Result<BTreeMap<i64, i64>, Error> {
     let arg = div_i64(100, x)?;
     let sum = x.checked_add(y).ok_or(Error::Overflow)?;
@@ -56,6 +61,7 @@ pub fn sums(x: i64, y: i64) -> Result<BTreeMap<i64, i64>, Error> {
 }
 
 /// The returned map has no guaranteed order.
+#[rustfmt::skip]
 pub fn keyed(a: &str, b: &str, x: i64) -> Result<BTreeMap<String, i64>, Error> {
     let mut entries = BTreeMap::new();
     if entries.insert(a.to_string(), x).is_some() {
@@ -69,6 +75,7 @@ pub fn keyed(a: &str, b: &str, x: i64) -> Result<BTreeMap<String, i64>, Error> {
 }
 
 /// The returned map has no guaranteed order.
+#[rustfmt::skip]
 pub fn late(a: i64, b: i64, x: i64) -> Result<BTreeMap<i64, i64>, Error> {
     let mut entries = BTreeMap::new();
     if entries.insert(a, 1_i64).is_some() {
@@ -85,6 +92,7 @@ pub fn late(a: i64, b: i64, x: i64) -> Result<BTreeMap<i64, i64>, Error> {
     Ok(entries)
 }
 
+#[rustfmt::skip]
 pub fn mixed(a: &str) -> Result<i64, Error> {
     let mut entries = BTreeMap::new();
     if entries.insert(FIRST.to_string(), 1_i64).is_some() {
@@ -99,6 +107,7 @@ pub fn mixed(a: &str) -> Result<i64, Error> {
         .ok_or(Error::Overflow)
 }
 
+#[rustfmt::skip]
 pub fn chosen(flag: bool, k: u32, x: i64) -> Result<i64, Error> {
     let m = if flag {
         let mut entries = BTreeMap::new();
@@ -121,6 +130,7 @@ pub fn chosen(flag: bool, k: u32, x: i64) -> Result<i64, Error> {
 }
 
 /// The returned map has no guaranteed order.
+#[rustfmt::skip]
 pub fn items(a: &[Item]) -> Result<BTreeMap<String, Item>, Error> {
     if a.len() < 2 {
         return Err(Error::RequirementFailed("requirement failed: size(a) >= 2"));
@@ -142,11 +152,13 @@ pub fn items(a: &[Item]) -> Result<BTreeMap<String, Item>, Error> {
 }
 
 /// The returned map has no guaranteed order.
+#[rustfmt::skip]
 #[must_use]
 pub fn blobs(a: &[u8], b: &[u8]) -> BTreeMap<i32, Vec<u8>> {
     BTreeMap::from([(1_i32, a.to_vec()), (2, [a, b].concat())])
 }
 
+#[rustfmt::skip]
 pub fn each(a: &[String]) -> Result<Vec<i64>, Error> {
     let mut out = Vec::with_capacity(a.len());
     for x in a {
@@ -163,6 +175,7 @@ pub fn each(a: &[String]) -> Result<Vec<i64>, Error> {
 }
 
 /// The returned map has no guaranteed order.
+#[rustfmt::skip]
 pub fn narrow(k: i8) -> Result<BTreeMap<i8, u64>, Error> {
     let mut entries = BTreeMap::new();
     if entries.insert(k, 1_u64).is_some() {
@@ -175,6 +188,7 @@ pub fn narrow(k: i8) -> Result<BTreeMap<i8, u64>, Error> {
 }
 
 /// The returned map has no guaranteed order.
+#[rustfmt::skip]
 pub fn unsigned(k: u64, v: u8) -> Result<BTreeMap<u64, u8>, Error> {
     let mut entries = BTreeMap::new();
     if entries.insert(k, v).is_some() {

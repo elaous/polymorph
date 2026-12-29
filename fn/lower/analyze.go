@@ -162,7 +162,7 @@ func preempts(initial map[ir.FailKind]bool, body []ir.Stmt, acc *ir.Var, step as
 	if len(initial) == 0 {
 		return false
 	}
-	before := newPrefix(acc, nil)
+	before := &prefix{acc: acc, failures: map[ir.FailKind]bool{}}
 	before.block(body)
 	found := before.failures
 	// Lowering reads acc early or absorbably here.
@@ -173,18 +173,6 @@ func preempts(initial map[ir.FailKind]bool, body []ir.Stmt, acc *ir.Var, step as
 		return false
 	}
 	maps.Copy(found, initial)
-	return len(found) > 1 || found[ir.NoFailure]
-}
-
-// precedes reports a body failure that cel-go puts before the bound value's.
-func (l *lowerer) precedes(value map[ir.FailKind]bool, body []ir.Stmt, v *ir.Var) bool {
-	before := newPrefix(v, l.lazy)
-	before.block(body)
-	found := before.failures
-	if len(found) == 0 {
-		return false
-	}
-	maps.Copy(found, value)
 	return len(found) > 1 || found[ir.NoFailure]
 }
 
@@ -210,29 +198,11 @@ func deferred(e ast.Expr, name string) bool {
 type prefix struct {
 	acc      *ir.Var
 	failures map[ir.FailKind]bool
-	// lazy holds the statements that cel-go runs at a first read.
-	lazy    map[*ir.Var][]ir.Stmt
-	owner   map[ir.Stmt]*ir.Var
-	pending map[*ir.Var]bool
-}
-
-func newPrefix(acc *ir.Var, lazy map[*ir.Var][]ir.Stmt) *prefix {
-	p := &prefix{acc: acc, failures: map[ir.FailKind]bool{}, lazy: lazy, owner: map[ir.Stmt]*ir.Var{}, pending: map[*ir.Var]bool{}}
-	for v, stmts := range lazy {
-		for _, s := range stmts {
-			p.owner[s] = v
-		}
-	}
-	return p
 }
 
 // block reports whether body always reads acc.
 func (p *prefix) block(body []ir.Stmt) bool {
 	for _, s := range body {
-		if v := p.owner[s]; v != nil && v != p.acc {
-			p.pending[v] = true
-			continue
-		}
 		for _, e := range ir.Exprs(s) {
 			if p.expr(e) {
 				return true
@@ -256,13 +226,7 @@ func (p *prefix) block(body []ir.Stmt) bool {
 // expr reports whether e always reads acc; lazy operands never fail.
 func (p *prefix) expr(e ir.Expr) bool {
 	if r, ok := e.(*ir.Ref); ok {
-		if p.pending[r.Var] {
-			return p.force(r.Var)
-		}
 		return r.Var == p.acc
-	}
-	if b, ok := e.(*ir.Binary); ok && (b.Op == ir.And || b.Op == ir.Or) {
-		return p.expr(b.X)
 	}
 	if c, ok := e.(*ir.Cond); ok {
 		return p.expr(c.If) || p.expr(c.Then) && p.expr(c.Else)
@@ -274,31 +238,4 @@ func (p *prefix) expr(e ir.Expr) bool {
 	}
 	exprFailure(e, p.failures)
 	return false
-}
-
-// force runs a lazy value and reports whether it read acc.
-func (p *prefix) force(v *ir.Var) bool {
-	delete(p.pending, v)
-	stmts := p.lazy[v]
-	for _, s := range stmts {
-		delete(p.owner, s)
-	}
-	return p.block(stmts)
-}
-
-// boundVar is the variable that name reads, if it has one.
-func boundVar(env *scope, name string) *ir.Var {
-	var x ir.Expr
-	for s := env; s != nil && x == nil; s = s.parent {
-		if s.name == name {
-			x = s.value
-		}
-	}
-	if size, ok := x.(*ir.IndexToInt64); ok {
-		x = size.X
-	}
-	if r, ok := x.(*ir.Ref); ok {
-		return r.Var
-	}
-	return nil
 }

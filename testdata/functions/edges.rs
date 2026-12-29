@@ -26,6 +26,7 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
+#[rustfmt::skip]
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct P {
     pub r#type: f64,
@@ -33,6 +34,7 @@ pub struct P {
     pub err: Vec<u8>,
 }
 
+#[rustfmt::skip]
 #[allow(clippy::too_many_arguments)]
 #[must_use]
 pub fn a(
@@ -58,6 +60,7 @@ pub fn a(
     out
 }
 
+#[rustfmt::skip]
 #[allow(clippy::too_many_arguments)]
 pub fn bb(
     _at: &[f64],
@@ -101,6 +104,7 @@ pub fn bb(
     sum.checked_add(result2).ok_or(Error::Overflow)
 }
 
+#[rustfmt::skip]
 #[allow(clippy::too_many_arguments)]
 #[must_use]
 pub fn c(
@@ -130,6 +134,7 @@ pub fn c(
     acc1
 }
 
+#[rustfmt::skip]
 #[allow(clippy::too_many_arguments)]
 pub fn dd(
     _at: &[f64],
@@ -153,6 +158,7 @@ pub fn dd(
     String::from_utf8(acc).map_err(|_| Error::InvalidUtf8)
 }
 
+#[rustfmt::skip]
 #[allow(clippy::too_many_arguments)]
 #[must_use]
 pub fn e(
@@ -177,6 +183,7 @@ pub fn e(
     best.clone()
 }
 
+#[rustfmt::skip]
 #[allow(clippy::too_many_arguments)]
 pub fn ff(
     _at: &[f64],
@@ -203,6 +210,7 @@ pub fn ff(
     Ok(out)
 }
 
+#[rustfmt::skip]
 #[allow(clippy::too_many_arguments, clippy::unnecessary_min_or_max)]
 pub fn g(
     _at: &[f64],
@@ -225,6 +233,7 @@ pub fn g(
     product.checked_sub(result).ok_or(Error::Overflow)
 }
 
+#[rustfmt::skip]
 #[allow(clippy::too_many_arguments)]
 pub fn h(
     _at: &[f64],
@@ -243,6 +252,7 @@ pub fn h(
     Ok(largest + f)
 }
 
+#[rustfmt::skip]
 #[allow(clippy::too_many_arguments)]
 #[must_use]
 pub fn hh(
@@ -262,6 +272,7 @@ pub fn hh(
     result / 0.0
 }
 
+#[rustfmt::skip]
 #[allow(clippy::manual_clamp, clippy::too_many_arguments)]
 pub fn i2(
     _at: &[f64],
@@ -289,6 +300,7 @@ pub fn i2(
         .ok_or(Error::Overflow)
 }
 
+#[rustfmt::skip]
 #[allow(clippy::too_many_arguments)]
 pub fn j(
     at: &[f64],
@@ -314,6 +326,7 @@ pub fn j(
     Ok(acc)
 }
 
+#[rustfmt::skip]
 #[allow(clippy::too_many_arguments)]
 #[must_use]
 pub fn k(
@@ -335,6 +348,7 @@ pub fn k(
     [p.err.as_slice(), b].concat()
 }
 
+#[rustfmt::skip]
 #[allow(clippy::too_many_arguments)]
 #[must_use]
 pub fn ll(
@@ -357,6 +371,7 @@ pub fn ll(
     out
 }
 
+#[rustfmt::skip]
 #[allow(clippy::too_many_arguments)]
 #[must_use]
 pub fn m(
@@ -381,6 +396,7 @@ pub fn m(
     out
 }
 
+#[rustfmt::skip]
 #[allow(clippy::too_many_arguments)]
 pub fn n(
     at: &[f64],
@@ -410,6 +426,7 @@ pub fn n(
     Ok(!(flag && !(least > 0)) && (s == "a" || s.chars().count() > 1 && s < "m"))
 }
 
+#[rustfmt::skip]
 #[allow(clippy::same_item_push, clippy::too_many_arguments)]
 pub fn o(
     at: &[f64],
@@ -440,6 +457,7 @@ pub fn o(
     Ok(out1.len() as i64 + out2.len() as i64 + acc)
 }
 
+#[rustfmt::skip]
 #[allow(clippy::too_many_arguments)]
 pub fn pp(
     _at: &[f64],
@@ -465,6 +483,7 @@ pub fn pp(
     Ok(acc)
 }
 
+#[rustfmt::skip]
 #[allow(clippy::too_many_arguments)]
 pub fn q(
     _at: &[f64],
@@ -492,6 +511,7 @@ pub fn q(
     sum.checked_add(negated).ok_or(Error::Overflow)
 }
 
+#[rustfmt::skip]
 #[allow(clippy::too_many_arguments)]
 #[must_use]
 pub fn rr(

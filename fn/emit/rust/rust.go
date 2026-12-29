@@ -69,7 +69,7 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 		}
 		var out strings.Builder
 		g.message(&out, m)
-		types.WriteString(keep(out.String()))
+		types.WriteString(skipped(out.String()))
 	}
 	printed := map[variant]string{}
 	print := func(v variant) {
@@ -87,15 +87,15 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 		print(g.wanted[i])
 	}
 	for _, f := range file.Functions {
-		funcs.WriteString(keep(printed[variant{f, false}]))
-		funcs.WriteString(keep(printed[variant{f, true}]))
+		funcs.WriteString(skipped(printed[variant{f, false}]))
+		funcs.WriteString(skipped(printed[variant{f, true}]))
 	}
 	helpers := g.helperSource()
 	var hosts strings.Builder
 	for _, h := range file.Hosts {
 		var out strings.Builder
 		g.host(&out, h)
-		hosts.WriteString(keep(out.String()))
+		hosts.WriteString(skipped(out.String()))
 	}
 
 	var out strings.Builder
@@ -148,7 +148,7 @@ func (g *generator) constantSource() string {
 			value = b.constant(emit.Literally(c), false).flat()
 		}
 		fmt.Fprintf(&item, "%sconst %s: %s = %s;\n", visibility, g.consts[c], kind, value)
-		out.WriteString(keep(item.String()))
+		out.WriteString(skipped(item.String()))
 	}
 	return out.String()
 }

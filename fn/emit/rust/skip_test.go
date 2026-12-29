@@ -11,7 +11,7 @@ import (
 	"github.com/elaous/polymorph/fn/lower"
 )
 
-const longNames = `package naming.v1
+const awkward = `package naming.v1
 
 struct MeasurementOfTheWholeDocument {
   the_text_of_the_measured_document: string,
@@ -31,12 +31,18 @@ function chosen_value(values_to_choose_from: list<int64>, position_of_the_value:
   position_of_the_value > THE_LARGEST_ACCEPTED_NUMBER_OF_CHARACTERS ? values_to_choose_from[position_of_the_value] : 0
 }
 
-function total(values: list<int64>) -> int64 { reduce(values, v, acc, 0, acc + v) }
+function marked(items: list<string>) -> string {
+  reduce(items, x, joined, "", joined + x + (size(joined) > 2 ? "é" : "b"))
+}
+
+function short(parts: list<bytes>) -> string {
+  reduce(parts, part, joined, "", size(joined + string(part)) <= 6 ? joined + string(part) : joined)
+}
 `
 
-func TestLongNamesAreLeftToTheEmitter(t *testing.T) {
+func TestItemsAreLeftToTheEmitter(t *testing.T) {
 	source := filepath.Join(t.TempDir(), "naming.poly")
-	if err := os.WriteFile(source, []byte(longNames), 0o644); err != nil {
+	if err := os.WriteFile(source, []byte(awkward), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	loaded, err := load.Load(source)
@@ -52,12 +58,9 @@ func TestLongNamesAreLeftToTheEmitter(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := files["naming.rs"]
-	// The constant, the struct and two functions.
-	if n := strings.Count(got, "#[rustfmt::skip]\n"); n != 4 {
+	// The constant, the struct and four functions.
+	if n := strings.Count(got, "#[rustfmt::skip]\n"); n != 6 {
 		t.Errorf("%d items skipped\n%s", n, got)
-	}
-	if strings.Contains(got, "#[rustfmt::skip]\npub fn total") {
-		t.Error("short names were skipped")
 	}
 	if _, err := exec.LookPath("rustfmt"); err != nil {
 		t.Skip("rustfmt is not on the path")

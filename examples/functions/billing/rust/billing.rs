@@ -23,6 +23,7 @@ impl std::error::Error for Error {}
 /// split_tax splits a price that includes tax into the net price and the tax.
 ///
 /// Returns `(net_cents, tax_cents)`.
+#[rustfmt::skip]
 pub fn split_tax(gross_cents: i64, tax_percent: i64) -> Result<(i64, i64), Error> {
     if gross_cents < 0 {
         return Err(Error::RequirementFailed("gross_cents is negative"));
@@ -38,6 +39,7 @@ pub fn split_tax(gross_cents: i64, tax_percent: i64) -> Result<(i64, i64), Error
 }
 
 /// add_tip returns the amount with a tip on top, rounded down to a cent.
+#[rustfmt::skip]
 pub fn add_tip(amount_cents: i64, tip_percent: i64) -> Result<i64, Error> {
     if tip_percent < 0 {
         return Err(Error::RequirementFailed("tip_percent is negative"));
@@ -51,6 +53,7 @@ pub fn add_tip(amount_cents: i64, tip_percent: i64) -> Result<i64, Error> {
 }
 
 /// share_per_guest returns what each guest pays, rounded up to a cent.
+#[rustfmt::skip]
 pub fn share_per_guest(bill_cents: i64, tip_percent: i64, guests: i64) -> Result<i64, Error> {
     if bill_cents < 0 {
         return Err(Error::RequirementFailed("bill_cents is negative"));
@@ -65,6 +68,7 @@ pub fn share_per_guest(bill_cents: i64, tip_percent: i64, guests: i64) -> Result
 }
 
 /// tip_before_tax returns the amount to pay when the tip is on the net price only.
+#[rustfmt::skip]
 pub fn tip_before_tax(gross_cents: i64, tax_percent: i64, tip_percent: i64) -> Result<i64, Error> {
     let (net, tax) = split_tax(gross_cents, tax_percent)?;
     let with_tip = add_tip(net, tip_percent)?;

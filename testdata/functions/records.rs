@@ -19,6 +19,7 @@ impl std::fmt::Display for Error {
 impl std::error::Error for Error {}
 
 /// An item of the catalog.
+#[rustfmt::skip]
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Item {
     pub name: String,
@@ -28,6 +29,7 @@ pub struct Item {
     pub tags: Vec<String>,
 }
 
+#[rustfmt::skip]
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Line {
     pub item: Item,
@@ -37,6 +39,7 @@ pub struct Line {
 
 /// total returns the price of the order in cents.
 /// Quantities are widened before they are multiplied.
+#[rustfmt::skip]
 pub fn total(lines: &[Line], _limit: i64, _featured: &Item) -> Result<i64, Error> {
     let mut sum = 0_i64;
     for l in lines {
@@ -49,6 +52,7 @@ pub fn total(lines: &[Line], _limit: i64, _featured: &Item) -> Result<i64, Error
     Ok(sum)
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn names(lines: &[Line], _limit: i64, _featured: &Item) -> Vec<String> {
     let mut out = Vec::with_capacity(lines.len());
@@ -58,6 +62,7 @@ pub fn names(lines: &[Line], _limit: i64, _featured: &Item) -> Vec<String> {
     out
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn expensive(lines: &[Line], limit: i64, _featured: &Item) -> Vec<Line> {
     let mut out = Vec::new();
@@ -69,10 +74,12 @@ pub fn expensive(lines: &[Line], limit: i64, _featured: &Item) -> Vec<Line> {
     out
 }
 
+#[rustfmt::skip]
 pub fn first(lines: &[Line], _limit: i64, _featured: &Item) -> Result<Line, Error> {
     Ok(item_at(lines, 0)?.clone())
 }
 
+#[rustfmt::skip]
 pub fn featured(lines: &[Line], _limit: i64, featured: &Item) -> Result<Item, Error> {
     if !lines.is_empty() {
         let item = item_at(lines, 0)?;
@@ -81,11 +88,13 @@ pub fn featured(lines: &[Line], _limit: i64, featured: &Item) -> Result<Item, Er
     Ok(featured.clone())
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn tags(_lines: &[Line], _limit: i64, featured: &Item) -> Vec<String> {
     featured.tags.clone()
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn tagged(lines: &[Line], _limit: i64, featured: &Item) -> i64 {
     let mut out = Vec::new();
@@ -111,6 +120,7 @@ pub fn tagged(lines: &[Line], _limit: i64, featured: &Item) -> i64 {
     out.len() as i64
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn weight(lines: &[Line], _limit: i64, _featured: &Item) -> f32 {
     let mut sum = 0.0_f32;
@@ -120,6 +130,7 @@ pub fn weight(lines: &[Line], _limit: i64, _featured: &Item) -> f32 {
     sum
 }
 
+#[rustfmt::skip]
 pub fn levels(lines: &[Line], _limit: i64, _featured: &Item) -> Result<Vec<u8>, Error> {
     let mut out = Vec::with_capacity(lines.len());
     for l in lines {

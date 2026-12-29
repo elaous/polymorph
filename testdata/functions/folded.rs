@@ -27,22 +27,26 @@ impl std::fmt::Display for Error {
 impl std::error::Error for Error {}
 
 /// Cases whose output once failed to compile.
+#[rustfmt::skip]
 pub fn least_of_item(m: &[i64], b: i64) -> Result<i64, Error> {
     Ok((*item_at(m, b)?).min(3))
 }
 
+#[rustfmt::skip]
 pub fn least_of_items(m: &[i64], b: i64) -> Result<i64, Error> {
     let item = *item_at(m, b)?;
     let item1 = *item_at(m, 0)?;
     Ok(item.max(item1).max(3))
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn greatest_of_choice(i: bool, b: i64) -> i64 {
     let result = if i { 1_i64 } else { 7_i64 };
     result.max(b)
 }
 
+#[rustfmt::skip]
 pub fn greatest_of_floats(i: bool, x: f64) -> Result<f64, Error> {
     let result = if i { 1.0_f64 } else { 7.0_f64 };
     let largest = checked_max(result, x)?;
@@ -50,6 +54,7 @@ pub fn greatest_of_floats(i: bool, x: f64) -> Result<f64, Error> {
     Ok(largest + result1.sqrt())
 }
 
+#[rustfmt::skip]
 pub fn two_choices(i: bool, b: i64) -> Result<i64, Error> {
     let result = if i { 1_i64 } else { 7_i64 };
     let result1 = if i { 9 } else { 2 };
@@ -61,31 +66,37 @@ pub fn two_choices(i: bool, b: i64) -> Result<i64, Error> {
     sum.checked_add(b).ok_or(Error::Overflow)
 }
 
+#[rustfmt::skip]
 pub fn negated_constant(b: i64) -> Result<i64, Error> {
     let n = -1_i64;
     n.checked_add(b).ok_or(Error::Overflow)
 }
 
+#[rustfmt::skip]
 pub fn summed_constants(b: i64) -> Result<i64, Error> {
     let n = 3_i64;
     n.checked_add(b).ok_or(Error::Overflow)
 }
 
+#[rustfmt::skip]
 pub fn folded_operand(b: i64) -> Result<i64, Error> {
     let n = 4_i64;
     n.checked_add(b).ok_or(Error::Overflow)
 }
 
+#[rustfmt::skip]
 pub fn folded_magnitude(b: i64) -> Result<i64, Error> {
     let n = (-5_i64).checked_abs().ok_or(Error::Overflow)?;
     n.checked_add(b).ok_or(Error::Overflow)
 }
 
+#[rustfmt::skip]
 pub fn folded_conversion(_b: i64) -> Result<i32, Error> {
     let n = 1_i32;
     n.checked_add(2).ok_or(Error::Overflow)
 }
 
+#[rustfmt::skip]
 pub fn halved_largest(_b: i64, m: &[i64]) -> Result<i64, Error> {
     if m.is_empty() {
         return Err(Error::EmptyList);
@@ -98,6 +109,7 @@ pub fn halved_largest(_b: i64, m: &[i64]) -> Result<i64, Error> {
     Ok(r / 2)
 }
 
+#[rustfmt::skip]
 pub fn item_in_two_loops(m: &[i64], _s: i64, a: i64, l: &[i64]) -> Result<i64, Error> {
     let mut out = Vec::new();
     for &s in m {
@@ -117,6 +129,7 @@ pub fn item_in_two_loops(m: &[i64], _s: i64, a: i64, l: &[i64]) -> Result<i64, E
     Ok(*item_at(&out, i)?)
 }
 
+#[rustfmt::skip]
 pub fn nested_unread(m: &[i64]) -> Result<i64, Error> {
     let mut a = 0_i64;
     for _ in m {
@@ -133,33 +146,39 @@ pub fn nested_unread(m: &[i64]) -> Result<i64, Error> {
     Ok(a)
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn summed_floats(b: f32) -> f32 {
     let n = 0.70000005_f32;
     n + b
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn negated_zero(b: f64) -> f64 {
     let n = -0.0;
     n + b + 0.10000000149011612
 }
 
+#[rustfmt::skip]
 pub fn negated_argument(_i: bool, x: f32) -> Result<f32, Error> {
     let largest = checked_max(-1.0_f32, 2.0)?;
     Ok(largest + x)
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn compared_constant(_b: i64) -> bool {
     false
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn converted_constant(_b: i64) -> f64 {
     3.0
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn wide_product(i: bool) -> f64 {
     let result = if i { 2000000000 } else { 1 };
@@ -167,12 +186,14 @@ pub fn wide_product(i: bool) -> f64 {
     (result * 2_i64) as f64 + result1 as f64
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn wide_unsigned(i: bool) -> u64 {
     let result = if i { 4000000000 } else { 1 };
     result * 2_u64
 }
 
+#[rustfmt::skip]
 pub fn choice_argument(i: bool, b: i64, a: i64) -> Result<i64, Error> {
     let result = if i { 1_i64 } else { 2_i64 };
     let sum = (-result).checked_add(b).ok_or(Error::Overflow)?;
@@ -188,6 +209,7 @@ pub fn choice_argument(i: bool, b: i64, a: i64) -> Result<i64, Error> {
     sum2.checked_add(remainder).ok_or(Error::Overflow)
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn choice_receiver(i: bool) -> f64 {
     let result = if i { 1.0 } else { 2.0 };
@@ -196,12 +218,14 @@ pub fn choice_receiver(i: bool) -> f64 {
     (result * 2.0_f64).sqrt() + (result1 * 2.0_f64).abs() + (result2 * 2_i64).abs() as f64
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn kept_nothing(_m: &[i64]) -> i64 {
     let out = Vec::<i64>::new();
     out.len() as i64
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn choice_product(i: bool, j: bool) -> f64 {
     let result = if i { 2000000000_i64 } else { 1_i64 };
@@ -209,12 +233,14 @@ pub fn choice_product(i: bool, j: bool) -> f64 {
     (result * result1) as f64
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn infinite_product(x: f64) -> f64 {
     let n = f64::INFINITY;
     n + x
 }
 
+#[rustfmt::skip]
 pub fn zero_divisor(b: i64) -> Result<i64, Error> {
     let n = div_i64(1, 0)?;
     n.checked_add(b).ok_or(Error::Overflow)

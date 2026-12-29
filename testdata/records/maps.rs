@@ -28,23 +28,27 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
+#[rustfmt::skip]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Money {
     pub cents: i64,
 }
 
+#[rustfmt::skip]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Item {
     pub name: String,
     pub stock: BTreeMap<String, i32>,
 }
 
+#[rustfmt::skip]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Tally {
     pub counts: BTreeMap<String, i64>,
     pub labels: BTreeMap<i64, String>,
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn price(prices: &BTreeMap<String, i64>, name: &str) -> i64 {
     if prices.contains_key(name) {
@@ -53,10 +57,12 @@ pub fn price(prices: &BTreeMap<String, i64>, name: &str) -> i64 {
     0
 }
 
+#[rustfmt::skip]
 pub fn must(prices: &BTreeMap<String, i64>, name: &str) -> Result<i64, Error> {
     prices.get(name).copied().ok_or(Error::KeyNotFound)
 }
 
+#[rustfmt::skip]
 pub fn required(prices: &BTreeMap<String, i64>, name: &str) -> Result<i64, Error> {
     if !prices.contains_key(name) {
         return Err(Error::RequirementFailed("unknown"));
@@ -64,20 +70,24 @@ pub fn required(prices: &BTreeMap<String, i64>, name: &str) -> Result<i64, Error
     prices[name].checked_add(1).ok_or(Error::Overflow)
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn both(prices: &BTreeMap<String, i64>, name: &str) -> bool {
     prices.contains_key(name) && prices[name] > 0
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn either(prices: &BTreeMap<String, i64>, name: &str) -> bool {
     !prices.contains_key(name) || prices[name] > 0
 }
 
+#[rustfmt::skip]
 pub fn small(table: &BTreeMap<i8, String>, key: i8) -> Result<String, Error> {
     Ok(table.get(&key).ok_or(Error::KeyNotFound)?.clone())
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn wide(table: &BTreeMap<u64, bool>) -> i64 {
     let result = if table.contains_key(&u64::MAX) { 1 } else { 0 };
@@ -85,17 +95,20 @@ pub fn wide(table: &BTreeMap<u64, bool>) -> i64 {
 }
 
 /// The returned map has no guaranteed order.
+#[rustfmt::skip]
 #[must_use]
 pub fn keep(prices: &BTreeMap<String, Money>) -> BTreeMap<String, Money> {
     prices.clone()
 }
 
 /// The returned map has no guaranteed order.
+#[rustfmt::skip]
 #[must_use]
 pub fn stock(item: &Item) -> BTreeMap<String, i32> {
     item.stock.clone()
 }
 
+#[rustfmt::skip]
 pub fn one(item: &Item) -> Result<i32, Error> {
     item.stock
         .get(&item.name)
@@ -104,6 +117,7 @@ pub fn one(item: &Item) -> Result<i32, Error> {
 }
 
 /// The returned map has no guaranteed order.
+#[rustfmt::skip]
 #[must_use]
 pub fn pick(
     a: &BTreeMap<String, Vec<u8>>,
@@ -116,6 +130,7 @@ pub fn pick(
     b.clone()
 }
 
+#[rustfmt::skip]
 pub fn each(prices: &BTreeMap<String, i64>, names: &[String]) -> Result<Vec<i64>, Error> {
     let mut out = Vec::with_capacity(names.len());
     for n in names {
@@ -124,11 +139,13 @@ pub fn each(prices: &BTreeMap<String, i64>, names: &[String]) -> Result<Vec<i64>
     Ok(out)
 }
 
+#[rustfmt::skip]
 pub fn chained(a: &BTreeMap<i32, i32>, k: i32) -> Result<i32, Error> {
     let entry = a.get(&k).copied().ok_or(Error::KeyNotFound)?;
     a.get(&entry).copied().ok_or(Error::KeyNotFound)
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn counted(counts: &BTreeMap<String, i64>, labels: &BTreeMap<i64, String>) -> Tally {
     Tally {
@@ -137,6 +154,7 @@ pub fn counted(counts: &BTreeMap<String, i64>, labels: &BTreeMap<i64, String>) -
     }
 }
 
+#[rustfmt::skip]
 pub fn label(tally: &Tally, key: i64) -> Result<String, Error> {
     if !tally.labels.contains_key(&key) {
         return Err(Error::RequirementFailed("no label"));
@@ -144,6 +162,7 @@ pub fn label(tally: &Tally, key: i64) -> Result<String, Error> {
     Ok(tally.labels[&key].clone())
 }
 
+#[rustfmt::skip]
 pub fn nested(tallies: &[Tally], i: i64, name: &str) -> Result<i64, Error> {
     let item = item_at(tallies, i)?;
     if item.counts.contains_key(name) {
@@ -156,12 +175,14 @@ pub fn nested(tallies: &[Tally], i: i64, name: &str) -> Result<i64, Error> {
 /// Returned maps and sets have no guaranteed order.
 ///
 /// Returns `(first, total)`.
+#[rustfmt::skip]
 #[allow(clippy::type_complexity)]
 #[must_use]
 pub fn split_maps(a: &BTreeMap<u32, f64>, b: &BTreeMap<u32, f64>) -> (BTreeMap<u32, f64>, i64) {
     (a.clone(), a.len() as i64 + b.len() as i64)
 }
 
+#[rustfmt::skip]
 pub fn totals(a: &BTreeMap<u32, f64>) -> Result<i64, Error> {
     let (first, total) = split_maps(a, a);
     (first.len() as i64)
@@ -169,10 +190,12 @@ pub fn totals(a: &BTreeMap<u32, f64>) -> Result<i64, Error> {
         .ok_or(Error::Overflow)
 }
 
+#[rustfmt::skip]
 fn held(m: &BTreeMap<i16, Vec<u8>>, k: i16) -> Result<Vec<u8>, Error> {
     Ok(m.get(&k).ok_or(Error::KeyNotFound)?.clone())
 }
 
+#[rustfmt::skip]
 pub fn fetch(m: &BTreeMap<i16, Vec<u8>>, k: i16) -> Result<Vec<u8>, Error> {
     let found = held(m, k)?;
     let again = held(m, k)?;
@@ -180,17 +203,20 @@ pub fn fetch(m: &BTreeMap<i16, Vec<u8>>, k: i16) -> Result<Vec<u8>, Error> {
 }
 
 /// The returned map has no guaranteed order.
+#[rustfmt::skip]
 #[must_use]
 pub fn again(m: &BTreeMap<String, i64>) -> BTreeMap<String, i64> {
     keep_counts(m)
 }
 
 /// The returned map has no guaranteed order.
+#[rustfmt::skip]
 #[must_use]
 pub fn keep_counts(m: &BTreeMap<String, i64>) -> BTreeMap<String, i64> {
     m.clone()
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn fallback(m: &BTreeMap<String, String>, k: &str) -> String {
     if m.contains_key(k) {
@@ -199,6 +225,7 @@ pub fn fallback(m: &BTreeMap<String, String>, k: &str) -> String {
     [k, "?"].concat()
 }
 
+#[rustfmt::skip]
 pub fn listed<'a>(
     m: &'a BTreeMap<String, i64>,
     keys: &'a [String],
@@ -209,6 +236,7 @@ pub fn listed<'a>(
     until_error(items)
 }
 
+#[rustfmt::skip]
 pub fn spread<'a>(item: &'a Item, names: &'a [String]) -> impl Iterator<Item = i32> + 'a {
     names.iter().map(move |n| {
         if item.stock.contains_key(n) {
@@ -219,18 +247,21 @@ pub fn spread<'a>(item: &'a Item, names: &'a [String]) -> impl Iterator<Item = i
     })
 }
 
+#[rustfmt::skip]
 pub fn ordered(tallies: &[Tally], i: i64, x: i64) -> Result<bool, Error> {
     let sum = x.checked_add(1).ok_or(Error::Overflow)?;
     let item = item_at(tallies, i)?;
     Ok(item.labels.contains_key(&sum))
 }
 
+#[rustfmt::skip]
 pub fn looked(tallies: &[Tally], i: i64, x: i64) -> Result<String, Error> {
     let item = item_at(tallies, i)?;
     let sum = x.checked_add(1).ok_or(Error::Overflow)?;
     Ok(item.labels.get(&sum).ok_or(Error::KeyNotFound)?.clone())
 }
 
+#[rustfmt::skip]
 pub fn swapped(f: bool, x: i64, m: &BTreeMap<String, i64>) -> Result<i64, Error> {
     let result = if f {
         let quotient = div_i64(100, x)?;
@@ -241,6 +272,7 @@ pub fn swapped(f: bool, x: i64, m: &BTreeMap<String, i64>) -> Result<i64, Error>
     Ok(result.len() as i64)
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn adopted(m: &BTreeMap<String, String>, a: &[String]) -> i64 {
     let mut acc = BTreeMap::<String, String>::new();
@@ -252,6 +284,7 @@ pub fn adopted(m: &BTreeMap<String, String>, a: &[String]) -> i64 {
     acc.len() as i64
 }
 
+#[rustfmt::skip]
 pub fn early(s: &str, m: &BTreeMap<String, i64>, xs: &[String]) -> Result<i64, Error> {
     let mut entries = BTreeMap::new();
     if entries.insert(s.to_string(), 1_i64).is_some() {

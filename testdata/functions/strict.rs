@@ -18,6 +18,7 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
+#[rustfmt::skip]
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Cell {
     pub n: i64,
@@ -25,6 +26,7 @@ pub struct Cell {
     pub b: bool,
 }
 
+#[rustfmt::skip]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Pair {
     pub n: i64,
@@ -32,12 +34,14 @@ pub struct Pair {
     pub s: String,
 }
 
+#[rustfmt::skip]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Nest {
     pub inner: Pair,
 }
 
 /// Cases whose output once failed a formatter or linter.
+#[rustfmt::skip]
 #[must_use]
 pub fn long_chain(alpha: f64, beta: f64, gamma: f64, delta: f64) -> f64 {
     alpha + beta - gamma + delta - alpha + beta - gamma + delta - alpha + beta - gamma + delta
@@ -68,53 +72,63 @@ pub fn compared_chain(a: f64, very_long_parameter_name: f64) -> bool {
         == a * very_long_parameter_name
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn nul_before_digits(s: &str) -> String {
     [s, "\x001", "\x007", "\08"].concat()
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn nul_bytes(b: &[u8]) -> Vec<u8> {
     [b, b"\x001", b"\0a"].concat()
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn compared_booleans(x: bool) -> bool {
     x
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn denied_booleans(x: bool, y: bool) -> bool {
     !x && x == y
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn complements(_x: bool, n: i64) -> bool {
     n > 0
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn contradictions(_s: &str, _n: i64) -> bool {
     true
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn signed_zeros(x: f64) -> bool {
     1.0 / x / 0.0 > 0.0 || 1.0 / x / -0.0 > 0.0
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn chosen_number(x: i64) -> bool {
     let result = if x > 0 { 1 } else { 2 };
     result == 3
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn bound_number(x: i64) -> bool {
     let n = if x > 0 { 1_i64 } else { 2_i64 };
     n == 3
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn chosen_text(x: bool) -> bool {
     let result = if x { "a" } else { "b" };
@@ -122,6 +136,7 @@ pub fn chosen_text(x: bool) -> bool {
     result != "c" && result1 == 3.0
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn narrowed_booleans(x: bool, y: bool) -> bool {
     x || !y || x == y
@@ -135,6 +150,7 @@ pub fn narrowed_after_require(s: &str) -> Result<bool, Error> {
     Ok(s == "b")
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn narrowed_in_choice(s: &str, x: bool) -> bool {
     if s != "a" {
@@ -146,12 +162,14 @@ pub fn narrowed_in_choice(s: &str, x: bool) -> bool {
     s != "c"
 }
 
+#[rustfmt::skip]
 #[allow(clippy::const_is_empty)]
 #[must_use]
 pub fn constant_sizes(s: &str) -> bool {
     "".is_empty() && !"a".is_empty() && s.is_empty() && !b"".is_empty()
 }
 
+#[rustfmt::skip]
 #[allow(clippy::const_is_empty)]
 #[must_use]
 pub fn bound_sizes() -> bool {
@@ -177,12 +195,14 @@ pub fn narrowed_by_both_branches(x: i64, f: bool) -> bool {
     result && x == 3
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn narrowed_branches(x: i64) -> bool {
     let y = if x == 1 { x } else { 2_i64 };
     y == 3
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn denied_twice(_p: bool) -> bool {
     true
@@ -194,6 +214,7 @@ pub fn compared_with_itself(_p: bool) -> bool {
     true
 }
 
+#[rustfmt::skip]
 #[allow(clippy::double_comparisons, clippy::eq_op)]
 #[must_use]
 pub fn nan_checks(x: f64) -> bool {
@@ -214,6 +235,7 @@ pub fn failing_bool_comparison(xs: &[Cell], i: i64) -> Result<bool, Error> {
     Ok(item.b == item1.b)
 }
 
+#[rustfmt::skip]
 pub fn failing_float_less(xs: &[Cell], i: i64) -> Result<bool, Error> {
     let item = item_at(xs, i)?;
     let item1 = item_at(xs, i)?;
