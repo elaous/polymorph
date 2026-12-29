@@ -113,6 +113,9 @@ func (g *generator) declareNames() {
 			g.methods[m] = methods.Unique(camel(m.Name, true))
 		}
 	}
+	for _, h := range emit.Natives(g.file, "go") {
+		g.natives[h] = top.Unique(camel(h.Service, true) + "Native")
+	}
 }
 
 func (g *generator) namer() *emit.Namer {

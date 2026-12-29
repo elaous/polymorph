@@ -11,7 +11,7 @@ import (
 	"github.com/elaous/polymorph/fn/ir"
 )
 
-func init() { emit.Register("typescript", Emitter{}) }
+func init() { emit.Register("typescript", Emitter{}, emit.NativeBlocks) }
 
 // Emitter writes TypeScript modules.
 type Emitter struct{}
@@ -28,6 +28,7 @@ type generator struct {
 	funcs   map[*ir.Function]string
 	hosts   map[*ir.HostService]string
 	methods map[*ir.HostMethod]string
+	natives map[*ir.HostService]string
 	consts  map[*ir.Constant]string
 	// named holds the constants that code reads by name.
 	named map[*ir.Constant]bool
@@ -35,9 +36,13 @@ type generator struct {
 
 // Emit writes one module, <source>.ts.
 func (Emitter) Emit(file *ir.File) (map[string]string, error) {
-	_, source := generate(file)
+	g, source := generate(file)
 	base := file.Base()
-	return map[string]string{base + ".ts": source}, nil
+	files := map[string]string{base + ".ts": source}
+	if hosts := emit.Natives(file, "typescript"); len(hosts) > 0 {
+		files[base+"_native.ts"] = g.nativeSource(file, hosts)
+	}
+	return files, nil
 }
 
 // generate renders twice: first to learn which helpers claim names.
@@ -139,6 +144,7 @@ func newGenerator(file *ir.File, taken map[string]bool) *generator {
 		fields: map[*ir.Field]string{}, funcs: map[*ir.Function]string{},
 		hosts: map[*ir.HostService]string{}, methods: map[*ir.HostMethod]string{},
 		consts: map[*ir.Constant]string{}, named: map[*ir.Constant]bool{},
+		natives: map[*ir.HostService]string{},
 	}
 	types := emit.NewNamer(append(globals, "string", "number", "boolean", "bigint")...)
 	for _, m := range file.Messages {
@@ -156,6 +162,9 @@ func newGenerator(file *ir.File, taken map[string]bool) *generator {
 		for _, m := range h.Methods {
 			g.methods[m] = methods.Unique(camel(m.Name, false))
 		}
+	}
+	for _, h := range emit.Natives(file, "typescript") {
+		g.natives[h] = types.Unique(camel(h.Service, true) + "Native")
 	}
 	count := map[string]int{}
 	for _, f := range file.Functions {

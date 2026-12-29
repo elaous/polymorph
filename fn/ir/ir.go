@@ -47,6 +47,23 @@ func (f *File) Base() string {
 type HostService struct {
 	Service string
 	Methods []*HostMethod
+	// Natives holds hand-written implementations by language.
+	Natives map[string]*Native
+}
+
+// Native is the implementation of a host in one language.
+type Native struct {
+	// Client is the type of the value it holds, or empty.
+	Client  Code
+	Imports []Code
+	Bodies  map[*HostMethod]Code
+}
+
+// Code is text of a target language and where it was written.
+type Code struct {
+	Text         string
+	File         string
+	Line, Column int
 }
 
 type HostMethod struct {

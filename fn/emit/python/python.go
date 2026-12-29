@@ -11,7 +11,7 @@ import (
 	"github.com/elaous/polymorph/fn/ir"
 )
 
-func init() { emit.Register("python", Emitter{}) }
+func init() { emit.Register("python", Emitter{}, emit.NativeBlocks) }
 
 type Emitter struct{}
 
@@ -26,6 +26,7 @@ type generator struct {
 	funcs       map[*ir.Function]string
 	hosts       map[*ir.HostService]string
 	methods     map[*ir.HostMethod]string
+	natives     map[*ir.HostService]string
 	// patterns names the constant of each regular expression.
 	patterns map[string]string
 	consts   map[*ir.Constant]string
@@ -62,7 +63,11 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 	for _, block := range blocks {
 		out.WriteString("\n\n" + block)
 	}
-	return map[string]string{ModulePath(file) + ".py": out.String()}, nil
+	files := map[string]string{ModulePath(file) + ".py": out.String()}
+	if hosts := emit.Natives(file, "python"); len(hosts) > 0 {
+		files[ModulePath(file)+"_native.py"] = g.nativeSource(hosts)
+	}
+	return files, nil
 }
 
 // ModulePath is the slash path of the module, without extension.
@@ -94,7 +99,7 @@ func newGenerator(file *ir.File) *generator {
 		file: file, imports: map[string]bool{}, helpers: map[string]helper{},
 		types: map[*ir.Message]string{}, fields: map[*ir.Field]string{}, funcs: map[*ir.Function]string{},
 		hosts: map[*ir.HostService]string{}, methods: map[*ir.HostMethod]string{},
-		patterns: map[string]string{}, structNames: map[string]bool{},
+		patterns: map[string]string{}, structNames: map[string]bool{}, natives: map[*ir.HostService]string{},
 		consts: map[*ir.Constant]string{}, named: map[*ir.Constant]bool{},
 	}
 	g.declareNames()

@@ -46,10 +46,18 @@ func Translate(language string, f *ir.File) (map[string]string, error) {
 	if !ok {
 		return nil, fmt.Errorf("unknown language %q; choose from %s", language, strings.Join(Languages(), ", "))
 	}
-	for _, feature := range f.Features {
+	natives := Natives(f, language)
+	used := f.Features
+	if len(natives) > 0 {
+		used = append(slices.Clone(used), NativeBlocks)
+	}
+	for _, feature := range used {
 		if !slices.Contains(b.features, feature) {
 			return nil, fmt.Errorf("%s: %s is not supported yet", language, feature)
 		}
+	}
+	if err := complete(natives, language); err != nil {
+		return nil, fmt.Errorf("%s: %w", language, err)
 	}
 	files, err := b.emitter.Emit(f)
 	if err != nil {

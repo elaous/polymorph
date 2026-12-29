@@ -129,8 +129,8 @@ func loadPoly(dir string, names []string) (*File, error) {
 		}
 	}
 	for _, f := range p.opened {
-		if at, ok := firstNative(f.tree); ok {
-			p.fail(f.name, at, "native blocks are not supported yet")
+		if at, ok := functionNative(f.tree); ok {
+			p.fail(f.name, at, "native blocks in a function are not supported yet")
 		}
 	}
 	if len(p.file.Problems) > 0 {
@@ -168,7 +168,8 @@ func loadPoly(dir string, names []string) (*File, error) {
 	if len(p.file.Problems) == 0 {
 		p.collisions(functions)
 	}
-	if len(functions) == 0 && len(p.file.Constants) == 0 && len(p.file.Problems) == 0 {
+	written := slices.ContainsFunc(p.file.Hosts, func(h *ir.HostService) bool { return h.Natives != nil })
+	if len(functions) == 0 && len(p.file.Constants) == 0 && !written && len(p.file.Problems) == 0 {
 		p.loader.add(Problem{File: inputs[0].name, Message: "the files declare no function"})
 	}
 	if len(p.file.Problems) > 0 {
@@ -177,31 +178,50 @@ func loadPoly(dir string, names []string) (*File, error) {
 	return p.file, nil
 }
 
-// firstNative finds the first native block or client of a file.
-func firstNative(f *syntax.File) (syntax.Pos, bool) {
+// functionNative finds the first block or import meant for functions.
+func functionNative(f *syntax.File) (syntax.Pos, bool) {
 	var all []syntax.Pos
-	add := func(blocks []*syntax.Block) {
-		for _, b := range blocks {
-			all = append(all, b.Pos)
-		}
-	}
-	add(f.NativeImports)
-	for _, h := range f.Hosts {
-		add(h.Imports)
-		for _, c := range h.Clients {
-			all = append(all, c.Pos)
-		}
-		for _, m := range h.Methods {
-			add(m.Blocks)
-		}
+	for _, b := range f.NativeImports {
+		all = append(all, b.Pos)
 	}
 	for _, fn := range f.Functions {
-		add(fn.Blocks)
+		for _, b := range fn.Blocks {
+			all = append(all, b.Pos)
+		}
 	}
 	if len(all) == 0 {
 		return syntax.Pos{}, false
 	}
 	return slices.MinFunc(all, func(a, b syntax.Pos) int { return a.Offset - b.Offset }), true
+}
+
+// natives gathers the blocks of a host by language.
+func natives(file string, h *syntax.Host, methods map[*syntax.Signature]*ir.HostMethod) map[string]*ir.Native {
+	var out map[string]*ir.Native
+	of := func(language string) *ir.Native {
+		if out == nil {
+			out = map[string]*ir.Native{}
+		}
+		if out[language] == nil {
+			out[language] = &ir.Native{Bodies: map[*ir.HostMethod]ir.Code{}}
+		}
+		return out[language]
+	}
+	code := func(b *syntax.Block) ir.Code {
+		return ir.Code{Text: b.Code, File: file, Line: b.Start.Line, Column: b.Start.Column}
+	}
+	for _, m := range h.Methods {
+		for _, b := range m.Blocks {
+			of(b.Lang).Bodies[methods[m]] = code(b)
+		}
+	}
+	for _, c := range h.Clients {
+		of(c.Lang).Client = ir.Code{Text: c.Type, File: file, Line: c.Pos.Line, Column: c.Pos.Column}
+	}
+	for _, b := range h.Imports {
+		of(b.Lang).Imports = append(of(b.Lang).Imports, code(b))
+	}
+	return out
 }
 
 // open parses a file and what it imports, once.
@@ -552,6 +572,7 @@ func (p *polyLoader) declarations(inputs []*polyFile) []*polyFunction {
 			}
 			host := &ir.HostService{Service: h.Name}
 			members := map[string]string{}
+			loaded := map[*syntax.Signature]*ir.HostMethod{}
 			for _, m := range h.Methods {
 				if !claim(names, f, m.Pos, m.Name) || !claim(members, f, m.Pos, plain(m.Name)) {
 					continue
@@ -575,7 +596,9 @@ func (p *polyLoader) declarations(inputs []*polyFile) []*polyFunction {
 				host.Methods = append(host.Methods, method)
 				methods = append(methods, method)
 				owner[method] = host
+				loaded[m] = method
 			}
+			host.Natives = natives(f.name, h, loaded)
 			p.file.Hosts = append(p.file.Hosts, host)
 		}
 		peers := map[string]*Function{}
@@ -958,8 +981,14 @@ func (p *polyLoader) collisions(functions []*polyFunction) {
 	}
 	for _, f := range p.opened {
 		for _, h := range f.tree.Hosts {
-			if slices.ContainsFunc(p.file.Hosts, func(host *ir.HostService) bool { return host.Service == h.Name }) {
-				claim(f.name, h.Pos, "host interface", h.Name+"Host")
+			i := slices.IndexFunc(p.file.Hosts, func(host *ir.HostService) bool { return host.Service == h.Name })
+			if i < 0 {
+				continue
+			}
+			claim(f.name, h.Pos, "host interface", h.Name+"Host")
+			if p.file.Hosts[i].Natives != nil {
+				claim(f.name, h.Pos, "host implementation", h.Name+"Native")
+				claim(f.name, h.Pos, "host constructor", "New"+h.Name+"Native")
 			}
 		}
 	}
