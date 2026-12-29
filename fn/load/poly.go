@@ -821,8 +821,8 @@ func (p *polyLoader) bindings(fn *polyFunction, a *cel.Ast) bool {
 				taken = " is a constant, so it cannot name a loop variable"
 			}
 			if taken != "" {
-				at := a.NativeRep().SourceInfo().GetStartLocation(e.ID())
-				p.loader.add(fn.Problem(Position{Line: at.Line(), Column: at.Column() + 1}, name+taken))
+				line, column := fn.Locate(a.NativeRep(), e.ID())
+				p.loader.add(fn.Problem(Position{Line: line, Column: column}, name+taken))
 				ok = false
 			}
 		}
@@ -899,6 +899,7 @@ func (p *polyLoader) reach(functions []*polyFunction) {
 	for _, fn := range functions {
 		switch hosts := found[fn]; {
 		case len(hosts) > 1:
+			hosts = p.discovered(fn, functions)
 			p.loader.add(fn.Problem(Position{}, fmt.Sprintf("calls two hosts, %s and %s", hosts[0].Service, hosts[1].Service)))
 		case len(hosts) == 1:
 			fn.Host = hosts[0]
@@ -944,6 +945,38 @@ func (p *polyLoader) collisions(functions []*polyFunction) {
 		}
 		taken[plain(c.Name)] = "constant " + c.Name
 	}
+}
+
+// discovered lists the hosts fn reaches, nearest call first.
+func (p *polyLoader) discovered(fn *polyFunction, functions []*polyFunction) []*ir.HostService {
+	byFunction := map[*Function]*polyFunction{}
+	for _, f := range functions {
+		byFunction[f.Function] = f
+	}
+	var found []*ir.HostService
+	seen := map[*polyFunction]bool{}
+	var visit func(*polyFunction)
+	visit = func(at *polyFunction) {
+		if seen[at] {
+			return
+		}
+		seen[at] = true
+		for _, h := range p.file.Hosts {
+			if at.hosts[h] && !slices.Contains(found, h) {
+				found = append(found, h)
+			}
+		}
+		if at.Body == nil {
+			return
+		}
+		for _, name := range calls(at.Body) {
+			if peer := at.Peers[name]; peer != nil {
+				visit(byFunction[peer])
+			}
+		}
+	}
+	visit(fn)
+	return found
 }
 
 // compileNamed compiles x, reading "(name: value)" as named results.

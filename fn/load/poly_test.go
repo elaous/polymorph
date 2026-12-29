@@ -165,6 +165,10 @@ func TestPolyProblems(t *testing.T) {
 		"function size() -> bool { true }":                                       "cannot take the name of a CEL function, macro or reserved word",
 		"host A { function a() -> bool }\nhost B { function b() -> bool }\n" +
 			"function f(x: bool) -> bool { x ? a() : b() }": "calls two hosts, A and B",
+		"host A { function a() -> bool }\nhost B { function b() -> bool }\n" +
+			"function g() -> bool { a() }\nfunction f(x: bool) -> bool { x ? g() : b() }": "f: calls two hosts, B and A",
+		"const LIMIT = 1\nfunction f(a: list<int64>) -> list<int64> {\n" +
+			"  a.map(x, x).map(LIMIT, 1) }": "t.poly:4:18: f: LIMIT is a constant",
 		"struct S { x: int8 }":          "the files declare no function",
 		"function f() -> int64 { 1 ) }": "t.poly:2:27: ",
 		"import \"other.proto\"\n" + f:  "only .poly files can be imported",
