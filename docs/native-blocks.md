@@ -1,7 +1,7 @@
 # Native blocks
 
-Status: step 1 of [section 9](#9-order-of-work) is built: the parser reads blocks, and the compiler still rejects a\nfile that has one. The choices still open are in
-[section 10](#10-choices-still-open).
+Status: step 1 of [section 9](#9-order-of-work) is built: the parser reads blocks, and the compiler still rejects a
+file that has one. The choices still open are in [section 10](#10-choices-still-open).
 
 A native block is code in one target language, written inside a `.poly` file. polymorph copies it into that
 language's output. polymorph does not read it, apart from the Go syntax check in [section 6](#6-errors).
