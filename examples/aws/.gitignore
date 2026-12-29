@@ -1,0 +1,6 @@
+csharp/bin/
+csharp/obj/
+python/venv/
+rust/target/
+typescript/node_modules/
+typescript/out/
