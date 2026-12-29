@@ -119,7 +119,7 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 		b.stmts(b.fn.Body)
 		if b.forward != nil {
 			b.start()
-		} else if b.fn.Stream && len(b.fn.Body) == 0 {
+		} else if b.holdsItems && !ir.Yields(b.fn.Body) {
 			b.line("co_return;")
 		}
 		definition := fmt.Sprintf("%s {\n%s}\n", b.signature(true), b.out.String())

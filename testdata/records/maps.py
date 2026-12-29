@@ -151,7 +151,10 @@ def nested(tallies: Sequence[Tally], i: int, name: str) -> int:
 
 
 def split_maps(a: Mapping[int, float], b: Mapping[int, float]) -> SplitMapsResult:
-    """a, b: uint32 keys, 0 to 2**32 - 1."""
+    """Returned maps and sets have no guaranteed order.
+
+    a, b: uint32 keys, 0 to 2**32 - 1.
+    """
     return (
         SplitMapsResult(first={operator.index(k): float(v) for k, v in a.items()}, total=len(a) + len(b))
     )

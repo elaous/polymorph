@@ -114,10 +114,7 @@ def blobs(a: bytes, b: bytes) -> dict[int, bytes]:
     """The returned map has no guaranteed order."""
     a = _bytes(a)
     b = _bytes(b)
-    entries: dict[int, bytes] = {}
-    _insert(entries, 1, bytes(a))
-    _insert(entries, 2, a + b)
-    return entries
+    return {1: bytes(a), 2: a + b}
 
 
 def each(a: Sequence[str]) -> list[int]:

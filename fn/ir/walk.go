@@ -190,6 +190,18 @@ func Failure(e Expr) FailKind {
 	return NoFailure
 }
 
+// Yields reports whether the statements can give an item.
+func Yields(body []Stmt) bool {
+	found := false
+	Walk(body, func(s Stmt) {
+		switch s.(type) {
+		case *Yield, *YieldAll:
+			found = true
+		}
+	}, func(Expr) {})
+	return found
+}
+
 // CanFail reports whether evaluating the statements may fail.
 func CanFail(body []Stmt) bool {
 	found := false

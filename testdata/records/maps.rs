@@ -153,6 +153,8 @@ pub fn nested(tallies: &[Tally], i: i64, name: &str) -> Result<i64, Error> {
     Ok(-1)
 }
 
+/// Returned maps and sets have no guaranteed order.
+///
 /// Returns `(first, total)`.
 #[allow(clippy::type_complexity)]
 #[must_use]

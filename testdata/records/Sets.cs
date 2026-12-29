@@ -141,6 +141,9 @@ public static class Sets
         }
     }
 
+    /// <summary>
+    /// Returned maps and sets have no guaranteed order.
+    /// </summary>
     public static (SortedSet<string> Items, long Total) Several(ReadOnlySpan<string> a)
     {
         var items = new SortedSet<string>(a.ToArray(), CodePointOrder.Instance);

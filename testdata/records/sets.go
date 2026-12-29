@@ -123,6 +123,7 @@ func Lazily(s map[int8]struct{}) iter.Seq[int8] {
 	}
 }
 
+// Returned maps and sets have no guaranteed order.
 func Several(a []string) (items map[string]struct{}, total int64) {
 	items = toSet(a)
 	return items, int64(len(items))

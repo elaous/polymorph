@@ -167,15 +167,8 @@ std::map<std::string, Item, std::less<>> Items(std::span<const Item> a) {
 
 std::map<std::int32_t, std::vector<std::uint8_t>, std::less<>> Blobs(
     std::span<const std::uint8_t> a, std::span<const std::uint8_t> b) {
-  std::map<std::int32_t, std::vector<std::uint8_t>, std::less<>> entries;
-  if (!entries.emplace(1,
-              std::vector<std::uint8_t>(a.begin(), a.end())).second) {
-    throw std::invalid_argument("duplicate key");
-  }
-  if (!entries.emplace(2, Concat(a, b)).second) {
-    throw std::invalid_argument("duplicate key");
-  }
-  return entries;
+  return {{1, std::vector<std::uint8_t>(a.begin(), a.end())},
+          {2, Concat(a, b)}};
 }
 
 std::vector<std::int64_t> Each(std::span<const std::string> a) {

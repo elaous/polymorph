@@ -156,7 +156,7 @@ func (b *body) stream(sequence string, items []ir.Stmt) {
 		b.line("return [];")
 	case len(b.fn.Body) == 0:
 		b.iterator = true
-		b.stmts(items)
+		b.yielding(items)
 	default:
 		name := b.unique(b.free("Items"))
 		b.line("return %s();", name)
@@ -164,8 +164,16 @@ func (b *body) stream(sequence string, items []ir.Stmt) {
 		b.line("%s %s()", sequence, name)
 		b.open()
 		b.iterator = true
-		b.stmts(items)
+		b.yielding(items)
 		b.close()
+	}
+}
+
+// yielding writes the statements of an iterator method.
+func (b *body) yielding(items []ir.Stmt) {
+	b.stmts(items)
+	if !ir.Yields(items) {
+		b.line("yield break;")
 	}
 }
 

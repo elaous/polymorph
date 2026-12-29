@@ -104,10 +104,7 @@ export function items(a: readonly Item[]): Map<string, Item> {
 
 /** The returned map has no guaranteed order. */
 export function blobs(a: Uint8Array, b: Uint8Array): Map<number, Uint8Array> {
-  const entries = new Map<number, Uint8Array>();
-  insertUnique(entries, 1, new Uint8Array(a));
-  insertUnique(entries, 2, concatBytes(a, b));
-  return entries;
+  return new Map<number, Uint8Array>([[1, new Uint8Array(a)], [2, concatBytes(a, b)]]);
 }
 
 export function each(a: readonly string[]): bigint[] {

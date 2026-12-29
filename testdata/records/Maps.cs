@@ -138,6 +138,9 @@ public static class Maps
         return -1;
     }
 
+    /// <summary>
+    /// Returned maps and sets have no guaranteed order.
+    /// </summary>
     public static (SortedDictionary<uint, double> First, long Total) SplitMaps(
         IReadOnlyDictionary<uint, double> a,
         IReadOnlyDictionary<uint, double> b)

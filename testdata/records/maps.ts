@@ -133,6 +133,8 @@ export function nested(tallies: readonly Tally[], i: bigint, name: string): bigi
 }
 
 /**
+ * Returned maps and sets have no guaranteed order.
+ *
  * @param a uint32 keys, 0 to 4294967295
  * @param b uint32 keys, 0 to 4294967295
  */

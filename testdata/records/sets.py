@@ -133,6 +133,7 @@ def lazily(s: AbstractSet[int]) -> Iterator[int]:
 
 
 def several(a: Sequence[str]) -> SeveralResult:
+    """Returned maps and sets have no guaranteed order."""
     items = set(a)
     return SeveralResult(items=items, total=len(items))
 

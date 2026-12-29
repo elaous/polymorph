@@ -34,7 +34,9 @@ func (g *generator) split(f *ir.Function) []*body {
 			whole.Body = f.Items
 		}
 		g.funcs[&whole] = g.funcs[f]
-		return []*body{g.newBody(&whole)}
+		b := g.newBody(&whole)
+		b.holdsItems = len(f.Body) == 0
+		return []*body{b}
 	}
 	call := g.newBody(f)
 	items := &ir.Function{Result: f.Result, Body: f.Items, Stream: true}
@@ -71,7 +73,9 @@ func (g *generator) split(f *ir.Function) []*body {
 		}
 	}, func(ir.Expr) {})
 	call.forward = items
-	return []*body{g.newStream(items, locals), call}
+	held := g.newStream(items, locals)
+	held.holdsItems = true
+	return []*body{held, call}
 }
 
 // start calls the function that holds the items.

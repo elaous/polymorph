@@ -119,6 +119,7 @@ export function* lazily(s: ReadonlySet<number>): Generator<number, void, undefin
   }
 }
 
+/** Returned maps and sets have no guaranteed order. */
 export function several(
   a: readonly string[],
 ): { readonly items: Set<string>; readonly total: bigint } {

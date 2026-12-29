@@ -142,15 +142,9 @@ pub fn items(a: &[Item]) -> Result<BTreeMap<String, Item>, Error> {
 }
 
 /// The returned map has no guaranteed order.
-pub fn blobs(a: &[u8], b: &[u8]) -> Result<BTreeMap<i32, Vec<u8>>, Error> {
-    let mut entries = BTreeMap::new();
-    if entries.insert(1_i32, a.to_vec()).is_some() {
-        return Err(Error::DuplicateKey);
-    }
-    if entries.insert(2_i32, [a, b].concat()).is_some() {
-        return Err(Error::DuplicateKey);
-    }
-    Ok(entries)
+#[must_use]
+pub fn blobs(a: &[u8], b: &[u8]) -> BTreeMap<i32, Vec<u8>> {
+    BTreeMap::from([(1_i32, a.to_vec()), (2, [a, b].concat())])
 }
 
 pub fn each(a: &[String]) -> Result<Vec<i64>, Error> {

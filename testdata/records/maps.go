@@ -137,6 +137,7 @@ func Nested(tallies []Tally, i int64, name string) (int64, error) {
 	return -1, nil
 }
 
+// Returned maps and sets have no guaranteed order.
 func SplitMaps(a, b map[uint32]float64) (first map[uint32]float64, total int64) {
 	return maps.Clone(a), int64(len(a)) + int64(len(b))
 }

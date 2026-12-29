@@ -153,9 +153,17 @@ func (b *body) forEach(s *ir.ForEach) {
 	b.end()
 }
 
+// emptyRange allows the 0..0 that lists.range(0) asks for.
+func (b *body) emptyRange(s *ir.ForRange) {
+	if c, ok := s.Count.(*ir.Const); ok && c.Value == int64(0) {
+		b.allow("clippy::reversed_empty_ranges")
+	}
+}
+
 func (b *body) forRange(s *ir.ForRange) {
 	p := b.loops[s]
 	if len(p.lists) == 0 {
+		b.emptyRange(s)
 		b.hoist(s.Count)
 		count := b.value(s.Count)
 		b.open()

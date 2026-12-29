@@ -147,16 +147,7 @@ public static class Entries
     /// </summary>
     public static SortedDictionary<int, byte[]> Blobs(ReadOnlySpan<byte> a, ReadOnlySpan<byte> b)
     {
-        var entries = new SortedDictionary<int, byte[]>();
-        if (!entries.TryAdd(1, a.ToArray()))
-        {
-            throw new ArgumentException("duplicate key");
-        }
-        if (!entries.TryAdd(2, Concat(a, b)))
-        {
-            throw new ArgumentException("duplicate key");
-        }
-        return entries;
+        return new SortedDictionary<int, byte[]>() { { 1, a.ToArray() }, { 2, Concat(a, b) } };
     }
 
     public static long[] Each(ReadOnlySpan<string> a)

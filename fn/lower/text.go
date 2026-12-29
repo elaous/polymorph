@@ -5,7 +5,9 @@ import (
 	"strings"
 
 	"cel.dev/cel-go/common/ast"
+	"cel.dev/cel-go/common/types"
 	"github.com/elaous/polymorph/fn/ir"
+	"github.com/elaous/polymorph/fn/load"
 )
 
 func stringConst(s string) ir.Expr { return &ir.Const{T: ir.Scalar(ir.String), Value: s} }
@@ -52,7 +54,27 @@ func (l *lowerer) isSplit(x ir.Expr) bool {
 func fixedValue(e ast.Expr, env *scope) (any, bool) {
 	switch e.Kind() {
 	case ast.LiteralKind:
-		return e.AsLiteral().Value(), true
+		switch v := e.AsLiteral().Value().(type) {
+		case int64, uint64, string:
+			return v, true
+		}
+	case ast.CallKind:
+		call := e.AsCall()
+		to, ok := conversions[call.FunctionName()]
+		if !ok || call.IsMemberFunction() || len(call.Args()) != 1 || !to.Integer() {
+			break
+		}
+		value, ok := fixedValue(call.Args()[0], env)
+		if _, text := value.(string); !ok || text {
+			break
+		}
+		from := ir.Int64
+		if _, unsigned := value.(uint64); unsigned {
+			from = ir.Uint64
+		}
+		if v := load.Convert(to, load.Value(from, value)); !types.IsError(v) {
+			return load.GoValue(v), true
+		}
 	case ast.IdentKind:
 		for s := env; s != nil; s = s.parent {
 			if s.name != e.AsIdent() {

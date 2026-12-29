@@ -144,8 +144,17 @@ func loadPoly(dir string, names []string) (*File, error) {
 	constants := p.constants(inputs)
 	functions := p.declarations(inputs)
 	if len(p.file.Problems) == 0 {
+		// One index for each file keeps lookups linear.
+		indexes := map[*polyFile]map[string]*Constant{}
 		for _, fn := range functions {
 			fn.Constants = constants[fn.file]
+			if indexes[fn.file] == nil {
+				indexes[fn.file] = make(map[string]*Constant, len(fn.Constants))
+				for _, c := range fn.Constants {
+					indexes[fn.file][c.Name] = c
+				}
+			}
+			fn.named = indexes[fn.file]
 			p.define(fn)
 		}
 		p.reach(functions)
@@ -830,7 +839,7 @@ func (p *polyLoader) bindings(fn *polyFunction, a *cel.Ast) bool {
 			if reservedHere[name] {
 				taken = " is a reserved word"
 			}
-			if slices.ContainsFunc(fn.Constants, func(c *Constant) bool { return c.Name == name }) {
+			if fn.named[name] != nil {
 				taken = " is a constant, so it cannot name a loop variable"
 			}
 			if taken != "" {

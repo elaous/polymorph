@@ -171,13 +171,18 @@ func (b *body) stream(items []ir.Stmt, result string) {
 		b.line("return iter(())")
 		return
 	}
-	if b.genexp(items) {
+	if ir.Yields(items) && b.genexp(items) {
 		return
 	}
 	name := b.fresh("items", ir.Scalar(ir.Bool))
 	b.lines = append(b.lines, "")
 	b.line("def %s() -> %s:", name, result)
-	b.block(func() { b.stmts(items) })
+	b.block(func() {
+		b.stmts(items)
+		if !ir.Yields(items) {
+			b.line("yield from ()")
+		}
+	})
 	b.lines = append(b.lines, "")
 	b.line("return %s()", name)
 }

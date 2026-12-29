@@ -162,6 +162,7 @@ inline constexpr std::string_view kRoot = "root";
 
 [[nodiscard]] Stream<std::int8_t> Lazily(std::set<std::int8_t, std::less<>> s);
 
+// Returned maps and sets have no guaranteed order.
 [[nodiscard]] SeveralResult Several(std::span<const std::string> a);
 
 [[nodiscard]] std::int64_t Viewed(bool f,

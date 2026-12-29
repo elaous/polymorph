@@ -41,6 +41,8 @@ type body struct {
 	host string
 	// forward is the function that holds the items of this stream.
 	forward *ir.Function
+	// holdsItems marks the body that gives the items.
+	holdsItems bool
 	// typing is positive inside arithmetic on literals alone.
 	typing int
 }
@@ -335,7 +337,12 @@ func (b *body) stmt(s ir.Stmt) {
 		count := b.expr(s.Count)
 		i := b.names.Unique(snake(s.Var.Name))
 		b.vars[s.Var] = i
-		b.open("for (%s %s = %d; %s < %s; ++%s)", b.owned(s.Var.Type), i, s.Start, i, count, i)
+		below := "<"
+		// An unsigned < 0 fails -Wtype-limits.
+		if c, ok := s.Count.(*ir.Const); ok && c.Value == int64(0) {
+			below = "!="
+		}
+		b.open("for (%s %s = %d; %s %s %s; ++%s)", b.owned(s.Var.Type), i, s.Start, i, below, count, i)
 		b.stmts(s.Body)
 		b.close()
 	case *ir.NewList:

@@ -150,10 +150,10 @@ class RequirementError : public std::invalid_argument {
 `
 
 func (g *generator) declarePatterns() {
-	names := emit.NewNamer()
+	g.namer()
 	for _, p := range emit.Patterns(g.file) {
 		subject := pascal(p.Subject)
-		g.patterns[p.Source] = names.Unique("k" + subject + "Pattern")
+		g.patterns[p.Source] = g.reserved.Unique("k" + subject + "Pattern")
 	}
 }
 

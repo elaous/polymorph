@@ -79,6 +79,7 @@ type Function struct {
 	Stream bool
 	// Constants are those its CEL can name.
 	Constants []*Constant
+	named     map[string]*Constant
 	// Statements are in the order they run.
 	Statements []Statement
 	Body       *cel.Ast
@@ -676,12 +677,10 @@ func newEnv(p *provider, fn *Function, sources []string, extra ...cel.EnvOption)
 			}
 		}
 	}
-	for _, c := range fn.Constants {
-		if mentioned[c.Name] {
+	for _, name := range names {
+		if c := fn.named[name]; c != nil {
 			opts = append(opts, cel.Variable(c.Name, CELType(c.Type)))
 		}
-	}
-	for _, name := range names {
 		if peer := fn.Peers[name]; peer != nil {
 			opts = append(opts, peer.Declare())
 		}

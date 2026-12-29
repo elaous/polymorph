@@ -172,17 +172,8 @@ func Items(a []Item) (map[string]Item, error) {
 }
 
 // The returned map has no guaranteed order.
-func Blobs(a, b []byte) (map[int32][]byte, error) {
-	entries := map[int32][]byte{}
-	if _, found := entries[1]; found {
-		return nil, errDuplicate
-	}
-	entries[1] = bytes.Clone(a)
-	if _, found := entries[2]; found {
-		return nil, errDuplicate
-	}
-	entries[2] = concat(a, b)
-	return entries, nil
+func Blobs(a, b []byte) map[int32][]byte {
+	return map[int32][]byte{1: bytes.Clone(a), 2: concat(a, b)}
 }
 
 func Each(a []string) ([]int64, error) {

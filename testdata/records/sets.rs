@@ -133,6 +133,8 @@ pub fn lazily(s: &BTreeSet<i8>) -> impl Iterator<Item = i8> + '_ {
     items.into_iter()
 }
 
+/// Returned maps and sets have no guaranteed order.
+///
 /// Returns `(items, total)`.
 #[must_use]
 pub fn several(a: &[String]) -> (BTreeSet<String>, i64) {

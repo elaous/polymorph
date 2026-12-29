@@ -21,7 +21,7 @@ func File(f *load.File) (*ir.File, error) {
 	problems := slices.Clone(f.Problems)
 	p := &program{
 		file: out, functions: map[*load.Function]*ir.Function{}, done: map[*load.Function]bool{},
-		failures: map[*load.Function]*rejection{}, recursive: recursive(f.Functions),
+		failures: map[*load.Function]*rejection{}, recursive: recursive(f.Functions), scopes: map[prefixKey]*scope{},
 	}
 	for _, c := range f.Constants {
 		out.Constants = append(out.Constants, c.Constant)
@@ -92,6 +92,7 @@ type program struct {
 	done      map[*load.Function]bool
 	failures  map[*load.Function]*rejection
 	recursive map[*load.Function]bool
+	scopes    map[prefixKey]*scope
 }
 
 // function has no body or Fails until fn is lowered.
@@ -267,24 +268,42 @@ type lowerer struct {
 	results map[int64]ir.Type
 	// borrowed holds locals that may alias an input buffer.
 	borrowed map[*ir.Var]bool
+	// fallibleStages remembers which fused loops can fail.
+	fallibleStages map[node]bool
+}
+
+type node struct {
+	ast *ast.AST
+	id  int64
 }
 
 func newLowerer(p *program) *lowerer {
 	return &lowerer{
 		ranges: map[*ir.Var]interval{}, sizeVars: map[*ir.Var]ir.Expr{}, counters: map[*ir.Var]string{},
 		sizes: map[string]string{}, keys: map[*ir.Var]ir.Expr{}, present: map[string]bool{}, fresh: map[*ir.Var]bool{}, borrowed: map[*ir.Var]bool{},
-		results: map[int64]ir.Type{},
-		splits:  map[*ir.Var]bool{}, program: p,
+		results: map[int64]ir.Type{}, fallibleStages: map[node]bool{},
+		splits: map[*ir.Var]bool{}, program: p,
 	}
 }
 
-// constants puts the named values in scope.
-func constants(declared []*load.Constant) *scope {
-	var env *scope
-	for _, c := range declared {
-		env = env.with(c.Name, &ir.Const{T: c.Type, Value: c.Value, Named: c.Constant})
+// constants puts the named values in scope, shared between callers.
+func (p *program) constants(declared []*load.Constant) *scope {
+	if len(declared) == 0 {
+		return nil
+	}
+	key := prefixKey{&declared[0], len(declared)}
+	env := p.scopes[key]
+	if env == nil {
+		c := declared[len(declared)-1]
+		env = p.constants(declared[:len(declared)-1]).with(c.Name, &ir.Const{T: c.Type, Value: c.Value, Named: c.Constant})
+		p.scopes[key] = env
 	}
 	return env
+}
+
+type prefixKey struct {
+	first **load.Constant
+	n     int
 }
 
 // constant holds a value to the rules of a body.
@@ -292,7 +311,7 @@ func (p *program) constant(c *load.Constant) (failed *rejection) {
 	l := newLowerer(p)
 	defer l.recover(&failed)
 	l.ast, l.label, l.locate = c.AST.NativeRep(), "value", c.Locate
-	l.lower(l.ast.Expr(), constants(c.Earlier))
+	l.lower(l.ast.Expr(), p.constants(c.Earlier))
 	return nil
 }
 
@@ -318,7 +337,7 @@ func (p *program) define(fn *load.Function) (failed *rejection) {
 			l.host[m.Name] = m
 		}
 	}
-	env := constants(fn.Constants)
+	env := p.constants(fn.Constants)
 	for _, v := range out.Params {
 		l.borrowed[v] = true
 		env = env.with(v.Name, &ir.Ref{Var: v})
@@ -370,6 +389,8 @@ func (p *program) define(fn *load.Function) (failed *rejection) {
 	if k := out.Result.Kind; k == ir.Map || k == ir.Set {
 		note := "\n\nThe returned " + k.String() + " has no guaranteed order."
 		out.Doc = strings.TrimPrefix(out.Doc+note, "\n\n")
+	} else if m := out.Result.Message; m != nil && m.Results && unordered(m) {
+		out.Doc = strings.TrimPrefix(out.Doc+"\n\nReturned maps and sets have no guaranteed order.", "\n\n")
 	}
 	l.checkRead(out.All(), lets)
 	l.checkResults(results)
@@ -389,6 +410,13 @@ func (p *program) define(fn *load.Function) (failed *rejection) {
 	}
 	out.Fails, out.ItemsFail = ir.CanFail(out.Body), ir.CanFail(out.Items)
 	return nil
+}
+
+// unordered reports a field that is a map or a set.
+func unordered(m *ir.Message) bool {
+	return slices.ContainsFunc(m.Fields, func(f *ir.Field) bool {
+		return f.Type.Kind == ir.Map || f.Type.Kind == ir.Set
+	})
 }
 
 // failure builds new statements at each call: a Var is declared once.
@@ -910,6 +938,19 @@ func buildsList(x ir.Expr) bool {
 		return true
 	case *ir.Binary:
 		return x.Type().Kind == ir.List
+	case *ir.Cond:
+		return buildsList(x.Then) || buildsList(x.Else)
+	}
+	return false
+}
+
+// buildsMap reports a map made where it stands.
+func buildsMap(x ir.Expr) bool {
+	switch x := x.(type) {
+	case *ir.MapValue:
+		return true
+	case *ir.Cond:
+		return buildsMap(x.Then) || buildsMap(x.Else)
 	}
 	return false
 }
@@ -959,6 +1000,9 @@ func same(a, b ir.Type) bool {
 // resultIDs marks the expressions that are the result itself.
 func resultIDs(e ast.Expr, t ir.Type, out map[int64]ir.Type) {
 	out[e.ID()] = t
+	if e.Kind() == ast.ComprehensionKind && isBind(e.AsComprehension()) {
+		resultIDs(e.AsComprehension().Result(), t, out)
+	}
 	if e.Kind() == ast.CallKind && e.AsCall().FunctionName() == operators.Conditional {
 		for _, branch := range e.AsCall().Args()[1:] {
 			resultIDs(branch, t, out)
@@ -1152,11 +1196,16 @@ func (l *lowerer) call(e ast.Expr, env *scope) ir.Expr {
 // next lowers e after x, keeping x's failure ahead of e's.
 func (l *lowerer) next(x ir.Expr, e ast.Expr, env *scope) (ir.Expr, ir.Expr) {
 	stmts, y := l.captured(e, env)
+	return l.after(x, stmts), y
+}
+
+// after emits stmts behind x, keeping x's failure ahead.
+func (l *lowerer) after(x ir.Expr, stmts []ir.Stmt) ir.Expr {
 	if ir.CanFail(stmts) && canFail(nil, x) {
 		x = &ir.Ref{Var: l.declare("left", x)}
 	}
 	l.emit(stmts...)
-	return x, y
+	return x
 }
 
 func (l *lowerer) leftOperand(e ast.Expr, env *scope, op string, use func([]ir.Stmt, ir.Expr)) {
@@ -1245,9 +1294,13 @@ func (l *lowerer) unite(a, b string) {
 func (l *lowerer) index(x, i ir.Expr) ir.Expr {
 	if x.Type().Kind == ir.Map {
 		l.key(x, i)
+		if buildsMap(x) {
+			x = l.stable("entries", x)
+		}
 		return &ir.Lookup{X: x, Key: i, Checked: !l.present[entry(x, i)]}
 	}
-	if buildsList(x) {
+	// Rust borrows the item, so the list needs a local.
+	if _, keys := x.(*ir.SortedKeys); keys || buildsList(x) {
 		x = l.stable("items", x)
 	}
 	if k := x.Type().Kind; k != ir.List && k != ir.Bytes {
@@ -1279,14 +1332,23 @@ func (l *lowerer) extreme(name string, args []ast.Expr, env *scope) ir.Expr {
 	if !best.Type().Kind.Numeric() {
 		l.fail("%s of %s is not supported", name, best.Type())
 	}
+	type argument struct {
+		stmts []ir.Stmt
+		value ir.Expr
+	}
+	rest := make([]argument, len(args)-1)
+	for i, a := range args[1:] {
+		rest[i].stmts, rest[i].value = l.captured(a, env)
+	}
 	// cel-go evaluates every argument before comparing any.
-	early := best.Type().Kind.Float() && slices.ContainsFunc(args[min(2, len(args)):], l.fallible(env))
+	early := best.Type().Kind.Float() && slices.ContainsFunc(rest[min(1, len(rest)):], func(a argument) bool {
+		return canFail(a.stmts, a.value)
+	})
 	values := []ir.Expr{best}
-	for _, a := range args[1:] {
+	for _, a := range rest {
 		last := len(values) - 1
-		var y ir.Expr
-		values[last], y = l.next(values[last], a, env)
-		values = append(values, y)
+		values[last] = l.after(values[last], a.stmts)
+		values = append(values, a.value)
 	}
 	for i, v := range values {
 		if early && canFail(nil, v) {
@@ -1299,15 +1361,6 @@ func (l *lowerer) extreme(name string, args []ast.Expr, env *scope) ir.Expr {
 		best = l.pick(name, best, v)
 	}
 	return best
-}
-
-// fallible tries an argument without keeping what it emits.
-func (l *lowerer) fallible(env *scope) func(ast.Expr) bool {
-	return func(e ast.Expr) bool {
-		var x ir.Expr
-		stmts := l.capture(func() { x = l.lower(e, env) })
-		return canFail(stmts, x)
-	}
 }
 
 func (l *lowerer) stable(name string, x ir.Expr) ir.Expr {
@@ -1428,14 +1481,20 @@ func (l *lowerer) source(e ast.Expr, env *scope, fuse bool) loop {
 
 // consume fuses only infallible stages, keeping cel-go's failure order.
 func (l *lowerer) consume(e ast.Expr, env *scope, name string, used bool) loop {
-	if !used {
+	key := node{l.ast, e.ID()}
+	fallible, known := l.fallibleStages[key]
+	if !used || fallible {
 		return l.source(e, env, false)
 	}
 	var p loop
 	setup := l.capture(func() { p = l.source(e, env, true) })
-	dry := l.capture(func() { l.iterate(p, name, true, func(ir.Expr) {}) })
-	if ir.CanFail(dry) {
-		return l.source(e, env, false)
+	// Trying twice per level takes exponential time.
+	if !known {
+		dry := l.capture(func() { l.iterate(p, name, true, func(ir.Expr) {}) })
+		l.fallibleStages[key] = ir.CanFail(dry)
+		if l.fallibleStages[key] {
+			return l.source(e, env, false)
+		}
 	}
 	l.emit(setup...)
 	return p
@@ -1728,8 +1787,9 @@ func (l *lowerer) assignInto(acc *ir.Var, e ast.Expr, env *scope, sums *[]*ir.Bi
 	if e.Kind() == ast.CallKind && e.AsCall().FunctionName() == operators.Conditional {
 		args := e.AsCall().Args()
 		setup, cond := l.captured(args[0], env)
-		then := l.capture(func() { l.assignInto(acc, args[1], env, sums) })
-		other := l.capture(func() { l.assignInto(acc, args[2], env, sums) })
+		var then, other []ir.Stmt
+		l.assume(cond, true, func() { then = l.capture(func() { l.assignInto(acc, args[1], env, sums) }) })
+		l.assume(cond, false, func() { other = l.capture(func() { l.assignInto(acc, args[2], env, sums) }) })
 		if len(then)+len(other) == 0 && !canFail(setup, cond) {
 			return
 		}
@@ -1958,6 +2018,14 @@ func (l *lowerer) key(m, k ir.Expr) {
 // entry names a key of a map, or is "" when it cannot be followed.
 func entry(m, k ir.Expr) string {
 	key := path(k)
+	switch size := asIndex(k).(type) {
+	case *ir.Ref:
+		key = path(size)
+	case *ir.Len:
+		if p := path(size.X); p != "" {
+			key = "size " + p
+		}
+	}
 	if c, ok := k.(*ir.Const); ok {
 		key = fmt.Sprintf("%T %#v", c.Value, c.Value)
 	}

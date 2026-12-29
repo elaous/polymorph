@@ -51,7 +51,7 @@ var (
 
 	pythonMembers = words("bool bytes dataclass dict float int list str")
 	takenFields   = []taken{
-		{"C#", pascalName, nil, words("Deconstruct Equals GetHashCode PrintMembers ToString")},
+		{"C#", pascalName, nil, words("Clone Deconstruct Equals GetHashCode PrintMembers ToString")},
 		{"C++", snakeName, nil, emit.CppKeywords},
 		{"Python", snakeName, nil, slices.Concat(emit.PythonKeywords, pythonMembers)},
 		{"Python", snakeName, with(ir.Sets), []string{"set"}},
@@ -160,7 +160,8 @@ func snakeName(name string) string { return strings.Join(emit.Words(name), "_") 
 func languages(out *ir.File, rules []taken, name string) []string {
 	var found []string
 	for _, r := range rules {
-		if (r.when == nil || r.when(out)) && slices.Contains(r.names, r.spell(name)) && !slices.Contains(found, r.language) {
+		// when walks the whole file, so test names first.
+		if slices.Contains(r.names, r.spell(name)) && (r.when == nil || r.when(out)) && !slices.Contains(found, r.language) {
 			found = append(found, r.language)
 		}
 	}

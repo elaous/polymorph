@@ -179,6 +179,7 @@ struct SplitMapsResult {
 [[nodiscard]] std::int64_t Nested(std::span<const Tally> tallies,
                                   std::int64_t i, std::string_view name);
 
+// Returned maps and sets have no guaranteed order.
 [[nodiscard]] SplitMapsResult SplitMaps(
     const std::map<std::uint32_t, double, std::less<>>& a,
     const std::map<std::uint32_t, double, std::less<>>& b);

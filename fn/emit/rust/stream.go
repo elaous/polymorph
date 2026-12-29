@@ -13,16 +13,7 @@ import (
 )
 
 // yields reports whether s gives items.
-func yields(s ir.Stmt) bool {
-	found := false
-	ir.Walk([]ir.Stmt{s}, func(x ir.Stmt) {
-		switch x.(type) {
-		case *ir.Yield, *ir.YieldAll:
-			found = true
-		}
-	}, func(ir.Expr) {})
-	return found
-}
+func yields(s ir.Stmt) bool { return ir.Yields([]ir.Stmt{s}) }
 
 // lifetime is the one that the items of a stream borrow for.
 func (b *body) lifetime() (string, bool) {
@@ -200,6 +191,9 @@ func parts(stmts []ir.Stmt) [][]ir.Stmt {
 		}
 		out = append(out, part)
 	}
+	if rest := stmts[start:]; ir.CanFail(rest) {
+		out = append(out, rest)
+	}
 	return out
 }
 
@@ -248,6 +242,9 @@ func (b *body) keep(part []ir.Stmt, later captures) {
 func (b *body) part(stmts []ir.Stmt, later captures, hint string) (writer, string) {
 	last := stmts[len(stmts)-1]
 	setup := stmts[:len(stmts)-1]
+	if !ir.Yields(stmts) {
+		return b.failing(stmts), ""
+	}
 	switch x := last.(type) {
 	case *ir.Yield:
 		return func(s slot) { b.elements(stmts, s) }, ""
@@ -288,6 +285,18 @@ func (b *body) part(stmts []ir.Stmt, later captures, hint string) (writer, strin
 			}
 		})
 	}, ""
+}
+
+// failing gives no item, only the failure of the statements.
+func (b *body) failing(stmts []ir.Stmt) writer {
+	b.helpers["started"] = true
+	captured := b.capture(stmts)
+	return func(s slot) {
+		b.closure("started("+captured.move()+"|| -> Result<_, Error> ", ")", captured, s, func() {
+			b.stmts(stmts, false)
+			b.line("Ok(std::iter::empty())")
+		})
+	}
 }
 
 // source names what a loop walks before its adapters.
@@ -793,6 +802,7 @@ func (b *body) walk(s ir.Stmt, space slot) {
 	owned := false
 	switch s := s.(type) {
 	case *ir.ForRange:
+		b.emptyRange(s)
 		count := b.value(s.Count)
 		source = leaf(fmt.Sprintf("(%d..%s)", s.Start, atLeast(count, precAdd).flat()))
 		stmts, item, owned = inlined(s.Body), s.Var, true

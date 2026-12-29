@@ -926,3 +926,41 @@ func check(t *testing.T, pkg, source, want string) {
 		t.Errorf("%s %s: got %v, want %q", pkg, source, err, want)
 	}
 }
+
+func TestReviewedRejections(t *testing.T) {
+	for _, c := range []struct{ source, want string }{
+		{"function f(x: int64) -> int64 { size({b\"a\": x, b\"b\": x}) }", "a map key is a string or an integer, not bytes"},
+		{"function f(a: int64) -> map<int32, int64> { {int32(1): a, int32(1): a} }", "a map literal repeats a key"},
+		{"const ONE = 1\nfunction f(a: int64) -> map<uint8, int64> { {uint8(ONE): a, uint8(1u): a} }", "a map literal repeats a key"},
+		{"function f(a: int64) -> map<int8, int64> { {int8(300): a, int8(1): a} }", "constant expression always fails"},
+		{"struct Array { a: int64 }\nfunction f(x: Array) -> int64 { x.a }", "type Array clashes with a built-in name in TypeScript"},
+		{"struct S { clone: int64 }\nfunction f(s: S) -> int64 { s.clone }", "S: field clone clashes with a built-in name in C#"},
+	} {
+		check(t, "t.v1", c.source, c.want)
+	}
+}
+
+func TestGuardedLookupsCannotFail(t *testing.T) {
+	for _, source := range []string{
+		"function f(a: list<string>, m: map<string, int64>) -> int64 { reduce(a, k, acc, 0, k in m ? m[k] : acc) }",
+		"function f(a: list<string>, m: map<string, string>) -> string { reduce(a, k, acc, \"\", k in m ? acc + m[k] : acc) }",
+		"function f(a: list<int64>, m: map<int64, int64>) -> int64 {\n  let n = size(a)\n  n in m ? m[n] : 0\n}",
+		"function f(a: list<int64>, m: map<int64, int64>) -> int64 { size(a) in m ? m[size(a)] : 0 }",
+		"function f(m: map<int64, int64>) -> list<int64> { lists.range(5).map(n, n in m ? m[n] : 0) }",
+	} {
+		path := filepath.Join(t.TempDir(), "t.poly")
+		if err := os.WriteFile(path, []byte("package t.v1\n\n"+source+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		loaded, err := load.Load(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		file, err := lower.File(loaded)
+		if err != nil {
+			t.Errorf("%s: %v", source, err)
+		} else if file.Functions[0].Fails {
+			t.Errorf("%s: can fail", source)
+		}
+	}
+}
