@@ -294,6 +294,11 @@ func execute(ctx context.Context, program Program, dir, input string) ([]driverR
 			return nil, err
 		}
 	}
+	// Compilers leave their scratch files where the directory goes.
+	scratch := filepath.Join(dir, "polymorph_tmp")
+	if err := os.MkdirAll(scratch, 0o755); err != nil {
+		return nil, err
+	}
 	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 	run := func(args []string, stdin string, building bool) (string, error) {
@@ -305,7 +310,7 @@ func execute(ctx context.Context, program Program, dir, input string) ([]driverR
 		killTree(cmd)
 		cmd.WaitDelay = 10 * time.Second
 		cmd.Dir = dir
-		cmd.Env = append(os.Environ(), program.Env...)
+		cmd.Env = append(append(os.Environ(), "TMPDIR="+scratch), program.Env...)
 		cmd.Stdin = strings.NewReader(stdin)
 		var stdout, stderr bytes.Buffer
 		cmd.Stdout, cmd.Stderr = &stdout, &stderr
