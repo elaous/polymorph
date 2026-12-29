@@ -1,0 +1,22 @@
+syntax = "proto3";
+package feed.v1;
+
+import "polymorph/v1/function.proto";
+
+service Feed {
+  // Squares gives the square of every number.
+  rpc Squares(Numbers) returns (stream Number) {
+    option (polymorph.v1.function) = {
+      require: { cel: "size(values) < 100", message: "too many values" }
+      body: "values.map(x, x * x)"
+    };
+  }
+}
+
+message Numbers {
+  repeated int32 values = 1;
+}
+
+message Number {
+  int32 value = 1;
+}

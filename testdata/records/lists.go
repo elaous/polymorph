@@ -255,6 +255,34 @@ func Seeded(a []int64) []int64 {
 	return s
 }
 
+func Borrowed(a, b []string) []string {
+	acc := []string{}
+	for _, x := range b {
+		if x == "a" {
+			acc = a
+		}
+	}
+	return slices.Clone(acc)
+}
+
+func Offset(a []int64, n int64) (int64, error) {
+	acc, err := divInt(1, n)
+	if err != nil {
+		return 0, err
+	}
+	for _, x := range a {
+		remainder, err := remInt(1, x)
+		if err != nil {
+			return 0, err
+		}
+		acc, err = addInt(acc, remainder)
+		if err != nil {
+			return 0, err
+		}
+	}
+	return acc, nil
+}
+
 type integer interface{ signed | unsigned }
 
 type signed interface {

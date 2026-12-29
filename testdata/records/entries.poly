@@ -1,0 +1,57 @@
+package entries.v1
+
+struct Item {
+  name: string
+  count: int32
+}
+
+const FIRST = "a"
+
+function axes(x: int32, y: int32) -> map<string, int32> {
+  {"x": x, "y": y}
+}
+
+function empty() -> map<int64, string> { {} }
+
+function sums(x: int64, y: int64) -> map<int64, int64> {
+  {1: 100 / x, 2: x + y}
+}
+
+function keyed(a: string, b: string, x: int64) -> map<string, int64> {
+  {a: x, b: 100 / x}
+}
+
+function late(a: int64, b: int64, x: int64) -> map<int64, int64> {
+  {a: 1, b: 2, a + b: 100 / x}
+}
+
+function mixed(a: string) -> int64 {
+  let m = {FIRST: 1, a: 2}
+  size(m) + m[a]
+}
+
+function chosen(flag: bool, k: uint32, x: int64) -> int64 {
+  let m = flag ? {k: 100 / x, k + uint32(1): x} : {}
+  k in m ? m[k] : size(m)
+}
+
+function items(a: list<Item>) -> map<string, Item> {
+  require size(a) >= 2
+  {a[0].name: a[0], a[1].name: a[1]}
+}
+
+function blobs(a: bytes, b: bytes) -> map<int32, bytes> {
+  {int32(1): a, int32(2): a + b}
+}
+
+function each(a: list<string>) -> list<int64> {
+  a.map(x, size({x: 1, "a": 2}))
+}
+
+function narrow(k: int8) -> map<int8, uint64> {
+  {k: 1u, int8(2): 2u}
+}
+
+function unsigned(k: uint64, v: uint8) -> map<uint64, uint8> {
+  {k: v, 7u: uint8(1)}
+}

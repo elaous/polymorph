@@ -1,8 +1,12 @@
 package lower
 
 import (
+	"maps"
+	"slices"
+
 	"cel.dev/cel-go/common/ast"
 	"cel.dev/cel-go/common/operators"
+	"github.com/elaous/polymorph/fn/ir"
 )
 
 // children returns the subexpressions of e with the names each one hides.
@@ -27,6 +31,11 @@ func children(e ast.Expr) (out []ast.Expr, hidden []map[string]bool) {
 	case ast.ListKind:
 		for _, a := range e.AsList().Elements() {
 			add(a)
+		}
+	case ast.MapKind:
+		for _, entry := range e.AsMap().Entries() {
+			add(entry.AsMapEntry().Key())
+			add(entry.AsMapEntry().Value())
 		}
 	case ast.StructKind:
 		for _, f := range e.AsStruct().Fields() {
@@ -115,4 +124,118 @@ func isBind(c ast.ComprehensionExpr) bool { return c.IterVar() == "#unused" }
 
 func isReduce(c ast.ComprehensionExpr) bool {
 	return !isBind(c) && c.AccuVar() != "__result__" && c.AccuVar() != "@result"
+}
+
+// failures lists how body can fail; NoFailure stands for any way.
+func failures(body []ir.Stmt) map[ir.FailKind]bool {
+	out := map[ir.FailKind]bool{}
+	ir.Walk(body, func(s ir.Stmt) { statementFailure(s, out) }, func(e ir.Expr) { exprFailure(e, out) })
+	return out
+}
+
+func statementFailure(s ir.Stmt, out map[ir.FailKind]bool) {
+	switch s := s.(type) {
+	case *ir.Insert:
+		out[ir.DuplicateKey] = true
+	case *ir.Fail:
+		out[ir.NoFailure] = true
+	case *ir.YieldAll:
+		if s.Value.Func.ItemsFail {
+			out[ir.NoFailure] = true
+		}
+	}
+}
+
+func exprFailure(e ir.Expr, out map[ir.FailKind]bool) {
+	switch kind := ir.Failure(e); kind {
+	case ir.NoFailure:
+	case ir.CallFailed, ir.HostFailed:
+		out[ir.NoFailure] = true
+	default:
+		out[kind] = true
+	}
+}
+
+// preempts reports a step failure that cel-go puts before the initial one.
+// cel-go evaluates the initial value only when acc is first read.
+func preempts(initial map[ir.FailKind]bool, body []ir.Stmt, acc *ir.Var, step ast.Expr, name string) bool {
+	if len(initial) == 0 {
+		return false
+	}
+	before := &prefix{acc: acc, failures: map[ir.FailKind]bool{}}
+	before.block(body)
+	found := before.failures
+	// Lowering reads acc early or absorbably here.
+	if deferred(step, name) {
+		found = failures(body)
+	}
+	if len(found) == 0 {
+		return false
+	}
+	maps.Copy(found, initial)
+	return len(found) > 1 || found[ir.NoFailure]
+}
+
+// deferred reports name under && or ||, or in a cel.bind value.
+func deferred(e ast.Expr, name string) bool {
+	switch {
+	case e.Kind() == ast.CallKind:
+		f := e.AsCall().FunctionName()
+		if (f == operators.LogicalAnd || f == operators.LogicalOr) && refs(e, name) {
+			return true
+		}
+	case e.Kind() == ast.ComprehensionKind && isBind(e.AsComprehension()):
+		init := e.AsComprehension().AccuInit()
+		if init.Kind() != ast.IdentKind && refs(init, name) {
+			return true
+		}
+	}
+	kids, _ := children(e)
+	return slices.ContainsFunc(kids, func(c ast.Expr) bool { return deferred(c, name) })
+}
+
+// prefix collects the failures that can precede reading acc.
+type prefix struct {
+	acc      *ir.Var
+	failures map[ir.FailKind]bool
+}
+
+// block reports whether body always reads acc.
+func (p *prefix) block(body []ir.Stmt) bool {
+	for _, s := range body {
+		for _, e := range ir.Exprs(s) {
+			if p.expr(e) {
+				return true
+			}
+		}
+		statementFailure(s, p.failures)
+		if branch, ok := s.(*ir.If); ok {
+			then, other := p.block(branch.Then), p.block(branch.Else)
+			if then && other {
+				return true
+			}
+			continue
+		}
+		for _, inner := range ir.Blocks(s) {
+			p.block(inner)
+		}
+	}
+	return false
+}
+
+// expr reports whether e always reads acc; lazy operands never fail.
+func (p *prefix) expr(e ir.Expr) bool {
+	if r, ok := e.(*ir.Ref); ok {
+		return r.Var == p.acc
+	}
+	if c, ok := e.(*ir.Cond); ok {
+		return p.expr(c.If) || p.expr(c.Then) && p.expr(c.Else)
+	}
+	for _, o := range ir.Operands(e) {
+		if p.expr(o) {
+			return true
+		}
+	}
+	exprFailure(e, p.failures)
+	return false
 }

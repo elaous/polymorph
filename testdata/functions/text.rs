@@ -21,13 +21,13 @@ impl std::fmt::Display for Error {
 impl std::error::Error for Error {}
 
 #[must_use]
-pub fn length(s: &str, _t: &str, _list: &[String]) -> i64 {
+pub fn length(s: &str, _t: &str, _items: &[String]) -> i64 {
     s.chars().count() as i64 + s.chars().count() as i64
 }
 
 #[allow(clippy::double_comparisons)]
 #[must_use]
-pub fn order(s: &str, t: &str, _list: &[String]) -> i64 {
+pub fn order(s: &str, t: &str, _items: &[String]) -> i64 {
     if s < t {
         return -1;
     }
@@ -41,9 +41,9 @@ pub fn order(s: &str, t: &str, _list: &[String]) -> i64 {
 }
 
 #[must_use]
-pub fn longest(s: &str, _t: &str, list: &[String]) -> String {
+pub fn longest(s: &str, _t: &str, items: &[String]) -> String {
     let mut best = s;
-    for w in list {
+    for w in items {
         if w.chars().count() > best.chars().count() {
             best = w;
         }
@@ -52,7 +52,7 @@ pub fn longest(s: &str, _t: &str, list: &[String]) -> String {
 }
 
 #[must_use]
-pub fn encode(s: &str, t: &str, _list: &[String]) -> Vec<u8> {
+pub fn encode(s: &str, t: &str, _items: &[String]) -> Vec<u8> {
     [s.as_bytes(), b"-", t.as_bytes()].concat()
 }
 
@@ -144,7 +144,7 @@ pub fn literals(_a: &[u8], _b: &[u8], _parts: &[Vec<u8>], _i: i64) -> Vec<u8> {
 }
 
 #[must_use]
-pub fn quote(s: &str, t: &str, _list: &[String]) -> bool {
+pub fn quote(s: &str, t: &str, _items: &[String]) -> bool {
     s == "\"é\\n𝔘" || t.is_empty()
 }
 

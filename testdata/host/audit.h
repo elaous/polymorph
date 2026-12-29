@@ -14,11 +14,18 @@ class AuditLogHost {
   virtual ~AuditLogHost() = default;
   // Writes one entry and returns its id.
   virtual std::string Write(std::string_view entry) = 0;
+  virtual std::string Append(std::string_view entry) = 0;
 };
 
 // Record writes a checked entry.
 std::string Record(AuditLogHost& host, std::string_view user,
                    std::string_view action);
+
+// A name long enough to wrap the host bound.
+std::string RecordTheActionOfAUserUnderANameLongEnoughToWrapTheBound(
+    AuditLogHost& host, std::string_view user);
+
+std::string RecordTwice(AuditLogHost& host, std::string_view user);
 
 }  // namespace audit::v1
 

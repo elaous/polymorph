@@ -399,11 +399,11 @@ func Choose(x, low, high float64, values []float64) float64 {
 }
 
 // Keywords and predeclared names as parameters and locals.
-func Names(type1, len1 float64, range1 []float64, math1, errors1 float64) float64 {
-	err1 := type1 + len1
+func Names(new1, func1 float64, make1 []float64, delete1, errors1 float64) float64 {
+	err1 := new1 + func1
 	int1 := err1
-	for _, float641 := range range1 {
-		int1 = int1 + float64(float641*math1) + errors1
+	for _, float641 := range make1 {
+		int1 = int1 + float64(float641*delete1) + errors1
 	}
 	return int1
 }

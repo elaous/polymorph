@@ -48,8 +48,9 @@ The rules below hold for both unless they name one.
 - `const NAME = expression`, or `const NAME: type = expression`, declares a number, `bool` or `string` that is
   evaluated when the file is compiled; see [syntax.md, section 4](syntax.md#constants). `private const` leaves it out
   of the public API.
-- Types in this version: the numbers under "Numbers", `bool`, `string`, `bytes`, `list` of those, and structs made of
-  those (read by field, singly or in a list). Everything else MUST be rejected with its position.
+- Types in this version: the numbers under "Numbers", `bool`, `string`, `bytes`, structs, `list` of those,
+  [maps](#maps) and [sets](#sets). A struct is made of these types. Everything else MUST be rejected with its
+  position. A result can also be a [stream](#streams).
 - `name?: type` marks a struct field that MAY be absent. It MUST be a number, `bool` or `string`.
 - The type of the body MUST equal the result type.
 - The `//` lines directly above a declaration become the documentation comment of the generated code.
@@ -129,7 +130,130 @@ can have. One named result MUST be rejected.
 
 - Rust loses the names, so the documentation comment lists them in order.
 - In Go, a top-level `let` with the name and type of a result assigns it. A failure returns zero values.
-- A Python result named `count` or `index`, and a C# one that a tuple cannot use, is renamed.
+- A result of a public function MUST NOT have a name that a target cannot keep, such as `count` or `item1`; see
+  [names](syntax.md#6-names).
+
+## Maps
+
+`map<K, V>` is a parameter, result or struct field. Keys are strings or integers; values are what a list can hold.
+
+- `{"x": x, "y": y}` builds a map. Entries are computed in the order written. A repeated key fails with
+  `duplicate key`, after its value is computed; two equal literal or constant keys are a compile error, also through
+  an integer conversion such as `int32(1)`.
+- `m[k]` reads a value and fails with `key not found`. `k in m` tests for a key, and `size(m)` counts them.
+- A lookup cannot fail, and does not make its function fallible, after `require k in m`, on the right of
+  `k in m && ...` and `!(k in m) || ...`, and on the matching side of `?:`. `m` and `k` MUST be a name, a field or,
+  for `k`, a constant or the `size` of a name or a field.
+- `map`, `filter`, `all`, `exists` and `reduce` walk the keys in ascending order: integers by value, strings by code
+  point. Inside such a loop, `m[k]` on the key being walked cannot fail. The same rules as for lists apply otherwise.
+- `m.name`, `==` on maps, a list of maps and a map of lists or maps MUST be rejected.
+- A returned parameter or field is a copy. A returned map has no guaranteed order, alone or as a named result.
+
+| | Parameter | Result |
+| --- | --- | --- |
+| Go | `map[K]V` | `map[K]V` |
+| Python | `Mapping[K, V]` | `dict[K, V]` |
+| TypeScript | `ReadonlyMap<K, V>` | `Map<K, V>` |
+| Rust | `&BTreeMap<K, V>` | `BTreeMap<K, V>` |
+| C++ | `const std::map<K, V, std::less<>>&` | `std::map<K, V, std::less<>>` |
+| C# | `IReadOnlyDictionary<K, V>` | `SortedDictionary<K, V>` |
+
+A C# lookup uses the comparer of the dictionary that the caller passes, so with string keys `m[k]` and `k in m`
+MUST fail with `ArgumentException` unless that comparer is ordinal. The caller MUST pass a `Dictionary`,
+`SortedDictionary`, `ConcurrentDictionary`, `ImmutableDictionary`, `ImmutableSortedDictionary` (or the builder of an
+immutable one) or `FrozenDictionary` whose comparer is `StringComparer.Ordinal`, `EqualityComparer<string>.Default`
+or the one that generated code gives its results. Any other implementation, such as `ReadOnlyDictionary`, MUST be
+rejected, because its comparer cannot be read. `Dictionary` is ordinal by default; a `SortedDictionary` and an
+`ImmutableSortedDictionary` MUST be given `StringComparer.Ordinal`, as they compare by culture unless told. Integer
+keys, loops and `size(m)` are not checked.
+
+A C# host method that returns a map with string keys MUST give its `SortedDictionary` `StringComparer.Ordinal`,
+otherwise a later lookup throws `ArgumentException`.
+
+## Sets
+
+`set<T>` is a parameter, result or struct field. Items are strings or integers.
+
+- `set(items)` builds a set from any list; equal items merge without a failure.
+- `x in s` tests for an item, `size(s)` counts them and `list(s)` gives them in ascending order: integers by value,
+  strings by code point.
+- To loop, write `list(s).map(...)`. A set as the source of a loop, `==` on sets, a list of sets and a map of sets
+  MUST be rejected. `{x, y}` is not CEL.
+- A returned parameter or field is a copy. A returned set has no guaranteed order, alone or as a named result.
+
+| | Parameter | Result |
+| --- | --- | --- |
+| Go | `map[T]struct{}` | `map[T]struct{}` |
+| Python | `collections.abc.Set[T]` | `set[T]` |
+| TypeScript | `ReadonlySet<T>` | `Set<T>` |
+| Rust | `&BTreeSet<T>` | `BTreeSet<T>` |
+| C++ | `const std::set<T, std::less<>>&` | `std::set<T, std::less<>>` |
+| C# | `IReadOnlySet<T>` | `SortedSet<T>` |
+
+A C# membership test uses the comparer of the set that the caller passes, so with string items `x in s` MUST fail with
+`ArgumentException` unless that comparer is ordinal. The caller MUST pass a `HashSet`, `SortedSet`,
+`ImmutableHashSet`, `ImmutableSortedSet` or `FrozenSet` with a comparer that the rules for [maps](#maps) accept. Any
+other implementation, including an immutable set builder, MUST be rejected. `HashSet` is ordinal by default; a
+`SortedSet` and an `ImmutableSortedSet` MUST be given `StringComparer.Ordinal`. Integer items, `list(s)` and
+`size(s)` are not checked.
+
+A C# host method that returns a set of strings MUST give its `SortedSet` `StringComparer.Ordinal`, otherwise a later
+lookup throws `ArgumentException`.
+
+## Streams
+
+`-> stream<T>` gives the items of a list one at a time. `T` follows the rules of a list element, and `stream` MUST NOT appear anywhere else.
+
+```
+function shares(total: int64, parts: list<int64>) -> stream<int64> {
+  require total >= 0, "total is negative"
+  parts.filter(x, x >= 0).map(x, total / x)
+}
+```
+
+- The body is any list. These parts give their items as they are asked for:
+
+  | Body | Items |
+  | --- | --- |
+  | `s.map(...)`, `s.filter(...)` | one source item goes through all steps before the next |
+  | `[a, b]` | each element is computed when it is reached |
+  | `a + b` | all of `a`, then `b`, which starts when `a` has ended |
+  | `c ? a : b` | those of one side; `c` is computed at the first item |
+  | a call of a stream function | its items; its `require` and `let` run when the stream reaches the call |
+  | any other list | the list is computed at the first item |
+
+- A stream call MUST be such a part. It MUST NOT be the source of `map` or `filter`, the value of a `let`, or occur in a
+  `list<T>` function.
+- Every `require` and `let` runs at the call. The body runs as items are asked for: one source item goes through all
+  steps before the next, and each element of a list value is computed when it is reached.
+- A failure in the body arrives in place of the item that failed, after all earlier items. The stream has then ended.
+  What the caller does not ask for is not computed.
+- So changing `list<T>` to `stream<T>` keeps the items of a run without a failure, but MAY change which failure is
+  reported.
+- A stream function MUST NOT reach a host method yet.
+- A caller MUST NOT iterate a stream twice, or change an argument while iterating.
+
+| | Result | An item fails | End |
+| --- | --- | --- | --- |
+| Go | `iter.Seq[T]`, or `iter.Seq2[T, error]` | the step gives a zero value and the error | the loop ends |
+| Python | `Iterator[T]` | `next` raises | `StopIteration` |
+| TypeScript | `Generator<T, void, undefined>` | `next()` throws | `done: true` |
+| C# | `IEnumerable<T>` | `MoveNext()` throws | `false` |
+| Rust | `impl Iterator` | the item is `Err` | `None` |
+| C++ | `Stream<T>`, an input range | `begin()` or `++` throws | the iterator equals `end()` |
+
+Where the call can fail, Go has a second result `error`, Rust returns a `Result`, and the others raise. A Go stream
+needs `go 1.26` or newer in the user's `go.mod`.
+
+In Rust the items are `Result<T, Error>` only where an item can fail, and the iterator borrows its `str`, slice and
+struct arguments. A call of a stream function is boxed. Where its `str`, list or
+struct arguments are computed, it calls a private copy of the function, `name_owned`, that takes them by value.
+
+A C# stream takes a list or `bytes` parameter as `ReadOnlyMemory<T>`, which an array converts to.
+
+In C++ the header defines `Stream<T>`, which can be moved but not copied. A stream copies string and struct arguments.
+It borrows list and `bytes` arguments, which MUST outlive it and MUST NOT change while it is read; passing a temporary
+vector does not compile.
 
 ## Host methods
 
@@ -244,8 +368,8 @@ code keeps the declared range and precision.
 | `s.replace(old, new)` | `s` with every `old` replaced by `new`, left to right |
 | `s.matches(pattern)` | `bool` |
 
-- `sep`, `cutset`, `pattern` and `old` MUST be non-empty string literals, and `new` a literal. `split` and `replace`
-  have no limit argument.
+- `sep`, `cutset`, `pattern` and `old` MUST be non-empty string literals or [constants](syntax.md#5-modifiers), and
+  `new` a literal or constant. `split` and `replace` have no limit argument.
 - `s.split(sep)[0]` is a proven index.
 - `strip` and `rstrip` are additions of polymorph; the others are `cel-go`'s, `split`, `replace` and
 `lowerAscii` from `ext.Strings`.
@@ -277,8 +401,8 @@ No target needs a package at run time:
 
 ## Expressions
 
-Supported: literals, list values, parameters, field access, indexing, `size`, arithmetic, comparisons, `&&`, `||`, `!`,
-`?:`, the conversions above, the [string operations](#string-operations), `math.sqrt`, `math.abs`, `math.least`,
+Supported: literals, list, map and set values, parameters, constants, field access, indexing, `size`, `in` on maps
+and sets, arithmetic, comparisons, `&&`, `||`, `!`, `?:`, the conversions above, the [string operations](#string-operations), `math.sqrt`, `math.abs`, `math.least`,
 `math.greatest`, `lists.range(n)`, `cel.bind`, the `all`, `exists`, `filter` and `map` macros, and
 `reduce(list, item, acc, initial, step)`, a left fold.
 
@@ -288,11 +412,12 @@ Functions beyond operators, sizes and conversions are one kind of IR node, a cal
 - `math.sqrt` takes a float, `int64` or `uint64`; other integers MUST be converted first. `math.abs`,
   `math.least` and `math.greatest` take every width. `least` and `greatest` also take one list.
 - `==` and `!=` take numbers, `bool`, `string` and `bytes`; ordering excludes `bool`. Comparing lists or
-  messages, `in`, map literals and `exists_one` MUST be rejected. [`has`](#structs) takes an
+  messages, `in` on a list and `exists_one` MUST be rejected. [`has`](#structs) takes an
   optional field.
 - `[x + y, x]` is a list value. All elements MUST have one type: `[1, 2.0]` MUST be rejected. They are computed left to
-  right, and the first failure is reported. `[?x]` and a list of lists MUST be rejected. `[]` takes the type that its
-  place gives it; where nothing does, as in `size([])`, it MUST be rejected.
+  right, and the first failure is reported. `[?x]` and a list of lists MUST be rejected. `[]`, `{}` and
+  `set([])` take the type that their place gives them, such as the result, also as a branch of `?:` or the body of
+  `cel.bind`; where nothing does, as in `size([])`, they MUST be rejected.
 - `a + b` joins two lists of one element type into a new list. The step of a `reduce` MUST NOT use it on the
   accumulator, or on a value made from it: it would copy the list each time.
 
@@ -324,7 +449,9 @@ The reference is `cel-go`. Every backend MUST give the same value, or fail where
 
 - an `all` or `exists` predicate that can fail, because another element may decide;
 - a `reduce` whose initial value or step can fail, unless the step always uses the accumulator;
-- a `cel.bind` whose value can fail, unless the body always uses the variable.
+- a `cel.bind` whose value can fail, unless the body always uses the variable;
+- a `reduce` whose initial value can fail, when its step can fail in another way before it reads the accumulator.
+  `cel-go` evaluates the initial value at the first read, so write `acc + m[x]`, not `m[x] + acc`.
 
 "Always uses" means that no `&&`, `||`, untaken branch or empty loop can skip it.
 
@@ -371,11 +498,12 @@ These are not guarded, and the build MUST NOT use them:
 ## Names that clash
 
 A name that a target cannot use MUST be rejected for that target; nothing is renamed to avoid it, so a public name
-never changes without an error.
+never changes without an error. [syntax.md, section 6](syntax.md#6-names) lists the keywords and built-in names that
+MUST be rejected for every target, which includes package names that a target would rename.
 
 - C++: the first segment of a package is a global namespace. It MUST NOT be a name that the C, POSIX or glibc
   headers declare, such as `log`, `system`, `abs`, `exit`, `div` or `size_t`, or a macro such as `linux` or
-  `st_mtime`. A C++ keyword gets a trailing `_` as before.
+  `st_mtime`.
 - C++: the header path, such as `math.h` for `math.proto` without a package, MUST NOT be that of a C or POSIX
   system header, nor lie in `bits/` or `asm/`: with `-I` on the output directory it would be found first. The whole
   path counts, so `sys/stat.h` is rejected and `a/math.h` is not.
@@ -389,7 +517,8 @@ A `.poly` file also rejects some words that are not CEL's as names; see [syntax.
 ## Protobuf input
 
 A `.proto` file declares the same functions with Protobuf. `buf` and `protoc` accept it: functions are a custom
-method option.
+method option. `returns (stream Item)` is a [stream](#streams) of the type of `Item`'s one field. An input MUST NOT be
+a stream, nor anything a host method takes or returns.
 
 ```proto
 syntax = "proto3";
@@ -416,7 +545,8 @@ message DotResponse { double value = 1; }
 
 ### Declarations
 
-- Every `rpc` with the `(polymorph.v1.function)` option is a function. Streaming methods MUST be rejected.
+- Every `rpc` with the `(polymorph.v1.function)` option is a function. One that returns `stream Item` is a
+  [stream](#streams): `Item` MUST have one field, which MUST NOT be a list or map.
 - The fields of the request message are the parameters, in declaration order.
 - A response with one field returns that field's value directly. A response with more fields returns the response
   message, which the body [builds](#structs). A response without fields MUST be rejected.
@@ -425,9 +555,9 @@ message DotResponse { double value = 1; }
 - `message_cel` replaces `message` with a CEL string expression over the parameters, such as
   `"'invalid name: ' + name"`. It is evaluated only when its `require` is false. A message that can fail MUST be
   rejected, and so MUST an entry with both. An entry with neither reports the source of its expression.
-- Types in this version: the numbers under "Numbers", `bool`, `string`, `bytes`, `repeated` of those, and messages
+- Types in this version: the numbers under "Numbers", `bool`, `string`, `bytes`, `repeated` and `map` of those, and messages
   made of those (read by field, singly or in a list). Everything else MUST be rejected with its position.
-- Messages MUST be proto3. Maps, enums, oneofs, `sint`, `fixed` and `sfixed` integers, recursive messages and
+- Messages MUST be proto3. A `map` field is a [map](#maps); `bool` keys are rejected. Enums, oneofs, `sint`, `fixed` and `sfixed` integers, recursive messages and
   `google.protobuf` types MUST be rejected.
 - `optional` is taken on a scalar field of a message used as a value, such as a configuration passed as one
   parameter. It MUST be rejected on a parameter, a single result, `bytes` and messages.
@@ -535,11 +665,17 @@ Protobuf has no 8 or 16 bit integers. The field option `(polymorph.v1.type)` nar
   renders it from a table by name. The second argument of `split`, `strip` and `matches` is a constant; a pattern
   comes without its anchors, normalized to escapes that every engine accepts.
 - `Fail.Text`, when set, is the message. Neither it nor the statements before it fail.
-- `FuncCall` is the value of a `Return`, or its lazy right operand when the callee cannot fail. The callee can come
-  later in the file. `Function.Host` is also set when only a callee needs the host.
+- `FuncCall` is the value of a `Return`, or its lazy right operand when the callee cannot fail. It is also the value
+  of a `Let`, of a `LetResults` (which binds named results) and of a `YieldAll`. The callee can come later in the file.
+  `Function.Host` is also set when only a callee needs the host.
+- A stream has `Function.Stream` set. `Function.Body` runs at the call and `Function.Items` yields: `Yield` gives one
+  item, `YieldAll` all items of a called stream.
+- `ListValue`, `MapValue` and `NewSet` build values. `HasKey` tests a map or set, `Lookup` reads a map, and
+  `SortedKeys` lists keys or items in ascending order. `Insert` adds a map entry and fails on a repeated key.
+- `Discard` uses a local that nothing else reads.
 - `File.Features` names what the file uses that a backend may lack. A backend lists what it translates when it
   registers, and `emit.Translate` rejects the file for a language that lacks one, as
-  `rust: <feature> is not supported yet`. No feature is gated today.
+  `rust: <feature> is not supported yet`. All six backends translate streams, maps and sets.
 
 ## Output
 
@@ -554,10 +690,14 @@ Generated code is meant to be read and reviewed like handwritten code. It MUST:
 - mark results that a caller SHOULD NOT drop (`[[nodiscard]]` in C++, `#[must_use]` in Rust), except where the call
   has effects through a host, and enable nullable analysis in C#.
 
+The Rust output agrees with `rustfmt` by emulation, which has known gaps. A stream that maps to structs can be laid
+out differently from about 28-character identifiers, and more shapes from about 60 characters. The code compiles
+the same; only `rustfmt --check` reports a difference.
+
 Index values stay `number` in TypeScript.
 Python writes one package directory, `vector_v1` for `vector.v1`: nested ones can be shadowed by the standard
 library.
-Targets: Go 1.21, Python 3.9, TypeScript 5 (ES2022), Rust 2021, C++20 and .NET 8.
+Targets: Go 1.21 (1.26 for a file with a [stream](#streams)), Python 3.9, TypeScript 5 (ES2022), Rust 2021, C++20 and .NET 8.
 
 ## Command
 
@@ -597,10 +737,15 @@ spaces:
 | `float32`, `float64` | 8 or 16 hex digits, the IEEE 754 bits |
 | `string` | `s` and the hex of its UTF-8 bytes |
 | list, `bytes` | the element count, then each element (bytes as `uint8`) |
+| map | the entry count, then each key and value |
+| set | the item count, then each item |
 | message | each field in declaration order; an `optional` one is `0`, or `1` and its value |
 
 The answer is `ok` and the tokens of the result, or `fail s<hex of the failure message>`. A failed `require`
-MUST answer with its message.
+MUST answer with its message. A driver MUST write the entries of a map or set result sorted.
+
+A case of a stream function has one more token, the most items to take, where `-1` means all. The answer is `stream`,
+the count, the items, and `end`, `stop` or `fail s<hex>`; a call that fails answers `fail s<hex>`.
 
 ## Proof before more work
 

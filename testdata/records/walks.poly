@@ -1,0 +1,28 @@
+package walks.v1
+
+struct Item {
+  name: string
+  tags: map<string, int32>
+}
+
+function joined(m: map<string, int64>) -> string { reduce(m, k, out, "", out + k) }
+
+function values(m: map<string, int64>) -> list<int64> { m.map(k, m[k]) }
+
+function ratios(m: map<int64, int64>) -> list<int64> { m.map(k, 100 / m[k] + k) }
+
+function positive(m: map<int32, int64>) -> list<int32> { m.filter(k, m[k] > 0) }
+
+function every(m: map<uint64, string>) -> bool { m.all(k, m[k] != "" && k > 0u) }
+
+function some(m: map<string, int64>, t: int64) -> bool { m.exists(k, m[k] == t) }
+
+function total(m: map<uint8, int8>) -> int8 { reduce(m, k, sum, int8(0), sum + m[k]) }
+
+function fields(i: Item) -> list<string> { i.tags.filter(k, i.tags[k] > int32(0)).map(k, k + "!") }
+
+function literal(a: string, b: string) -> string { reduce({a: 1, b: 2}, k, out, "", out + k) }
+
+function lazily(m: map<int64, int64>) -> stream<int64> { m.map(k, 100 / m[k]) }
+
+function counted(m: map<string, int64>) -> int64 { size(m.map(k, 1)) }

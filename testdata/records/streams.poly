@@ -1,0 +1,105 @@
+package stream.v1
+
+struct Item {
+  name: string
+  count: int64
+}
+
+// shares divides total by every part that is not negative.
+function shares(total: int64, parts: list<int64>) -> stream<int64> {
+  require total >= 0, "total is negative"
+  parts.filter(x, x >= 0).map(x, total / x)
+}
+
+function doubled(values: list<int32>) -> stream<int32> {
+  values.map(x, x * int32(2))
+}
+
+// Laziness decides which of the two stages fails first.
+function staged(values: list<int64>) -> stream<int64> {
+  values.map(x, 100 / x).map(y, y * y)
+}
+
+function ignored(values: list<int64>) -> stream<string> {
+  values.map(x, 10 % x).filter(y, y > 1).map(z, "seen")
+}
+
+function pair(x: int8, y: int8) -> stream<int8> {
+  [x + y, x, x * y]
+}
+
+function nothing(a: int64) -> stream<bool> {
+  require a != 0
+  []
+}
+
+function names(values: list<string>, suffix: string) -> stream<string> {
+  let tail = suffix + "!"
+  require size(values) < 1000, "too many " + suffix
+  values.filter(v, v != suffix).map(v, v + tail)
+}
+
+function pieces(text: string) -> stream<string> {
+  text.split(",").map(part, part)
+}
+
+function counted(n: int64) -> stream<int64> {
+  lists.range(n % 20).map(i, n / (i - 3))
+}
+
+function chunks(data: list<bytes>, extra: bytes) -> stream<bytes> {
+  data.filter(d, size(d) > 0).map(d, d)
+}
+
+function copied(data: bytes) -> stream<bytes> {
+  [data, data + b"x"]
+}
+
+function wrapped(values: list<string>) -> stream<Item> {
+  values.map(v, Item{name: v, count: int64(size(v))})
+}
+
+function checked(values: list<uint8>, limit: uint8) -> stream<bool> {
+  values.filter(v, values.all(w, w <= limit)).map(v, v - limit > uint8(1))
+}
+
+function hidden(items: list<int64>, errors: int64) -> stream<int64> {
+  let err = errors / 2
+  items.map(seq, seq * err)
+}
+
+// An ignored stage value must still fail.
+function dropped(values: list<int64>) -> stream<int64> {
+  values.map(x, 100 / x).map(y, 7)
+}
+
+function kept(values: list<int64>, k: int64) -> stream<int64> {
+  values.map(x, x / k).filter(y, k > 0).map(z, k)
+}
+
+function unseen(values: list<int64>) -> stream<int64> {
+  values.map(x, x > 0 && 100 / x > 1).map(y, 7)
+}
+
+function discarded(values: list<int64>) -> stream<int64> {
+  values.map(x, reduce(values, v, acc, 0, acc + v)).map(y, 7)
+}
+
+function tested(values: list<int64>) -> stream<int64> {
+  values.map(x, values.filter(v, 100 / v > x)).map(y, 7)
+}
+
+function decided(values: list<int64>) -> stream<int64> {
+  values.map(x, x == 0 || values.map(v, 100 / v).exists(w, w > x)).map(y, 7)
+}
+
+private function iter(n: int64) -> stream<int64> { lists.range(n % 5).map(i, i) }
+
+function delegated(n: int64) -> stream<int64> { iter(n) }
+
+const ITEMS = 5
+
+function capped(a: list<int64>) -> stream<int64> {
+  require size(a) > 0
+  a.map(x, x + ITEMS)
+}

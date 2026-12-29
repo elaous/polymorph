@@ -133,11 +133,11 @@ Path SplitPath(std::string_view path) {
           path.ends_with("/*"));
 }
 
-Path Checked(std::string_view path, std::string_view prefix, bool all) {
+Path Checked(std::string_view path, std::string_view prefix, bool whole) {
   if (prefix == "") {
     throw RequirementError(StrCat({"empty path: ", path}));
   }
-  return Path{.prefix = std::string(prefix), .all = all, .parts =
+  return Path{.prefix = std::string(prefix), .all = whole, .parts =
           Split(prefix, "/")};
 }
 
@@ -200,7 +200,7 @@ std::string Probe(std::span<const Layout> layouts, std::int64_t n) {
               " unsorted" : ""});
 }
 
-Layout Default(std::string_view name) {
+Layout Fallback(std::string_view name) {
   if (name == "") {
     return Layout{.sort = std::nullopt, .limit = std::nullopt, .kind = "string",
             .ttl = std::nullopt, .strict = std::nullopt};

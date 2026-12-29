@@ -53,7 +53,7 @@ using ChosenResult = DividedResult;
 
 struct ShadowResult {
   std::int64_t total = 0;
-  std::int64_t count = 0;
+  std::int64_t tally = 0;
 };
 
 struct TypedResult {
@@ -65,7 +65,7 @@ struct HiddenResult {
   std::int64_t errors = 0;
   std::int64_t math = 0;
   std::int64_t len = 0;
-  std::int64_t index = 0;
+  std::int64_t position = 0;
 };
 
 struct MembersResult {
@@ -148,9 +148,9 @@ inline constexpr double kUnit = 1.0;
 
 [[nodiscard]] HiddenResult Hidden(std::int64_t err, std::int64_t ctx);
 
-[[nodiscard]] MembersResult Members(std::int64_t a);
+[[nodiscard]] std::int64_t MemberSum(std::int64_t a);
 
-[[nodiscard]] KeywordsResult Keywords(std::int64_t a);
+[[nodiscard]] std::int64_t KeywordSum(std::int64_t a);
 
 [[nodiscard]] AccumulateResult Accumulate(std::span<const std::int64_t> a);
 

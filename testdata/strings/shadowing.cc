@@ -144,7 +144,7 @@ std::string Utf8(std::span<const std::uint8_t> b) {
   return DecodeUtf8(b);
 }
 
-std::int64_t Math(std::int64_t a, std::int64_t b) noexcept {
+std::int64_t MathF(std::int64_t a, std::int64_t b) noexcept {
   if (a < b) {
     return a;
   }

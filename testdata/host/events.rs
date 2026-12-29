@@ -93,8 +93,8 @@ pub fn name(detail: &str) -> String {
     ["dropped ", detail].concat()
 }
 
-/// sum calls the host with arguments that can fail.
-pub async fn sum<H: EventBusHost>(
+/// tally calls the host with arguments that can fail.
+pub async fn tally<H: EventBusHost>(
     host: &H,
     a: i64,
     b: i64,

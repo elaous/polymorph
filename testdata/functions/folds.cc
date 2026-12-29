@@ -204,10 +204,11 @@ double Peak(std::span<const std::int8_t> /*narrow*/,
   return CheckedGreatest(CheckedGreatest(x, y), value);
 }
 
-bool Any(std::span<const std::int8_t> /*narrow*/,
-         std::span<const std::uint8_t> /*levels*/,
-         std::span<const std::int64_t> /*wide*/, std::span<const double> values,
-         std::int64_t /*n*/, double /*x*/, double /*y*/) noexcept {
+bool AnyOf(std::span<const std::int8_t> /*narrow*/,
+           std::span<const std::uint8_t> /*levels*/,
+           std::span<const std::int64_t> /*wide*/,
+           std::span<const double> values, std::int64_t /*n*/, double /*x*/,
+           double /*y*/) noexcept {
   if (!values.empty()) {
     return true;
   }

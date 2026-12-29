@@ -7,11 +7,11 @@ from collections.abc import Sequence
 from typing import TypeVar
 
 
-def length(s: str, t: str, list_: Sequence[str]) -> int:
+def length(s: str, t: str, items: Sequence[str]) -> int:
     return len(s) + len(s)
 
 
-def order(s: str, t: str, list_: Sequence[str]) -> int:
+def order(s: str, t: str, items: Sequence[str]) -> int:
     if s < t:
         return -1
     if s > t:
@@ -21,15 +21,15 @@ def order(s: str, t: str, list_: Sequence[str]) -> int:
     return 2
 
 
-def longest(s: str, t: str, list_: Sequence[str]) -> str:
+def longest(s: str, t: str, items: Sequence[str]) -> str:
     best = s
-    for w in list_:
+    for w in items:
         if len(w) > len(best):
             best = w
     return best
 
 
-def encode(s: str, t: str, list_: Sequence[str]) -> bytes:
+def encode(s: str, t: str, items: Sequence[str]) -> bytes:
     return s.encode() + b"-" + t.encode()
 
 
@@ -116,7 +116,7 @@ def literals(a: bytes, b: bytes, parts: Sequence[bytes], i: int) -> bytes:
     return b"\xff\x00\xc3\xa9\xe6\x97\xa5"
 
 
-def quote(s: str, t: str, list_: Sequence[str]) -> bool:
+def quote(s: str, t: str, items: Sequence[str]) -> bool:
     return s == "\"é\\n𝔘" or t == ""
 
 

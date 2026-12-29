@@ -13,79 +13,69 @@ var (
 
 // Fields may use words that names may not.
 type Words struct {
-	Match  int32
-	Switch int32
-	Case   int32
-	Yield  int32
-	Await  int32
-	Try    int32
-	Catch  int32
-	Throw  int32
-	Defer  int32
-	Guard  int32
-	Mut    int32
-	Set    int32
-	List   []int32
-	Note   *string
+	Match    int32
+	Let      int32
+	Loop     int32
+	Var      int32
+	Function int32
+	Package  int32
+	Defer    int32
+	Guard    int32
+	Mut      int32
+	Set      int32
+	Items    []int32
+	Note     *string
 }
 
-func Total(set Words) (int32, error) {
-	sum, err := addInt(set.Match, set.Switch)
+func Total(value Words) (int32, error) {
+	sum, err := addInt(value.Match, value.Let)
 	if err != nil {
 		return 0, err
 	}
-	sum1, err := addInt(sum, set.Case)
+	sum1, err := addInt(sum, value.Loop)
 	if err != nil {
 		return 0, err
 	}
-	sum2, err := addInt(sum1, set.Yield)
+	sum2, err := addInt(sum1, value.Var)
 	if err != nil {
 		return 0, err
 	}
-	list, err := addInt(sum2, set.Await)
+	list, err := addInt(sum2, value.Function)
 	if err != nil {
 		return 0, err
 	}
-	sum3, err := addInt(set.Try, set.Catch)
+	sum3, err := addInt(value.Package, value.Defer)
 	if err != nil {
 		return 0, err
 	}
-	sum4, err := addInt(sum3, set.Throw)
+	sets, err := addInt(sum3, value.Guard)
 	if err != nil {
 		return 0, err
 	}
-	sum5, err := addInt(sum4, set.Defer)
+	sum4, err := addInt(list, sets)
 	if err != nil {
 		return 0, err
 	}
-	sets, err := addInt(sum5, set.Guard)
+	sum5, err := addInt(sum4, value.Mut)
 	if err != nil {
 		return 0, err
 	}
-	sum6, err := addInt(list, sets)
-	if err != nil {
-		return 0, err
-	}
-	sum7, err := addInt(sum6, set.Mut)
-	if err != nil {
-		return 0, err
-	}
-	return addInt(sum7, set.Set)
+	return addInt(sum5, value.Set)
 }
 
-func First(list Words) (int32, error) {
-	if len(list.List) == 0 {
+func First(value Words) (int32, error) {
+	if len(value.Items) == 0 {
 		return 0, errors.New("list is empty")
 	}
-	return at(list.List, 0)
+	return at(value.Items, 0)
 }
 
-func Swapped(set Words, list []int32) Words {
-	out := make([]int32, len(list))
-	for i, set1 := range list {
-		out[i] = set1
+func Swapped(value Words, items []int32) Words {
+	out := make([]int32, len(items))
+	for i, set := range items {
+		out[i] = set
 	}
-	return Words{Match: set.Switch, Switch: set.Match, Case: set.Yield, Yield: set.Case, Await: set.Try, Try: set.Await, Catch: set.Throw, Throw: set.Catch, Defer: set.Guard, Guard: set.Defer, Mut: set.Set, Set: set.Mut, List: out, Note: ref("swapped")}
+	return Words{Match: value.Let, Let: value.Match, Loop: value.Var, Var: value.Loop, Function: value.Package, Package: value.Function, Defer: value.Guard, Guard: value.Defer, Mut: value.Set, Set: value.Mut, Items: out, Note: ref("swapped")}
 }
 
 type signed interface {

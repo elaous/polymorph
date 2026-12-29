@@ -61,8 +61,8 @@ service Topics {
   // Shadowed has parameters named like what its body calls.
   rpc Shadowed(Names) returns (Text) {
     option (polymorph.v1.function) = {
-      require: { cel: "regexp.matches('^[a-z/]*$') && strings.contains(re)", message_cel: "regexp_pattern + path" }
-      body: "Path(path.strip('/'), strings, regexp)"
+      require: { cel: "regexp.matches('^[a-z/]*$') && strings.contains(pattern)", message_cel: "regexp_pattern + route" }
+      body: "Path(route.strip('/'), strings, regexp)"
     };
   }
 
@@ -97,11 +97,11 @@ message PathRequest {
   string name = 3;
 }
 message Names {
-  string path = 1;
+  string route = 1;
   string strings = 2;
   string regexp = 3;
   string regexp_pattern = 4;
-  string re = 5;
+  string pattern = 5;
 }
 message One { string text = 1; }
 message Items { repeated string items = 1; }

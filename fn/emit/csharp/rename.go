@@ -30,6 +30,10 @@ func replaced(stmts []ir.Stmt, u, v *ir.Var, with ir.Expr) []ir.Stmt {
 			case s.Value != nil && !isRef(expr(s.Value), v):
 				out = append(out, &ir.Assign{Var: v, Value: expr(s.Value)})
 			}
+		case *ir.LetResults:
+			c := *s
+			c.Value = expr(s.Value).(*ir.FuncCall)
+			out = append(out, &c)
 		case *ir.Assign:
 			if value := expr(s.Value); !isRef(value, swap(s.Var)) {
 				out = append(out, &ir.Assign{Var: swap(s.Var), Value: value})
@@ -49,12 +53,22 @@ func replaced(stmts []ir.Stmt, u, v *ir.Var, with ir.Expr) []ir.Stmt {
 			out = append(out, &ir.NewList{Var: s.Var, Cap: expr(s.Cap)})
 		case *ir.Append:
 			out = append(out, &ir.Append{Var: s.Var, Value: expr(s.Value), At: s.At})
+		case *ir.Yield:
+			out = append(out, &ir.Yield{Value: expr(s.Value)})
+		case *ir.YieldAll:
+			c := *s
+			c.Value = expr(s.Value).(*ir.FuncCall)
+			out = append(out, &c)
+		case *ir.Insert:
+			out = append(out, &ir.Insert{Var: swap(s.Var), Key: expr(s.Key), Value: expr(s.Value)})
 		case *ir.Return:
 			out = append(out, &ir.Return{Value: expr(s.Value)})
 		case *ir.Fail:
 			c := *s
 			c.Text = expr(s.Text)
 			out = append(out, &c)
+		case *ir.Discard:
+			out = append(out, &ir.Discard{Var: swap(s.Var)})
 		case *ir.Break:
 			out = append(out, s)
 		default:
@@ -77,6 +91,8 @@ func renamedExpr(e ir.Expr, u *ir.Var, with ir.Expr) ir.Expr {
 		return out
 	}
 	switch e := e.(type) {
+	case *ir.Const:
+		return e
 	case *ir.Ref:
 		return with
 	case *ir.Select:
@@ -87,13 +103,33 @@ func renamedExpr(e ir.Expr, u *ir.Var, with ir.Expr) ir.Expr {
 		c := *e
 		c.X = x(e.X)
 		return &c
-	case *ir.NewRecord:
-		c := *e
-		c.Fields = all(e.Fields)
-		return &c
 	case *ir.ListValue:
 		c := *e
 		c.Items = all(e.Items)
+		return &c
+	case *ir.HasKey:
+		c := *e
+		c.X, c.Key = x(e.X), x(e.Key)
+		return &c
+	case *ir.Lookup:
+		c := *e
+		c.X, c.Key = x(e.X), x(e.Key)
+		return &c
+	case *ir.MapValue:
+		c := *e
+		c.Keys, c.Values = all(e.Keys), all(e.Values)
+		return &c
+	case *ir.SortedKeys:
+		c := *e
+		c.X = x(e.X)
+		return &c
+	case *ir.NewSet:
+		c := *e
+		c.X = x(e.X)
+		return &c
+	case *ir.NewRecord:
+		c := *e
+		c.Fields = all(e.Fields)
 		return &c
 	case *ir.Len:
 		c := *e

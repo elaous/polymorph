@@ -29,7 +29,7 @@ def utf8(b: bytes) -> str:
     return _decode(b)
 
 
-def math_(a: int, b: int) -> int:
+def math_f(a: int, b: int) -> int:
     """a, b: int64, -2**63 to 2**63 - 1."""
     a = operator.index(a)
     b = operator.index(b)

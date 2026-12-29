@@ -30,36 +30,33 @@ decltype(auto) CheckedAt(const Items& items, std::int64_t index) {
 
 }  // namespace
 
-std::int32_t Total(const Words& set) {
+std::int32_t Total(const Words& value) {
   const std::int32_t list =
       CheckedAdd(
-          CheckedAdd(CheckedAdd(CheckedAdd(set.match, set.switch_), set.case_),
-              set.yield), set.await);
+          CheckedAdd(CheckedAdd(CheckedAdd(value.match, value.let), value.loop),
+              value.var), value.function);
   const std::int32_t sets =
-      CheckedAdd(
-          CheckedAdd(CheckedAdd(CheckedAdd(set.try_, set.catch_), set.throw_),
-              set.defer), set.guard);
-  return CheckedAdd(CheckedAdd(CheckedAdd(list, sets), set.mut), set.set);
+      CheckedAdd(CheckedAdd(value.package, value.defer), value.guard);
+  return CheckedAdd(CheckedAdd(CheckedAdd(list, sets), value.mut), value.set);
 }
 
-std::int32_t First(const Words& list) {
-  if (list.list.empty()) {
+std::int32_t First(const Words& value) {
+  if (value.items.empty()) {
     throw std::invalid_argument("list is empty");
   }
-  return CheckedAt(list.list, 0);
+  return CheckedAt(value.items, 0);
 }
 
-Words Swapped(const Words& set, std::span<const std::int32_t> list) {
+Words Swapped(const Words& value, std::span<const std::int32_t> items) {
   std::vector<std::int32_t> out;
-  out.reserve(list.size());
-  for (std::int32_t set1 : list) {
-    out.push_back(set1);
+  out.reserve(items.size());
+  for (std::int32_t set : items) {
+    out.push_back(set);
   }
-  return Words{.match = set.switch_, .switch_ = set.match, .case_ = set.yield,
-          .yield = set.case_, .await = set.try_, .try_ = set.await, .catch_ =
-          set.throw_, .throw_ = set.catch_, .defer = set.guard, .guard =
-          set.defer, .mut = set.set, .set = set.mut, .list = out, .note =
-          "swapped"};
+  return Words{.match = value.let, .let = value.match, .loop = value.var, .var =
+          value.loop, .function = value.package, .package = value.function,
+          .defer = value.guard, .guard = value.defer, .mut = value.set, .set =
+          value.mut, .items = out, .note = "swapped"};
 }
 
 }  // namespace words::v1

@@ -49,6 +49,8 @@ type Field struct {
 type Type struct {
 	Pos  Pos
 	Name string
+	// Key is set for a map, Elem for a map or list.
+	Key  *Type
 	Elem *Type
 }
 
@@ -67,6 +69,8 @@ type Signature struct {
 	// Result is nil when Results names two or more.
 	Result  *Type
 	Results []*Param
+	// Stream marks stream<T>; Result is then list<T>.
+	Stream bool
 }
 
 type Param struct {

@@ -69,11 +69,11 @@ namespace folds::v1 {
                           std::span<const double> values, std::int64_t n,
                           double x, double y);
 
-[[nodiscard]] bool Any(std::span<const std::int8_t> narrow,
-                       std::span<const std::uint8_t> levels,
-                       std::span<const std::int64_t> wide,
-                       std::span<const double> values, std::int64_t n, double x,
-                       double y) noexcept;
+[[nodiscard]] bool AnyOf(std::span<const std::int8_t> narrow,
+                         std::span<const std::uint8_t> levels,
+                         std::span<const std::int64_t> wide,
+                         std::span<const double> values, std::int64_t n,
+                         double x, double y) noexcept;
 
 [[nodiscard]] bool None(std::span<const std::int8_t> narrow,
                         std::span<const std::uint8_t> levels,

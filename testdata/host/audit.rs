@@ -22,6 +22,9 @@ pub trait AuditLogHost {
 
     /// Writes one entry and returns its id.
     fn write(&self, entry: &str) -> impl std::future::Future<Output = Result<String, Self::Error>>;
+
+    fn append(&self, entry: &str)
+        -> impl std::future::Future<Output = Result<String, Self::Error>>;
 }
 
 /// record writes a checked entry.
@@ -40,4 +43,18 @@ pub async fn record<H: AuditLogHost>(
 /// send reaches the host for its callers.
 async fn send<H: AuditLogHost>(host: &H, entry: &str) -> Result<String, H::Error> {
     host.write(entry).await
+}
+
+/// A name long enough to wrap the host bound.
+pub async fn record_the_action_of_a_user_under_a_name_long_enough_to_wrap_the_bound<
+    H: AuditLogHost,
+>(
+    host: &H,
+    user: &str,
+) -> Result<String, H::Error> {
+    record(host, user, "seen").await
+}
+
+pub async fn record_twice<H: AuditLogHost>(host: &H, user: &str) -> Result<String, H::Error> {
+    host.append(user).await
 }

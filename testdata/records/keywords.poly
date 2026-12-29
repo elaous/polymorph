@@ -3,37 +3,34 @@ package words.v1
 // Fields may use words that names may not.
 struct Words {
   match: int32
-  switch: int32
-  case: int32
-  yield: int32
-  await: int32
-  try: int32
-  catch: int32
-  throw: int32
+  let: int32
+  loop: int32
+  var: int32
+  function: int32
+  package: int32
   defer: int32
   guard: int32
   mut: int32
   set: int32
-  list: list<int32>
+  items: list<int32>
   note?: string
 }
 
-function total(set: Words) -> int32 {
-  let list = set.match + set.switch + set.case + set.yield + set.await
-  let sets = set.try + set.catch + set.throw + set.defer + set.guard
-  list + sets + set.mut + set.set
+function total(value: Words) -> int32 {
+  let list = value.match + value.let + value.loop + value.var + value.function
+  let sets = value.package + value.defer + value.guard
+  list + sets + value.mut + value.set
 }
 
-function first(list: Words) -> int32 {
-  require size(list.list) > 0, "list is empty"
-  list.list[0]
+function first(value: Words) -> int32 {
+  require size(value.items) > 0, "list is empty"
+  value.items[0]
 }
 
-function swapped(set: Words, list: list<int32>) -> Words {
+function swapped(value: Words, items: list<int32>) -> Words {
   Words{
-    match: set.switch, switch: set.match, case: set.yield, yield: set.case,
-    await: set.try, try: set.await, catch: set.throw, throw: set.catch,
-    defer: set.guard, guard: set.defer, mut: set.set, set: set.mut,
-    list: list.map(set, set), note: "swapped"
+    match: value.let, let: value.match, loop: value.var, var: value.loop,
+    function: value.package, package: value.function, defer: value.guard, guard: value.defer,
+    mut: value.set, set: value.mut, items: items.map(set, set), note: "swapped"
   }
 }

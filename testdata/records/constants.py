@@ -32,7 +32,7 @@ TEXT: Final[str] = "x"
 TEXT_PATTERN: Final[str] = "^a+$"
 ERR: Final[str] = "err"
 LEN: Final[int] = 3
-MATH: Final[int] = 2
+_MATH: Final[int] = 2
 STRING: Final[str] = "s"
 JSON: Final[int] = 7
 EOF: Final[int] = -1
@@ -112,7 +112,7 @@ def divide_by_zero(a: int) -> int:
     a = operator.index(a)
     if a > ZERO:
         return _int64(_quotient(a, ZERO))
-    return _quotient(a, MATH)
+    return _quotient(a, _MATH)
 
 
 def overflow(a: int) -> int:
@@ -185,7 +185,7 @@ def pick(values: Sequence[int]) -> int:
     if len(values) <= LEN:
         raise ValueError("too few")
     left = operator.index(_at(values, LEN))
-    out = [_int64(v * MATH) for v in map(operator.index, values) if v < MAX_ITEMS]
+    out = [_int64(v * _MATH) for v in map(operator.index, values) if v < MAX_ITEMS]
     return _int64(left + len(out))
 
 

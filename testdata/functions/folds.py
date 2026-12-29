@@ -222,7 +222,7 @@ def peak(
     return _greatest(_greatest(x, y), value)
 
 
-def any_(
+def any_of(
     narrow: Sequence[int],
     levels: Sequence[int],
     wide: Sequence[int],

@@ -7,6 +7,7 @@
 
 #include "results.h"
 
+#include <algorithm>
 #include <concepts>
 #include <cstddef>
 #include <initializer_list>
@@ -39,6 +40,13 @@ To CheckedCast(From value) {
     throw std::out_of_range("value out of range for conversion");
   }
   return static_cast<To>(value);
+}
+
+std::size_t CodePointCount(std::string_view text) {
+  // Every byte except a continuation byte starts a code point.
+  return static_cast<std::size_t>(std::ranges::count_if(text, [](char c) {
+    return (static_cast<unsigned char>(c) & 0xC0) != 0x80;
+  }));
 }
 
 template <std::signed_integral T>
@@ -98,6 +106,8 @@ T CheckedSub(T a, T b) {
 }
 
 [[nodiscard]] ZeroOneResult ZeroOne();
+[[nodiscard]] MembersResult Members(std::int64_t a);
+[[nodiscard]] KeywordsResult Keywords(std::int64_t a);
 
 }  // namespace
 
@@ -188,7 +198,7 @@ ShadowResult Shadow(std::int64_t total, std::span<const std::int64_t> a) {
   for (std::int64_t x : a) {
     count = CheckedAdd(count, x);
   }
-  return ShadowResult{.total = total, .count = count};
+  return ShadowResult{.total = total, .tally = count};
 }
 
 TypedResult Typed(std::span<const std::int64_t> a) {
@@ -206,17 +216,22 @@ TypedResult Typed(std::span<const std::int64_t> a) {
 HiddenResult Hidden(std::int64_t err, std::int64_t ctx) {
   const std::int64_t len = CheckedAdd(err, ctx);
   const std::int64_t errors = CheckedMul(len, std::int64_t{2});
-  return HiddenResult{.errors = errors, .math = ctx, .len = len, .index =
+  return HiddenResult{.errors = errors, .math = ctx, .len = len, .position =
           CheckedDiv(err, ctx)};
 }
 
-MembersResult Members(std::int64_t a) {
-  return MembersResult{.item1 = a, .rest = a, .equals = a, .to_string = "x",
-          .item3 = a, .count = a};
+std::int64_t MemberSum(std::int64_t a) {
+  auto [item1, rest, equals, to_string, item3, count] = Members(a);
+  return CheckedAdd(
+          CheckedAdd(
+              CheckedAdd(CheckedAdd(CheckedAdd(item1, rest), equals),
+                  static_cast<std::int64_t>(CodePointCount(to_string))), item3),
+          count);
 }
 
-KeywordsResult Keywords(std::int64_t a) {
-  return KeywordsResult{.from = a, .type = a, .int_ = a, .class_ = a};
+std::int64_t KeywordSum(std::int64_t a) {
+  const auto [from, type, whole, class_] = Keywords(a);
+  return CheckedAdd(CheckedAdd(CheckedAdd(from, type), whole), class_);
 }
 
 AccumulateResult Accumulate(std::span<const std::int64_t> a) {
@@ -260,7 +275,7 @@ ReboundResult Rebound(std::int64_t a) {
   const std::int64_t total1 = CheckedMul(a, std::int64_t{2});
   const std::int64_t count =
       CheckedAdd(CheckedAdd(total1, std::int64_t{1}), total);
-  return ReboundResult{.total = total, .count = count};
+  return ReboundResult{.total = total, .tally = count};
 }
 
 ManyResult Many(std::int64_t a, std::string_view s) {
@@ -276,6 +291,15 @@ namespace {
 
 ZeroOneResult ZeroOne() {
   return ZeroOneResult{.mean = 0.0, .variance = kUnit};
+}
+
+MembersResult Members(std::int64_t a) {
+  return MembersResult{.item1 = a, .rest = a, .equals = a, .to_string = "x",
+          .item3 = a, .count = a};
+}
+
+KeywordsResult Keywords(std::int64_t a) {
+  return KeywordsResult{.from = a, .type = a, .int_ = a, .class_ = a};
 }
 
 }  // namespace

@@ -198,7 +198,40 @@ func (b *body) print(e ir.Expr) (string, int) {
 			items[i] = b.expr(x)
 		}
 		return "[" + strings.Join(items, ", ") + "]", precAtom
+	case *ir.NewSet:
+		return b.newSet(e), precAtom
+	case *ir.SortedKeys:
+		t := e.X.Type()
+		kind, key := "Keys", t.Key
+		if t.Kind == ir.Set {
+			kind, key = "Items", t.Elem
+		}
+		if key.Kind == ir.String {
+			kind = "String" + kind
+		}
+		return b.apply("sorted"+kind, e.X)
+	case *ir.MapValue:
+		return b.mapValue(e), precAtom
+	case *ir.HasKey:
+		// CEL evaluates the key first.
+		if canFail(e.Key) && canFail(e.X) {
+			if e.X.Type().Kind == ir.Set {
+				return b.apply("hasItem", e.Key, e.X)
+			}
+			return b.apply("hasKey", e.Key, e.X)
+		}
+		x := b.operand(e.X, precAtom)
+		return x + ".has(" + b.expr(e.Key) + ")", precAtom
+	case *ir.Lookup:
+		if e.Checked {
+			return b.apply("valueAt", e.X, e.Key)
+		}
+		x := b.operand(e.X, precAtom)
+		return x + ".get(" + b.expr(e.Key) + ")!", precAtom
 	case *ir.Len:
+		if k := e.X.Type().Kind; k == ir.Map || k == ir.Set {
+			return b.operand(e.X, precAtom) + ".size", precAtom
+		}
 		return b.operand(e.X, precAtom) + ".length", precAtom
 	case *ir.RuneCount:
 		return b.apply("countCodePoints", e.X)
@@ -248,6 +281,10 @@ func (b *body) print(e ir.Expr) (string, int) {
 		switch {
 		case e.Type().Kind == ir.Bytes:
 			return b.apply("new Uint8Array", e.X)
+		case e.Type().Kind == ir.Map:
+			return b.apply("new Map", e.X)
+		case e.Type().Kind == ir.Set:
+			return b.apply("new Set", e.X)
 		case b.iterable(e.X):
 			return "[..." + b.expr(e.X) + "]", precAtom
 		}
@@ -255,6 +292,37 @@ func (b *body) print(e ir.Expr) (string, int) {
 	}
 	panic(fmt.Sprintf("typescript: expression %T", e))
 }
+
+func (b *body) mapValue(e *ir.MapValue) string {
+	entries := make([]string, len(e.Keys))
+	for i, k := range e.Keys {
+		key := b.expr(k)
+		entries[i] = "[" + key + ", " + b.expr(e.Values[i]) + "]"
+	}
+	if len(entries) == 0 {
+		return "new " + b.newType(e.T) + "()"
+	}
+	name := "Map"
+	// Inference from the first entry can be too narrow.
+	if k := e.T.Elem.Kind; k == ir.Record || k == ir.Bytes {
+		name = b.newType(e.T)
+	}
+	return "new " + name + "([" + strings.Join(entries, ", ") + "])"
+}
+
+func (b *body) newSet(e *ir.NewSet) string {
+	// Inference from [] would give Set<never>.
+	if list, ok := e.X.(*ir.ListValue); ok && len(list.Items) == 0 {
+		return "new " + b.newType(e.T) + "()"
+	}
+	items := b.expr(e.X)
+	if !b.iterable(e.X) {
+		items = "Array.from(" + items + ")"
+	}
+	return "new Set(" + items + ")"
+}
+
+func canFail(e ir.Expr) bool { return ir.CanFail([]ir.Stmt{&ir.Return{Value: e}}) }
 
 func (b *body) convert(e *ir.Convert) (string, int) {
 	x := e.X

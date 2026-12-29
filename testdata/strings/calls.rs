@@ -133,18 +133,18 @@ pub fn or_third(items: &[String], index: i64) -> Result<String, Error> {
 
 /// shadowed has parameters named like what its body calls.
 pub fn shadowed(
-    path1: &str,
+    route: &str,
     strings: &str,
     regexp: &str,
     regexp_pattern: &str,
-    re: &str,
+    pattern: &str,
 ) -> Result<String, Error> {
-    if !matches_pattern(regexp, REGEXP_PATTERN) || !strings.contains(re) {
+    if !matches_pattern(regexp, REGEXP_PATTERN) || !strings.contains(pattern) {
         return Err(Error::RequirementFailed(
-            [regexp_pattern, path1].concat().into(),
+            [regexp_pattern, route].concat().into(),
         ));
     }
-    path(path1.trim_matches('/'), strings, regexp)
+    path(route.trim_matches('/'), strings, regexp)
 }
 
 /// checked uses a constant message and one that can hold any text.

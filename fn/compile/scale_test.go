@@ -21,6 +21,9 @@ func TestCompileScalesLinearly(t *testing.T) {
 		"separate": func(i int) string {
 			return fmt.Sprintf("function f%d(a: int64) -> int64 {\n  a + %d\n}\n", i, i)
 		},
+		"constants": func(i int) string {
+			return fmt.Sprintf("const C%d = %d\nfunction f%d(a: int64) -> int64 {\n  a + C%d\n}\n", i, i, i, i)
+		},
 		"chain": func(i int) string {
 			return fmt.Sprintf("function f%d(a: int64) -> int64 {\n  f%d(a)\n}\n", i, i+1)
 		},
@@ -90,5 +93,35 @@ func TestEmitScalesLinearly(t *testing.T) {
 		if ratio := float64(allocated(large)) / float64(allocated(small)); ratio > 12 {
 			t.Errorf("%s: 8 times the functions allocated %.0f times as much", language, ratio)
 		}
+	}
+}
+
+// Each level doubles the time if a subtree is lowered twice.
+func TestCompileNestingIsNotExponential(t *testing.T) {
+	const depth = 40
+	for name, nest := range map[string]func(e string, i int) string{
+		"least": func(e string, _ int) string { return "math.least(x, x, " + e + ")" },
+		"range": func(e string, _ int) string { return "[size(" + e + ".map(y, y + 1).map(z, 1 / z))]" },
+		"step": func(e string, i int) string {
+			return fmt.Sprintf("a.map(v%d, size(%s.map(w, 1 / w)))", i, e)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e, result := "a", "list<int64>"
+			if name == "least" {
+				e, result = "x", "float64"
+			}
+			for i := range depth {
+				e = nest(e, i)
+			}
+			source := fmt.Sprintf("package p.v1\nfunction f(a: list<int64>, x: float64) -> %s {\n  %s\n}\n", result, e)
+			path := filepath.Join(t.TempDir(), "p.poly")
+			if err := os.WriteFile(path, []byte(source), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := fncompile.Files([]string{path}, "go"); err != nil {
+				t.Fatal(err)
+			}
+		})
 	}
 }

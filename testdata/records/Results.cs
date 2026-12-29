@@ -121,7 +121,7 @@ public static class Results
         return (a, Divide(a, Add(Subtract(b, b), 1)));
     }
 
-    public static (long Total, long Count) Shadow(long total, ReadOnlySpan<long> a)
+    public static (long Total, long Tally) Shadow(long total, ReadOnlySpan<long> a)
     {
         var count = 0L;
         foreach (var x in a)
@@ -143,22 +143,34 @@ public static class Results
         return (sizeOf > 0 ? "some" : "none", (long)sum.Length + sizeOf);
     }
 
-    public static (long Errors, long Math, long Len, long Index) Hidden(long err, long ctx)
+    public static (long Errors, long Math, long Len, long Position) Hidden(long err, long ctx)
     {
         var len = Add(err, ctx);
         var errors = Multiply(len, 2);
         return (errors, ctx, len, Divide(err, ctx));
     }
 
-    public static (long Item1Value, long Rest1, long Equals1, string ToString1, long Item3Value, long Count) Members(
+    private static (long Item1Value, long Rest1, long Equals1, string ToString1, long Item3Value, long Count) Members(
         long a)
     {
         return (a, a, a, "x", a, a);
     }
 
-    public static (long From, long Type, long Int, long Class) Keywords(long a)
+    public static long MemberSum(long a)
+    {
+        var (item1, rest, equals, toString, item3, count) = Members(a);
+        return Add(Add(Add(Add(Add(item1, rest), equals), CodePointCount(toString)), item3), count);
+    }
+
+    private static (long From, long Type, long Int, long Class) Keywords(long a)
     {
         return (a, a, a, a);
+    }
+
+    public static long KeywordSum(long a)
+    {
+        var (from, type, whole, @class) = Keywords(a);
+        return Add(Add(Add(from, type), whole), @class);
     }
 
     public static (long Acc, long Out) Accumulate(ReadOnlySpan<long> a)
@@ -204,7 +216,7 @@ public static class Results
         return (arg, arg1, arg2, Add(a, 4));
     }
 
-    public static (long Total, long Count) Rebound(long a)
+    public static (long Total, long Tally) Rebound(long a)
     {
         var total = Add(a, 1);
         var total1 = Multiply(a, 2);
@@ -226,6 +238,16 @@ public static class Results
         return (sum < x) == T.IsNegative(y)
             ? sum
             : throw new OverflowException("integer overflow");
+    }
+
+    private static int CodePointCount(string s)
+    {
+        var count = 0;
+        foreach (var _ in s.EnumerateRunes())
+        {
+            count++;
+        }
+        return count;
     }
 
     private static T Divide<T>(T x, T y)
