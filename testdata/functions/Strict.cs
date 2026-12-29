@@ -6,6 +6,8 @@ using System;
 
 namespace Strict.V1;
 
+public readonly record struct Cell(long N, double F, bool B);
+
 public static class Strict
 {
     /// <summary>
@@ -141,7 +143,7 @@ public static class Strict
         return true;
     }
 
-    public static bool ComparedWithItself(bool p, long n)
+    public static bool ComparedWithItself(bool p)
     {
         return true;
     }
@@ -149,6 +151,26 @@ public static class Strict
     public static bool NanChecks(double x)
     {
         return double.IsNaN(x) || !double.IsNaN(x) && !double.IsNaN(x);
+    }
+
+    public static bool FailingSelfComparison(ReadOnlySpan<Cell> xs, long i)
+    {
+        return ElementAt(xs, i).N.Equals(ElementAt(xs, i).N);
+    }
+
+    public static bool FailingBoolComparison(ReadOnlySpan<Cell> xs, long i)
+    {
+        return ElementAt(xs, i).B.Equals(ElementAt(xs, i).B);
+    }
+
+    public static bool FailingFloatLess(ReadOnlySpan<Cell> xs, long i)
+    {
+        return ElementAt(xs, i).F.CompareTo(ElementAt(xs, i).F) < 0;
+    }
+
+    public static bool FailingFloatGreater(ReadOnlySpan<Cell> xs, long i)
+    {
+        return ElementAt(xs, i).F.CompareTo(ElementAt(xs, i).F) > 0;
     }
 
     private static int CodePointCount(string s)
@@ -168,4 +190,9 @@ public static class Strict
         y.CopyTo(result.AsSpan(x.Length));
         return result;
     }
+
+    private static T ElementAt<T>(ReadOnlySpan<T> items, long index) =>
+        (ulong)index < (ulong)items.Length
+            ? items[(int)index]
+            : throw new IndexOutOfRangeException("index out of range");
 }

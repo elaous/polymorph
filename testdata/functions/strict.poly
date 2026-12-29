@@ -97,10 +97,32 @@ function denied_twice(p: bool) -> bool {
   !(p == false) || !p
 }
 
-function compared_with_itself(p: bool, n: int64) -> bool {
-  (p == true) == p && n == n
+function compared_with_itself(p: bool) -> bool {
+  (p == true) == p
 }
 
 function nan_checks(x: float64) -> bool {
   x != x || x == x && x <= x
+}
+
+struct Cell {
+  n: int64
+  f: float64
+  b: bool
+}
+
+function failing_self_comparison(xs: list<Cell>, i: int64) -> bool {
+  xs[i].n <= xs[i].n
+}
+
+function failing_bool_comparison(xs: list<Cell>, i: int64) -> bool {
+  xs[i].b == xs[i].b
+}
+
+function failing_float_less(xs: list<Cell>, i: int64) -> bool {
+  xs[i].f < xs[i].f
+}
+
+function failing_float_greater(xs: list<Cell>, i: int64) -> bool {
+  xs[i].f > xs[i].f
 }

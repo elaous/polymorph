@@ -4,16 +4,26 @@
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Error {
     RequirementFailed(&'static str),
+    IndexOutOfRange,
 }
 
 impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let Error::RequirementFailed(message) = self;
-        f.write_str(message)
+        f.write_str(match self {
+            Error::RequirementFailed(message) => message,
+            Error::IndexOutOfRange => "index out of range",
+        })
     }
 }
 
 impl std::error::Error for Error {}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Cell {
+    pub n: i64,
+    pub f: f64,
+    pub b: bool,
+}
 
 /// Cases whose output once failed a formatter or linter.
 #[must_use]
@@ -161,7 +171,7 @@ pub fn denied_twice(_p: bool) -> bool {
 }
 
 #[must_use]
-pub fn compared_with_itself(_p: bool, _n: i64) -> bool {
+pub fn compared_with_itself(_p: bool) -> bool {
     true
 }
 
@@ -169,4 +179,35 @@ pub fn compared_with_itself(_p: bool, _n: i64) -> bool {
 #[must_use]
 pub fn nan_checks(x: f64) -> bool {
     x.is_nan() || !x.is_nan() && x <= x
+}
+
+pub fn failing_self_comparison(xs: &[Cell], i: i64) -> Result<bool, Error> {
+    let item = item_at(xs, i)?;
+    let item1 = item_at(xs, i)?;
+    Ok(item.n <= item1.n)
+}
+
+pub fn failing_bool_comparison(xs: &[Cell], i: i64) -> Result<bool, Error> {
+    let item = item_at(xs, i)?;
+    let item1 = item_at(xs, i)?;
+    Ok(item.b == item1.b)
+}
+
+pub fn failing_float_less(xs: &[Cell], i: i64) -> Result<bool, Error> {
+    let item = item_at(xs, i)?;
+    let item1 = item_at(xs, i)?;
+    Ok(item.f < item1.f)
+}
+
+pub fn failing_float_greater(xs: &[Cell], i: i64) -> Result<bool, Error> {
+    let item = item_at(xs, i)?;
+    let item1 = item_at(xs, i)?;
+    Ok(item.f > item1.f)
+}
+
+fn item_at<T>(items: &[T], index: i64) -> Result<&T, Error> {
+    usize::try_from(index)
+        .ok()
+        .and_then(|i| items.get(i))
+        .ok_or(Error::IndexOutOfRange)
 }

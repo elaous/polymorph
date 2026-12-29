@@ -243,14 +243,14 @@ func unwrapped(e *ir.Binary) (ir.Expr, bool) {
 	return (*lowerer)(nil).not(x), true
 }
 
-// itself decides a comparison of a value with itself, NaN aside.
+// itself decides a bool compared with itself.
 func itself(e *ir.Binary) (ir.Expr, bool) {
 	switch e.X.(type) {
 	case *ir.Ref, *ir.Select:
 	default:
 		return nil, false
 	}
-	if !e.Op.Comparison() || e.X.Type().Kind.Float() || !identical(e.X, e.Y) {
+	if !e.Op.Comparison() || e.X.Type().Kind != ir.Bool || canFail(nil, e.X) || !identical(e.X, e.Y) {
 		return nil, false
 	}
 	return boolConst(e.Op == ir.Eq || e.Op == ir.Le || e.Op == ir.Ge), true

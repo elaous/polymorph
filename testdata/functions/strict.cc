@@ -12,6 +12,7 @@
 #include <cstddef>
 #include <initializer_list>
 #include <stdexcept>
+#include <utility>
 
 // Fused multiply-add changes results. Clang -ffp-contract=fast overrides this.
 #if defined(__clang__)
@@ -22,6 +23,14 @@
 
 namespace strict::v1 {
 namespace {
+
+template <typename Items>
+decltype(auto) CheckedAt(const Items& items, std::int64_t index) {
+  if (index < 0 || std::cmp_greater_equal(index, items.size())) {
+    throw std::out_of_range("index out of range");
+  }
+  return items[static_cast<std::size_t>(index)];
+}
 
 std::size_t CodePointCount(std::string_view text) {
   // Every byte except a continuation byte starts a code point.
@@ -171,12 +180,28 @@ bool DeniedTwice(bool /*p*/) noexcept {
   return true;
 }
 
-bool ComparedWithItself(bool /*p*/, std::int64_t /*n*/) noexcept {
+bool ComparedWithItself(bool /*p*/) noexcept {
   return true;
 }
 
 bool NanChecks(double x) noexcept {
   return x != x || (x == x && x <= x);
+}
+
+bool FailingSelfComparison(std::span<const Cell> xs, std::int64_t i) {
+  return CheckedAt(xs, i).n <= CheckedAt(xs, i).n;
+}
+
+bool FailingBoolComparison(std::span<const Cell> xs, std::int64_t i) {
+  return CheckedAt(xs, i).b == CheckedAt(xs, i).b;
+}
+
+bool FailingFloatLess(std::span<const Cell> xs, std::int64_t i) {
+  return CheckedAt(xs, i).f < CheckedAt(xs, i).f;
+}
+
+bool FailingFloatGreater(std::span<const Cell> xs, std::int64_t i) {
+  return CheckedAt(xs, i).f > CheckedAt(xs, i).f;
 }
 
 }  // namespace strict::v1
