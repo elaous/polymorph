@@ -4,11 +4,15 @@
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Error {
     Overflow,
+    RangeOutOfBounds,
 }
 
 impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("integer overflow")
+        f.write_str(match self {
+            Error::Overflow => "integer overflow",
+            Error::RangeOutOfBounds => "range size out of bounds",
+        })
     }
 }
 
@@ -78,4 +82,30 @@ pub fn same_product(n: i64, f: f64) -> Result<bool, Error> {
     let product = n.checked_mul(2).ok_or(Error::Overflow)?;
     let product1 = n.checked_mul(2).ok_or(Error::Overflow)?;
     Ok(product != product1)
+}
+
+#[allow(clippy::eq_op)]
+#[must_use]
+pub fn same_size(items: &[String]) -> bool {
+    let n = items.len();
+    n == n
+}
+
+#[allow(clippy::double_comparisons, clippy::eq_op)]
+pub fn same_counter(k: i64) -> Result<i64, Error> {
+    let count = range_len(k)?;
+    let mut acc = 0_i64;
+    for i in 0..count {
+        if i == i && i <= i && !(i < i) && !(i != i) {
+            acc += 1;
+        }
+    }
+    Ok(acc)
+}
+
+fn range_len(n: i64) -> Result<usize, Error> {
+    match i32::try_from(n) {
+        Ok(n) if n >= 0 => Ok(n as usize),
+        _ => Err(Error::RangeOutOfBounds),
+    }
 }

@@ -13,6 +13,7 @@
 #include <limits>
 #include <stdexcept>
 #include <string_view>
+#include <utility>
 
 namespace branches::v1 {
 namespace {
@@ -27,6 +28,13 @@ T CheckedMul(T a, T b) {
     throw std::overflow_error("integer overflow");
   }
   return static_cast<T>(a * b);
+}
+
+std::size_t CheckedRangeSize(std::int64_t size) {
+  if (size < 0 || size > std::numeric_limits<std::int32_t>::max()) {
+    throw std::out_of_range("range size out of bounds");
+  }
+  return static_cast<std::size_t>(size);
 }
 
 std::string StrCat(std::initializer_list<std::string_view> parts) {
@@ -86,6 +94,23 @@ bool SameProduct(std::int64_t n, double f) {
     return true;
   }
   return CheckedMul(n, std::int64_t{2}) != CheckedMul(n, std::int64_t{2});
+}
+
+bool SameSize(std::span<const std::string> items) noexcept {
+  const std::size_t n = items.size();
+  return std::cmp_equal(n, n);
+}
+
+std::int64_t SameCounter(std::int64_t k) {
+  const std::size_t count = CheckedRangeSize(k);
+  std::int64_t acc = 0;
+  for (std::size_t i = 0; i < count; ++i) {
+    if (std::cmp_equal(i, i) && std::cmp_less_equal(i, i) &&
+            !std::cmp_less(i, i) && !std::cmp_not_equal(i, i)) {
+      ++acc;
+    }
+  }
+  return acc;
 }
 
 }  // namespace branches::v1
