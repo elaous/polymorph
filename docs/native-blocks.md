@@ -91,7 +91,7 @@ only polymorph types, and there is no type for "an S3 client". The client is the
   `async`; a failure reaches the caller unchanged.
 - One block MAY make several SDK calls, loop over pages and retry. That is the way around "a body is one
   expression", at the price of writing that logic once per language.
-- A file with only hosts that have blocks MUST compile. Today a file needs at least one function.
+- A file with only hosts that have blocks MUST compile. Today a file needs at least one function or constant.
 
 ### In a function
 
@@ -112,8 +112,14 @@ function has_prefix(s: string, prefix: string) -> bool {
 - The CEL body is REQUIRED. It defines the result, and `cel-go` evaluates it.
 - A block MUST give the same value as the CEL body. It MUST NOT do I/O, read a clock or use randomness.
 - `require` runs first, in every language, outside the block.
-- The block returns the value and cannot fail. A function whose CEL body can fail or reaches a host MUST NOT have
-  blocks, because a block could not be held to the same failure and message.
+- The block is the body of a private helper that returns the plain value. The public function runs the `require`
+  checks, then calls it, so adding a `require` never breaks a block.
+- The block cannot fail. A function whose CEL body can fail or reaches a host MUST NOT have blocks, because a block
+  could not be held to the same failure and message.
+- The public function converts scalar and `bytes` parameters as it does today (Python's `operator.index`, `float`
+  and `bytes`) before the call. List items and struct fields arrive unconverted.
+- A block MUST NOT change a parameter, or return one or a view of one. Results are new, as
+  [functions.md](functions.md#strings-and-bytes) requires.
 - `let`, named results and `stream` results MUST be rejected together with blocks, for now.
 
 ## 3. A language without a block
@@ -137,12 +143,17 @@ hostitem   = client | imports | signature [ "{" NL { native NL } "}" ] ;
 function   = signature "{" { statement NL } { native NL } X "}" ;
 native     = "native" LANG "{" NL RAW NL "}" ;
 imports    = "native" LANG "imports" "{" NL RAW NL "}" ;
-client     = "native" LANG "client" TYPE_TEXT NL ;
+client     = "native" LANG "client" TYPE_TEXT ;
 LANG       = "go" | "python" | "typescript" | "rust" | "cpp" | "csharp" ;
 ```
 
 `RAW` and `TYPE_TEXT`, the rest of the line, are copied, not parsed. Existing files keep their meaning: `native` followed by a language
 name on the same line is never valid CEL.
+
+- A host has at most one `client` for each language, and a method at most one block. A duplicate is an error.
+- Without a `client`, the constructor takes no argument and there is no client field.
+- A `client` for a language with no blocks is an error.
+- A host still needs at least one signature.
 
 ### How the scanner skips a block
 
@@ -152,9 +163,9 @@ writes `/}/` and C++ writes `R"x(}")x"`. Counting braces would need a lexer for 
 The end of a block is found by indentation instead:
 
 ```
-  function f() -> int64 {
+  function count() -> int64 {
     native go {              <- opening line, indented 4 spaces
-      if ready {             <- deeper: part of the block
+      if h.ready {           <- deeper: part of the block
         return 1, nil
       }                      <- deeper: still part of the block
       return 0, nil
@@ -162,13 +173,15 @@ The end of a block is found by indentation instead:
   }
 ```
 
-- `{` MUST be the last character of the opening line.
+- `{` MUST be the last thing on the opening line. Trailing spaces and `\r` are ignored, and the copied text has
+  LF line ends.
 - Every line of the block that is not blank MUST start with the opening line's indentation and add to it.
 - The first line that does not MUST be the opening indentation followed by `}`. Anything else is an error at
   that line.
-- The scanner takes the block as one token before it lexes CEL. CEL sees spaces in its place, so error positions
-  after it stay right.
-- The indentation of the first line is removed from every line, and the target's is added. A line with less MUST be
+- The scanner finds the opening line in its normal loop, so a line inside a CEL string or comment never counts. It
+  takes the block, or the rest of a `client` line, as one raw token. CEL sees spaces in its place, so error
+  positions after it stay right.
+- The indentation of the first line that is not blank is removed from every line, and the target's is added. A line with less MUST be
   rejected.
 - The cost: a string literal that spans lines gets the new indentation too. The compiler cannot detect this, so a
   block SHOULD NOT hold one.
@@ -177,7 +190,11 @@ The end of a block is found by indentation instead:
 
 - `native <language> imports` holds import lines as that language writes them. Inside a host they go to the host's
   file; at the top level they go to the file that holds the functions.
-- The compiler MUST write an import once when it needs the same one itself.
+- Go imports are merged by path with `go/parser`. In the other languages, identical lines, ignoring surrounding
+  space, are written once per output file, the compiler's own included. Other overlaps, such as `{A, B}` and `{B}`,
+  are left to the target compiler.
+- In Python they follow `from __future__ import annotations`. In C++ a host's imports go to `vector_native.h`,
+  where the client is declared, and top-level imports go to the `.cc` file.
 - polymorph does not install, pin or check packages. The project that builds the output lists them in its
   `go.mod`, `package.json` or similar.
 - Host implementations go to a second file, so the main file stays free of dependencies:
@@ -190,6 +207,10 @@ The end of a block is found by indentation instead:
 | C++ | `vector.h`, `.cc` | `vector_native.h`, `.cc` |
 | C# | `Vector.cs` | `VectorNative.cs` |
 
+The second file reaches the main one as `./vector.js` in TypeScript (for both bundlers and NodeNext),
+`super::vector` in Rust with the two files as sibling modules, `.vector` in Python and `"vector.h"` in C++. The
+tests MUST compile that layout.
+
 An import used by a function block is in the main file. It adds a dependency there if it is not from the standard
 library.
 
@@ -197,11 +218,14 @@ library.
 
 ### Parameters and results
 
-A block is the body of the generated method or function, so it sees exactly the generated signature.
+A host block is the body of a generated method. A function block is the body of the private helper of
+[section 2](#in-a-function).
 
-- Parameters have the names the language writes, by [syntax.md, section 6](syntax.md#6-names): `min_cents` is
-  `minCents` in Go and TypeScript. A parameter that a language would rename, such as `type` in Go, MUST be
-  rejected when that language has a block. So MUST `h` in a Go host block, which names the receiver.
+- Parameters have the casing of [syntax.md, section 6](syntax.md#6-names): `min_cents` is `minCents` in Go and
+  TypeScript. A block's signature escapes a name only when the language cannot use it, a keyword or Go's `h` and
+  `ctx`, with the escape of that section: `type` is `type1` in Go. Built-in names such as `id` in Python stay, and
+  the imports of a file rename nothing there.
+- `<Name>Native`, and `New<Name>Native` in Go, join the collision check of that section, whatever `--lang` says.
 - Types are those of the generated signature. A block builds structs with the generated types.
 - A host block returns as its language does:
 
@@ -243,7 +267,7 @@ polymorph's own both pass through `?`.
 
 | What | Checked how |
 | --- | --- |
-| CEL body against each function block | conformance: `cel-go` against the compiled block, on the same cases |
+| CEL body against each function block | conformance: `cel-go` against the compiled block, on the same cases, with Python's NumPy inputs |
 | `require` around a block | conformance, as today |
 | host blocks in polymorph's tests | each language compiles and runs a standard-library block against a fake client |
 | host blocks in a user's file | not checked by polymorph. The user tests them as their own code |
@@ -259,8 +283,9 @@ One pull request each, after the open feature pull requests are merged, because 
 emitters.
 
 1. Scanner and parser: blocks, `imports` and `client`, with error positions and the fuzz test.
-2. Host blocks in Go, TypeScript and Python. The other languages reject them with a message, through the feature
-   gate.
+2. Host blocks in Go, TypeScript and Python. Another language rejects a block written for it, with a message. The
+   check MUST look at the blocks of the language being generated: `ir.File.Features` is per file, so a Rust run of
+   a file with only Go blocks would fail.
 3. `polymorph verify`.
 4. Function blocks in the same three.
 5. Rust, C++ and C#.
