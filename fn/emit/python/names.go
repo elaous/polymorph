@@ -77,6 +77,7 @@ func (g *generator) declareNames() {
 	top := emit.NewNamer()
 	for _, m := range g.file.Messages {
 		g.types[m] = top.Unique(escape(pascal(m.Name), keywords, reserved))
+		g.structNames[g.types[m]] = true
 		fields := emit.NewNamer()
 		for _, f := range m.Fields {
 			reserved := fieldReserved

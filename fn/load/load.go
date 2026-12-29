@@ -14,6 +14,7 @@ import (
 	"sync"
 
 	"cel.dev/cel-go/cel"
+	"cel.dev/cel-go/common/ast"
 	"cel.dev/cel-go/common/types"
 	"github.com/bufbuild/protocompile"
 	"github.com/bufbuild/protocompile/linker"
@@ -90,6 +91,32 @@ type Function struct {
 	// methods are the host methods its CEL can name.
 	methods []*ir.HostMethod
 	owner   map[*ir.HostMethod]*ir.HostService
+	// origins are where the sources of the ASTs start in their file.
+	origins map[*ast.AST]Position
+}
+
+func (f *Function) record(a *cel.Ast, origin Position) {
+	if f.origins == nil {
+		f.origins = map[*ast.AST]Position{}
+	}
+	f.origins[a.NativeRep()] = origin
+}
+
+// Locate returns the line and column of a node of a.
+func (f *Function) Locate(a *ast.AST, id int64) (line, column int) {
+	at := a.SourceInfo().GetStartLocation(id)
+	return shift(f.origins[a], at.Line(), at.Column()+1)
+}
+
+// shift moves a position in a CEL source into its file.
+func shift(origin Position, line, column int) (int, int) {
+	if origin.Line == 0 || line < 1 {
+		return line, column
+	}
+	if line == 1 {
+		column += origin.Column - 1
+	}
+	return line + origin.Line - 1, column
 }
 
 // Position is a place in a CEL source; the zero value is the function.
@@ -485,21 +512,27 @@ func (l *loader) declaration(m protoreflect.MethodDescriptor, host *ir.HostServi
 }
 
 func (l *loader) define(fn *Function, m protoreflect.MethodDescriptor, option protoreflect.Message) {
-	env, err := l.env(fn)
+	field := func(msg protoreflect.Message, name protoreflect.Name) protoreflect.Value {
+		return msg.Get(msg.Descriptor().Fields().ByName(name))
+	}
+	var sources []string
+	rules := field(option, "require").List()
+	for i := range rules.Len() {
+		r := rules.Get(i).Message()
+		sources = append(sources, field(r, "cel").String(), field(r, "message_cel").String())
+	}
+	env, err := l.env(fn, append(sources, field(option, "body").String()))
 	if err != nil {
 		l.report(m, "%s: %v", m.Name(), err)
 		return
 	}
 	fn.Env = env
-	field := func(msg protoreflect.Message, name protoreflect.Name) protoreflect.Value {
-		return msg.Get(msg.Descriptor().Fields().ByName(name))
-	}
 	requires := field(option, "require").List()
 	for i := range requires.Len() {
 		r := requires.Get(i).Message()
 		source, message := field(r, "cel").String(), field(r, "message").String()
 		label := fmt.Sprintf("require %d", i+1)
-		ast := l.compile(fn, env, label, source)
+		ast := l.compile(fn, env, label, source, Position{})
 		if ast == nil {
 			continue
 		}
@@ -514,7 +547,7 @@ func (l *loader) define(fn *Function, m protoreflect.MethodDescriptor, option pr
 				continue
 			}
 			label += " message_cel"
-			text := l.compile(fn, env, label, dynamic)
+			text := l.compile(fn, env, label, dynamic, Position{})
 			if text == nil {
 				continue
 			}
@@ -530,7 +563,7 @@ func (l *loader) define(fn *Function, m protoreflect.MethodDescriptor, option pr
 		}
 		fn.Statements = append(fn.Statements, Statement{Source: source, Message: message, AST: ast})
 	}
-	if ast := l.compile(fn, env, "body", field(option, "body").String()); ast != nil {
+	if ast := l.compile(fn, env, "body", field(option, "body").String(), Position{}); ast != nil {
 		if got, want := ast.OutputType().String(), CELType(fn.Result).String(); got != want && !emptyList(got, want) {
 			what := "the response field is"
 			if fn.Result.Kind == ir.Record && m.Output().Fields().Len() > 1 {
@@ -562,20 +595,21 @@ func typeName(s string) string {
 	})
 }
 
-func (l *loader) compile(fn *Function, env *cel.Env, label, source string) *cel.Ast {
+func (l *loader) compile(fn *Function, env *cel.Env, label, source string, origin Position) *cel.Ast {
 	if strings.TrimSpace(source) == "" {
 		l.add(fn.Problem(Position{}, label+" is empty"))
 		return nil
 	}
-	ast, issues := env.Compile(source)
+	out, issues := env.Compile(source)
 	if issues.Err() == nil {
-		return ast
+		fn.record(out, origin)
+		return out
 	}
-	l.issues(fn, label, issues)
+	l.issues(fn, label, issues, origin)
 	return nil
 }
 
-func (l *loader) issues(fn *Function, label string, issues *cel.Issues) {
+func (l *loader) issues(fn *Function, label string, issues *cel.Issues, origin Position) {
 	for _, e := range issues.Errors() {
 		msg := e.Message
 		switch {
@@ -587,11 +621,12 @@ func (l *loader) issues(fn *Function, label string, issues *cel.Issues) {
 		default:
 			msg = typeName(msg)
 		}
-		l.add(fn.Problem(Position{label, e.Location.Line(), e.Location.Column() + 1}, msg))
+		line, column := shift(origin, e.Location.Line(), e.Location.Column()+1)
+		l.add(fn.Problem(Position{label, line, column}, msg))
 	}
 }
 
-func (l *loader) env(fn *Function) (*cel.Env, error) {
+func (l *loader) env(fn *Function, sources []string) (*cel.Env, error) {
 	registry, err := types.NewRegistry()
 	if err != nil {
 		return nil, err
@@ -603,19 +638,36 @@ func (l *loader) env(fn *Function) (*cel.Env, error) {
 	if fn.Host != nil {
 		fn.methods = fn.Host.Methods
 	}
-	return newEnv(p, fn)
+	return newEnv(p, fn, sources)
 }
 
-func newEnv(p *provider, fn *Function, extra ...cel.EnvOption) (*cel.Env, error) {
+var identifier = regexp.MustCompile(`[A-Za-z_][A-Za-z0-9_]*`)
+
+// newEnv declares only what the sources name, to stay linear.
+func newEnv(p *provider, fn *Function, sources []string, extra ...cel.EnvOption) (*cel.Env, error) {
 	opts := append([]cel.EnvOption{cel.CustomTypeProvider(p)}, baseOptions()...)
 	for _, param := range fn.Params {
 		opts = append(opts, cel.Variable(param.Name, CELType(param.Type)))
 	}
-	for _, c := range fn.Constants {
-		opts = append(opts, cel.Variable(c.Name, CELType(c.Type)))
+	mentioned := map[string]bool{}
+	var names []string
+	for _, source := range sources {
+		for _, name := range identifier.FindAllString(source, -1) {
+			if !mentioned[name] {
+				mentioned[name] = true
+				names = append(names, name)
+			}
+		}
 	}
-	for _, peer := range fn.Peers {
-		opts = append(opts, peer.Declare())
+	for _, c := range fn.Constants {
+		if mentioned[c.Name] {
+			opts = append(opts, cel.Variable(c.Name, CELType(c.Type)))
+		}
+	}
+	for _, name := range names {
+		if peer := fn.Peers[name]; peer != nil {
+			opts = append(opts, peer.Declare())
+		}
 	}
 	for _, m := range fn.methods {
 		args := make([]*cel.Type, len(m.Params))

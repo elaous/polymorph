@@ -20,10 +20,12 @@ type generator struct {
 	imports map[string]bool
 	helpers map[string]helper
 	types   map[*ir.Message]string
-	fields  map[*ir.Field]string
-	funcs   map[*ir.Function]string
-	hosts   map[*ir.HostService]string
-	methods map[*ir.HostMethod]string
+	// structNames are the values of types.
+	structNames map[string]bool
+	fields      map[*ir.Field]string
+	funcs       map[*ir.Function]string
+	hosts       map[*ir.HostService]string
+	methods     map[*ir.HostMethod]string
 	// patterns names the constant of each regular expression.
 	patterns map[string]string
 	consts   map[*ir.Constant]string
@@ -92,8 +94,8 @@ func newGenerator(file *ir.File) *generator {
 		file: file, imports: map[string]bool{}, helpers: map[string]helper{},
 		types: map[*ir.Message]string{}, fields: map[*ir.Field]string{}, funcs: map[*ir.Function]string{},
 		hosts: map[*ir.HostService]string{}, methods: map[*ir.HostMethod]string{},
-		patterns: map[string]string{},
-		consts:   map[*ir.Constant]string{}, named: map[*ir.Constant]bool{},
+		patterns: map[string]string{}, structNames: map[string]bool{},
+		consts: map[*ir.Constant]string{}, named: map[*ir.Constant]bool{},
 	}
 	g.declareNames()
 	return g
