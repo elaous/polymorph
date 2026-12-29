@@ -17,7 +17,7 @@ host Rates {
 
 function add(a: int64, b: int64) -> int64 { a + b }
 
-function priced(name: string) -> float64 { rate(name) * 2.0 }
+function priced(name: string) -> float64 { rate(name) }
 `
 
 func write(t *testing.T, source string) string {
