@@ -215,7 +215,7 @@ std::vector<std::vector<std::uint8_t>> Blocks(
   return out;
 }
 
-std::string Capped(std::span<const std::string> items) {
+std::string CappedText(std::span<const std::string> items) {
   std::string acc = "";
   for (const std::string& x : items) {
     if (CodePointCount(acc) < 5) {
@@ -683,6 +683,82 @@ std::string ListedSelf(std::span<const std::string> items) {
       inner += CheckedAt(items1, 1);
     }
     acc = inner;
+  }
+  return acc;
+}
+
+std::string Stopped(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    if (acc == "stop" || x != acc) {
+      acc += x;
+    } else {
+      acc += ";";
+    }
+  }
+  return acc;
+}
+
+std::string MatchedParts(std::span<const std::string> items) {
+  std::string acc = "😀";
+  for (const std::string& x : items) {
+    if (StrCat({x, "a"}) == acc || acc != StrCat({x, x})) {
+      acc += x;
+    } else {
+      acc += "é";
+    }
+  }
+  return acc;
+}
+
+std::string CappedCsv(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    if (CodePointCount(StrCat({acc, ",", x})) <= 6) {
+      acc += ",";
+      acc += x;
+    }
+  }
+  return acc;
+}
+
+std::string CappedBound(std::span<const std::string> items) {
+  std::string acc = "😀";
+  for (const std::string& x : items) {
+    std::string a = StrCat({acc, x});
+    acc = CodePointCount(a) <= 6 ? a : acc;
+  }
+  return acc;
+}
+
+std::vector<std::uint8_t> CappedJoined(
+    std::span<const std::vector<std::uint8_t>> parts) {
+  std::vector<std::uint8_t> acc = std::vector<std::uint8_t>{};
+  for (const std::vector<std::uint8_t>& p : parts) {
+    if (Concat(Concat(acc, std::vector<std::uint8_t>{0x2c}), p).size() <= 6) {
+      AppendBytes(acc, std::vector<std::uint8_t>{0x2c});
+      AppendBytes(acc, p);
+    }
+  }
+  return acc;
+}
+
+std::vector<std::uint8_t> CappedNamed(
+    std::span<const std::vector<std::uint8_t>> parts) {
+  std::vector<std::uint8_t> acc = std::vector<std::uint8_t>{0xc3, 0xa9};
+  for (const std::vector<std::uint8_t>& p : parts) {
+    std::vector<std::uint8_t> a = Concat(acc, p);
+    acc = a.size() > 6 ? acc : a;
+  }
+  return acc;
+}
+
+std::string FailingSize(std::span<const std::vector<std::uint8_t>> parts) {
+  std::string acc = "";
+  for (const std::vector<std::uint8_t>& p : parts) {
+    if (CodePointCount(StrCat({acc, DecodeUtf8(p), "é"})) <= 6) {
+      acc += DecodeUtf8(p);
+    }
   }
   return acc;
 }

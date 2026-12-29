@@ -308,10 +308,16 @@ func (b *body) print(e ir.Expr) (string, int) {
 	case *ir.Has:
 		return b.operand(e.X, precAtom) + "." + b.fields[e.Field] + " is not null", precRelational
 	case *ir.Len:
+		if sum, ok := b.size(e.X); ok {
+			return sum, precAdd
+		}
 		return b.operand(e.X, precAtom) + "." + b.length(e.X), precAtom
 	case *ir.RuneCount:
-		if r, ok := e.X.(*ir.Ref); ok && b.counts[r.Var] != "" {
-			return b.counts[r.Var], precAtom
+		if sum, ok := b.size(e.X); ok {
+			if _, grown := e.X.(*ir.Binary); grown {
+				return sum, precAdd
+			}
+			return sum, precAtom
 		}
 		return b.use(codePointCount) + "(" + b.expr(e.X) + ")", precAtom
 	case *ir.At:
@@ -446,6 +452,19 @@ func (b *body) binary(e *ir.Binary) (string, int) {
 		}
 		return b.builders[v] + ".Length != 0", precEquality
 	}
+	if e.Op == ir.Eq || e.Op == ir.Ne {
+		x, other := e.X, e.Y
+		if _, ok := b.built(x); !ok {
+			x, other = other, x
+		}
+		if text, ok := b.built(x); ok {
+			call := text + ".Equals(" + b.expr(other) + ")"
+			if e.Op == ir.Ne {
+				return "!" + call, precUnary
+			}
+			return call, precAtom
+		}
+	}
 	k := e.X.Type().Kind
 	op := operators[e.Op]
 	switch {
@@ -475,7 +494,7 @@ func (b *body) binary(e *ir.Binary) (string, int) {
 		y = b.operand(e.Y, right)
 	}
 	if e.Op.Comparison() && x == y && (k.Numeric() || k == ir.Bool || k == ir.String && e.Op <= ir.Ne) {
-		return selfComparison(e.Op, k, x)
+		return selfComparison(e.Op, k, b.operand(e.X, precAtom), b.expr(e.X))
 	}
 	s := x + " " + op.text + " " + y
 	switch {
@@ -488,18 +507,18 @@ func (b *body) binary(e *ir.Binary) (string, int) {
 }
 
 // selfComparison avoids the compiler warning for x == x.
-func selfComparison(op ir.BinaryOp, k ir.Kind, x string) (string, int) {
+func selfComparison(op ir.BinaryOp, k ir.Kind, x, arg string) (string, int) {
 	switch {
 	case op == ir.Lt || op == ir.Gt:
-		return x + ".CompareTo(" + x + ") " + operators[op].text + " 0", precRelational
+		return x + ".CompareTo(" + arg + ") " + operators[op].text + " 0", precRelational
 	case k.Float() && op == ir.Ne:
-		return typeNames[k] + ".IsNaN(" + x + ")", precAtom
+		return typeNames[k] + ".IsNaN(" + arg + ")", precAtom
 	case k.Float():
-		return "!" + typeNames[k] + ".IsNaN(" + x + ")", precUnary
+		return "!" + typeNames[k] + ".IsNaN(" + arg + ")", precUnary
 	case op == ir.Ne:
-		return "!" + x + ".Equals(" + x + ")", precUnary
+		return "!" + x + ".Equals(" + arg + ")", precUnary
 	}
-	return x + ".Equals(" + x + ")", precAtom
+	return x + ".Equals(" + arg + ")", precAtom
 }
 
 func (b *body) bytes(e *ir.Binary) (string, int) {
