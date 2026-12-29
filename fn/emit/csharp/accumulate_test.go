@@ -126,3 +126,24 @@ function f(xs: list<string>) -> string {
 		t.Fatal(err)
 	}
 }
+
+func TestAccumulatorsThatAreComparedOrMeasuredGrowInPlace(t *testing.T) {
+	for name, c := range map[string]struct{ result, body string }{
+		"equal":      {"string", `reduce(xs, x, acc, '', acc == 'stop' ? acc + x : acc + ';')`},
+		"unequal":    {"string", `reduce(xs, x, acc, '', x + 'a' != acc ? acc + x : acc + ';')`},
+		"grownSize":  {"string", `reduce(xs, x, acc, '', size(acc + ',' + x) > 80 ? acc : acc + ',' + x)`},
+		"boundSize":  {"string", `reduce(xs, x, acc, '', cel.bind(a, acc + x, size(a) > 80 ? acc : a))`},
+		"bytesSize":  {"bytes", `reduce(bs, x, acc, b'', size(acc + b',' + x) > 80 ? acc : acc + b',' + x)`},
+		"bytesBound": {"bytes", `reduce(bs, x, acc, b'', cel.bind(a, acc + x, size(a) <= 80 ? a : acc))`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			code := emitted(t, c.result, c.body)
+			grows := strings.Contains(code, ".Append(") || strings.Contains(code, ".Write(")
+			copies := strings.Contains(code, "acc + ") || strings.Contains(code, "acc += ") ||
+				strings.Contains(code, "Concat(")
+			if !grows || copies {
+				t.Errorf("accumulator is copied:\n%s", code)
+			}
+		})
+	}
+}

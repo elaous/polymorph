@@ -41,7 +41,7 @@ namespace builders::v1 {
     std::span<const std::uint8_t> head,
     std::span<const std::vector<std::uint8_t>> parts);
 
-[[nodiscard]] std::string Capped(std::span<const std::string> items);
+[[nodiscard]] std::string CappedText(std::span<const std::string> items);
 
 [[nodiscard]] std::vector<std::uint8_t> Bounded(
     std::span<const std::vector<std::uint8_t>> parts);
@@ -126,6 +126,23 @@ namespace builders::v1 {
     std::span<const std::vector<std::uint8_t>> parts);
 
 [[nodiscard]] std::string ListedSelf(std::span<const std::string> items);
+
+[[nodiscard]] std::string Stopped(std::span<const std::string> items);
+
+[[nodiscard]] std::string MatchedParts(std::span<const std::string> items);
+
+[[nodiscard]] std::string CappedCsv(std::span<const std::string> items);
+
+[[nodiscard]] std::string CappedBound(std::span<const std::string> items);
+
+[[nodiscard]] std::vector<std::uint8_t> CappedJoined(
+    std::span<const std::vector<std::uint8_t>> parts);
+
+[[nodiscard]] std::vector<std::uint8_t> CappedNamed(
+    std::span<const std::vector<std::uint8_t>> parts);
+
+[[nodiscard]] std::string FailingSize(
+    std::span<const std::vector<std::uint8_t>> parts);
 
 }  // namespace builders::v1
 
