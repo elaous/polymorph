@@ -270,8 +270,11 @@ func (b *body) binary(e *ir.Binary) (string, int) {
 		return b.integerDivision(e)
 	}
 	// ruff rejects comparing a name with itself.
-	if x := b.operand(e.X, precAtom); e.Op.Comparison() && k.Float() && isName(e.X) && !ir.CanFail([]ir.Stmt{&ir.Return{Value: e.X}}) && x == b.operand(e.Y, precAtom) {
-		return b.selfComparison(e.Op, x)
+	// Rendering an operand twice doubles the work per level.
+	if e.Op.Comparison() && k.Float() && isName(e.X) && !ir.CanFail([]ir.Stmt{&ir.Return{Value: e.X}}) {
+		if x := b.operand(e.X, precAtom); x == b.operand(e.Y, precAtom) {
+			return b.selfComparison(e.Op, x)
+		}
 	}
 	left, right := op.prec, op.prec+1
 	switch e.Op {
