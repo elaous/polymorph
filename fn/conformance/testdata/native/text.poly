@@ -178,7 +178,8 @@ function halved(item: Item) -> Item {
     return { name: item.name, count: item.count / 2n };
   }
   native python {
-    count = item.count // 2 if item.count >= 0 else -(-item.count // 2)
+    n = int(item.count)
+    count = n // 2 if n >= 0 else -(-n // 2)
     return Item(name=item.name, count=count)
   }
   native rust {

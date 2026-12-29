@@ -9,6 +9,24 @@ FORMATS = {"float32": ">f", "float64": ">d"}
 FAILURES = (ValueError, OverflowError, ZeroDivisionError, IndexError, LookupError)
 
 
+# Set when the inputs are to be NumPy values.
+numpy = None
+
+
+def number(kind, value):
+    return value if numpy is None else getattr(numpy, kind)(value)
+
+
+# A NumPy value a block passes through counts as its Python value.
+def plain(value):
+    if numpy is not None:
+        if isinstance(value, numpy.generic):
+            return value.item()
+        if isinstance(value, numpy.ndarray) and value.dtype == numpy.uint8:
+            return value.tobytes()
+    return value
+
+
 def decode(kind, tokens):
     if isinstance(kind, list):
         # A tuple cannot be changed and is never a valid result.
@@ -32,13 +50,14 @@ def decode(kind, tokens):
         return None if token == "0" else decode(kind["optional"], tokens)
     if kind == "bool":
         return token == "1"
-    if kind == "int":
-        return int(token)
     if kind == "string":
         return bytes.fromhex(token[1:]).decode()
     if kind == "bytes":
-        return bytes(int(next(tokens)) for _ in range(int(token)))
-    return struct.unpack(FORMATS[kind], bytes.fromhex(token))[0]
+        data = bytes(int(next(tokens)) for _ in range(int(token)))
+        return data if numpy is None else numpy.frombuffer(data, numpy.uint8)
+    if kind in FORMATS:
+        return number(kind, struct.unpack(FORMATS[kind], bytes.fromhex(token))[0])
+    return number(kind, int(token))
 
 
 def expect(value, cls):
@@ -47,6 +66,7 @@ def expect(value, cls):
 
 
 def encode(kind, value, out):
+    value = plain(value)
     if isinstance(kind, list):
         # Records hold the decoded tuples.
         if type(value) is not tuple:
@@ -83,9 +103,6 @@ def encode(kind, value, out):
     elif kind == "bool":
         expect(value, bool)
         out.append("1" if value else "0")
-    elif kind == "int":
-        expect(value, int)
-        out.append(str(value))
     elif kind == "string":
         expect(value, str)
         out.append("s" + value.encode().hex())
@@ -93,12 +110,15 @@ def encode(kind, value, out):
         expect(value, bytes)
         out.append(str(len(value)))
         out.extend(str(byte) for byte in value)
-    else:
+    elif kind in FORMATS:
         expect(value, float)
         data = struct.pack(FORMATS[kind], value)
         if value == value and struct.unpack(FORMATS[kind], data)[0] != value:
             raise ValueError(f"{value!r} is not a {kind}")
         out.append(data.hex())
+    else:
+        expect(value, int)
+        out.append(str(value))
 
 
 def ended(value):
@@ -128,6 +148,11 @@ def stream(value, kind, most):
 
 
 def main():
+    global numpy
+    if sys.argv[1:] == ["numpy"]:
+        import numpy as module
+
+        numpy = module
     for line in sys.stdin:
         tokens = iter(line.split())
         function, params, result, streams = functions[int(next(tokens))]

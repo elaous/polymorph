@@ -213,3 +213,33 @@ function halves(n: int64) -> int64 {
 		t.Errorf("no %q in:\n%s", want, out.String())
 	}
 }
+
+func TestVerifyGivesPythonBlocksNumPyInputs(t *testing.T) {
+	if _, err := exec.LookPath("python3"); err != nil {
+		if os.Getenv("POLYMORPH_REQUIRE_TOOLCHAINS") == "1" {
+			t.Fatal(err)
+		}
+		t.Skip("python3 is not on the path")
+	}
+	// Doubling an item without converting it wraps in int32.
+	source := `package sums.v1
+
+function doubled(a: list<int32>) -> list<int64> {
+  native python {
+    return [x * 2 for x in a]
+  }
+  a.map(x, int64(x) * 2)
+}
+`
+	var out strings.Builder
+	err := run([]string{"verify", "--lang", "python", write(t, source)}, &out)
+	if exec.Command("python3", "-c", "import numpy").Run() != nil {
+		if err != nil || !strings.Contains(out.String(), "NumPy is not installed") {
+			t.Fatal(err, out.String())
+		}
+		return
+	}
+	if err == nil || !strings.Contains(out.String(), "doubled: with NumPy inputs: gives") {
+		t.Fatal(err, out.String())
+	}
+}

@@ -120,7 +120,8 @@ function has_prefix(s: string, prefix: string) -> bool {
 - The block cannot fail. A function whose CEL body can fail or reaches a host MUST NOT have blocks, because a block
   could not be held to the same failure and message.
 - The public function converts scalar and `bytes` parameters as it does today (Python's `operator.index`, `float`
-  and `bytes`) before the call. List items and struct fields arrive unconverted.
+  and `bytes`) before the call. List items and struct fields arrive unconverted, so a block MUST convert the ones
+  it computes with. NumPy scalars would otherwise wrap or round.
 - A block MUST NOT change a parameter, or return one or a view of one. Results are new, as
   [functions.md](functions.md#strings-and-bytes) requires.
 - `let`, named results and `stream` results MUST be rejected together with blocks, for now.

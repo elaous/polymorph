@@ -3,6 +3,8 @@ package conformance
 import (
 	_ "embed"
 	"fmt"
+	"os/exec"
+	"slices"
 	"strings"
 
 	"github.com/elaous/polymorph/fn/emit/python"
@@ -49,9 +51,6 @@ func (pythonRunner) Program(f *ir.File, generated map[string]string) (Program, e
 			}
 			return fmt.Sprintf("(generated.%s, (%s))", classes[t.Message], fields.String())
 		}
-		if t.Kind.Integer() {
-			return `"int"`
-		}
 		return fmt.Sprintf("%q", t.Kind.String())
 	}
 
@@ -75,5 +74,14 @@ func (pythonRunner) Program(f *ir.File, generated map[string]string) (Program, e
 	}
 	list.WriteString("]\n")
 	files["polymorph_functions.py"] = list.String()
-	return Program{Files: files, Build: [][]string{compile}, Run: []string{"python3", "polymorph_driver.py"}}, nil
+	program := Program{Files: files, Build: [][]string{compile}, Run: []string{"python3", "polymorph_driver.py"}}
+	// A block gets list items and fields as the caller passed them.
+	if slices.ContainsFunc(f.Functions, func(fn *ir.Function) bool { _, ok := fn.Natives["python"]; return ok }) {
+		if exec.Command("python3", "-c", "import numpy").Run() == nil {
+			program.Also = map[string][]string{"with NumPy inputs": {"python3", "polymorph_driver.py", "numpy"}}
+		} else {
+			program.Note = "NumPy is not installed, so no block was given NumPy inputs"
+		}
+	}
+	return program, nil
 }
