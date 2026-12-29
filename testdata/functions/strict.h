@@ -17,6 +17,16 @@ struct Cell {
   bool b = false;
 };
 
+struct Pair {
+  std::int64_t n = 0;
+  std::uint32_t u = 0;
+  std::string s;
+};
+
+struct Nest {
+  Pair inner;
+};
+
 // Cases whose output once failed a formatter or linter.
 [[nodiscard]] double LongChain(double alpha, double beta, double gamma,
                                double delta) noexcept;
@@ -83,6 +93,13 @@ struct Cell {
 
 [[nodiscard]] bool FailingFloatGreater(std::span<const Cell> xs,
                                        std::int64_t i);
+
+[[nodiscard]] bool FieldComparedWithItself(const Pair& p) noexcept;
+
+[[nodiscard]] bool FieldBoundsOnItself(const Nest& p) noexcept;
+
+[[nodiscard]] bool ParameterComparedWithItself(std::int64_t n,
+                                               std::string_view s) noexcept;
 
 }  // namespace strict::v1
 

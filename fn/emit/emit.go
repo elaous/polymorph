@@ -66,3 +66,16 @@ func Languages() []string {
 	slices.Sort(names)
 	return names
 }
+
+// SameRead reports whether x and y read one variable or field.
+func SameRead(x, y ir.Expr) bool {
+	switch x := x.(type) {
+	case *ir.Ref:
+		y, ok := y.(*ir.Ref)
+		return ok && x.Var == y.Var
+	case *ir.Select:
+		y, ok := y.(*ir.Select)
+		return ok && x.Field == y.Field && SameRead(x.X, y.X)
+	}
+	return false
+}

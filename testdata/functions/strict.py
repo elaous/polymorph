@@ -18,6 +18,22 @@ class Cell:
     b: bool
 
 
+@dataclass(frozen=True)
+class Pair:
+    """n: int64, -2**63 to 2**63 - 1.
+    u: uint32, 0 to 2**32 - 1.
+    """
+
+    n: int
+    u: int
+    s: str
+
+
+@dataclass(frozen=True)
+class Nest:
+    inner: Pair
+
+
 def long_chain(alpha: float, beta: float, gamma: float, delta: float) -> float:
     """Cases whose output once failed a formatter or linter."""
     alpha = float(alpha)
@@ -184,6 +200,24 @@ def failing_float_greater(xs: Sequence[Cell], i: int) -> bool:
     """i: int64, -2**63 to 2**63 - 1."""
     i = operator.index(i)
     return float(_at(xs, i).f) > float(_at(xs, i).f)
+
+
+def field_compared_with_itself(p: Pair) -> bool:
+    return (
+        operator.index(p.n) == operator.index(p.n) and operator.index(p.u) < operator.index(p.u) or p.s != p.s
+    )
+
+
+def field_bounds_on_itself(p: Nest) -> bool:
+    return (
+        operator.index(p.inner.n) <= operator.index(p.inner.n) and operator.index(p.inner.n) >= operator.index(p.inner.n) and operator.index(p.inner.n) != operator.index(p.inner.n)
+    )
+
+
+def parameter_compared_with_itself(n: int, s: str) -> bool:
+    """n: int64, -2**63 to 2**63 - 1."""
+    n = operator.index(n)
+    return bool(operator.eq(n, n)) and bool(operator.le(s, s))
 
 
 _T = TypeVar("_T")

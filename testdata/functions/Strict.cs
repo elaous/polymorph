@@ -8,6 +8,10 @@ namespace Strict.V1;
 
 public readonly record struct Cell(long N, double F, bool B);
 
+public readonly record struct Pair(long N, uint U, string S);
+
+public readonly record struct Nest(Pair Inner);
+
 public static class Strict
 {
     /// <summary>
@@ -173,6 +177,21 @@ public static class Strict
         return ElementAt(xs, i).F.CompareTo(ElementAt(xs, i).F) > 0;
     }
 
+    public static bool FieldComparedWithItself(Pair p)
+    {
+        return p.N.Equals(p.N) && p.U.CompareTo(p.U) < 0 || !p.S.Equals(p.S);
+    }
+
+    public static bool FieldBoundsOnItself(Nest p)
+    {
+        return p.Inner.N.Equals(p.Inner.N) && p.Inner.N.Equals(p.Inner.N) && !p.Inner.N.Equals(p.Inner.N);
+    }
+
+    public static bool ParameterComparedWithItself(long n, string s)
+    {
+        return n.Equals(n) && CompareCodePoints(s, s) <= 0;
+    }
+
     private static int CodePointCount(string s)
     {
         var count = 0;
@@ -181,6 +200,18 @@ public static class Strict
             count++;
         }
         return count;
+    }
+
+    private static int CompareCodePoints(string x, string y)
+    {
+        var i = x.AsSpan().CommonPrefixLength(y);
+        if (i == x.Length || i == y.Length)
+        {
+            return x.Length.CompareTo(y.Length);
+        }
+        // Surrogates sort above the rest of the BMP.
+        static int Rank(char c) => char.IsSurrogate(c) ? c + 0x10000 : c;
+        return Rank(x[i]).CompareTo(Rank(y[i]));
     }
 
     private static byte[] Concat(ReadOnlySpan<byte> x, ReadOnlySpan<byte> y)
