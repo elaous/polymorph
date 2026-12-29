@@ -1,7 +1,11 @@
 package lower
 
 import (
+	"fmt"
+	"math"
+	"reflect"
 	"slices"
+	"strings"
 
 	"cel.dev/cel-go/common/types"
 	"cel.dev/cel-go/common/types/ref"
@@ -157,28 +161,24 @@ func fold(e ir.Expr) ir.Expr {
 		if c, ok := e.X.(*ir.Const); ok && e.Op == ir.Not {
 			return boolConst(!c.Value.(bool))
 		}
+		if inner, ok := e.X.(*ir.Unary); ok && e.Op == ir.Not && inner.Op == ir.Not {
+			return inner.X
+		}
 		return evaluate(e)
 	case *ir.Binary:
+		if e.Op == ir.And || e.Op == ir.Or {
+			return reduced(e)
+		}
 		e.X, e.Y = fold(e.X), fold(e.Y)
-		if e.Op != ir.And && e.Op != ir.Or {
-			return evaluate(e)
-		}
-		// The value that leaves the other operand in charge.
-		neutral := e.Op == ir.And
-		if c, ok := e.X.(*ir.Const); ok {
-			if c.Value == neutral {
-				return e.Y
-			}
-			return e.X
-		}
-		if c, ok := e.Y.(*ir.Const); ok {
-			if c.Value == neutral {
-				return e.X
-			}
-			if !canFail(nil, e.X) {
-				return e.Y
+		if e.Op == ir.Eq || e.Op == ir.Ne {
+			if x, ok := unwrapped(e); ok {
+				return x
 			}
 		}
+		if same, ok := itself(e); ok {
+			return same
+		}
+		return evaluate(e)
 	case *ir.FuncCall:
 		for i := range e.Args {
 			e.Args[i] = fold(e.Args[i])
@@ -222,6 +222,177 @@ func fold(e ir.Expr) ir.Expr {
 		}
 	}
 	return e
+}
+
+// unwrapped drops a comparison of a bool with a constant.
+func unwrapped(e *ir.Binary) (ir.Expr, bool) {
+	x, y := e.X, e.Y
+	if _, ok := x.(*ir.Const); ok {
+		x, y = y, x
+	}
+	c, ok := y.(*ir.Const)
+	if !ok || x.Type().Kind != ir.Bool {
+		return nil, false
+	}
+	if _, both := x.(*ir.Const); both {
+		return nil, false
+	}
+	if c.Value.(bool) == (e.Op == ir.Eq) {
+		return x, true
+	}
+	return (*lowerer)(nil).not(x), true
+}
+
+// itself decides a bool compared with itself.
+func itself(e *ir.Binary) (ir.Expr, bool) {
+	switch e.X.(type) {
+	case *ir.Ref, *ir.Select:
+	default:
+		return nil, false
+	}
+	if !e.Op.Comparison() || e.X.Type().Kind != ir.Bool || canFail(nil, e.X) || !identical(e.X, e.Y) {
+		return nil, false
+	}
+	return boolConst(e.Op == ir.Eq || e.Op == ir.Le || e.Op == ir.Ge), true
+}
+
+// operands is a set of expressions, hashed to keep long chains linear.
+type operands map[string][]ir.Expr
+
+func (o operands) find(x ir.Expr) []ir.Expr { return o[fingerprint(x)] }
+
+func (o operands) has(x ir.Expr) bool {
+	return slices.ContainsFunc(o.find(x), func(k ir.Expr) bool { return identical(k, x) })
+}
+
+func (o operands) add(key, x ir.Expr) {
+	f := fingerprint(key)
+	o[f] = append(o[f], x)
+}
+
+// fingerprint is equal for identical expressions.
+func fingerprint(e ir.Expr) string {
+	var out strings.Builder
+	ir.Walk([]ir.Stmt{&ir.Return{Value: e}}, func(ir.Stmt) {}, func(e ir.Expr) {
+		fmt.Fprintf(&out, "%T", e)
+		switch e := e.(type) {
+		case *ir.Ref:
+			fmt.Fprintf(&out, "%p", e.Var)
+		case *ir.Const:
+			fmt.Fprintf(&out, "%v", e.Value)
+		case *ir.Unary:
+			fmt.Fprint(&out, e.Op)
+		case *ir.Binary:
+			fmt.Fprint(&out, e.Op)
+		}
+		out.WriteByte(' ')
+	})
+	return out.String()
+}
+
+// reduced folds a whole chain of && or ||, dropping decided operands.
+func reduced(e *ir.Binary) ir.Expr {
+	var all []ir.Expr
+	changed := false
+	var flatten func(x ir.Expr, folded bool)
+	flatten = func(x ir.Expr, folded bool) {
+		if b, ok := x.(*ir.Binary); ok && b.Op == e.Op {
+			flatten(b.X, folded)
+			flatten(b.Y, folded)
+			return
+		}
+		if folded {
+			all = append(all, x)
+			return
+		}
+		out := fold(x)
+		changed = changed || out != x
+		flatten(out, true)
+	}
+	flatten(e, false)
+
+	// The value that leaves the other operands in charge.
+	neutral := e.Op == ir.And
+	want := ir.Eq
+	if e.Op == ir.Or {
+		want = ir.Ne
+	}
+	seen, compared := operands{}, operands{}
+	var kept []ir.Expr
+	fails := false
+	for _, x := range all {
+		if c, ok := x.(*ir.Const); ok {
+			if c.Value == neutral {
+				continue
+			}
+			if !fails {
+				return x
+			}
+		}
+		if seen.has(x) {
+			continue
+		}
+		unsafe := canFail(nil, x)
+		decided := seen.has((*lowerer)(nil).not(x))
+		if side, c := against(want, x); c != nil {
+			// x == 1 && x == 2, or x != 1 || x != 2.
+			decided = decided || slices.ContainsFunc(compared.find(side), func(k ir.Expr) bool {
+				other, d := against(want, k)
+				return identical(other, side) && !reflect.DeepEqual(c.Value, d.Value)
+			})
+			compared.add(side, x)
+		}
+		if decided && !fails && !unsafe {
+			return boolConst(e.Op == ir.Or)
+		}
+		fails = fails || unsafe
+		seen.add(x, x)
+		kept = append(kept, x)
+	}
+	switch {
+	case len(kept) == 0:
+		return boolConst(neutral)
+	case !changed && len(kept) == len(all):
+		return e
+	}
+	out := kept[0]
+	for _, x := range kept[1:] {
+		out = &ir.Binary{Op: e.Op, X: out, Y: x}
+	}
+	return out
+}
+
+// against splits a comparison with a constant on either side.
+func against(want ir.BinaryOp, e ir.Expr) (ir.Expr, *ir.Const) {
+	x, ok := e.(*ir.Binary)
+	if !ok || x.Op != want {
+		return nil, nil
+	}
+	if c, ok := x.Y.(*ir.Const); ok {
+		return x.X, c
+	}
+	c, _ := x.X.(*ir.Const)
+	return x.Y, c
+}
+
+// identical reports whether two expressions compute the same value.
+func identical(a, b ir.Expr) bool {
+	// DeepEqual looks through variables and ignores the sign of zero.
+	leaves := func(e ir.Expr) []any {
+		var out []any
+		ir.Walk([]ir.Stmt{&ir.Return{Value: e}}, func(ir.Stmt) {}, func(e ir.Expr) {
+			switch e := e.(type) {
+			case *ir.Ref:
+				out = append(out, e.Var)
+			case *ir.Const:
+				if f, ok := e.Value.(float64); ok {
+					out = append(out, math.Float64bits(f))
+				}
+			}
+		})
+		return out
+	}
+	return reflect.DeepEqual(a, b) && slices.Equal(leaves(a), leaves(b))
 }
 
 // evaluate computes an operation whose operands folding made constant.

@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 import operator
+import re
 from collections.abc import Sequence
 from typing import TypeVar
+
+_ACC_PATTERN = re.compile(r"[a-c]*,?[^,]{0,3}x?")
+_ACC_PATTERN1 = re.compile(r"[^,]+a{2,}[😀é]?")
 
 
 def listed(items: Sequence[str]) -> str:
@@ -102,7 +106,7 @@ def blocks(head: bytes, parts: Sequence[bytes]) -> list[bytes]:
     return out
 
 
-def capped(items: Sequence[str]) -> str:
+def capped_text(items: Sequence[str]) -> str:
     acc = ""
     for x in items:
         if len(acc) < 5:
@@ -475,6 +479,308 @@ def listed_self(items: Sequence[str]) -> str:
             inner += _at(items1, 1)
         acc = inner
     return acc
+
+
+def stopped(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        if acc == "stop" or x != acc:
+            acc += x
+        else:
+            acc += ";"
+    return acc
+
+
+def matched_parts(items: Sequence[str]) -> str:
+    acc = "😀"
+    for x in items:
+        if x + "a" == acc or acc != x + x:
+            acc += x
+        else:
+            acc += "é"
+    return acc
+
+
+def capped_csv(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        if len(acc + "," + x) <= 6:
+            acc += "," + x
+    return acc
+
+
+def capped_bound(items: Sequence[str]) -> str:
+    acc = "😀"
+    for x in items:
+        a = acc + x
+        if len(a) <= 6:
+            acc = a
+    return acc
+
+
+def capped_joined(parts: Sequence[bytes]) -> bytes:
+    acc = b""
+    for p in map(_bytes, parts):
+        if len(acc + b"," + p) <= 6:
+            acc = acc + b"," + p
+    return acc
+
+
+def capped_named(parts: Sequence[bytes]) -> bytes:
+    acc = b"\xc3\xa9"
+    for p in map(_bytes, parts):
+        a = acc + p
+        if len(a) <= 6:
+            acc = a
+    return acc
+
+
+def failing_size(parts: Sequence[bytes]) -> str:
+    acc = ""
+    for p in map(_bytes, parts):
+        if len(acc + _decode(p) + "é") <= 6:
+            acc += _decode(p)
+    return acc
+
+
+def partly_used(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        t = acc
+        for y in items:
+            t += y
+        if x != "":
+            acc = t
+    return acc
+
+
+def partly_suffixed(items: Sequence[str]) -> str:
+    acc = "é"
+    for x in items:
+        t = acc + ","
+        for y in items:
+            t += y
+        acc = acc + ";" if x == "a" else t + "."
+    return acc
+
+
+def partly_sized(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        t = acc + x
+        for y in items:
+            t += y
+        if len(t) <= 8:
+            acc = t
+    return acc
+
+
+def partly_bytes(parts: Sequence[bytes]) -> bytes:
+    acc = b""
+    for x in map(_bytes, parts):
+        t = acc
+        for y in map(_bytes, parts):
+            t = t + y + b"."
+        if x != b"":
+            acc = t
+    return acc
+
+
+def partly_nested(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        t = acc
+        for _ in items:
+            deep = t
+            for z in items:
+                deep += z
+            t = deep
+        if x != "":
+            acc = t
+    return acc
+
+
+def has_mark(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        if "aa" in acc or "😀" in acc:
+            acc += x + ";"
+        else:
+            acc += x
+    return acc
+
+
+def has_item(items: Sequence[str]) -> str:
+    acc = "ab"
+    for x in items:
+        if x in acc:
+            acc += "."
+        else:
+            acc += x
+    return acc
+
+
+def has_part(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        if x + "a" in acc or x + x in acc:
+            acc += ";"
+        else:
+            acc += x + "a"
+    return acc
+
+
+def has_nothing(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        if "" in acc:
+            acc += x
+        else:
+            acc += ";"
+    return acc
+
+
+def still_matching(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        if _ACC_PATTERN.fullmatch(acc) is not None:
+            acc += x
+        else:
+            acc += ";"
+    return acc
+
+
+def matching_wide(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        if _ACC_PATTERN1.fullmatch(acc) is not None:
+            acc += ","
+        else:
+            acc += x
+    return acc
+
+
+def field_count(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        if len(acc.split(",")) > 3:
+            acc += x
+        else:
+            acc += "," + x
+    return acc
+
+
+def pair_count(items: Sequence[str]) -> str:
+    acc = "aaa"
+    for x in items:
+        if len(acc.split("aa")) < 4:
+            acc += x + "a"
+        else:
+            acc += x
+    return acc
+
+
+def replaced_size(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        if len(acc.replace("aa", "é")) > 6 or len(acc.replace("a", "😀b")) < 3:
+            acc += "a"
+        else:
+            acc += x
+    return acc
+
+
+def replaced_same(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        if len(acc.replace("a", "b")) > 4:
+            acc += ";"
+        else:
+            acc += x
+    return acc
+
+
+def stripped_size(items: Sequence[str]) -> str:
+    acc = " "
+    for x in items:
+        if len(acc.strip(" a")) > 3:
+            acc += " " + x
+        else:
+            acc += x + "a"
+    return acc
+
+
+def trimmed_end_size(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        if len(acc.rstrip("😀,")) > 2:
+            acc += x
+        else:
+            acc += "é😀,"
+    return acc
+
+
+def lower_size(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        if len(_ascii_lower(acc)) > 5:
+            acc += "L"
+        else:
+            acc += x
+    return acc
+
+
+def lower_equal(items: Sequence[str]) -> str:
+    acc = "A"
+    for x in items:
+        if _ascii_lower(acc) == x or x + "a" != _ascii_lower(acc):
+            acc += x
+        else:
+            acc += "B"
+    return acc
+
+
+def lower_ends(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        if _ascii_lower(acc).endswith(x) or _ascii_lower(acc).startswith(x + "a"):
+            acc += "Q"
+        else:
+            acc += x + "A"
+    return acc
+
+
+def lower_searched(items: Sequence[str]) -> str:
+    acc = "AB"
+    for x in items:
+        if x in _ascii_lower(acc) or len(_ascii_lower(acc).split("q")) > 2:
+            acc += "Q"
+        else:
+            acc += x
+    return acc
+
+
+def lower_twice(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        if len(_ascii_lower(_ascii_lower(acc))) > 3 and x not in _ascii_lower(_ascii_lower(acc)):
+            acc += "a"
+        else:
+            acc += x
+    return acc
+
+
+def bound_needle(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        n = x + "a"
+        acc = acc + "b" if n in acc or acc == n else acc + n
+    return acc
+
+
+def _ascii_lower(text: str) -> str:
+    """Lower A to Z alone."""
+    return "".join(c.lower() if "A" <= c <= "Z" else c for c in text)
 
 
 _T = TypeVar("_T")

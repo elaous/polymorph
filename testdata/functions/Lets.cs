@@ -141,6 +141,16 @@ public static class Lets
         return s;
     }
 
+    public static bool Outside(double x)
+    {
+        return x < 1.0 || x >= 5.0;
+    }
+
+    public static bool OutsideNothing(float x)
+    {
+        return x < 1.0f || x >= 1.0f;
+    }
+
     private static T Add<T>(T x, T y)
         where T : IBinaryInteger<T>
     {

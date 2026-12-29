@@ -17,7 +17,9 @@ func init() { emit.Register("cpp", Emitter{}) }
 type Emitter struct{}
 
 type generator struct {
-	file *ir.File
+	// reserved is what every function body avoids.
+	reserved *emit.Namer
+	file     *ir.File
 	// requirement is set when the file declares RequirementError.
 	requirement bool
 	// includes collects the standard headers of the file being written.
@@ -451,6 +453,9 @@ func (g *generator) declareNames() {
 }
 
 func (g *generator) namer() *emit.Namer {
+	if g.reserved != nil {
+		return g.reserved.Fork()
+	}
 	reserved := append([]string{}, keywords...)
 	for _, n := range g.renamed {
 		reserved = append(reserved, n)
@@ -464,7 +469,8 @@ func (g *generator) namer() *emit.Namer {
 	for _, n := range g.funcs {
 		reserved = append(reserved, n)
 	}
-	return emit.NewNamer(reserved...)
+	g.reserved = emit.NewNamer(reserved...)
+	return g.reserved.Fork()
 }
 
 // Names are the C++ identifiers of the declarations of a file.

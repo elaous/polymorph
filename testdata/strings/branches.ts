@@ -26,3 +26,50 @@ export function keptChained(items: readonly string[]): string {
   }
   return acc;
 }
+
+export function sameSum(items: readonly string[]): boolean {
+  return BigInt(items.length) + 1n < BigInt(items.length) + 1n;
+}
+
+export function sameNegation(items: readonly string[]): boolean {
+  return -BigInt(items.length) === -BigInt(items.length);
+}
+
+/** @param n int64, -(2^63) to 2^63 - 1 */
+export function sameProduct(n: bigint, f: number): boolean {
+  if (f + 1 > f + 1) {
+    return true;
+  }
+  return checkInt64(n * 2n) !== checkInt64(n * 2n);
+}
+
+export function sameSize(items: readonly string[]): boolean {
+  const n = items.length;
+  return n === n;
+}
+
+/** @param k int64, -(2^63) to 2^63 - 1 */
+export function sameCounter(k: bigint): bigint {
+  const count = checkRange(k);
+  let acc = 0n;
+  for (let i = 0; i < count; i++) {
+    if (i === i && i <= i && !(i < i) && !(i !== i)) {
+      acc++;
+    }
+  }
+  return acc;
+}
+
+function checkInt64(value: bigint): bigint {
+  if (value < -(1n << 63n) || value > (1n << 63n) - 1n) {
+    throw new RangeError("integer overflow");
+  }
+  return value;
+}
+
+function checkRange(size: bigint): number {
+  if (size < 0n || size > 2147483647n) {
+    throw new RangeError("range size out of bounds");
+  }
+  return Number(size);
+}

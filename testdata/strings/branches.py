@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import operator
 from collections.abc import Sequence
 
 
@@ -29,3 +30,48 @@ def kept_chained(items: Sequence[str]) -> str:
         y = x + x
         acc = acc + "a" if y == "aa" else acc if y == "" else acc + y
     return acc
+
+
+def same_sum(items: Sequence[str]) -> bool:
+    return len(items) + 1 < len(items) + 1
+
+
+def same_negation(items: Sequence[str]) -> bool:
+    return -len(items) == -len(items)
+
+
+def same_product(n: int, f: float) -> bool:
+    """n: int64, -2**63 to 2**63 - 1."""
+    n = operator.index(n)
+    f = float(f)
+    if f + 1.0 > f + 1.0:
+        return True
+    return _int64(n * 2) != _int64(n * 2)
+
+
+def same_size(items: Sequence[str]) -> bool:
+    n = len(items)
+    return n == n
+
+
+def same_counter(k: int) -> int:
+    """k: int64, -2**63 to 2**63 - 1."""
+    k = operator.index(k)
+    count = _range_size(k)
+    acc = 0
+    for i in range(count):
+        if i == i and i <= i and not i < i and i == i:
+            acc += 1
+    return acc
+
+
+def _int64(value: int) -> int:
+    if not -(2**63) <= value < 2**63:
+        raise OverflowError("integer overflow")
+    return value
+
+
+def _range_size(size: int) -> int:
+    if not 0 <= size <= 2147483647:
+        raise ValueError("range size out of bounds")
+    return size

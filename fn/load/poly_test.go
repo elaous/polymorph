@@ -145,6 +145,8 @@ func TestPolyProblems(t *testing.T) {
 	for source, want := range map[string]string{
 		"function f() -> int64 {\n  missing }":                       "t.poly:3:3: f: undeclared reference",
 		"function f() -> int64 {\n  true }":                          "t.poly:3:3: f: body has type bool, not int64",
+		"function f(a: int64) -> int64 {\n  a +\n\t\tmissing }":      "t.poly:4:3: f: undeclared reference",
+		"function f(a: string) -> int64 {\n  size('é') + size(b) }":  "t.poly:3:20: f: undeclared reference",
 		"function f(a: int64) -> int64 {\n  require a\n  a }":        "t.poly:3:11: f: require 1 has type int64, not bool",
 		"function f(a: int64) -> int64 {\n  require a > 0, a\n  a }": "t.poly:3:18: f: require 1 message_cel has type int64, not string",
 		"function f(a: int8) -> int8 { a + int8(1) }\n" +
@@ -163,6 +165,10 @@ func TestPolyProblems(t *testing.T) {
 		"function size() -> bool { true }":                                       "cannot take the name of a CEL function, macro or reserved word",
 		"host A { function a() -> bool }\nhost B { function b() -> bool }\n" +
 			"function f(x: bool) -> bool { x ? a() : b() }": "calls two hosts, A and B",
+		"host A { function a() -> bool }\nhost B { function b() -> bool }\n" +
+			"function g() -> bool { a() }\nfunction f(x: bool) -> bool { x ? g() : b() }": "f: calls two hosts, B and A",
+		"const LIMIT = 1\nfunction f(a: list<int64>) -> list<int64> {\n" +
+			"  a.map(x, x).map(LIMIT, 1) }": "t.poly:4:18: f: LIMIT is a constant",
 		"struct S { x: int8 }":          "the files declare no function",
 		"function f() -> int64 { 1 ) }": "t.poly:2:27: ",
 		"import \"other.proto\"\n" + f:  "only .poly files can be imported",

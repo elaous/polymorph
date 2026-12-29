@@ -212,6 +212,13 @@ public static class Results
         return (total, count);
     }
 
+    public static (long B, long C, long D, long E, long F, string G, string[] H, byte[] J, byte[][] K, string L, string M, double[] N, bool O) Many(
+        long a,
+        string s)
+    {
+        return (a, a, a, a, a, s, new string[] { s }, ""u8.ToArray(), new byte[][] { ""u8.ToArray() }, s, s, new double[] { 1.5 }, a > 0);
+    }
+
     private static T Add<T>(T x, T y)
         where T : IBinaryInteger<T>
     {

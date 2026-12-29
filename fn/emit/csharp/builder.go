@@ -18,6 +18,9 @@ func (b *body) loop(s ir.Stmt, write func()) {
 			b.counts[v] = b.unique(strings.TrimPrefix(b.vars[v], "@") + "Length")
 			b.line("var %s = %s(%s);", b.counts[v], b.use(codePointCount), b.vars[v])
 		}
+		for _, w := range watches(s, v) {
+			b.startWatch(v, w)
+		}
 		// Reads in the loop see the buffer as a span.
 		if v.Type.Kind == ir.Bytes {
 			reps[v], b.reps[v] = b.reps[v], repSpan
@@ -29,6 +32,7 @@ func (b *body) loop(s ir.Stmt, write func()) {
 			b.reps[v] = held
 		}
 		delete(b.counts, v)
+		delete(b.watched, v)
 		b.finishBuilder(v)
 	}
 }
@@ -60,6 +64,12 @@ func (b *body) grown(loop ir.Stmt) []*ir.Var {
 // onlyAppended reports whether a builder can serve every use of v.
 func onlyAppended(loop ir.Stmt, v *ir.Var) bool {
 	appends := 0
+	changing := map[*ir.Var]bool{}
+	ir.Walk([]ir.Stmt{loop}, func(s ir.Stmt) {
+		if a, ok := s.(*ir.Assign); ok {
+			changing[a.Var] = true
+		}
+	}, func(ir.Expr) {})
 	var served func(stmts []ir.Stmt) bool
 	served = func(stmts []ir.Stmt) bool {
 		for _, s := range stmts {
@@ -74,7 +84,7 @@ func onlyAppended(loop ir.Stmt, v *ir.Var) bool {
 					return false
 				}
 			}
-			if slices.ContainsFunc(exprs, func(e ir.Expr) bool { return !answers(e, v) }) {
+			if slices.ContainsFunc(exprs, func(e ir.Expr) bool { return !answers(e, v, changing) }) {
 				return false
 			}
 			for _, block := range ir.Blocks(s) {
@@ -89,27 +99,71 @@ func onlyAppended(loop ir.Stmt, v *ir.Var) bool {
 }
 
 // answers reports whether reading v in e costs no copy.
-func answers(e ir.Expr, v *ir.Var) bool {
+func answers(e ir.Expr, v *ir.Var, changing map[*ir.Var]bool) bool {
 	if v.Type.Kind == ir.Bytes {
 		return true
 	}
 	if empty, _, ok := emptiness(e); ok && empty == v {
 		return true
 	}
+	if r, ok := readOf(e, v); ok {
+		return !slices.ContainsFunc(r.operands, func(o ir.Expr) bool {
+			return slices.ContainsFunc(mentioned(o), func(u *ir.Var) bool { return changing[u] }) ||
+				!answers(o, v, changing)
+		})
+	}
 	operands := ir.Operands(e)
 	switch e := e.(type) {
 	case *ir.Ref:
 		return e.Var != v
 	case *ir.RuneCount:
-		if isRef(e.X, v) {
-			return true
+		if parts, ok := measured(e.X, v); ok {
+			operands = parts
+		}
+	case *ir.Binary:
+		if other, ok := compared(e, v); ok {
+			// Another builder's variable is stale.
+			if slices.ContainsFunc(mentioned(other), func(u *ir.Var) bool { return changing[u] }) {
+				return false
+			}
+			operands = []ir.Expr{other}
 		}
 	case *ir.Call:
 		if (e.Func == ir.StartsWith || e.Func == ir.EndsWith) && isRef(e.Args[0], v) {
 			operands = e.Args[1:]
 		}
 	}
-	return !slices.ContainsFunc(operands, func(o ir.Expr) bool { return !answers(o, v) })
+	return !slices.ContainsFunc(operands, func(o ir.Expr) bool { return !answers(o, v, changing) })
+}
+
+// measured returns what e adds to v, when only its size is read.
+func measured(e ir.Expr, v *ir.Var) ([]ir.Expr, bool) {
+	head, parts := chain(e)
+	grows := isRef(head, v) && !slices.ContainsFunc(parts, func(p ir.Expr) bool { return reads(p, v) })
+	return parts, grows
+}
+
+// compared returns what an equality compares v with.
+func compared(e *ir.Binary, v *ir.Var) (ir.Expr, bool) {
+	if e.Op != ir.Eq && e.Op != ir.Ne {
+		return nil, false
+	}
+	x, other := e.X, e.Y
+	if !isRef(x, v) {
+		x, other = other, x
+	}
+	return other, isRef(x, v) && !reads(other, v)
+}
+
+func mentioned(e ir.Expr) []*ir.Var {
+	var out []*ir.Var
+	if r, ok := e.(*ir.Ref); ok {
+		out = append(out, r.Var)
+	}
+	for _, o := range ir.Operands(e) {
+		out = append(out, mentioned(o)...)
+	}
+	return out
 }
 
 // appendsTo returns what an assignment adds to v.
@@ -128,8 +182,13 @@ func counted(loop ir.Stmt, v *ir.Var) bool {
 		if empty, _, ok := emptiness(e); ok && empty == v {
 			return false
 		}
-		if n, ok := e.(*ir.RuneCount); ok && isRef(n.X, v) {
+		if r, ok := readOf(e, v); ok && r.count {
 			return true
+		}
+		if n, ok := e.(*ir.RuneCount); ok {
+			if _, ok := measured(n.X, v); ok {
+				return true
+			}
 		}
 		return slices.ContainsFunc(ir.Operands(e), needs)
 	}
@@ -184,7 +243,7 @@ func (b *body) finishBuilder(v *ir.Var) {
 func (b *body) append(v *ir.Var, parts []ir.Expr) {
 	builder, count := b.builders[v], b.counts[v]
 	// Later parts must not see earlier appends.
-	save := count != "" || slices.ContainsFunc(parts[1:], func(p ir.Expr) bool { return reads(p, v) })
+	save := count != "" || b.watched[v] != nil || slices.ContainsFunc(parts[1:], func(p ir.Expr) bool { return reads(p, v) })
 	texts := make([]string, len(parts))
 	var counts []string
 	for i, part := range parts {
@@ -221,10 +280,59 @@ func (b *body) append(v *ir.Var, parts []ir.Expr) {
 	if count != "" {
 		b.line("%s += %s;", count, strings.Join(counts, " + "))
 	}
+	b.feed(v, texts)
+}
+
+// size is the size of a built value plus what follows it.
+func (b *body) size(e ir.Expr) (string, bool) {
+	if x := unlowered(e); x != e {
+		if r, ok := x.(*ir.Ref); ok && b.counts[r.Var] != "" {
+			return b.counts[r.Var], true
+		}
+	}
+	head, parts := chain(e)
+	r, ok := head.(*ir.Ref)
+	if !ok || b.builders[r.Var] == "" {
+		return "", false
+	}
+	if _, ok := measured(e, r.Var); !ok {
+		return "", false
+	}
+	text := r.Var.Type.Kind == ir.String
+	var sizes []string
+	if !text && len(parts) == 0 {
+		return "", false
+	}
+	switch {
+	case text && b.counts[r.Var] == "":
+		return "", false
+	case text:
+		sizes = append(sizes, b.counts[r.Var])
+	default:
+		sizes = append(sizes, b.builders[r.Var]+".WrittenCount")
+	}
+	for _, p := range parts {
+		c, constant := p.(*ir.Const)
+		switch {
+		case text && constant:
+			sizes = append(sizes, strconv.Itoa(utf8.RuneCountInString(c.Value.(string))))
+		case text:
+			sizes = append(sizes, b.use(codePointCount)+"("+b.expr(p)+")")
+		default:
+			sizes = append(sizes, b.operand(p, precAtom)+".Length")
+		}
+	}
+	return strings.Join(sizes, " + "), true
 }
 
 // built is the builder holding the string that e reads.
 func (b *body) built(e ir.Expr) (string, bool) {
+	for v, states := range b.watched {
+		if lowered, ok := viewOf(e, v); ok && lowered {
+			name, ok := states[watch{kind: watchLower, lowered: true}]
+			return name, ok
+		}
+	}
 	r, ok := e.(*ir.Ref)
 	if !ok || r.Var.Type.Kind != ir.String || b.builders[r.Var] == "" {
 		return "", false

@@ -108,7 +108,7 @@ export function blocks(head: Uint8Array, parts: readonly Uint8Array[]): Uint8Arr
   return out;
 }
 
-export function capped(items: readonly string[]): string {
+export function cappedText(items: readonly string[]): string {
   let acc = "";
   for (const x of items) {
     if (countCodePoints(acc) < 5) {
@@ -561,6 +561,355 @@ export function listedSelf(items: readonly string[]): string {
   return acc;
 }
 
+export function stopped(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    if (acc === "stop" || x !== acc) {
+      acc += x;
+    } else {
+      acc += ";";
+    }
+  }
+  return acc;
+}
+
+export function matchedParts(items: readonly string[]): string {
+  let acc = "😀";
+  for (const x of items) {
+    if (x + "a" === acc || acc !== x + x) {
+      acc += x;
+    } else {
+      acc += "é";
+    }
+  }
+  return acc;
+}
+
+export function cappedCsv(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    if (countCodePoints(acc + "," + x) <= 6) {
+      acc += "," + x;
+    }
+  }
+  return acc;
+}
+
+export function cappedBound(items: readonly string[]): string {
+  let acc = "😀";
+  for (const x of items) {
+    const a = acc + x;
+    acc = countCodePoints(a) <= 6 ? a : acc;
+  }
+  return acc;
+}
+
+export function cappedJoined(parts: readonly Uint8Array[]): Uint8Array {
+  let acc: Uint8Array = new Uint8Array(0);
+  for (const p of parts) {
+    if (concatBytes(concatBytes(acc, utf8Encoder.encode(",")), p).length <= 6) {
+      acc = concatBytes(concatBytes(acc, utf8Encoder.encode(",")), p);
+    }
+  }
+  return acc;
+}
+
+export function cappedNamed(parts: readonly Uint8Array[]): Uint8Array {
+  let acc: Uint8Array = utf8Encoder.encode("é");
+  for (const p of parts) {
+    const a = concatBytes(acc, p);
+    acc = a.length > 6 ? acc : a;
+  }
+  return acc;
+}
+
+export function failingSize(parts: readonly Uint8Array[]): string {
+  let acc = "";
+  for (const p of parts) {
+    if (countCodePoints(acc + decodeUtf8(p) + "é") <= 6) {
+      acc += decodeUtf8(p);
+    }
+  }
+  return acc;
+}
+
+export function partlyUsed(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    let t = acc;
+    for (const y of items) {
+      t += y;
+    }
+    acc = x === "" ? acc : t;
+  }
+  return acc;
+}
+
+export function partlySuffixed(items: readonly string[]): string {
+  let acc = "é";
+  for (const x of items) {
+    let t = acc + ",";
+    for (const y of items) {
+      t += y;
+    }
+    acc = x === "a" ? acc + ";" : t + ".";
+  }
+  return acc;
+}
+
+export function partlySized(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    let t = acc + x;
+    for (const y of items) {
+      t += y;
+    }
+    acc = countCodePoints(t) > 8 ? acc : t;
+  }
+  return acc;
+}
+
+export function partlyBytes(parts: readonly Uint8Array[]): Uint8Array {
+  let acc: Uint8Array = new Uint8Array(0);
+  for (const x of parts) {
+    let t: Uint8Array = acc;
+    for (const y of parts) {
+      t = concatBytes(concatBytes(t, y), utf8Encoder.encode("."));
+    }
+    acc = equalBytes(x, new Uint8Array(0)) ? acc : t;
+  }
+  return acc;
+}
+
+export function partlyNested(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    let t = acc;
+    for (const _ of items) {
+      let deep = t;
+      for (const z of items) {
+        deep += z;
+      }
+      t = deep;
+    }
+    acc = x === "" ? acc : t;
+  }
+  return acc;
+}
+
+export function hasMark(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    if (acc.includes("aa") || acc.includes("😀")) {
+      acc += x + ";";
+    } else {
+      acc += x;
+    }
+  }
+  return acc;
+}
+
+export function hasItem(items: readonly string[]): string {
+  let acc = "ab";
+  for (const x of items) {
+    if (acc.includes(x)) {
+      acc += ".";
+    } else {
+      acc += x;
+    }
+  }
+  return acc;
+}
+
+export function hasPart(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    if (acc.includes(x + "a") || acc.includes(x + x)) {
+      acc += ";";
+    } else {
+      acc += x + "a";
+    }
+  }
+  return acc;
+}
+
+export function hasNothing(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    if (acc.includes("")) {
+      acc += x;
+    } else {
+      acc += ";";
+    }
+  }
+  return acc;
+}
+
+export function stillMatching(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    if (/^[a-c]*,?[^,]{0,3}x?$/u.test(acc)) {
+      acc += x;
+    } else {
+      acc += ";";
+    }
+  }
+  return acc;
+}
+
+export function matchingWide(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    if (/^[^,]+a{2,}[😀é]?$/u.test(acc)) {
+      acc += ",";
+    } else {
+      acc += x;
+    }
+  }
+  return acc;
+}
+
+export function fieldCount(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    if (acc.split(",").length > 3) {
+      acc += x;
+    } else {
+      acc += "," + x;
+    }
+  }
+  return acc;
+}
+
+export function pairCount(items: readonly string[]): string {
+  let acc = "aaa";
+  for (const x of items) {
+    if (acc.split("aa").length < 4) {
+      acc += x + "a";
+    } else {
+      acc += x;
+    }
+  }
+  return acc;
+}
+
+export function replacedSize(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    if (countCodePoints(acc.replaceAll("aa", "é")) > 6 || countCodePoints(acc.replaceAll("a", "😀b")) < 3) {
+      acc += "a";
+    } else {
+      acc += x;
+    }
+  }
+  return acc;
+}
+
+export function replacedSame(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    if (countCodePoints(acc.replaceAll("a", "b")) > 4) {
+      acc += ";";
+    } else {
+      acc += x;
+    }
+  }
+  return acc;
+}
+
+export function strippedSize(items: readonly string[]): string {
+  let acc = " ";
+  for (const x of items) {
+    if (countCodePoints(stripCodePoints(acc, " a")) > 3) {
+      acc += " " + x;
+    } else {
+      acc += x + "a";
+    }
+  }
+  return acc;
+}
+
+export function trimmedEndSize(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    if (countCodePoints(stripEndCodePoints(acc, "😀,")) > 2) {
+      acc += x;
+    } else {
+      acc += "é😀,";
+    }
+  }
+  return acc;
+}
+
+export function lowerSize(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    if (countCodePoints(lowerAscii(acc)) > 5) {
+      acc += "L";
+    } else {
+      acc += x;
+    }
+  }
+  return acc;
+}
+
+export function lowerEqual(items: readonly string[]): string {
+  let acc = "A";
+  for (const x of items) {
+    if (lowerAscii(acc) === x || x + "a" !== lowerAscii(acc)) {
+      acc += x;
+    } else {
+      acc += "B";
+    }
+  }
+  return acc;
+}
+
+export function lowerEnds(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    if (lowerAscii(acc).endsWith(x) || lowerAscii(acc).startsWith(x + "a")) {
+      acc += "Q";
+    } else {
+      acc += x + "A";
+    }
+  }
+  return acc;
+}
+
+export function lowerSearched(items: readonly string[]): string {
+  let acc = "AB";
+  for (const x of items) {
+    if (lowerAscii(acc).includes(x) || lowerAscii(acc).split("q").length > 2) {
+      acc += "Q";
+    } else {
+      acc += x;
+    }
+  }
+  return acc;
+}
+
+export function lowerTwice(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    if (countCodePoints(lowerAscii(lowerAscii(acc))) > 3 && !lowerAscii(lowerAscii(acc)).includes(x)) {
+      acc += "a";
+    } else {
+      acc += x;
+    }
+  }
+  return acc;
+}
+
+export function boundNeedle(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    const n = x + "a";
+    acc = acc.includes(n) || acc === n ? acc + "b" : acc + n;
+  }
+  return acc;
+}
+
 const utf8Decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 const utf8Encoder = new TextEncoder();
@@ -615,4 +964,33 @@ function itemAt<T>(items: ArrayLike<T>, index: bigint): T {
     throw new RangeError("index out of range");
   }
   return items[Number(index)]!;
+}
+
+/** Lowers A to Z alone. */
+function lowerAscii(text: string): string {
+  return text.replace(/[A-Z]/g, (c) => c.toLowerCase());
+}
+
+/** Removes the code points of cutset from both ends of text. */
+function stripCodePoints(text: string, cutset: string): string {
+  const points = [...text];
+  let start = 0;
+  let end = points.length;
+  while (start < end && cutset.includes(points[start]!)) {
+    start++;
+  }
+  while (end > start && cutset.includes(points[end - 1]!)) {
+    end--;
+  }
+  return points.slice(start, end).join("");
+}
+
+/** Removes the code points of cutset from the end of text. */
+function stripEndCodePoints(text: string, cutset: string): string {
+  const points = [...text];
+  let end = points.length;
+  while (end > 0 && cutset.includes(points[end - 1]!)) {
+    end--;
+  }
+  return points.slice(0, end).join("");
 }

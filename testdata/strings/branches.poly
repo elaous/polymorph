@@ -11,3 +11,24 @@ function kept_last(items: list<string>) -> string {
 function kept_chained(items: list<string>) -> string {
   reduce(items, x, acc, '', cel.bind(y, x + x, y == 'aa' ? acc + 'a' : (y == '' ? acc : acc + y)))
 }
+
+function same_sum(items: list<string>) -> bool {
+  size(items) + 1 < size(items) + 1
+}
+
+function same_negation(items: list<string>) -> bool {
+  -size(items) == -size(items)
+}
+
+function same_product(n: int64, f: float64) -> bool {
+  f + 1.0 > f + 1.0 ? true : n * 2 != n * 2
+}
+
+function same_size(items: list<string>) -> bool {
+  let n = size(items)
+  n == n
+}
+
+function same_counter(k: int64) -> int64 {
+  reduce(lists.range(k), i, acc, 0, i == i && i <= i && !(i < i) && !(i != i) ? acc + 1 : acc)
+}

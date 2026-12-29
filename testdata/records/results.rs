@@ -228,6 +228,44 @@ pub fn rebound(a: i64) -> Result<(i64, i64), Error> {
     Ok((total, count))
 }
 
+/// Returns `(b, c, d, e, f, g, h, j, k, l, m, n, o)`.
+#[allow(clippy::type_complexity)]
+#[must_use]
+pub fn many(
+    a: i64,
+    s: &str,
+) -> (
+    i64,
+    i64,
+    i64,
+    i64,
+    i64,
+    String,
+    Vec<String>,
+    Vec<u8>,
+    Vec<Vec<u8>>,
+    String,
+    String,
+    Vec<f64>,
+    bool,
+) {
+    (
+        a,
+        a,
+        a,
+        a,
+        a,
+        s.to_string(),
+        vec![s.to_string()],
+        b"".to_vec(),
+        vec![b"".to_vec()],
+        s.to_string(),
+        s.to_string(),
+        vec![1.5_f64],
+        a > 0,
+    )
+}
+
 fn div_i64(a: i64, b: i64) -> Result<i64, Error> {
     if b == 0 {
         return Err(Error::DivisionByZero);

@@ -33,6 +33,8 @@ type generator struct {
 	named map[*ir.Constant]bool
 	// packages are imports that a local name must not hide.
 	packages []string
+	// reserved is what every function body avoids.
+	reserved *emit.Namer
 }
 
 // Emit writes one file, <package>/<source>.go.

@@ -1,0 +1,128 @@
+package strict.v1
+
+// Cases whose output once failed a formatter or linter.
+function long_chain(alpha: float64, beta: float64, gamma: float64, delta: float64) -> float64 {
+  alpha + beta - gamma + delta - alpha + beta - gamma + delta - alpha + beta - gamma + delta - alpha + beta - gamma + delta
+}
+
+function broken_operands(a: float64, very_long_parameter_name: float64) -> float64 {
+  cel.bind(total, a + a / a - a * very_long_parameter_name + very_long_parameter_name / a - a + a * a - a,
+    math.sqrt((total - very_long_parameter_name + a - total + very_long_parameter_name - a + total) / a) + total *
+    (a - (very_long_parameter_name - a + total - a + very_long_parameter_name - total + a - very_long_parameter_name)))
+}
+
+function compared_chain(a: float64, very_long_parameter_name: float64) -> bool {
+  a + a - very_long_parameter_name + very_long_parameter_name - a + very_long_parameter_name - a == a * very_long_parameter_name
+}
+
+function nul_before_digits(s: string) -> string {
+  s + "\x001" + "\x007" + "\x008"
+}
+
+function nul_bytes(b: bytes) -> bytes {
+  b + b"\x001" + b"\x00a"
+}
+
+function compared_booleans(x: bool) -> bool {
+  x == true || x != false || true == x
+}
+
+function denied_booleans(x: bool, y: bool) -> bool {
+  false == x && x != true && (x == y || x == y)
+}
+
+function complements(x: bool, n: int64) -> bool {
+  (x == true || x == false) && n > 0
+}
+
+function contradictions(s: string, n: int64) -> bool {
+  s == "a" && s == "b" || n != 1 || n != 2
+}
+
+function signed_zeros(x: float64) -> bool {
+  1.0 / x / 0.0 > 0.0 || 1.0 / x / -0.0 > 0.0
+}
+
+function chosen_number(x: int64) -> bool {
+  (x > 0 ? 1 : 2) == 3
+}
+
+function bound_number(x: int64) -> bool {
+  cel.bind(n, x > 0 ? 1 : 2, n == 3)
+}
+
+function chosen_text(x: bool) -> bool {
+  (x ? "a" : "b") != "c" && (x ? 1.5 : 2.0) == 3.0
+}
+
+function narrowed_booleans(x: bool, y: bool) -> bool {
+  x || !y || x == y
+}
+
+function narrowed_after_require(s: string) -> bool {
+  require s == "a", "s is not a"
+  s == "b"
+}
+
+function narrowed_in_choice(s: string, x: bool) -> bool {
+  s != "a" || (x ? s == "b" : s != "c")
+}
+
+function constant_sizes(s: string) -> bool {
+  size("") == 0 && size("a") > 0 && "" == s && size(b"") != 0
+}
+
+function bound_sizes() -> bool {
+  cel.bind(a, "abc", size(a) == 0 || a == "")
+}
+
+function constant_on_the_left(x: int64) -> bool {
+  1 == x && x == 2
+}
+
+function equal_to_a_narrowed_value(x: int64, y: int64) -> bool {
+  x == 1 && y == x && y == 2
+}
+
+function narrowed_by_both_branches(x: int64, f: bool) -> bool {
+  (f ? x == 1 : x == 2) && x == 3
+}
+
+function narrowed_branches(x: int64) -> bool {
+  let y = x == 1 ? x : 2
+  y == 3
+}
+
+function denied_twice(p: bool) -> bool {
+  !(p == false) || !p
+}
+
+function compared_with_itself(p: bool) -> bool {
+  (p == true) == p
+}
+
+function nan_checks(x: float64) -> bool {
+  x != x || x == x && x <= x
+}
+
+struct Cell {
+  n: int64
+  f: float64
+  b: bool
+}
+
+function failing_self_comparison(xs: list<Cell>, i: int64) -> bool {
+  xs[i].n <= xs[i].n
+}
+
+function failing_bool_comparison(xs: list<Cell>, i: int64) -> bool {
+  xs[i].b == xs[i].b
+}
+
+function failing_float_less(xs: list<Cell>, i: int64) -> bool {
+  xs[i].f < xs[i].f
+}
+
+function failing_float_greater(xs: list<Cell>, i: int64) -> bool {
+  xs[i].f > xs[i].f
+}

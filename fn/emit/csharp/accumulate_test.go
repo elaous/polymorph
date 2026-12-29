@@ -126,3 +126,79 @@ function f(xs: list<string>) -> string {
 		t.Fatal(err)
 	}
 }
+
+func TestAccumulatorsThatAreComparedOrMeasuredGrowInPlace(t *testing.T) {
+	for name, c := range map[string]struct{ result, body string }{
+		"equal":      {"string", `reduce(xs, x, acc, '', acc == 'stop' ? acc + x : acc + ';')`},
+		"unequal":    {"string", `reduce(xs, x, acc, '', x + 'a' != acc ? acc + x : acc + ';')`},
+		"grownSize":  {"string", `reduce(xs, x, acc, '', size(acc + ',' + x) > 80 ? acc : acc + ',' + x)`},
+		"boundSize":  {"string", `reduce(xs, x, acc, '', cel.bind(a, acc + x, size(a) > 80 ? acc : a))`},
+		"bytesSize":  {"bytes", `reduce(bs, x, acc, b'', size(acc + b',' + x) > 80 ? acc : acc + b',' + x)`},
+		"bytesBound": {"bytes", `reduce(bs, x, acc, b'', cel.bind(a, acc + x, size(a) <= 80 ? a : acc))`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			code := emitted(t, c.result, c.body)
+			grows := strings.Contains(code, ".Append(") || strings.Contains(code, ".Write(")
+			copies := strings.Contains(code, "acc + ") || strings.Contains(code, "acc += ") ||
+				strings.Contains(code, "Concat(")
+			if !grows || copies {
+				t.Errorf("accumulator is copied:\n%s", code)
+			}
+		})
+	}
+}
+
+func TestPartlyUsedInnerReduceAppendsOnlyItsSuffix(t *testing.T) {
+	for name, c := range map[string]struct{ result, body string }{
+		"oneBranch": {"string", `reduce(xs, x, acc, '', cel.bind(t, reduce(xs, y, inner, acc, inner + y), x == '' ? acc : t))`},
+		"suffixed":  {"string", `reduce(xs, x, acc, '', cel.bind(t, reduce(xs, y, inner, acc + ',', inner + y), x == '' ? acc + ';' : t + '.'))`},
+		"sized":     {"string", `reduce(xs, x, acc, '', cel.bind(t, reduce(xs, y, inner, acc, inner + y), size(t) > 80 ? acc : t))`},
+		"bytes":     {"bytes", `reduce(bs, x, acc, b'', cel.bind(t, reduce(bs, y, inner, acc, inner + y), x == b'' ? acc : t))`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			code := emitted(t, c.result, c.body)
+			if strings.Contains(code, "= acc;") || strings.Contains(code, "(acc);\n            foreach") ||
+				strings.Contains(code, "acc + ") || strings.Contains(code, "acc += ") || strings.Contains(code, "Concat(") {
+				t.Errorf("accumulator is copied:\n%s", code)
+			}
+		})
+	}
+}
+
+func TestAccumulatorsThatAreSearchedGrowInPlace(t *testing.T) {
+	for name, body := range map[string]string{
+		"containsConstant": `reduce(xs, x, acc, '', acc.contains('#') ? acc + x : acc + ';')`,
+		"containsItem":     `reduce(xs, x, acc, '', acc.contains(x) ? acc : acc + x)`,
+		"matches":          `reduce(xs, x, acc, '', acc.matches('^[a-z]*$') ? acc + x : acc + ';')`,
+		"split":            `reduce(xs, x, acc, '', size(acc.split(',')) > 3 ? acc : acc + ',' + x)`,
+		"replace":          `reduce(xs, x, acc, '', size(acc.replace('aa', 'b')) > 3 ? acc + ';' : acc + x)`,
+		"strip":            `reduce(xs, x, acc, '', size(acc.strip(' ')) > 3 ? acc + ';' : acc + x)`,
+		"rstrip":           `reduce(xs, x, acc, '', size(acc.rstrip(' ')) > 3 ? acc + ';' : acc + x)`,
+		"lowerSize":        `reduce(xs, x, acc, '', size(acc.lowerAscii()) > 3 ? acc + ';' : acc + x)`,
+		"lowerEquals":      `reduce(xs, x, acc, '', acc.lowerAscii() == x ? acc + ';' : acc + x)`,
+		"lowerContains":    `reduce(xs, x, acc, '', acc.lowerAscii().contains(x) ? acc : acc + x)`,
+		"lowerEnds":        `reduce(xs, x, acc, '', acc.lowerAscii().endsWith(x) ? acc : acc + x)`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			code := emitted(t, "string", body)
+			copies := strings.Contains(code, "acc + ") || strings.Contains(code, "acc += ")
+			if !strings.Contains(code, ".Append(") || copies {
+				t.Errorf("accumulator is copied:\n%s", code)
+			}
+		})
+	}
+}
+
+func TestTwiceLoweredAccumulatorIsNotStale(t *testing.T) {
+	code := emitted(t, "string", `reduce(xs, x, acc, '', size(acc.lowerAscii().lowerAscii()) > 3 ? acc + 'a' : acc + x)`)
+	if strings.Contains(code, "acc += ") || strings.Contains(code, "LowerAscii(acc))) >") {
+		t.Errorf("accumulator is copied:\n%s", code)
+	}
+}
+
+func TestNeedleBoundInTheLoopIsSearched(t *testing.T) {
+	code := emitted(t, "string", `reduce(xs, x, acc, '', cel.bind(n, x + 'a', acc.contains(n) ? acc + 'b' : acc + n))`)
+	if strings.Contains(code, "acc.Contains") {
+		t.Errorf("accumulator is copied:\n%s", code)
+	}
+}

@@ -224,12 +224,21 @@ func narrowing(from, to ir.Kind) helper {
 	return h
 }
 
-// helperName avoids the public methods of the class.
+// helperName avoids the public methods of the class and the types.
 func (c *class) helperName(name string) string {
-	for c.members[name] {
+	for c.members[name] || c.typeNamed(name) {
 		name = "Checked" + name
 	}
 	return name
+}
+
+func (g *generator) typeNamed(name string) bool {
+	for _, t := range g.types {
+		if t == name {
+			return true
+		}
+	}
+	return false
 }
 
 func (c *class) use(h helper) string {

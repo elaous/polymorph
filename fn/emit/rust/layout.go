@@ -320,11 +320,19 @@ func (n *node) render(ind, col, trail int) string {
 
 func (n *node) renderChoice(ind, col int) string {
 	head := n.kids[0].header("if ", ind, col)
-	out := head + "\n" + pad(ind+tab) + n.kids[1].render(ind+tab, ind+tab, 0) + "\n" + pad(ind) + "} else "
+	out := head + "\n" + pad(ind+tab) + n.kids[1].tail(ind+tab) + "\n" + pad(ind) + "} else "
 	if n.kids[2].shape == choice {
 		return out + n.kids[2].renderChoice(ind, ind+len("} else "))
 	}
-	return out + "{\n" + pad(ind+tab) + n.kids[2].render(ind+tab, ind+tab, 0) + "\n" + pad(ind) + "}"
+	return out + "{\n" + pad(ind+tab) + n.kids[2].tail(ind+tab) + "\n" + pad(ind) + "}"
+}
+
+// An if that is a block's value is never on one line.
+func (n *node) tail(ind int) string {
+	if n.shape == choice {
+		return n.renderChoice(ind, ind)
+	}
+	return n.render(ind, ind, 0)
 }
 
 func (n *node) renderBinary(ind, col, trail int) string {
@@ -332,7 +340,7 @@ func (n *node) renderBinary(ind, col, trail int) string {
 	var operators []string
 	var flatten func(x *node)
 	flatten = func(x *node) {
-		if x.shape == binary && x.prec == n.prec {
+		if x.shape == binary && x.text == n.text {
 			flatten(x.kids[0])
 			operators = append(operators, x.text)
 			flatten(x.kids[1])
@@ -341,23 +349,64 @@ func (n *node) renderBinary(ind, col, trail int) string {
 		operands = append(operands, x)
 	}
 	flatten(n)
-	out := operands[0].render(ind, col, 0)
+	// rustfmt keeps a head of up to tab_spaces columns.
+	if len(operands) == 2 {
+		head := operands[0].flat() + " " + operators[0] + " "
+		if width(head) <= tab {
+			last := operands[1].render(ind, col+width(head), trail)
+			if !strings.HasPrefix(last, "(") && fitsAfter(head+last, col, trail) {
+				return head + last
+			}
+		}
+	}
+	// A closing delimiter narrows every line, not only the last.
+	out := operands[0].render(ind, col, trail)
 	for i, op := range operators {
-		after := 0
-		if i == len(operators)-1 {
-			after = trail
+		after := trail
+		// rustfmt keeps a short head on its line.
+		last := column(out, col)
+		if last <= ind+tab {
+			next := " " + op + " " + operands[i+1].render(ind, last+len(op)+2, after)
+			if fitsAfter(next, last, after) {
+				out += next
+				continue
+			}
 		}
 		out += "\n" + pad(ind+tab) + op + " " + operands[i+1].render(ind+tab, ind+tab+len(op)+1, after)
 	}
 	return out
 }
 
+// fitsAfter reports whether text stays within the width from col.
+func fitsAfter(text string, col, trail int) bool {
+	lines := strings.Split(text, "\n")
+	lines[0] = pad(col) + lines[0]
+	lines[len(lines)-1] += pad(trail)
+	return !slices.ContainsFunc(lines, func(l string) bool { return width(l) > maxWidth })
+}
+
+// blockLike follows rustfmt's is_block_expr.
+func (n *node) blockLike() bool {
+	switch n.shape {
+	case call, structure, choice, array:
+		return true
+	case chain:
+		return slices.ContainsFunc(n.links, func(l link) bool { return l.args != nil })
+	case paren, prefix, binary, index:
+		return n.kids[len(n.kids)-1].blockLike()
+	}
+	return false
+}
+
 func (n *node) renderChain(ind, col, trail int) string {
-	out := n.kids[0].render(ind, col, 0)
+	out := n.kids[0].render(ind, col, trail)
 	links, at := n.links, ind+tab
 	switch {
 	case strings.Contains(out, "\n"):
-		out, at = out+"\n"+pad(ind), ind
+		if n.kids[0].blockLike() {
+			at = ind
+		}
+		out += "\n" + pad(at)
 	case col-ind+width(out) <= tab:
 		// A link on the root's line indents from the statement.
 		out += links[0].render(ind, col+width(out))
@@ -420,15 +469,50 @@ func renderArgs(open string, args []*node, end string, ind, col, trail int) stri
 				return open + a.opened(ind, col+width(open), trail+len(end)) + end
 			}
 			return open + a.render(ind, col+width(open), trail+len(end)) + end
-		case binary, prefix, paren, choice, structure, tuple:
+		case binary, paren, prefix:
+			if a.shape == prefix && a.kids[0].shape != paren {
+				return open + a.render(ind, col+width(open), trail+len(end)) + end
+			}
+			// A binary argument must also fit vertically, before its comma.
+			fits := a.shape != binary || ind+tab+width(a.flat()) < maxWidth
+			if flat := open + a.flat() + end; fits && !a.tooWide() && col+width(flat)+trail <= maxWidth {
+				return flat
+			}
+			if s, ok := overflowed(open, a, end, ind, col, trail); ok {
+				return s
+			}
+		case choice, structure, tuple:
 			return open + a.render(ind, col+width(open), trail+len(end)) + end
 		case chain:
-			if a.kids[0].shape == array {
+			if a.kids[0].shape == array || overflows(open, a, ind, col, trail+len(end)) && !a.fits(col+width(open), trail+len(end)) {
 				return open + a.render(ind, col+width(open), trail+len(end)) + end
 			}
 		}
 	}
 	return vertical(open, args, end, ind)
+}
+
+// overflows reports whether rustfmt keeps a sole argument beside its callee.
+func overflows(open string, a *node, ind, col, trail int) bool {
+	// Only callees shorter than tab_spaces take any expression.
+	if len(strings.TrimSuffix(open, "(")) >= tab {
+		return false
+	}
+	first, _, _ := strings.Cut(a.render(ind, col+width(open), trail), "\n")
+	return width(first) <= argsWidth
+}
+
+// overflowed lays out a sole argument rustfmt does not move down.
+func overflowed(open string, a *node, end string, ind, col, trail int) (string, bool) {
+	if !overflows(open, a, ind, col, trail+len(end)) {
+		return "", false
+	}
+	out := a.render(ind, col+width(open), trail+len(end))
+	// Needing one line below, it moves down without a comma.
+	if strings.Count(out, "\n") == 1 && ind+tab+width(a.flat()) < maxWidth {
+		return open + "\n" + pad(ind+tab) + a.flat() + "\n" + pad(ind) + end, true
+	}
+	return open + out + end, true
 }
 
 // shortElement is rustfmt's short_array_element_width_threshold.
@@ -474,27 +558,56 @@ func vertical(open string, args []*node, end string, ind int) string {
 func (n *node) header(keyword string, ind, col int) string {
 	s := n.render(ind, col+len(keyword), 2)
 	if strings.Contains(s, "\n") {
+		// The brace moves to its own line and takes no width.
+		s = n.render(ind, col+len(keyword), 0)
 		return keyword + s + "\n" + pad(ind) + "{"
 	}
 	return keyword + s + " {"
 }
 
 func statement(lhs string, rhs *node, end string, ind int) string {
-	col := ind
+	col, trail := ind, len(end)
+	// rustfmt reserves one more column after return.
+	if lhs == "return" {
+		trail++
+	}
 	if lhs != "" {
 		lhs += " "
 		col = column(lhs, col)
 	}
-	if rhs.fits(col, len(end)) {
+	if rhs.fits(col, trail) {
 		return pad(ind) + lhs + rhs.flat() + end
 	}
 	splits := rhs.shape == chain && (len(rhs.links) > 1 || rhs.kids[0].shape == call)
-	if lhs != "" && !splits && rhs.shape != choice && rhs.fits(ind+tab, len(end)) {
+	assigns := strings.HasSuffix(lhs, "= ")
+	if assigns && !splits && rhs.shape != choice && rhs.fits(ind+tab, len(end)) {
 		return pad(ind) + strings.TrimRight(lhs, " ") + "\n" + pad(ind+tab) + rhs.flat() + end
 	}
 	// A callee that cannot start the line moves below.
 	if lhs != "" && rhs.shape == call && col+width(rhs.text)+1 > maxWidth {
 		return pad(ind) + strings.TrimRight(lhs, " ") + "\n" + pad(ind+tab) + rhs.render(ind+tab, ind+tab, len(end)) + end
 	}
-	return pad(ind) + lhs + rhs.render(ind, col, len(end)) + end
+	same := rhs.render(ind, col, trail)
+	if assigns {
+		next := rhs.render(ind+tab, ind+tab, len(end))
+		// Only the first line gives up room for the semicolon.
+		head, _, _ := strings.Cut(next, "\n")
+		if ind+tab+width(head) <= maxWidth-len(end) && !overlong(next, maxWidth) && prefersNextLine(same, next) {
+			return pad(ind) + strings.TrimRight(lhs, " ") + "\n" + pad(ind+tab) + next + end
+		}
+	}
+	return pad(ind) + lhs + same + end
+}
+
+func overlong(s string, limit int) bool {
+	return slices.ContainsFunc(strings.Split(s, "\n"), func(l string) bool { return width(l) > limit })
+}
+
+// prefersNextLine is rustfmt's prefer_next_line.
+func prefersNextLine(same, next string) bool {
+	first, _, _ := strings.Cut(same, "\n")
+	other, _, _ := strings.Cut(next, "\n")
+	opens := func(c string) bool { return strings.HasSuffix(first, c) && !strings.HasSuffix(other, c) }
+	return !strings.Contains(next, "\n") || strings.Count(same, "\n") > strings.Count(next, "\n")+1 ||
+		opens("(") || opens("{") || opens("[")
 }

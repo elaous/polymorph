@@ -152,6 +152,24 @@ function x(a: list<string>, b: list<bytes>) -> string {
   echo(reduce(a, s, acc, '', acc + (size(acc) > 3 && !acc.endsWith(s) ? ',' : '') + s),
     reduce(b, s, acc, b'', size(acc) > 3 && acc != s ? acc + s + acc + s : acc + s))
 }`,
+		"host_search": `package host_search.v1
+host Echo { function echo(a: string) -> string }
+function occurrences(a: list<string>) -> string {
+  echo(reduce(a, s, acc, '', acc.contains(s) || acc.contains('a') || acc.matches('^a*$') ||
+    size(acc.split(',')) > 2 || size(acc.strip('a')) > 2 || acc.lowerAscii() == s ? acc + ',' : acc + s))
+}
+function text_search(a: list<string>) -> string { occurrences(a) }
+function margins(a: list<string>) -> string { occurrences(a) }
+function pattern_run(a: list<string>) -> string { occurrences(a) }`,
+		"helper_types": `package helper_types.v1
+struct Occurrences { name: string }
+struct Margins { name: string }
+struct TextSearch { name: string }
+struct PatternRun { name: string }
+function x(a: list<string>, m: Occurrences, n: Margins, t: TextSearch, p: PatternRun) -> string {
+  reduce(a, s, acc, '', acc.contains(s) || acc.contains('a') || acc.matches('^a*$') ||
+    size(acc.strip('a')) > 2 ? acc + m.name + n.name : acc + t.name + p.name)
+}`,
 		"host_loops": `package host_loops.v1
 host Echo { function echo(a: string, b: bytes) -> string }
 function x(a: list<string>, b: list<bytes>) -> string {

@@ -3,6 +3,7 @@
 #nullable enable
 
 using System;
+using System.Numerics;
 using System.Text;
 
 namespace Branches.V1;
@@ -60,4 +61,61 @@ public static class Branches
         acc = accBuilder.ToString();
         return acc;
     }
+
+    public static bool SameSum(ReadOnlySpan<string> items)
+    {
+        return ((long)items.Length + 1).CompareTo((long)items.Length + 1) < 0;
+    }
+
+    public static bool SameNegation(ReadOnlySpan<string> items)
+    {
+        return (-items.Length).Equals(-items.Length);
+    }
+
+    public static bool SameProduct(long n, double f)
+    {
+        if ((f + 1.0).CompareTo(f + 1.0) > 0)
+        {
+            return true;
+        }
+        return !Multiply(n, 2).Equals(Multiply(n, 2));
+    }
+
+    public static bool SameSize(ReadOnlySpan<string> items)
+    {
+        var n = items.Length;
+        return n.Equals(n);
+    }
+
+    public static long SameCounter(long k)
+    {
+        var count = RangeSize(k);
+        var acc = 0L;
+        for (var i = 0; i < count; i++)
+        {
+            if (i.Equals(i) && i.Equals(i) && !(i.CompareTo(i) < 0) && i.Equals(i))
+            {
+                acc++;
+            }
+        }
+        return acc;
+    }
+
+    private static T Multiply<T>(T x, T y)
+        where T : IBinaryInteger<T>
+    {
+        try
+        {
+            return checked(x * y);
+        }
+        catch (OverflowException)
+        {
+            throw new OverflowException("integer overflow");
+        }
+    }
+
+    private static int RangeSize(long n) =>
+        n is >= 0 and <= int.MaxValue
+            ? (int)n
+            : throw new ArgumentOutOfRangeException(null, "range size out of bounds");
 }

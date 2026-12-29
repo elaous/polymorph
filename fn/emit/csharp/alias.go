@@ -29,11 +29,19 @@ func unalias(stmts []ir.Stmt, i int, let *ir.Let) ([]ir.Stmt, bool) {
 		return nil, false
 	}
 	between := stmts[i+1 : j]
-	if slices.ContainsFunc(between, func(s ir.Stmt) bool { return mentions(s, a) || writes(s, d) }) {
+	if slices.ContainsFunc(between, func(s ir.Stmt) bool { return writes(s, d) }) || !onlyGrows(between, a) {
 		return nil, false
 	}
 	out := slices.Clone(stmts[:i])
 	value := ir.Expr(&ir.Ref{Var: d})
+	if slices.ContainsFunc(between, func(s ir.Stmt) bool { return mentions(s, a) }) {
+		// a collects only what follows d.
+		out = append(out, &ir.Let{Var: a, Value: emptyConst(a.Type)})
+		if len(parts) > 0 {
+			out = append(out, &ir.Assign{Var: a, Value: joined(&ir.Ref{Var: a}, parts)})
+		}
+		parts, value = nil, joined(value, []ir.Expr{&ir.Ref{Var: a}})
+	}
 	for _, p := range parts {
 		if _, ok := p.(*ir.Const); !ok {
 			saved := &ir.Var{Name: "part", Type: p.Type()}
@@ -45,6 +53,40 @@ func unalias(stmts []ir.Stmt, i int, let *ir.Let) ([]ir.Stmt, bool) {
 	out = append(out, between...)
 	out = append(out, replaced(stmts[j:j+1], a, d, value)...)
 	return append(out, stmts[j+1:]...), true
+}
+
+// onlyGrows reports whether stmts read a only to append to it.
+func onlyGrows(stmts []ir.Stmt, a *ir.Var) bool {
+	for _, s := range stmts {
+		exprs := ir.Exprs(s)
+		if target, _ := assigned(s); target == a {
+			assign, ok := s.(*ir.Assign)
+			if !ok {
+				return false
+			}
+			parts, ok := appendsTo(assign.Value, a)
+			if !ok {
+				return false
+			}
+			exprs = parts
+		}
+		if slices.ContainsFunc(exprs, func(e ir.Expr) bool { return reads(e, a) }) {
+			return false
+		}
+		for _, block := range ir.Blocks(s) {
+			if !onlyGrows(block, a) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func emptyConst(t ir.Type) ir.Expr {
+	if t.Kind == ir.Bytes {
+		return &ir.Const{T: t, Value: []byte{}}
+	}
+	return &ir.Const{T: t, Value: ""}
 }
 
 // extends reports whether a is only what d grows from.
@@ -60,7 +102,7 @@ func extends(stmts []ir.Stmt, a, d *ir.Var) bool {
 				return false
 			}
 		case *ir.If:
-			if reads(s.Cond, a) || !extends(s.Then, a, d) || !extends(s.Else, a, d) {
+			if readsContent(s.Cond, a) || !extends(s.Then, a, d) || !extends(s.Else, a, d) {
 				return false
 			}
 		default:
@@ -80,9 +122,26 @@ func startsFrom(e ir.Expr, a *ir.Var) bool {
 		return false
 	}
 	if c, ok := head.(*ir.Cond); ok {
-		return !reads(c.If, a) && startsFrom(c.Then, a) && startsFrom(c.Else, a)
+		return !readsContent(c.If, a) && startsFrom(c.Then, a) && startsFrom(c.Else, a)
 	}
 	return isRef(head, a) || !reads(head, a)
+}
+
+// readsContent reports whether e needs more of a than its size.
+func readsContent(e ir.Expr, a *ir.Var) bool {
+	switch n := e.(type) {
+	case *ir.Ref:
+		return n.Var == a
+	case *ir.Len:
+		if isRef(n.X, a) {
+			return false
+		}
+	case *ir.RuneCount:
+		if isRef(n.X, a) {
+			return false
+		}
+	}
+	return slices.ContainsFunc(ir.Operands(e), func(o ir.Expr) bool { return readsContent(o, a) })
 }
 
 func writes(s ir.Stmt, v *ir.Var) bool {
