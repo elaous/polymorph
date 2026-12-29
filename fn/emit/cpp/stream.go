@@ -103,20 +103,51 @@ func (b *body) start() {
 	b.line("return %s(%s);", b.funcs[b.forward], strings.Join(args, ", "))
 }
 
+// yieldItem gives one item.
+func (b *body) yieldItem(value ir.Expr) {
+	elem := *b.fn.Result.Elem
+	item := b.element(elem, value)
+	// GCC 13 crashes on initializer lists inside co_yield.
+	if listed(value) {
+		name := b.names.Unique("item")
+		b.line("%s %s = %s;", b.owned(elem), name, item)
+		b.include("utility")
+		item = "std::move(" + name + ")"
+	}
+	b.line("co_yield %s;", item)
+}
+
+// listed reports whether e prints a non-empty initializer list.
+func listed(e ir.Expr) bool {
+	found := false
+	ir.Walk([]ir.Stmt{&ir.Return{Value: e}}, func(ir.Stmt) {}, func(x ir.Expr) {
+		switch x := x.(type) {
+		case *ir.ListValue:
+			found = found || len(x.Items) > 0
+		case *ir.MapValue:
+			found = found || len(x.Keys) > 0
+		}
+	})
+	return found
+}
+
 // yieldAll gives the items of a called stream.
 func (b *body) yieldAll(s *ir.YieldAll) {
-	// A temporary argument would die before the first item.
-	for i, a := range s.Value.Args {
-		if a.Type().Kind != ir.List && a.Type().Kind != ir.Bytes {
+	// The callee's spans must outlive the loop.
+	for _, a := range s.Value.Args {
+		if k := a.Type().Kind; k != ir.List && k != ir.Bytes || b.lasting(a) {
 			continue
 		}
-		switch a.(type) {
-		case *ir.Ref, *ir.Select:
-			continue
+		t, value := "", ""
+		if boolList(a.Type()) {
+			t = b.helper("boolArray")
+			value = t + "(" + b.copied(a) + ")"
+		} else {
+			t, value = b.owned(a.Type()), b.copied(a)
 		}
 		name := b.names.Unique("argument")
-		b.line("const %s %s = %s;", b.owned(a.Type()), name, b.copied(a))
-		b.hoisted[s.Value.Args[i]] = name
+		b.line("const %s %s = %s;", t, name, value)
+		b.hoisted[a] = name
 	}
 	call := b.expr(s.Value)
 	b.names.Push()
@@ -125,6 +156,29 @@ func (b *body) yieldAll(s *ir.YieldAll) {
 	b.open("for (const auto& %s : %s)", item, call)
 	b.line("co_yield %s;", item)
 	b.close()
+}
+
+// lasting reports whether a span of e outlives the statement.
+func (b *body) lasting(e ir.Expr) bool {
+	if boolList(e.Type()) {
+		return b.isViewVar(e)
+	}
+	switch e := e.(type) {
+	case *ir.Ref:
+		return true
+	case *ir.Select:
+		for x := e.X; ; {
+			switch v := x.(type) {
+			case *ir.Ref:
+				return true
+			case *ir.Select:
+				x = v.X
+			default:
+				return false
+			}
+		}
+	}
+	return false
 }
 
 // element prints a value that a container or stream of elem can take.

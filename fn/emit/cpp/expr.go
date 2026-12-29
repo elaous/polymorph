@@ -454,6 +454,8 @@ func (b *body) set(e *ir.NewSet) string {
 // argument prints e for a parameter that views it.
 func (b *body) argument(e ir.Expr) string {
 	switch {
+	case b.hoisted[e] != "":
+		return b.hoisted[e]
 	case boolList(e.Type()) && !b.isViewVar(e):
 		return b.helper("boolArray") + "(" + b.copied(e) + ")"
 	case byReference(e.Type()) || !allocates(e.Type()):
