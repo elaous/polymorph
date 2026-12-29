@@ -110,6 +110,25 @@ test('checks an importer again when the imported file is saved', { skip }, async
   assert.strictEqual(shown.size, 0);
 });
 
+test('does not give the CLI a file without the .poly extension', { skip }, async (t) => {
+  const { cli, marker, document } = fixture(t);
+  document.uri.fsPath = document.uri.fsPath.replace(/poly$/, 'txt');
+  const { vscode, warnings, handlers } = stub(true, { path: cli, validateOnSave: true });
+  activate(vscode);
+  await handlers.save(document);
+  assert.strictEqual(fs.existsSync(marker), false);
+  assert.strictEqual(warnings.length, 1);
+});
+
+test('gives the CLI an upper-case extension', { skip }, async (t) => {
+  const { cli, marker, document } = fixture(t);
+  document.uri.fsPath = document.uri.fsPath.replace(/poly$/, 'POLY');
+  const { vscode, handlers } = stub(true, { path: cli, validateOnSave: true });
+  activate(vscode);
+  await handlers.save(document);
+  assert.strictEqual(fs.existsSync(marker), true);
+});
+
 test('workspace settings cannot choose the binary', () => {
   const manifest = require('../package.json');
   assert.strictEqual(manifest.contributes.configuration.properties['polymorph.path'].scope, 'machine');
