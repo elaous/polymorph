@@ -1,0 +1,21 @@
+package sample.v1
+
+function shares(total: int64, parts: list<int64>) -> stream<int64> {
+  require total >= 0, "total is negative"
+  parts.filter(x, x >= 0).map(x, total / x)
+}
+
+function price(prices: map<string, int64>, name: string) -> int64 {
+  name in prices ? prices[name] : 0
+}
+
+function axes(x: int32) -> map<string, int32> { {"x": x} }
+
+function members(s: set<string>) -> list<string> { list(s) }
+
+function pair(x: int32, y: int32) -> set<int32> { set([x, y]) }
+
+struct Group {
+  ids: set<uint64>
+  stock: map<string, int32>
+}
