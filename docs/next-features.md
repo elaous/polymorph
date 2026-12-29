@@ -547,7 +547,7 @@ Taken by the owner on 2026-12-28.
 5. Rust returns several results as a tuple.
 6. `let (...)` binds by name.
 7. A constant's type MAY be omitted. An integer constant is then `int64`, or `uint64` only if its value does not fit
-   `int64`.
+   `int64`; CEL reads such a literal only with the `u` suffix.
 8. Constants are `UPPER_SNAKE_CASE` in the source; each language applies its own style.
 9. A duplicate map key fails; equal set items merge.
 10. A returned map or set has no guaranteed order.

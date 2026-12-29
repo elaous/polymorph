@@ -137,15 +137,16 @@ can have. One named result MUST be rejected.
 `map<K, V>` is a parameter, result or struct field. Keys are strings or integers; values are what a list can hold.
 
 - `{"x": x, "y": y}` builds a map. Entries are computed in the order written. A repeated key fails with
-  `duplicate key`, after its value is computed; two equal literal or constant keys are a compile error.
+  `duplicate key`, after its value is computed; two equal literal or constant keys are a compile error, also through
+  an integer conversion such as `int32(1)`.
 - `m[k]` reads a value and fails with `key not found`. `k in m` tests for a key, and `size(m)` counts them.
 - A lookup cannot fail, and does not make its function fallible, after `require k in m`, on the right of
   `k in m && ...` and `!(k in m) || ...`, and on the matching side of `?:`. `m` and `k` MUST be a name, a field or,
-  for `k`, a constant.
+  for `k`, a constant or the `size` of a name or a field.
 - `map`, `filter`, `all`, `exists` and `reduce` walk the keys in ascending order: integers by value, strings by code
   point. Inside such a loop, `m[k]` on the key being walked cannot fail. The same rules as for lists apply otherwise.
 - `m.name`, `==` on maps, a list of maps and a map of lists or maps MUST be rejected.
-- A returned parameter or field is a copy. A returned map has no guaranteed order.
+- A returned parameter or field is a copy. A returned map has no guaranteed order, alone or as a named result.
 
 | | Parameter | Result |
 | --- | --- | --- |
@@ -177,7 +178,7 @@ otherwise a later lookup throws `ArgumentException`.
   strings by code point.
 - To loop, write `list(s).map(...)`. A set as the source of a loop, `==` on sets, a list of sets and a map of sets
   MUST be rejected. `{x, y}` is not CEL.
-- A returned parameter or field is a copy. A returned set has no guaranteed order.
+- A returned parameter or field is a copy. A returned set has no guaranteed order, alone or as a named result.
 
 | | Parameter | Result |
 | --- | --- | --- |
@@ -399,7 +400,7 @@ No target needs a package at run time:
 
 ## Expressions
 
-Supported: literals, list values, parameters, field access, indexing, `size`, arithmetic, comparisons, `&&`, `||`, `!`,
+Supported: literals, list, map and set values, parameters, field access, indexing, `size`, arithmetic, comparisons, `&&`, `||`, `!`,
 `?:`, the conversions above, the [string operations](#string-operations), `math.sqrt`, `math.abs`, `math.least`,
 `math.greatest`, `lists.range(n)`, `cel.bind`, the `all`, `exists`, `filter` and `map` macros, and
 `reduce(list, item, acc, initial, step)`, a left fold.
@@ -410,11 +411,12 @@ Functions beyond operators, sizes and conversions are one kind of IR node, a cal
 - `math.sqrt` takes a float, `int64` or `uint64`; other integers MUST be converted first. `math.abs`,
   `math.least` and `math.greatest` take every width. `least` and `greatest` also take one list.
 - `==` and `!=` take numbers, `bool`, `string` and `bytes`; ordering excludes `bool`. Comparing lists or
-  messages, `in` on a list, map literals and `exists_one` MUST be rejected. [`has`](#structs) takes an
+  messages, `in` on a list and `exists_one` MUST be rejected. [`has`](#structs) takes an
   optional field.
 - `[x + y, x]` is a list value. All elements MUST have one type: `[1, 2.0]` MUST be rejected. They are computed left to
-  right, and the first failure is reported. `[?x]` and a list of lists MUST be rejected. `[]` takes the type that its
-  place gives it; where nothing does, as in `size([])`, it MUST be rejected.
+  right, and the first failure is reported. `[?x]` and a list of lists MUST be rejected. `[]`, `{}` and
+  `set([])` take the type that their place gives them, such as the result, also as a branch of `?:` or the body of
+  `cel.bind`; where nothing does, as in `size([])`, they MUST be rejected.
 - `a + b` joins two lists of one element type into a new list. The step of a `reduce` MUST NOT use it on the
   accumulator, or on a value made from it: it would copy the list each time.
 

@@ -203,7 +203,8 @@ const HOUR = 60 * MINUTE
   1 MiB.
 - A written type wins. A single number literal takes it if it fits; any other value MUST already have that type. An
   integer literal is not a float.
-- Without a written type, an integer is `int64`, or `uint64` if it does not fit, so `5u` is `int64`. A float is
+- Without a written type, an integer is `int64`, so `5u` is `int64`. Only a value above the `int64` maximum is
+  `uint64`, and it needs the suffix: `18446744073709551615u`. A float is
   `float64`. A conversion or another constant keeps its type.
 - A body does not widen a constant: with `const SMALL: int8 = 100`, `x + SMALL` needs `x` to be `int8`.
 - A conversion that cannot fail keeps the name in the generated code.
