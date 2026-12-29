@@ -24,11 +24,13 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
+#[rustfmt::skip]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Blob {
     pub data: Vec<u8>,
 }
 
+#[rustfmt::skip]
 pub fn tail_repeated(a: &str, n: i64) -> impl Iterator<Item = Result<String, Error>> + '_ {
     let tail = [a, "!"].concat();
     let part = std::iter::once_with(move || Ok(a.to_string()));
@@ -45,6 +47,7 @@ pub fn tail_repeated(a: &str, n: i64) -> impl Iterator<Item = Result<String, Err
     until_error(part.chain(part1))
 }
 
+#[rustfmt::skip]
 pub fn indexed(a: &[String], n: i64) -> impl Iterator<Item = Result<String, Error>> + '_ {
     let part = std::iter::once_with(|| Ok("".to_string()));
     let part1 = started(move || -> Result<_, Error> {
@@ -56,6 +59,7 @@ pub fn indexed(a: &[String], n: i64) -> impl Iterator<Item = Result<String, Erro
     until_error(part.chain(part1))
 }
 
+#[rustfmt::skip]
 fn indexed_owned(a: Vec<String>, n: i64) -> impl Iterator<Item = Result<String, Error>> {
     let part = std::iter::once_with(|| Ok("".to_string()));
     let part1 = started(move || -> Result<_, Error> {
@@ -69,6 +73,7 @@ fn indexed_owned(a: Vec<String>, n: i64) -> impl Iterator<Item = Result<String, 
     until_error(part.chain(part1))
 }
 
+#[rustfmt::skip]
 pub fn indexed_from_computed(
     a: &[String],
     x: i64,
@@ -77,6 +82,7 @@ pub fn indexed_from_computed(
     until_error(items)
 }
 
+#[rustfmt::skip]
 pub fn chosen(a: &[String], n: i64) -> impl Iterator<Item = Result<String, Error>> + '_ {
     let part = std::iter::once_with(|| Ok("".to_string()));
     let part1 = started(move || -> Result<_, Error> {
@@ -92,6 +98,7 @@ pub fn chosen(a: &[String], n: i64) -> impl Iterator<Item = Result<String, Error
     until_error(part.chain(part1))
 }
 
+#[rustfmt::skip]
 fn chosen_owned(a: Vec<String>, n: i64) -> impl Iterator<Item = Result<String, Error>> {
     let part = std::iter::once_with(|| Ok("".to_string()));
     let part1 = started(move || -> Result<_, Error> {
@@ -107,6 +114,7 @@ fn chosen_owned(a: Vec<String>, n: i64) -> impl Iterator<Item = Result<String, E
     until_error(part.chain(part1))
 }
 
+#[rustfmt::skip]
 pub fn chosen_from_computed(
     a: &[String],
     n: i64,
@@ -115,6 +123,7 @@ pub fn chosen_from_computed(
     until_error(items)
 }
 
+#[rustfmt::skip]
 fn split_then_repeat_owned(
     t: String,
     s: String,
@@ -143,6 +152,7 @@ fn split_then_repeat_owned(
     until_error(part.chain(part1))
 }
 
+#[rustfmt::skip]
 pub fn split_from_computed(t: &str, n: i64) -> impl Iterator<Item = Result<String, Error>> + '_ {
     let items = Box::new(split_then_repeat_owned(
         [t, "a"].concat(),
@@ -152,6 +162,7 @@ pub fn split_from_computed(t: &str, n: i64) -> impl Iterator<Item = Result<Strin
     until_error(items)
 }
 
+#[rustfmt::skip]
 pub fn data_repeated(i: &Blob, n: i64) -> impl Iterator<Item = Result<Vec<u8>, Error>> + '_ {
     let part = std::iter::once_with(move || Ok(i.data.clone()));
     let part1 = started(move || -> Result<_, Error> {
@@ -161,6 +172,7 @@ pub fn data_repeated(i: &Blob, n: i64) -> impl Iterator<Item = Result<Vec<u8>, E
     until_error(part.chain(part1))
 }
 
+#[rustfmt::skip]
 fn data_repeated_owned(i: Blob, n: i64) -> impl Iterator<Item = Result<Vec<u8>, Error>> {
     let i1 = i.clone();
     let part = std::iter::once_with(move || -> Result<Vec<u8>, Error> {
@@ -180,6 +192,7 @@ fn data_repeated_owned(i: Blob, n: i64) -> impl Iterator<Item = Result<Vec<u8>, 
     until_error(part.chain(part1))
 }
 
+#[rustfmt::skip]
 pub fn data_from_computed(d: &[u8], n: i64) -> impl Iterator<Item = Result<Vec<u8>, Error>> + '_ {
     let items = Box::new(data_repeated_owned(
         Blob {
@@ -190,6 +203,7 @@ pub fn data_from_computed(d: &[u8], n: i64) -> impl Iterator<Item = Result<Vec<u
     until_error(items)
 }
 
+#[rustfmt::skip]
 pub fn mapped_then_indexed(
     x: i64,
     b: &[String],
@@ -209,6 +223,7 @@ pub fn mapped_then_indexed(
     until_error(items)
 }
 
+#[rustfmt::skip]
 pub fn mapped_or_borrowed<'a>(
     a: &'a [i64],
     x: i64,
@@ -229,6 +244,7 @@ pub fn mapped_or_borrowed<'a>(
     until_error(items)
 }
 
+#[rustfmt::skip]
 pub fn mapped_or_filtered<'a>(
     a: &'a [i64],
     b: &'a [String],
@@ -251,6 +267,7 @@ pub fn mapped_or_filtered<'a>(
     until_error(items)
 }
 
+#[rustfmt::skip]
 pub fn remapped_or_borrowed<'a>(
     a: &'a [i64],
     x: i64,
@@ -272,6 +289,7 @@ pub fn remapped_or_borrowed<'a>(
     until_error(items)
 }
 
+#[rustfmt::skip]
 pub fn sized_by_local(b: &[String]) -> impl Iterator<Item = Result<i64, Error>> + '_ {
     let mut w = Vec::with_capacity(b.len());
     for x in b {

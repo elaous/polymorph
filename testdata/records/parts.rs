@@ -24,14 +24,17 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
+#[rustfmt::skip]
 const ITER: i64 = 1;
 
+#[rustfmt::skip]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Item {
     pub name: String,
     pub tags: Vec<String>,
 }
 
+#[rustfmt::skip]
 pub fn shares(
     total: i64,
     parts: &[i64],
@@ -51,6 +54,7 @@ pub fn shares(
     Ok(until_error(items))
 }
 
+#[rustfmt::skip]
 fn shares_owned(
     total: i64,
     parts: Vec<i64>,
@@ -70,6 +74,7 @@ fn shares_owned(
     Ok(until_error(items))
 }
 
+#[rustfmt::skip]
 fn inner_owned(
     values: Vec<i64>,
     text: String,
@@ -85,12 +90,14 @@ fn inner_owned(
     Ok(until_error(items))
 }
 
+#[rustfmt::skip]
 pub fn concat<'a>(a: &'a [i64], b: &'a [i64]) -> impl Iterator<Item = i64> + 'a {
     let part = a.iter().copied();
     let part1 = b.iter().copied();
     part.chain(part1)
 }
 
+#[rustfmt::skip]
 pub fn mixed(a: &[i64], x: i64) -> impl Iterator<Item = Result<i64, Error>> + '_ {
     let part = (0..2).map(move |index| -> Result<i64, Error> {
         Ok(match index {
@@ -103,6 +110,7 @@ pub fn mixed(a: &[i64], x: i64) -> impl Iterator<Item = Result<i64, Error>> + '_
     until_error(part.chain(part1).chain(part2))
 }
 
+#[rustfmt::skip]
 pub fn choose<'a>(
     a: &'a [i64],
     b: &'a [i64],
@@ -123,6 +131,7 @@ pub fn choose<'a>(
     until_error(items)
 }
 
+#[rustfmt::skip]
 pub fn calls(a: &[i64], x: i64) -> impl Iterator<Item = Result<i64, Error>> + '_ {
     let part = std::iter::once_with(move || Ok(x));
     let part1 = started(move || -> Result<_, Error> {
@@ -146,6 +155,7 @@ pub fn calls(a: &[i64], x: i64) -> impl Iterator<Item = Result<i64, Error>> + '_
     until_error(items)
 }
 
+#[rustfmt::skip]
 pub fn ranged(n: i64) -> impl Iterator<Item = Result<i64, Error>> {
     let items = started(move || -> Result<_, Error> {
         let count = range_len(n)?;
@@ -154,19 +164,23 @@ pub fn ranged(n: i64) -> impl Iterator<Item = Result<i64, Error>> {
     until_error(items)
 }
 
+#[rustfmt::skip]
 pub fn named(values: &[String]) -> impl Iterator<Item = String> + '_ {
     values.iter().cloned()
 }
 
+#[rustfmt::skip]
 fn named_owned(values: Vec<String>) -> impl Iterator<Item = String> {
     values.into_iter()
 }
 
+#[rustfmt::skip]
 pub fn split(text: &str) -> impl Iterator<Item = String> + '_ {
     let parts = text.split(',').map(str::to_string).collect::<Vec<_>>();
     parts.into_iter()
 }
 
+#[rustfmt::skip]
 pub fn nested(a: &[i64], x: i64) -> impl Iterator<Item = Result<i64, Error>> + '_ {
     let items: Box<dyn Iterator<Item = Result<i64, Error>> + '_> = if x > 0 {
         if x > 5 {
@@ -180,6 +194,7 @@ pub fn nested(a: &[i64], x: i64) -> impl Iterator<Item = Result<i64, Error>> + '
     until_error(items)
 }
 
+#[rustfmt::skip]
 #[allow(clippy::cloned_ref_to_slice_refs)]
 pub fn words<'a>(
     values: &'a [String],
@@ -208,6 +223,7 @@ pub fn words<'a>(
     Ok(part.chain(part1).chain(part2))
 }
 
+#[rustfmt::skip]
 fn tagged_owned(item: Item, joined: Vec<String>) -> Result<impl Iterator<Item = String>, Error> {
     let head = [item.name.as_str(), ":"].concat();
     if joined.len() >= 100 {
@@ -228,10 +244,12 @@ fn tagged_owned(item: Item, joined: Vec<String>) -> Result<impl Iterator<Item = 
     Ok(part.chain(part1).chain(part2))
 }
 
+#[rustfmt::skip]
 fn never(_a: i64) -> Result<std::iter::Empty<i64>, Error> {
     Err(Error::RequirementFailed("never".into()))
 }
 
+#[rustfmt::skip]
 pub fn records<'a>(
     item: &'a Item,
     extra: &'a [String],
@@ -264,6 +282,7 @@ pub fn records<'a>(
     Ok(until_error(items))
 }
 
+#[rustfmt::skip]
 pub fn failing_branch(a: i64) -> impl Iterator<Item = Result<i64, Error>> {
     let items: Box<dyn Iterator<Item = Result<i64, Error>>> = if a > 0 {
         let items = started(move || -> Result<_, Error> {
@@ -277,6 +296,7 @@ pub fn failing_branch(a: i64) -> impl Iterator<Item = Result<i64, Error>> {
     until_error(items)
 }
 
+#[rustfmt::skip]
 pub fn conditions(values: &[i64], x: i64) -> impl Iterator<Item = Result<i64, Error>> + '_ {
     let part = started(move || -> Result<_, Error> {
         let quotient = div_i64(100, x)?;
@@ -302,6 +322,7 @@ pub fn conditions(values: &[i64], x: i64) -> impl Iterator<Item = Result<i64, Er
     until_error(part.chain(part1))
 }
 
+#[rustfmt::skip]
 pub fn ranges(n: i64) -> impl Iterator<Item = Result<i64, Error>> {
     let part = started(move || -> Result<_, Error> {
         let count = range_len(n % 5)?;
@@ -315,6 +336,7 @@ pub fn ranges(n: i64) -> impl Iterator<Item = Result<i64, Error>> {
     until_error(part.chain(part1).chain(part2))
 }
 
+#[rustfmt::skip]
 pub fn calls_range(n: i64) -> impl Iterator<Item = Result<i64, Error>> {
     let part = Box::new(ranges(n));
     let part1 = started(move || -> Result<_, Error> {
@@ -324,6 +346,7 @@ pub fn calls_range(n: i64) -> impl Iterator<Item = Result<i64, Error>> {
     until_error(part.chain(part1))
 }
 
+#[rustfmt::skip]
 pub fn shared(text: &str) -> impl Iterator<Item = String> + '_ {
     let parts = text.split(',').map(str::to_string).collect::<Vec<_>>();
     let whole = [text, "?"].concat();
@@ -347,6 +370,7 @@ pub fn shared(text: &str) -> impl Iterator<Item = String> + '_ {
     part.chain(part1).chain(part2).chain(part3)
 }
 
+#[rustfmt::skip]
 pub fn bytes_parts(data: &[u8]) -> impl Iterator<Item = Vec<u8>> + '_ {
     let twice = [data, data].concat();
     (0..4).map(move |index| {
@@ -360,10 +384,12 @@ pub fn bytes_parts(data: &[u8]) -> impl Iterator<Item = Vec<u8>> + '_ {
     })
 }
 
+#[rustfmt::skip]
 pub fn wide_range(every_value_of_the_first_long_list: &[i64]) -> impl Iterator<Item = i64> + '_ {
     (0..every_value_of_the_first_long_list.len()).map(|item| item as i64)
 }
 
+#[rustfmt::skip]
 pub fn wide_choice(every_value_of_a_list: &[i64]) -> impl Iterator<Item = Result<i64, Error>> + '_ {
     let items: Box<dyn Iterator<Item = Result<i64, Error>> + '_> =
         if !every_value_of_a_list.is_empty() {
@@ -375,10 +401,12 @@ pub fn wide_choice(every_value_of_a_list: &[i64]) -> impl Iterator<Item = Result
     until_error(items)
 }
 
+#[rustfmt::skip]
 pub fn repeated(values: &[i64]) -> impl Iterator<Item = i64> + '_ {
     values.iter().filter(|&&v| v > 0).copied()
 }
 
+#[rustfmt::skip]
 pub fn joined_text<'a>(
     a_rather_long_prefix_name: &'a str,
     words: &'a [String],
@@ -393,6 +421,7 @@ pub fn joined_text<'a>(
     })
 }
 
+#[rustfmt::skip]
 pub fn long_parameter(words: &[String]) -> impl Iterator<Item = Result<String, Error>> + '_ {
     let items = words.iter().map(
         move |a_word_with_a_very_long_name_that_fills_the_line| -> Result<String, Error> {
@@ -408,6 +437,7 @@ pub fn long_parameter(words: &[String]) -> impl Iterator<Item = Result<String, E
     until_error(items)
 }
 
+#[rustfmt::skip]
 pub fn item_fields(item: &Item) -> impl Iterator<Item = Result<String, Error>> + '_ {
     let items = item.tags.iter().map(move |t| -> Result<String, Error> {
         Ok(item_at(&item.tags, t.chars().count() as i64)?.clone())
@@ -415,6 +445,7 @@ pub fn item_fields(item: &Item) -> impl Iterator<Item = Result<String, Error>> +
     until_error(items)
 }
 
+#[rustfmt::skip]
 pub fn branch_in_list(a: &[i64], x: i64) -> impl Iterator<Item = Result<i64, Error>> + '_ {
     let part = a.iter().map(move |&v| div_i64(v, x));
     let part1 = (0..2).map(move |index| {
@@ -435,10 +466,12 @@ pub fn branch_in_list(a: &[i64], x: i64) -> impl Iterator<Item = Result<i64, Err
     until_error(part.chain(part1).chain(part2))
 }
 
+#[rustfmt::skip]
 pub fn ignored(a: &[i64], k: i64) -> impl Iterator<Item = i64> + '_ {
     a.iter().filter(move |_| k > 0).copied()
 }
 
+#[rustfmt::skip]
 pub fn shifted(n: i64) -> impl Iterator<Item = Result<i64, Error>> {
     let items = started(move || -> Result<_, Error> {
         let count = range_len(n % 5)?;

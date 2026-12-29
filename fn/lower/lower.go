@@ -270,6 +270,8 @@ type lowerer struct {
 	borrowed map[*ir.Var]bool
 	// fallibleStages remembers which fused loops can fail.
 	fallibleStages map[node]bool
+	// safe marks operations that every lowering proved infallible.
+	safe map[node]bool
 }
 
 type node struct {
@@ -281,7 +283,7 @@ func newLowerer(p *program) *lowerer {
 	return &lowerer{
 		ranges: map[*ir.Var]interval{}, sizeVars: map[*ir.Var]ir.Expr{}, counters: map[*ir.Var]string{},
 		sizes: map[string]string{}, keys: map[*ir.Var]ir.Expr{}, present: map[string]bool{}, fresh: map[*ir.Var]bool{}, borrowed: map[*ir.Var]bool{},
-		results: map[int64]ir.Type{}, fallibleStages: map[node]bool{},
+		results: map[int64]ir.Type{}, fallibleStages: map[node]bool{}, safe: map[node]bool{},
 		splits: map[*ir.Var]bool{}, program: p,
 	}
 }
@@ -356,6 +358,7 @@ func (p *program) define(fn *load.Function) (failed *rejection) {
 			l.label = "let (...)"
 			var bound *ir.LetResults
 			env, bound = l.letResults(s.Bindings, env)
+			l.replaced(l.ast.Expr())
 			results = append(results, resultLet{bound, s.Names(), l.ast, l.label})
 			continue
 		}
@@ -363,12 +366,14 @@ func (p *program) define(fn *load.Function) (failed *rejection) {
 			l.label = "let " + s.Name
 			before := len(l.out)
 			env = l.let(s.Name, env)
+			l.replaced(l.ast.Expr())
 			lets = append(lets, namedLet{s.Name, declarations(l.out[before:]), l.ast, l.label})
 			continue
 		}
 		requires++
 		l.label = fmt.Sprintf("require %d", requires)
 		l.requirement(l.ast.Expr(), env, s.MessageAST == nil, l.failure(s, env, l.label))
+		l.replaced(l.ast.Expr())
 	}
 	l.ast, l.label = fn.Body.NativeRep(), "body"
 	l.result = out.Result
@@ -386,6 +391,7 @@ func (p *program) define(fn *load.Function) (failed *rejection) {
 		l.tail(l.ast.Expr(), env)
 		out.Body = l.simplify(l.out)
 	}
+	l.replaced(l.ast.Expr())
 	if k := out.Result.Kind; k == ir.Map || k == ir.Set {
 		note := "\n\nThe returned " + k.String() + " has no guaranteed order."
 		out.Doc = strings.TrimPrefix(out.Doc+note, "\n\n")
@@ -748,7 +754,9 @@ func (l *lowerer) lower(e ast.Expr, env *scope) ir.Expr {
 		}
 		l.fail("field %s is not supported", sel.FieldName())
 	case ast.CallKind:
-		return l.call(e, env)
+		x := l.call(e, env)
+		l.note(e, x)
+		return x
 	case ast.ComprehensionKind:
 		return l.comprehension(e.AsComprehension(), env)
 	case ast.ListKind:
@@ -1667,9 +1675,15 @@ func (l *lowerer) comprehension(c ast.ComprehensionExpr, env *scope) ir.Expr {
 func (l *lowerer) bind(c ast.ComprehensionExpr, env *scope) *scope {
 	name, body := c.AccuVar(), c.Result()
 	stmts, x := l.captured(c.AccuInit(), env)
-	if canFail(stmts, x) && !strict(body, name) {
+	fails := canFail(stmts, x)
+	if fails && !strict(body, name) {
 		l.at = c.AccuInit().ID()
 		l.fail("cel.bind of %s can fail but the body does not always use it, and CEL would ignore that failure", name)
+	}
+	// cel-go evaluates the value at its first read.
+	if fails && l.precedes(failures(append(slices.Clip(stmts), &ir.Return{Value: x})), body, name) {
+		l.at = c.AccuInit().ID()
+		l.fail("cel.bind of %s can fail, and so can its body before it reads %s: CEL would report only one, so read %s first", name, name, name)
 	}
 	if !refs(body, name) {
 		return env
@@ -1728,9 +1742,14 @@ func (l *lowerer) reduce(c ast.ComprehensionExpr, env *scope) ir.Expr {
 		whole = body
 		l.emit(body...)
 	})
-	if preempts(initial, whole, acc, step, name) {
+	if len(initial) > 0 && l.precedes(initial, step, name) {
 		l.at = step.ID()
 		l.fail("the initial value of reduce can fail, and so can its step before it reads %s: CEL would report only one, so read %s first", name, name)
+	}
+	before, _ := l.orders(c)
+	if all := failures(whole); replaces(before, all) {
+		l.at = step.ID()
+		l.fail("the step of reduce can fail before it reads %s, and in another way too: CEL lets a later item replace the failure, so read %s first", name, name)
 	}
 	if fails && !strict(step, name) {
 		l.at = step.ID()

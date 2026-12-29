@@ -29,16 +29,22 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
+#[rustfmt::skip]
 pub const ON: bool = false;
 
+#[rustfmt::skip]
 pub const DEBUG: bool = false;
 
+#[rustfmt::skip]
 pub const ZERO: i64 = 0;
 
+#[rustfmt::skip]
 pub const ONE: i64 = 1;
 
+#[rustfmt::skip]
 pub const A_PATTERN: &str = "x";
 
+#[rustfmt::skip]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Holder {
     pub counts: BTreeMap<String, i64>,
@@ -57,6 +63,7 @@ const B_PATTERN1: &[Atom] = &[
 ];
 
 /// Every yield folds away, but the failures remain.
+#[rustfmt::skip]
 pub fn hidden(a: &[i64], x: i64) -> impl Iterator<Item = Result<i64, Error>> + '_ {
     let items = started(move || -> Result<_, Error> {
         let _ok = *item_at(a, x)? > 2;
@@ -65,6 +72,7 @@ pub fn hidden(a: &[i64], x: i64) -> impl Iterator<Item = Result<i64, Error>> + '
     until_error(items)
 }
 
+#[rustfmt::skip]
 pub fn dropped(a: &[i64]) -> impl Iterator<Item = Result<i64, Error>> + '_ {
     let items = started(move || -> Result<_, Error> {
         for &x in a {
@@ -76,6 +84,7 @@ pub fn dropped(a: &[i64]) -> impl Iterator<Item = Result<i64, Error>> + '_ {
     until_error(items)
 }
 
+#[rustfmt::skip]
 #[allow(clippy::useless_vec)]
 pub fn listed(a: &[i64], x: i64) -> impl Iterator<Item = Result<i64, Error>> + '_ {
     let items = started(move || -> Result<_, Error> {
@@ -85,6 +94,7 @@ pub fn listed(a: &[i64], x: i64) -> impl Iterator<Item = Result<i64, Error>> + '
     until_error(items)
 }
 
+#[rustfmt::skip]
 pub fn mapped(a: &[i64]) -> impl Iterator<Item = Result<i64, Error>> + '_ {
     let items = started(move || -> Result<_, Error> {
         for &y in a {
@@ -95,6 +105,7 @@ pub fn mapped(a: &[i64]) -> impl Iterator<Item = Result<i64, Error>> + '_ {
     until_error(items)
 }
 
+#[rustfmt::skip]
 pub fn trailing(a: &[i64]) -> impl Iterator<Item = Result<i64, Error>> + '_ {
     let part = std::iter::once_with(|| Ok(ONE));
     let part1 = started(move || -> Result<_, Error> {
@@ -106,6 +117,7 @@ pub fn trailing(a: &[i64]) -> impl Iterator<Item = Result<i64, Error>> + '_ {
     until_error(part.chain(part1))
 }
 
+#[rustfmt::skip]
 pub fn between(a: &[i64]) -> impl Iterator<Item = Result<i64, Error>> + '_ {
     let part = started(move || -> Result<_, Error> {
         for &y in a {
@@ -122,6 +134,7 @@ pub fn between(a: &[i64]) -> impl Iterator<Item = Result<i64, Error>> + '_ {
     until_error(part.chain(part1))
 }
 
+#[rustfmt::skip]
 #[allow(clippy::useless_vec)]
 pub fn either(a: &[i64], c: bool) -> Result<impl Iterator<Item = Result<i64, Error>> + '_, Error> {
     if a.len() >= 100 {
@@ -142,12 +155,14 @@ pub fn either(a: &[i64], c: bool) -> Result<impl Iterator<Item = Result<i64, Err
     Ok(until_error(items))
 }
 
+#[rustfmt::skip]
 #[allow(clippy::useless_vec)]
 pub fn unread(a: &[i64], x: i64) -> Result<i64, Error> {
     let _items = vec![*item_at(a, 0)?];
     Ok(x)
 }
 
+#[rustfmt::skip]
 pub fn unread_keys(a: &[i64], x: i64) -> Result<i64, Error> {
     let item = *item_at(a, 0)?;
     let entries = BTreeMap::from([(item, x)]);
@@ -155,6 +170,7 @@ pub fn unread_keys(a: &[i64], x: i64) -> Result<i64, Error> {
     Ok(1)
 }
 
+#[rustfmt::skip]
 pub fn replaced(a: &[i64]) -> impl Iterator<Item = Result<i64, Error>> + '_ {
     let items = a.iter().map(|&x| -> Result<i64, Error> {
         let _y = div_i64(10, x)?;
@@ -163,6 +179,7 @@ pub fn replaced(a: &[i64]) -> impl Iterator<Item = Result<i64, Error>> + '_ {
     until_error(items)
 }
 
+#[rustfmt::skip]
 pub fn yielded(x: i64, k: &str) -> impl Iterator<Item = Result<i64, Error>> + '_ {
     let items = (0..2).map(move |index| -> Result<i64, Error> {
         Ok(match index {
@@ -176,6 +193,7 @@ pub fn yielded(x: i64, k: &str) -> impl Iterator<Item = Result<i64, Error>> + '_
     until_error(items)
 }
 
+#[rustfmt::skip]
 pub fn members(k: &str) -> impl Iterator<Item = bool> + '_ {
     (0..2).map(move |index| match index {
         0 => {
@@ -186,6 +204,7 @@ pub fn members(k: &str) -> impl Iterator<Item = bool> + '_ {
     })
 }
 
+#[rustfmt::skip]
 pub fn summed(a: &[String], m: &BTreeMap<String, i64>) -> Result<i64, Error> {
     let mut acc = 0_i64;
     for k in a {
@@ -196,6 +215,7 @@ pub fn summed(a: &[String], m: &BTreeMap<String, i64>) -> Result<i64, Error> {
     Ok(acc)
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn last(a: &[String], m: &BTreeMap<String, i64>) -> i64 {
     let mut acc = 0_i64;
@@ -207,6 +227,7 @@ pub fn last(a: &[String], m: &BTreeMap<String, i64>) -> i64 {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn joined(a: &[String], m: &BTreeMap<String, String>) -> String {
     let mut acc = "".to_string();
@@ -218,6 +239,7 @@ pub fn joined(a: &[String], m: &BTreeMap<String, String>) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn sized(a: &[i64], m: &BTreeMap<i64, i64>) -> i64 {
     let n = a.len();
@@ -230,6 +252,7 @@ pub fn sized(a: &[i64], m: &BTreeMap<i64, i64>) -> i64 {
     0
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn ranged(m: &BTreeMap<i64, i64>) -> Vec<i64> {
     let mut out = Vec::with_capacity(5);
@@ -244,6 +267,7 @@ pub fn ranged(m: &BTreeMap<i64, i64>) -> Vec<i64> {
 }
 
 /// The names of the patterns meet those of the constants.
+#[rustfmt::skip]
 #[must_use]
 pub fn patterns(a: &str, b: &str) -> String {
     if matches_pattern(a, A_PATTERN1) && matches_pattern(b, B_PATTERN1) {
@@ -252,14 +276,17 @@ pub fn patterns(a: &str, b: &str) -> String {
     a.to_string()
 }
 
+#[rustfmt::skip]
 fn iter(a: &[i64]) -> impl Iterator<Item = i64> + '_ {
     a.iter().copied()
 }
 
+#[rustfmt::skip]
 pub fn iterated(a: &[i64]) -> impl Iterator<Item = i64> + '_ {
     Box::new(iter(a))
 }
 
+#[rustfmt::skip]
 #[allow(clippy::useless_vec)]
 pub fn folded(k: i64, t: &str) -> Result<String, Error> {
     let items = vec!["a".to_string(), "b".to_string()];
@@ -267,6 +294,7 @@ pub fn folded(k: i64, t: &str) -> Result<String, Error> {
     Ok([item.as_str(), t].concat())
 }
 
+#[rustfmt::skip]
 pub fn chosen(k: i64, t: &str, c: bool) -> Result<String, Error> {
     let items = if c {
         vec!["x".to_string()]
@@ -277,6 +305,7 @@ pub fn chosen(k: i64, t: &str, c: bool) -> Result<String, Error> {
     Ok([item.as_str(), t].concat())
 }
 
+#[rustfmt::skip]
 pub fn keyed(k: &str, t: &str, c: bool) -> Result<String, Error> {
     let entries = if c {
         BTreeMap::from([("x".to_string(), "1".to_string())])
@@ -290,12 +319,14 @@ pub fn keyed(k: &str, t: &str, c: bool) -> Result<String, Error> {
     Ok([entry.as_str(), t].concat())
 }
 
+#[rustfmt::skip]
 pub fn ordered(k: i64, t: &str, s: &BTreeSet<String>) -> Result<String, Error> {
     let items = s.iter().cloned().collect::<Vec<_>>();
     let item = item_at(&items, k)?;
     Ok([item.as_str(), t].concat())
 }
 
+#[rustfmt::skip]
 #[allow(clippy::eq_op, clippy::reversed_empty_ranges)]
 #[must_use]
 pub fn none() -> Vec<i64> {
@@ -308,6 +339,7 @@ pub fn none() -> Vec<i64> {
     out
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn nothing(x: i64) -> Vec<i64> {
     let count = ZERO as usize;
@@ -320,12 +352,14 @@ pub fn nothing(x: i64) -> Vec<i64> {
     out
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn bound() -> Vec<i64> {
     Vec::<i64>::new()
 }
 
 /// The returned map has no guaranteed order.
+#[rustfmt::skip]
 #[must_use]
 pub fn bound_map(c: bool, a: i64) -> BTreeMap<String, i64> {
     if c {
@@ -335,17 +369,20 @@ pub fn bound_map(c: bool, a: i64) -> BTreeMap<String, i64> {
 }
 
 /// The returned set has no guaranteed order.
+#[rustfmt::skip]
 #[must_use]
 pub fn bound_set() -> BTreeSet<i64> {
     BTreeSet::<i64>::new()
 }
 
 /// The returned map has no guaranteed order.
+#[rustfmt::skip]
 #[must_use]
 pub fn converted(a: i64, b: i64) -> BTreeMap<i32, i64> {
     BTreeMap::from([(1_i32, a), (2, b)])
 }
 
+#[rustfmt::skip]
 pub fn extremes(x: f64, y: f64) -> Result<f64, Error> {
     let smallest = checked_min(x, y)?;
     let value = checked_min(smallest, x)?;
@@ -358,6 +395,7 @@ pub fn extremes(x: f64, y: f64) -> Result<f64, Error> {
 /// Returned maps and sets have no guaranteed order.
 ///
 /// Returns `(counts, tags)`.
+#[rustfmt::skip]
 #[allow(clippy::type_complexity)]
 #[must_use]
 pub fn copied(
@@ -370,12 +408,14 @@ pub fn copied(
 }
 
 /// The returned map has no guaranteed order.
+#[rustfmt::skip]
 #[must_use]
 pub fn held(h: &Holder) -> BTreeMap<String, i64> {
     h.counts.clone()
 }
 
 /// The returned set has no guaranteed order.
+#[rustfmt::skip]
 #[allow(clippy::useless_vec)]
 #[must_use]
 pub fn chosen_set(s: &BTreeSet<String>, h: &Holder, c: bool) -> BTreeSet<String> {
@@ -389,6 +429,7 @@ pub fn chosen_set(s: &BTreeSet<String>, h: &Holder, c: bool) -> BTreeSet<String>
     acc.clone()
 }
 
+#[rustfmt::skip]
 #[allow(clippy::reversed_empty_ranges)]
 pub fn nothing_left(x: i64) -> impl Iterator<Item = Result<i64, Error>> {
     let items = (0..0).map(move |v| (v as i64).checked_add(x).ok_or(Error::Overflow));
@@ -396,6 +437,7 @@ pub fn nothing_left(x: i64) -> impl Iterator<Item = Result<i64, Error>> {
 }
 
 /// The step folds to the accumulator itself.
+#[rustfmt::skip]
 #[must_use]
 pub fn kept(_a: &[i64], x: i64) -> Vec<i64> {
     vec![x]

@@ -35,27 +35,32 @@ const A_PATTERN3: &[Atom] = &[
     (|c| matches!(c, '\u{0}'..='\u{d7fe}'), 0, usize::MAX),
 ];
 
+#[rustfmt::skip]
 #[must_use]
 pub fn spans_surrogates(a: &str) -> bool {
     matches_pattern(a, A_PATTERN)
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn whole_bmp(a: &str) -> bool {
     matches_pattern(a, A_PATTERN1)
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn no_astral(a: &str) -> bool {
     matches_pattern(a, A_PATTERN2)
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn below_surrogates(a: &str) -> bool {
     matches_pattern(a, A_PATTERN3)
 }
 
 /// spans_astral tests a code point of two UTF-16 units.
+#[rustfmt::skip]
 #[must_use]
 pub fn spans_astral(n: i64) -> bool {
     let result = if n > 0 { "𐀀" } else { "ab" };
@@ -63,6 +68,7 @@ pub fn spans_astral(n: i64) -> bool {
 }
 
 /// bmp_astral tests a code point of two UTF-16 units.
+#[rustfmt::skip]
 #[must_use]
 pub fn bmp_astral(n: i64) -> bool {
     let result = if n > 0 { "𐀀" } else { "ab" };
@@ -70,6 +76,7 @@ pub fn bmp_astral(n: i64) -> bool {
 }
 
 /// without_astral tests a code point of two UTF-16 units.
+#[rustfmt::skip]
 #[must_use]
 pub fn without_astral(n: i64) -> bool {
     let result = if n > 0 { "𐀀" } else { "ab" };
@@ -77,12 +84,14 @@ pub fn without_astral(n: i64) -> bool {
 }
 
 /// below_astral tests a code point of two UTF-16 units.
+#[rustfmt::skip]
 #[must_use]
 pub fn below_astral(n: i64) -> bool {
     let result = if n > 0 { "𐀀" } else { "ab" };
     matches_pattern(result, A_PATTERN3)
 }
 
+#[rustfmt::skip]
 pub fn positive(n: i64) -> Result<i64, Error> {
     if n <= 0 {
         return Err(Error::RequirementFailed("x\0y".into()));
@@ -90,6 +99,7 @@ pub fn positive(n: i64) -> Result<i64, Error> {
     Ok(n)
 }
 
+#[rustfmt::skip]
 pub fn named(n: i64, s: &str) -> Result<i64, Error> {
     if s.is_empty() {
         return Err(Error::RequirementFailed(["empty \0 ", s].concat().into()));

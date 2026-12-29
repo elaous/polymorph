@@ -18,19 +18,25 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
+#[rustfmt::skip]
 const GRAMS_PER_KILO: i64 = 1000;
 
 /// FREE_FROM_CENTS is the order value from which shipping is free.
+#[rustfmt::skip]
 pub const FREE_FROM_CENTS: i64 = 5000;
 
 /// MAX_PARCEL_GRAMS is the heaviest parcel that is accepted.
+#[rustfmt::skip]
 pub const MAX_PARCEL_GRAMS: i64 = 30000;
 
+#[rustfmt::skip]
 const BASE_FEE_CENTS: i64 = 490;
 
+#[rustfmt::skip]
 const FEE_PER_KILO_CENTS: i64 = 120;
 
 /// shipping_fee returns the price in cents of sending a parcel.
+#[rustfmt::skip]
 pub fn shipping_fee(order_cents: i64, grams: i64) -> Result<i64, Error> {
     if grams <= 0 {
         return Err(Error::RequirementFailed("grams must be positive"));

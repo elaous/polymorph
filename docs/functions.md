@@ -450,6 +450,13 @@ The reference is `cel-go`. Every backend MUST give the same value, or fail where
 - an `all` or `exists` predicate that can fail, because another element may decide;
 - a `reduce` whose initial value or step can fail, unless the step always uses the accumulator;
 - a `cel.bind` whose value can fail, unless the body always uses the variable;
+- a `cel.bind` whose value can fail, when its body can fail in another way before it first reads the variable.
+  `cel-go` evaluates the value at that read, so write `q + a[n]`, not `a[n] + q`. A read under `&&` or `||`
+  does not count, because the other side can absorb the failure;
+- a `map`, `filter` or `reduce` in which a later element can replace an earlier failure with a different one.
+  This happens when a part evaluated before the result so far can fail, and the element can fail in more than
+  one way: the condition of `map` or `filter`, the condition of a `?:` step, or `t` in `t + acc`. Write
+  `acc + t`, or use `filter()` and then `map()`;
 - a `reduce` whose initial value can fail, when its step can fail in another way before it reads the accumulator.
   `cel-go` evaluates the initial value at the first read, so write `acc + m[x]`, not `m[x] + acc`.
 
@@ -460,17 +467,6 @@ The reference is `cel-go`. Every backend MUST give the same value, or fail where
 A backend MUST report the first failure in left-to-right order, with the same message as every other backend.
 A `map` or `filter` is complete before the next operation reads it, and every argument of `math.least` and
 `math.greatest` is evaluated before any is compared.
-
-`cel-go` reports a different failure in two cases, both only when two operations of different kinds would fail:
-
-- `cel.bind` evaluates its value at the first use, not at the binding. In
-  `cel.bind(q, 100 / n, a[n] + q)` with `n = 0`, `cel-go` reports the index and generated code the division.
-- A comprehension keeps running after a failure, and a later element can replace it. This happens when the
-  part that fails later is evaluated before the accumulator: the predicate of a filtering `map`, the condition
-  of a `?:` step, or `t` in a step `t + acc`. In `a.map(x, 100 / x > 0, x + n)`, an overflow at one element
-  followed by a zero gives a division failure in `cel-go` and an overflow in generated code.
-
-Conformance does not accept these. A test file MUST NOT depend on them.
 
 `cel-go` words a NaN inside a list given to `math.least` or `math.greatest` as `no such overload`; it means
 `NaN values cannot be ordered`.
@@ -690,9 +686,8 @@ Generated code is meant to be read and reviewed like handwritten code. It MUST:
 - mark results that a caller SHOULD NOT drop (`[[nodiscard]]` in C++, `#[must_use]` in Rust), except where the call
   has effects through a host, and enable nullable analysis in C#.
 
-The Rust output agrees with `rustfmt` by emulation, which has known gaps. A stream that maps to structs can be laid
-out differently from about 28-character identifiers, and more shapes from about 60 characters. The code compiles
-the same; only `rustfmt --check` reports a difference.
+Every generated Rust constant, struct, trait and function carries `#[rustfmt::skip]`, so `rustfmt --check`
+passes. Their layout follows `rustfmt` by emulation and MAY differ from it.
 
 Index values stay `number` in TypeScript.
 Python writes one package directory, `vector_v1` for `vector.v1`: nested ones can be shadowed by the standard

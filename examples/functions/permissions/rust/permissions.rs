@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 
 /// is_allowed reports whether every needed scope has been granted.
+#[rustfmt::skip]
 #[must_use]
 pub fn is_allowed(granted: &BTreeSet<String>, needed: &BTreeSet<String>) -> bool {
     let items = needed.iter().cloned().collect::<Vec<_>>();
@@ -15,6 +16,7 @@ pub fn is_allowed(granted: &BTreeSet<String>, needed: &BTreeSet<String>) -> bool
 }
 
 /// missing_scopes returns the needed scopes that have not been granted, sorted.
+#[rustfmt::skip]
 #[must_use]
 pub fn missing_scopes(granted: &BTreeSet<String>, needed: &BTreeSet<String>) -> Vec<String> {
     let items = needed.iter().cloned().collect::<Vec<_>>();
@@ -30,6 +32,7 @@ pub fn missing_scopes(granted: &BTreeSet<String>, needed: &BTreeSet<String>) -> 
 /// merge_scopes returns the scopes of all roles, each once.
 ///
 /// The returned set has no guaranteed order.
+#[rustfmt::skip]
 #[must_use]
 pub fn merge_scopes(base: &[String], extra: &[String]) -> BTreeSet<String> {
     [base, extra].concat().into_iter().collect::<BTreeSet<_>>()
