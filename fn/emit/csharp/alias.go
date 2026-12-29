@@ -102,7 +102,7 @@ func extends(stmts []ir.Stmt, a, d *ir.Var) bool {
 				return false
 			}
 		case *ir.If:
-			if readsContent(s.Cond, a) || !extends(s.Then, a, d) || !extends(s.Else, a, d) {
+			if !servable(s.Cond, a) || !extends(s.Then, a, d) || !extends(s.Else, a, d) {
 				return false
 			}
 		default:
@@ -122,26 +122,40 @@ func startsFrom(e ir.Expr, a *ir.Var) bool {
 		return false
 	}
 	if c, ok := head.(*ir.Cond); ok {
-		return !readsContent(c.If, a) && startsFrom(c.Then, a) && startsFrom(c.Else, a)
+		return servable(c.If, a) && startsFrom(c.Then, a) && startsFrom(c.Else, a)
 	}
 	return isRef(head, a) || !reads(head, a)
 }
 
-// readsContent reports whether e needs more of a than its size.
-func readsContent(e ir.Expr, a *ir.Var) bool {
+// servable reports whether e reads a only as a builder can answer.
+func servable(e ir.Expr, a *ir.Var) bool {
+	all := func(list []ir.Expr) bool {
+		return !slices.ContainsFunc(list, func(o ir.Expr) bool { return !servable(o, a) })
+	}
+	if r, ok := readOf(e, a); ok {
+		return all(r.operands) && all(r.parts)
+	}
 	switch n := e.(type) {
 	case *ir.Ref:
-		return n.Var == a
+		return n.Var != a
 	case *ir.Len:
-		if isRef(n.X, a) {
-			return false
+		if parts, ok := measured(n.X, a); ok {
+			return all(parts)
 		}
 	case *ir.RuneCount:
-		if isRef(n.X, a) {
-			return false
+		if parts, ok := measured(n.X, a); ok {
+			return all(parts)
+		}
+	case *ir.Binary:
+		if _, _, _, other, ok := comparison(n, a); ok {
+			return servable(other, a)
+		}
+	case *ir.Call:
+		if (n.Func == ir.StartsWith || n.Func == ir.EndsWith) && isRef(n.Args[0], a) {
+			return servable(n.Args[1], a)
 		}
 	}
-	return slices.ContainsFunc(ir.Operands(e), func(o ir.Expr) bool { return readsContent(o, a) })
+	return all(ir.Operands(e))
 }
 
 func writes(s ir.Stmt, v *ir.Var) bool {

@@ -564,6 +564,9 @@ func (b *body) pair(x, y ir.Expr) string {
 }
 
 func (b *body) binary(e *ir.Binary) (string, int) {
+	if s, prec, ok := b.answered(e); ok {
+		return s, prec
+	}
 	if v, whenTrue, ok := emptiness(e); ok && v.Type.Kind == ir.String && b.builders[v] != "" {
 		if whenTrue {
 			return b.builders[v] + ".Length == 0", precEquality
