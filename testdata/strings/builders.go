@@ -130,7 +130,7 @@ func Blocks(head []byte, parts [][]byte) [][]byte {
 	return out
 }
 
-func Capped(items []string) string {
+func CappedText(items []string) string {
 	acc := ""
 	for _, x := range items {
 		if utf8.RuneCountInString(acc) < 5 {
@@ -672,6 +672,90 @@ func ListedSelf(items []string) (string, error) {
 			inner += item
 		}
 		acc = inner
+	}
+	return acc, nil
+}
+
+func Stopped(items []string) string {
+	acc := ""
+	for _, x := range items {
+		if acc == "stop" || x != acc {
+			acc += x
+		} else {
+			acc += ";"
+		}
+	}
+	return acc
+}
+
+func MatchedParts(items []string) string {
+	acc := "😀"
+	for _, x := range items {
+		if x+"a" == acc || acc != x+x {
+			acc += x
+		} else {
+			acc += "é"
+		}
+	}
+	return acc
+}
+
+func CappedCsv(items []string) string {
+	acc := ""
+	for _, x := range items {
+		if utf8.RuneCountInString(acc+","+x) <= 6 {
+			acc += "," + x
+		}
+	}
+	return acc
+}
+
+func CappedBound(items []string) string {
+	acc := "😀"
+	for _, x := range items {
+		a := acc + x
+		if utf8.RuneCountInString(a) <= 6 {
+			acc = a
+		}
+	}
+	return acc
+}
+
+func CappedJoined(parts [][]byte) []byte {
+	acc := []byte("")
+	for _, p := range parts {
+		if len(concat(concat(acc, []byte(",")), p)) <= 6 {
+			acc = concat(concat(acc, []byte(",")), p)
+		}
+	}
+	return acc
+}
+
+func CappedNamed(parts [][]byte) []byte {
+	acc := []byte("é")
+	for _, p := range parts {
+		a := concat(acc, p)
+		if !(len(a) > 6) {
+			acc = a
+		}
+	}
+	return acc
+}
+
+func FailingSize(parts [][]byte) (string, error) {
+	acc := ""
+	for _, p := range parts {
+		text, err := decode(p)
+		if err != nil {
+			return "", err
+		}
+		if utf8.RuneCountInString(acc+text+"é") <= 6 {
+			text1, err := decode(p)
+			if err != nil {
+				return "", err
+			}
+			acc += text1
+		}
 	}
 	return acc, nil
 }
