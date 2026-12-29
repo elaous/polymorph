@@ -109,6 +109,7 @@ function polyFiles(dir) {
 test('every .poly file of the repository highlights cleanly', () => {
   const files = ['testdata', 'examples', 'about'].flatMap((dir) => polyFiles(path.join(root, dir)));
   files.push(...['current.poly', 'collections.poly'].map((n) => path.join(__dirname, 'samples', n)));
+  files.push(path.join(root, 'fn', 'conformance', 'testdata', 'native', 'blob.poly'));
   assert.ok(files.length > 10);
   for (const file of files) {
     const { tokens, depth } = tokenize(grammar, fs.readFileSync(file, 'utf8'));
