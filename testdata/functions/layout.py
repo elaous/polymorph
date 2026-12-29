@@ -136,9 +136,71 @@ def returned_prefix(
     return 1.234567e+06
 
 
+def overflowing_method_chain(
+    a: float,
+    b: float,
+    c: float,
+    alpha: float,
+    beta: float,
+    very_long_parameter_name: float,
+    x1: float,
+    y: float,
+) -> float:
+    b = float(b)
+    c = float(c)
+    alpha = float(alpha)
+    beta = float(beta)
+    very_long_parameter_name = float(very_long_parameter_name)
+    x1 = float(x1)
+    y = float(y)
+    if (-beta if b > b else alpha - y * y * x1) > _greatest(b, 1.234567e+06) - 1.0 - 1.234567e+06 - x1:
+        return 2.5
+    return (
+        _sqrt(very_long_parameter_name - _divide(_divide(_divide(_divide(1.0 * b, alpha) / 1.0 * very_long_parameter_name, x1), beta) * c / 2.5, beta) - _sqrt(b) - beta - beta - c - 1.0 - x1 - y)
+    )
+
+
+def wrapped_return(
+    a: float,
+    b: float,
+    c: float,
+    alpha: float,
+    beta: float,
+    very_long_parameter_name: float,
+    x1: float,
+    y: float,
+) -> float:
+    a = float(a)
+    b = float(b)
+    c = float(c)
+    beta = float(beta)
+    x1 = float(x1)
+    if not beta < _least(beta, b):
+        return (
+            _sqrt(_sqrt(_divide(_divide(_divide(_divide(b * 1.0 / 1.0, x1), c) / 1.0, beta) * b / 1.0 * 2.5, a)))
+        )
+    return 1.234567e+06
+
+
 def _divide(x: float, y: float) -> float:
     if y != 0.0:
         return x / y
     if x == 0.0 or math.isnan(x):
         return math.nan
     return math.copysign(math.inf, x) * math.copysign(1.0, y)
+
+
+def _greatest(x: float, y: float) -> float:
+    if math.isnan(x) or math.isnan(y):
+        raise ValueError("NaN values cannot be ordered")
+    return max(x, y)
+
+
+def _least(x: float, y: float) -> float:
+    if math.isnan(x) or math.isnan(y):
+        raise ValueError("NaN values cannot be ordered")
+    return min(x, y)
+
+
+def _sqrt(value: float) -> float:
+    return math.nan if value < 0.0 else math.sqrt(value)

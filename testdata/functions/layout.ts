@@ -98,3 +98,49 @@ export function returnedPrefix(
   }
   return 1.234567e+06;
 }
+
+export function overflowingMethodChain(
+  a: number,
+  b: number,
+  c: number,
+  alpha: number,
+  beta: number,
+  veryLongParameterName: number,
+  x1: number,
+  y: number,
+): number {
+  if ((b > b ? -beta : alpha - y * y * x1) > greatest(b, 1.234567e+06) - 1 - 1.234567e+06 - x1) {
+    return 2.5;
+  }
+  return Math.sqrt(veryLongParameterName - 1 * b / alpha / 1 * veryLongParameterName / x1 / beta * c / 2.5 / beta - Math.sqrt(b) - beta - beta - c - 1 - x1 - y);
+}
+
+export function wrappedReturn(
+  a: number,
+  b: number,
+  c: number,
+  alpha: number,
+  beta: number,
+  veryLongParameterName: number,
+  x1: number,
+  y: number,
+): number {
+  if (!(beta < least(beta, b))) {
+    return Math.sqrt(Math.sqrt(b * 1 / 1 / x1 / c / 1 / beta * b / 1 * 2.5 / a));
+  }
+  return 1.234567e+06;
+}
+
+function greatest(a: number, b: number): number {
+  if (Number.isNaN(a) || Number.isNaN(b)) {
+    throw new Error("NaN values cannot be ordered");
+  }
+  return b > a ? b : a;
+}
+
+function least(a: number, b: number): number {
+  if (Number.isNaN(a) || Number.isNaN(b)) {
+    throw new Error("NaN values cannot be ordered");
+  }
+  return b < a ? b : a;
+}

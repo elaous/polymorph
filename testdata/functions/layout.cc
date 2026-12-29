@@ -7,7 +7,9 @@
 
 #include "layout.h"
 
+#include <algorithm>
 #include <cmath>
+#include <concepts>
 #include <cstddef>
 #include <stdexcept>
 
@@ -19,6 +21,25 @@
 #endif
 
 namespace layout::v1 {
+namespace {
+
+template <std::floating_point T>
+T CheckedGreatest(T a, T b) {
+  if (std::isnan(a) || std::isnan(b)) {
+    throw std::domain_error("NaN values cannot be ordered");
+  }
+  return std::max(a, b);
+}
+
+template <std::floating_point T>
+T CheckedLeast(T a, T b) {
+  if (std::isnan(a) || std::isnan(b)) {
+    throw std::domain_error("NaN values cannot be ordered");
+  }
+  return std::min(a, b);
+}
+
+}  // namespace
 
 bool OverflowingDisjunction(double a, double b, double /*c*/, double alpha,
                             double /*beta*/, double very_long_parameter_name,
@@ -81,6 +102,27 @@ double ReturnedPrefix(double a, double b, double c, double alpha, double beta,
     return -(2.5 + alpha + 2.5 + 1.234567e+06 + alpha + x1 + 1.234567e+06 +
             alpha + 2.5 - 1.0 + beta - b + 1.0 + 2.5 + 1.234567e+06 - b - b -
             1.0 - 2.5 - alpha + std::abs(1.0) + 1.0 - a + c);
+  }
+  return 1.234567e+06;
+}
+
+double OverflowingMethodChain(double /*a*/, double b, double c, double alpha,
+                              double beta, double very_long_parameter_name,
+                              double x1, double y) {
+  if ((b > b ? -beta : alpha - y * y * x1) > CheckedGreatest(b, 1.234567e+06) -
+          1.0 - 1.234567e+06 - x1) {
+    return 2.5;
+  }
+  return std::sqrt(very_long_parameter_name -
+          1.0 * b / alpha / 1.0 * very_long_parameter_name / x1 / beta * c / 2.5 / beta - std::sqrt(b) - beta - beta - c - 1.0 - x1 - y);
+}
+
+double WrappedReturn(double a, double b, double c, double /*alpha*/,
+                     double beta, double /*very_long_parameter_name*/,
+                     double x1, double /*y*/) {
+  if (!(beta < CheckedLeast(beta, b))) {
+    return std::sqrt(
+            std::sqrt(b * 1.0 / 1.0 / x1 / c / 1.0 / beta * b / 1.0 * 2.5 / a));
   }
   return 1.234567e+06;
 }

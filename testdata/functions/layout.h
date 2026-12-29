@@ -33,6 +33,15 @@ namespace layout::v1 {
                                     double very_long_parameter_name, double x1,
                                     double y) noexcept;
 
+[[nodiscard]] double OverflowingMethodChain(double a, double b, double c,
+                                            double alpha, double beta,
+                                            double very_long_parameter_name,
+                                            double x1, double y);
+
+[[nodiscard]] double WrappedReturn(double a, double b, double c, double alpha,
+                                   double beta, double very_long_parameter_name,
+                                   double x1, double y);
+
 }  // namespace layout::v1
 
 #endif  // LAYOUT_V1_LAYOUT_H_

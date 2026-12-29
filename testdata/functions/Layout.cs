@@ -3,6 +3,7 @@
 #nullable enable
 
 using System;
+using System.Numerics;
 
 namespace Layout.V1;
 
@@ -113,5 +114,59 @@ public static class Layout
             return -(2.5 + alpha + 2.5 + 1.234567e+06 + alpha + x1 + 1.234567e+06 + alpha + 2.5 - 1.0 + beta - b + 1.0 + 2.5 + 1.234567e+06 - b - b - 1.0 - 2.5 - alpha + Math.Abs(1.0) + 1.0 - a + c);
         }
         return 1.234567e+06;
+    }
+
+    public static double OverflowingMethodChain(
+        double a,
+        double b,
+        double c,
+        double alpha,
+        double beta,
+        double veryLongParameterName,
+        double x1,
+        double y)
+    {
+        if ((b.CompareTo(b) > 0 ? -beta : alpha - y * y * x1) > Greatest(b, 1.234567e+06) - 1.0 - 1.234567e+06 - x1)
+        {
+            return 2.5;
+        }
+        return Math.Sqrt(veryLongParameterName - 1.0 * b / alpha / 1.0 * veryLongParameterName / x1 / beta * c / 2.5 / beta - Math.Sqrt(b) - beta - beta - c - 1.0 - x1 - y);
+    }
+
+    public static double WrappedReturn(
+        double a,
+        double b,
+        double c,
+        double alpha,
+        double beta,
+        double veryLongParameterName,
+        double x1,
+        double y)
+    {
+        if (!(beta < Least(beta, b)))
+        {
+            return Math.Sqrt(Math.Sqrt(b * 1.0 / 1.0 / x1 / c / 1.0 / beta * b / 1.0 * 2.5 / a));
+        }
+        return 1.234567e+06;
+    }
+
+    private static T Greatest<T>(T x, T y)
+        where T : INumber<T>
+    {
+        if (T.IsNaN(x) || T.IsNaN(y))
+        {
+            throw new ArithmeticException("NaN values cannot be ordered");
+        }
+        return y > x ? y : x;
+    }
+
+    private static T Least<T>(T x, T y)
+        where T : INumber<T>
+    {
+        if (T.IsNaN(x) || T.IsNaN(y))
+        {
+            throw new ArithmeticException("NaN values cannot be ordered");
+        }
+        return y < x ? y : x;
     }
 }

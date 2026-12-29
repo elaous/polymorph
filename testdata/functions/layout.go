@@ -7,6 +7,10 @@ import (
 	"math"
 )
 
+var (
+	errNaN = errors.New("NaN values cannot be ordered")
+)
+
 // Each function has a shape that rustfmt lays out in its own way.
 func OverflowingDisjunction(a, b, c, alpha, beta, veryLongParameterName, x1, y float64) (bool, error) {
 	if !(b <= 1.0) {
@@ -50,4 +54,50 @@ func ReturnedPrefix(a, b, c, alpha, beta, veryLongParameterName, x1, y float64) 
 		return -(2.5 + alpha + 2.5 + 1.234567e+06 + alpha + x1 + 1.234567e+06 + alpha + 2.5 - 1.0 + beta - b + 1.0 + 2.5 + 1.234567e+06 - b - b - 1.0 - 2.5 - alpha + math.Abs(1.0) + 1.0 - a + c)
 	}
 	return 1.234567e+06
+}
+
+func OverflowingMethodChain(a, b, c, alpha, beta, veryLongParameterName, x1, y float64) (float64, error) {
+	result := alpha - float64(float64(y*y)*x1)
+	if b > b {
+		result = -beta
+	}
+	largest, err := greatest(b, 1.234567e+06)
+	if err != nil {
+		return 0, err
+	}
+	if result > largest-1.0-1.234567e+06-x1 {
+		return 2.5, nil
+	}
+	return math.Sqrt(veryLongParameterName - float64(float64(float64(1.0*b)/alpha/1.0*veryLongParameterName)/x1/beta*c)/2.5/beta - math.Sqrt(b) - beta - beta - c - 1.0 - x1 - y), nil
+}
+
+func WrappedReturn(a, b, c, alpha, beta, veryLongParameterName, x1, y float64) (float64, error) {
+	smallest, err := least(beta, b)
+	if err != nil {
+		return 0, err
+	}
+	if !(beta < smallest) {
+		return math.Sqrt(math.Sqrt(float64(float64(float64(b*1.0)/1.0/x1/c/1.0/beta*b)/1.0*2.5) / a)), nil
+	}
+	return 1.234567e+06, nil
+}
+
+func greatest[T float32 | float64](a, b T) (T, error) {
+	if a != a || b != b {
+		return 0, errNaN
+	}
+	if b > a {
+		return b, nil
+	}
+	return a, nil
+}
+
+func least[T float32 | float64](a, b T) (T, error) {
+	if a != a || b != b {
+		return 0, errNaN
+	}
+	if b < a {
+		return b, nil
+	}
+	return a, nil
 }
