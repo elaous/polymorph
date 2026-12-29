@@ -36,7 +36,7 @@ public static partial class Shadowing
         return DecodeUtf8(b);
     }
 
-    public static long Math(long a, long b)
+    public static long MathF(long a, long b)
     {
         if (a < b)
         {

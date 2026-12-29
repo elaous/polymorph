@@ -964,7 +964,7 @@ private static string Join(string region, string name)
 - A body reads the constant by name. An expression that the compiler can evaluate becomes its value.
 - A private constant that no generated line reads is left out.
 - A string is `&str` in Rust and `std::string_view` in C++; a result or field copies it.
-- In C#, a constant whose name is a framework type or a member of `object` gets a number, such as `String1`.
+- A public constant whose name is a C# framework type or a member of `object`, such as `MATH`, MUST be rejected.
 
 ## require
 
@@ -2444,16 +2444,11 @@ Source names are `snake_case`; structs and hosts are `PascalCase`; constants are
 | Source | Go | Python | TypeScript | Rust | C++ | C# |
 | --- | --- | --- | --- | --- | --- | --- |
 | function `sum_kinds` | `SumKinds` | `sum_kinds` | `sumKinds` | `sum_kinds` | `SumKinds` | `SumKinds` |
-| field `type` | `Type` | `type` | `type` | `r#type` | `type` | `Type1` in `record Type` |
-| field `class` | `Class` | `class_` | `class` | `class` | `class_` | `Class` |
+| field `type` | `Type` | `type` | `type` | `r#type` | `type` | `Type` |
 | parameter `new` | `new1` | `new` | `new1` | `new` | `new_` | `@new` |
-| package `for.v1` | `forv1` | `for_v1` | not used | not used | `for_::v1` | `For.V1` |
-| struct `Error` | `Error` | `Error` | `Error1` | `Error1` | `Error` | `Error` |
-| struct `String` | `String` | `String` | `String` | `String1` | `String` | `String` |
-| struct `Math` | `Math` | `Math` | `Math1` | `Math` | `Math` | `Math1` |
 
-The last three rows show public type names that change **silently** and differently by target.
-
+- A public name that any target would rename MUST be rejected in every target, such as a field `class`, a struct
+  `Error`, a parameter `id` or a package `for.v1`; see [syntax.md, section 6](syntax.md#6-names).
 - A name that a target cannot use is rejected for that target; nothing is renamed to avoid it:
 
 ```text
@@ -2682,11 +2677,10 @@ All of these are **suggestions**, in priority order.
 
 | # | Suggestion | Kind | Why |
 | --- | --- | --- | --- |
-| 1 | Make renamed public types an error, or rename them alike everywhere | fix | the API differs by language today |
-| 2 | Expose failures as typed values: exported Go errors, one error class or kind field elsewhere | default | callers cannot tell failures apart in the same way |
-| 3 | Round `float32` inputs in Python and TypeScript; reject C# `default` strings or treat `null` as empty | default | closes the edge gaps |
-| 4 | A `tune` block, first with Go struct tags, extra Rust derives, C++ `std::expected` or header-only | tune | the features users ask for that do not change results |
-| 5 | Speed tunings: caller buffers, typed array results, SIMD for proven integer sums | tune | only after measuring |
+| 1 | Expose failures as typed values: exported Go errors, one error class or kind field elsewhere | default | callers cannot tell failures apart in the same way |
+| 2 | Round `float32` inputs in Python and TypeScript; reject C# `default` strings or treat `null` as empty | default | closes the edge gaps |
+| 3 | A `tune` block, first with Go struct tags, extra Rust derives, C++ `std::expected` or header-only | tune | the features users ask for that do not change results |
+| 4 | Speed tunings: caller buffers, typed array results, SIMD for proven integer sums | tune | only after measuring |
 
 Not recommended: `unsafe` by default, channels, decorators in TypeScript, pointers or references as results, and
 parallel or vectorised float folds.

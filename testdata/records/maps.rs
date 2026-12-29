@@ -133,11 +133,11 @@ pub fn counted(counts: &BTreeMap<String, i64>, labels: &BTreeMap<i64, String>) -
     }
 }
 
-pub fn label(tally: &Tally, id: i64) -> Result<String, Error> {
-    if !tally.labels.contains_key(&id) {
+pub fn label(tally: &Tally, key: i64) -> Result<String, Error> {
+    if !tally.labels.contains_key(&key) {
         return Err(Error::RequirementFailed("no label"));
     }
-    Ok(tally.labels[&id].clone())
+    Ok(tally.labels[&key].clone())
 }
 
 pub fn nested(tallies: &[Tally], i: i64, name: &str) -> Result<i64, Error> {

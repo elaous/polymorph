@@ -17,7 +17,7 @@ public readonly record struct Shelf(
 
 public static class Stock
 {
-    public static int Units(Shelf shelf, string name, long id)
+    public static int Units(Shelf shelf, string name, long key)
     {
         if (RequireOrdinal(shelf.Units).ContainsKey(name))
         {
@@ -26,9 +26,9 @@ public static class Stock
         return 0;
     }
 
-    public static byte[] Code(Shelf shelf, string name, long id)
+    public static byte[] Code(Shelf shelf, string name, long key)
     {
-        return ValueAt(shelf.Bins, id).Code.AsSpan().ToArray();
+        return ValueAt(shelf.Bins, key).Code.AsSpan().ToArray();
     }
 
     /// <summary>

@@ -22,15 +22,15 @@ type Shelf struct {
 	Bins  map[int64]Bin
 }
 
-func Units(shelf Shelf, name string, id int64) int32 {
+func Units(shelf Shelf, name string, key int64) int32 {
 	if hasKey(shelf.Units, name) {
 		return shelf.Units[name]
 	}
 	return 0
 }
 
-func Code(shelf Shelf, name string, id int64) ([]byte, error) {
-	entry, err := lookup(shelf.Bins, id)
+func Code(shelf Shelf, name string, key int64) ([]byte, error) {
+	entry, err := lookup(shelf.Bins, key)
 	if err != nil {
 		return nil, err
 	}

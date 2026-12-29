@@ -80,7 +80,7 @@ def counted(s: AbstractSet[int], a: Sequence[str]) -> int:
     return len(s) + len(set(a))
 
 
-def sorted_(s: AbstractSet[str]) -> list[str]:
+def ordered(s: AbstractSet[str]) -> list[str]:
     return sorted(s)
 
 

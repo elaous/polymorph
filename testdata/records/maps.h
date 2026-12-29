@@ -174,7 +174,7 @@ struct SplitMapsResult {
     const std::map<std::string, std::int64_t, std::less<>>& counts,
     const std::map<std::int64_t, std::string, std::less<>>& labels);
 
-[[nodiscard]] std::string Label(const Tally& tally, std::int64_t id);
+[[nodiscard]] std::string Label(const Tally& tally, std::int64_t key);
 
 [[nodiscard]] std::int64_t Nested(std::span<const Tally> tallies,
                                   std::int64_t i, std::string_view name);

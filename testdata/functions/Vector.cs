@@ -438,17 +438,17 @@ public static class Vector
     /// Keywords and predeclared names as parameters and locals.
     /// </summary>
     public static double Names(
-        double type,
-        double len,
-        ReadOnlySpan<double> range,
-        double math,
+        double @new,
+        double func,
+        ReadOnlySpan<double> make,
+        double delete,
         double errors)
     {
-        var err = type + len;
+        var err = @new + func;
         var @int = err;
-        foreach (var float64 in range)
+        foreach (var float64 in make)
         {
-            @int = @int + float64 * math + errors;
+            @int = @int + float64 * delete + errors;
         }
         return @int;
     }

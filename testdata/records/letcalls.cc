@@ -151,7 +151,7 @@ std::int64_t Chained(std::int64_t a, std::int64_t b, std::int64_t c) {
   return r;
 }
 
-std::int64_t Arguments(std::int64_t a, std::int64_t b) {
+std::int64_t Quotients(std::int64_t a, std::int64_t b) {
   const std::int64_t one = Quotient(a, 1);
   const std::int64_t arg = CheckedAdd(a, std::int64_t{kStep});
   std::int64_t result;

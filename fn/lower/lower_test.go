@@ -1,6 +1,7 @@
 package lower_test
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -832,5 +833,90 @@ func TestInternalMap(t *testing.T) {
 	}
 	if _, err := lower.File(loaded); err == nil || !strings.Contains(err.Error(), "BTreeMap clashes") {
 		t.Errorf("got %v", err)
+	}
+}
+
+func TestOlderRenamesClash(t *testing.T) {
+	const shop = "host Shop { function ask(a: int64) -> int64 }\n"
+	const host = shop + "function f(%s: int64) -> int64 { ask(%[1]s) }"
+	for _, c := range []struct{ source, want string }{
+		{"struct Task { n: int64 }\nfunction f(a: Task) -> int64 { a.n }", "type Task clashes with a built-in name in C#"},
+		{"struct Error { n: int64 }\nfunction f(a: Error) -> int64 { a.n }", "type Error clashes with a built-in name in Rust and TypeScript"},
+		{"struct ToString { n: int64 }\nfunction f(a: ToString) -> int64 { a.n }", "type ToString clashes with a built-in name in C#"},
+		{"struct Exception { n: int64 }\nfunction f(a: Exception) -> int64 { a.n }", "type Exception clashes with a built-in name in Python"},
+		{"struct AbstractSet { n: int64 }\nfunction f(a: AbstractSet) -> int64 { a.n }", ""},
+		{"struct Atom { n: int64 }\nfunction f(a: Atom) -> int64 { a.n }", ""},
+		{"struct Atom { n: int64 }\nfunction f(a: Atom, s: string) -> bool { s.matches(\"^a$\") && a.n > 0 }", "type Atom clashes with a built-in name in Rust"},
+		{"struct PartialOrd { n: int64 }\nfunction f(a: PartialOrd) -> int64 { a.n }", ""},
+		{"struct PartialOrd { n: int64 }\nfunction f(a: PartialOrd, x: float64) -> float64 { math.least(x, 1.0) }", "PartialOrd clashes with a built-in name in Rust"},
+		{"struct From { n: int64 }\nfunction f(a: From) -> int64 { a.n }", ""},
+		{shop + "struct From { n: int64 }\nfunction f(a: From) -> int64 { ask(a.n + 1) }", "From clashes with a built-in name in Rust"},
+		{shop + "struct IShopHost { n: int64 }\nfunction f(a: IShopHost) -> int64 { ask(a.n) }", "the C# interface of host Shop"},
+		{"struct RequirementError { n: int64 }\nfunction f(a: RequirementError) -> int64 { a.n }", ""},
+		{"struct RequirementError { n: int64 }\nfunction f(a: RequirementError, s: string) -> int64 {\n  require a.n > 0, s\n  a.n\n}", "RequirementError clashes with a built-in name in C++"},
+
+		{"struct S { equals: int64 }\nfunction f(a: S) -> int64 { a.equals }", "field equals clashes with a built-in name in C#"},
+		{"struct S { class: int64 }\nfunction f(a: S) -> int64 { a.class }", "field class clashes with a built-in name in C++ and Python"},
+		{"struct S { self: int64 }\nfunction f(a: S) -> int64 { a.self }", "field self clashes with a built-in name in Rust"},
+		{"struct Price { price: int64 }\nfunction f(a: Price) -> int64 { a.price }", "field price clashes with its struct's name in C#"},
+		{"struct S { type: int64 }\nfunction f(a: S) -> int64 { a.type }", ""},
+
+		{"function len(a: int64) -> int64 { a }", "function len clashes with a built-in name in Python"},
+		{"function delete(a: int64) -> int64 { a }", "function delete clashes with a built-in name in TypeScript"},
+		{"function crate(a: int64) -> int64 { a }", "function crate clashes with a built-in name in Rust"},
+		{"function to_u8(a: int64) -> int64 { a }", "function to_u8 clashes with a built-in name in Rust"},
+		{"function started(a: int64) -> int64 { a }", ""},
+		{"function stream(a: int64) -> int64 { a }", ""},
+		{"function stream(a: int64) -> stream<int64> { [a] }", "function stream clashes with a built-in name in C++"},
+		{"function lower_ascii(s: string) -> string { s }", ""},
+		{"function lower_ascii(s: string) -> string { s.lowerAscii() }", "function lower_ascii clashes with a built-in name in TypeScript"},
+		{"private function len(a: int64) -> int64 { a }\nfunction f(a: int64) -> int64 { len(a) }", ""},
+
+		{"function f(id: int64) -> int64 { id }", "parameter id clashes with a built-in name in Python"},
+		{"function f(type: int64) -> int64 { type }", "parameter type clashes with a built-in name in Python"},
+		{"function f(out: int64) -> int64 { out }", "parameter out clashes with a built-in name in C#"},
+		{"function f(new: int64) -> int64 { new }", ""},
+		{"private function g(len: int64) -> int64 { len }\nfunction f(a: int64) -> int64 { g(a) }", ""},
+		{"function f(host: int64) -> int64 { host }", ""},
+		{fmt.Sprintf(host, "host"), "parameter host clashes with a built-in name in C# and Python"},
+		{fmt.Sprintf(host, "cancellation_token"), "parameter cancellation_token clashes with a built-in name in C#"},
+		{"function g(a: int64) -> int64 { a }\nfunction f(g: int64) -> int64 { g(g) }", "parameter g clashes with a function it calls"},
+
+		{"host H { function constructor(a: int64) -> int64 }\nfunction f(a: int64) -> int64 { constructor(a) }", "host method constructor clashes with a built-in name in TypeScript"},
+		{"host H { function str(a: int64) -> int64 }\nfunction f(a: int64) -> int64 { str(a) }", "host method str clashes with a built-in name in Python"},
+		{"host H { function ask(self: int64) -> int64 }\nfunction f(a: int64) -> int64 { ask(a) }", "H.ask: parameter self clashes"},
+		{"host H { function ask(len: int64) -> int64 }\nfunction f(a: int64) -> int64 { ask(a) }", ""},
+		{"struct Line { n: int64 }\nhost H { function line(a: int64) -> int64 }\nfunction f(a: Line) -> int64 { line(a.n) }", "host method line clashes with a type name in C++"},
+	} {
+		check(t, "t.v1", c.source, c.want)
+	}
+}
+
+func TestKeywordPackageClashes(t *testing.T) {
+	const source = "function f(a: int64) -> int64 { a }"
+	for pkg, want := range map[string]string{
+		"a.default.v1": "package a.default.v1 clashes with a built-in name in C++",
+		"del":          "package del clashes with a built-in name in Python",
+		"func":         "package func clashes with a built-in name in Go",
+		"go.v1":        "",
+	} {
+		check(t, pkg, source, want)
+	}
+}
+
+func check(t *testing.T, pkg, source, want string) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "t.poly")
+	if err := os.WriteFile(path, []byte("package "+pkg+"\n\n"+source+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := load.Load(path)
+	if err != nil {
+		t.Error(err)
+		return
+	}
+	_, err = lower.File(loaded)
+	if want == "" && err != nil || want != "" && (err == nil || !strings.Contains(err.Error(), want)) {
+		t.Errorf("%s %s: got %v, want %q", pkg, source, err, want)
 	}
 }

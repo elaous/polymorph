@@ -74,7 +74,7 @@ public static class Sets
         return (long)s.Count + new SortedSet<string>(a.ToArray(), CodePointOrder.Instance).Count;
     }
 
-    public static string[] Sorted(IReadOnlySet<string> s)
+    public static string[] Ordered(IReadOnlySet<string> s)
     {
         return SortedItems(s);
     }

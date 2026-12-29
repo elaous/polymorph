@@ -11,7 +11,7 @@ struct Options {
 }
 
 struct Group {
-  main: Options
+  primary: Options
   rest: list<Options>
 }
 
@@ -55,9 +55,9 @@ function same(a: Options, b: Options) -> bool {
 
 // pick returns a name from a nested record.
 function pick(g: Group, i: int64) -> string {
-  require has(g.main.name) || size(g.rest) > 0,
-    'no name under ' + g.main.label
-  has(g.main.name) ? g.main.name : g.rest[i].name
+  require has(g.primary.name) || size(g.rest) > 0,
+    'no name under ' + g.primary.label
+  has(g.primary.name) ? g.primary.name : g.rest[i].name
 }
 
 // names collects the set names.

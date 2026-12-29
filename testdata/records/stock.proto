@@ -17,7 +17,7 @@ message Bin {
 message UnitsRequest {
   Shelf shelf = 1;
   string name = 2;
-  int64 id = 3;
+  int64 key = 3;
 }
 
 message UnitsResponse {
@@ -45,7 +45,7 @@ service Stock {
 
   rpc Code(UnitsRequest) returns (CodeResponse) {
     option (polymorph.v1.function) = {
-      body: "shelf.bins[id].code"
+      body: "shelf.bins[key].code"
     };
   }
 

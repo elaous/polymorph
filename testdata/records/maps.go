@@ -113,11 +113,11 @@ func Counted(counts map[string]int64, labels map[int64]string) Tally {
 	return Tally{Counts: maps.Clone(counts), Labels: maps.Clone(labels)}
 }
 
-func Label(tally Tally, id int64) (string, error) {
-	if !hasKey(tally.Labels, id) {
+func Label(tally Tally, key int64) (string, error) {
+	if !hasKey(tally.Labels, key) {
 		return "", errors.New("no label")
 	}
-	return tally.Labels[id], nil
+	return tally.Labels[key], nil
 }
 
 func Nested(tallies []Tally, i int64, name string) (int64, error) {

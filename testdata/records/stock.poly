@@ -10,12 +10,12 @@ struct Shelf {
   bins: map<int64, Bin>
 }
 
-function units(shelf: Shelf, name: string, id: int64) -> int32 {
+function units(shelf: Shelf, name: string, key: int64) -> int32 {
   name in shelf.units ? shelf.units[name] : int32(0)
 }
 
-function code(shelf: Shelf, name: string, id: int64) -> bytes {
-  shelf.bins[id].code
+function code(shelf: Shelf, name: string, key: int64) -> bytes {
+  shelf.bins[key].code
 }
 
 function copy(units: map<string, int32>) -> map<string, int32> {

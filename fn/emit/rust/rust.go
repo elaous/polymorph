@@ -164,9 +164,6 @@ var keywords = strings.Fields(`as async await break const continue dyn else enum
 	match mod move mut pub ref return static struct trait true type unsafe use where while abstract become box do final
 	gen macro override priv try typeof unsized virtual yield union`)
 
-// Words that cannot be raw identifiers.
-var unraw = []string{"self", "super", "crate", "_"}
-
 func snake(name string) string { return strings.Join(emit.Words(name), "_") }
 
 func camel(name string) string {
@@ -179,7 +176,7 @@ func camel(name string) string {
 
 func ident(name string) string {
 	switch {
-	case slices.Contains(unraw, name):
+	case slices.Contains(emit.RustUnraw, name):
 		return name + "_"
 	case slices.Contains(keywords, name) && name != "union":
 		return "r#" + name
@@ -187,13 +184,6 @@ func ident(name string) string {
 		return "v" + name
 	}
 	return name
-}
-
-// Names that generated code uses for itself.
-var taken = []string{
-	"Error", "String", "Vec", "Result", "Option", "Box", "Some", "None", "Ok", "Err", "Self", "Clone", "Debug",
-	"Default", "PartialEq", "Eq", "std", "vec",
-	"i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64", "f32", "f64", "usize", "bool", "str",
 }
 
 func newGenerator(file *ir.File) *generator {
@@ -211,7 +201,7 @@ func newGenerator(file *ir.File) *generator {
 }
 
 func (g *generator) declareNames() {
-	reserved := slices.Clone(taken)
+	reserved := slices.Clone(emit.RustPrelude)
 	if slices.Contains(g.file.Features, ir.Streams) {
 		reserved = append(reserved, "Iterator", "FnOnce")
 	}
@@ -300,7 +290,7 @@ func builds(body []ir.Stmt, kind ir.Kind) bool {
 }
 
 func namer(f *ir.Function, funcs map[*ir.Function]string) *emit.Namer {
-	reserved := slices.Clone(taken)
+	reserved := slices.Clone(emit.RustPrelude)
 	if f.Stream {
 		reserved = append(reserved, "started", "until_error")
 	}

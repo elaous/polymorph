@@ -35,7 +35,7 @@ func Utf8(b []byte) (string, error) {
 	return decode(b)
 }
 
-func Math(a, b int64) int64 {
+func MathF(a, b int64) int64 {
 	if a < b {
 		return a
 	}

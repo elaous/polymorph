@@ -13,47 +13,45 @@ namespace Words.V1;
 /// </summary>
 public readonly record struct Words(
     int Match,
-    int Switch,
-    int Case,
-    int Yield,
-    int Await,
-    int Try,
-    int Catch,
-    int Throw,
+    int Let,
+    int Loop,
+    int Var,
+    int Function,
+    int Package,
     int Defer,
     int Guard,
     int Mut,
     int Set,
-    int[] List,
+    int[] Items,
     string? Note);
 
 public static class Keywords
 {
-    public static int Total(Words set)
+    public static int Total(Words value)
     {
-        var list = Add(Add(Add(Add(set.Match, set.Switch), set.Case), set.Yield), set.Await);
-        var sets = Add(Add(Add(Add(set.Try, set.Catch), set.Throw), set.Defer), set.Guard);
-        return Add(Add(Add(list, sets), set.Mut), set.Set);
+        var list = Add(Add(Add(Add(value.Match, value.Let), value.Loop), value.Var), value.Function);
+        var sets = Add(Add(value.Package, value.Defer), value.Guard);
+        return Add(Add(Add(list, sets), value.Mut), value.Set);
     }
 
-    public static int First(Words list)
+    public static int First(Words value)
     {
-        if (list.List.Length == 0)
+        if (value.Items.Length == 0)
         {
             throw new ArgumentException("list is empty");
         }
-        return ElementAt(list.List, 0);
+        return ElementAt(value.Items, 0);
     }
 
-    public static Words Swapped(Words set, ReadOnlySpan<int> list)
+    public static Words Swapped(Words value, ReadOnlySpan<int> items)
     {
-        var results = new int[list.Length];
-        for (var i = 0; i < list.Length; i++)
+        var results = new int[items.Length];
+        for (var i = 0; i < items.Length; i++)
         {
-            var set1 = list[i];
-            results[i] = set1;
+            var set = items[i];
+            results[i] = set;
         }
-        return new Words(Match: set.Switch, Switch: set.Match, Case: set.Yield, Yield: set.Case, Await: set.Try, Try: set.Await, Catch: set.Throw, Throw: set.Catch, Defer: set.Guard, Guard: set.Defer, Mut: set.Set, Set: set.Mut, List: results, Note: "swapped");
+        return new Words(Match: value.Let, Let: value.Match, Loop: value.Var, Var: value.Loop, Function: value.Package, Package: value.Function, Defer: value.Guard, Guard: value.Defer, Mut: value.Set, Set: value.Mut, Items: results, Note: "swapped");
     }
 
     private static T Add<T>(T x, T y)

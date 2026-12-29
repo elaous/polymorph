@@ -85,6 +85,24 @@ func (g *generator) constants(out *strings.Builder, file *ir.File) {
 	}
 }
 
+// HelperClashes lists public functions that a helper would rename.
+func HelperClashes(file *ir.File) []*ir.Function {
+	public := func(f *ir.Function) bool { return !f.Private && helpers[camel(f.Name, false)].source != "" }
+	if !slices.ContainsFunc(file.Functions, public) {
+		return nil
+	}
+	g := newGenerator(file, nil)
+	g.render(file)
+	used := g.used()
+	var out []*ir.Function
+	for _, f := range file.Functions {
+		if !f.Private && used[camel(f.Name, false)] {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
 // Names returns the exported function names, in order, and property names.
 func Names(file *ir.File) ([]string, map[*ir.Field]string) {
 	g, _ := generate(file)
@@ -95,15 +113,8 @@ func Names(file *ir.File) ([]string, map[*ir.Field]string) {
 	return names, g.fields
 }
 
-var keywords = strings.Fields(`arguments await break case catch class const continue debugger default delete
-	do else enum eval export extends false finally for function if implements import in instanceof interface
-	let new null package private protected public return static super switch this throw true try typeof
-	undefined var void while with yield NaN Infinity`)
-
-var globals = strings.Fields(`Array ArrayLike BigInt Generator Map Math Number Promise ReadonlyMap Uint8Array TextDecoder TextEncoder Error RangeError`)
-
 func (g *generator) reserved() []string {
-	names := append(append([]string{}, keywords...), g.globals...)
+	names := append(slices.Clone(emit.TypeScriptKeywords), g.globals...)
 	for name := range g.taken {
 		names = append(names, name)
 	}
@@ -133,7 +144,7 @@ func newGenerator(file *ir.File, taken map[string]bool) *generator {
 		hosts: map[*ir.HostService]string{}, methods: map[*ir.HostMethod]string{},
 		consts: map[*ir.Constant]string{}, named: map[*ir.Constant]bool{},
 	}
-	g.globals = slices.Clip(globals)
+	g.globals = slices.Clip(emit.TypeScriptGlobals)
 	if slices.Contains(file.Features, ir.Sets) {
 		g.globals = append(g.globals, "ReadonlySet", "Set")
 	}

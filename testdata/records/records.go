@@ -80,11 +80,11 @@ func SplitPath(path string) (Path, error) {
 	return Checked(path, result, strings.HasSuffix(path, "/*"))
 }
 
-func Checked(path, prefix string, all bool) (Path, error) {
+func Checked(path, prefix string, whole bool) (Path, error) {
 	if prefix == "" {
 		return Path{}, errors.New("empty path: " + path)
 	}
-	return Path{Prefix: prefix, All: all, Parts: strings.Split(prefix, "/")}, nil
+	return Path{Prefix: prefix, All: whole, Parts: strings.Split(prefix, "/")}, nil
 }
 
 // Domain lowers the ASCII letters after the first @.
@@ -155,7 +155,7 @@ func Probe(layouts []Layout, n int64) (string, error) {
 	return result + result1 + result2, nil
 }
 
-func Default(name string) (Layout, error) {
+func Fallback(name string) (Layout, error) {
 	if name == "" {
 		return Layout{Kind: "string"}, nil
 	}

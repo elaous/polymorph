@@ -66,8 +66,8 @@ inline constexpr std::string_view kTag = "t";
 [[nodiscard]] bool Every(std::span<const std::int64_t> a,
                          std::span<const std::int64_t> b);
 
-[[nodiscard]] std::int64_t Sum(std::span<const std::int64_t> a,
-                               std::span<const std::int64_t> b);
+[[nodiscard]] std::int64_t Summed(std::span<const std::int64_t> a,
+                                  std::span<const std::int64_t> b);
 
 [[nodiscard]] std::int64_t Greatest(std::span<const std::int64_t> a);
 

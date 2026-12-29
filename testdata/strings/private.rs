@@ -64,8 +64,12 @@ fn math(text: &str) -> String {
     [text, "!"].concat()
 }
 
-/// to_int32 shares its name with a generated helper.
-pub fn to_int32(value: f64) -> Result<i32, Error> {
+/// narrowed calls a function that a generated helper is named like.
+pub fn narrowed(value: f64) -> Result<i32, Error> {
+    to_int32(value)
+}
+
+fn to_int32(value: f64) -> Result<i32, Error> {
     truncate(value)
 }
 

@@ -68,7 +68,7 @@ func Counted(s map[int64]struct{}, a []string) int64 {
 	return int64(len(s)) + int64(len(toSet(a)))
 }
 
-func Sorted(s map[string]struct{}) []string {
+func Ordered(s map[string]struct{}) []string {
 	return sortedKeys(s)
 }
 

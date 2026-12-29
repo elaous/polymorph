@@ -225,16 +225,16 @@ public static class Streams
     /// <summary>
     /// The sequence is meant to be read once.
     /// </summary>
-    public static IEnumerable<long> Hidden(ReadOnlyMemory<long> iter, long errors)
+    public static IEnumerable<long> Hidden(ReadOnlyMemory<long> items, long errors)
     {
         var err = errors / 2;
         return Items();
 
         IEnumerable<long> Items()
         {
-            for (var i = 0; i < iter.Span.Length; i++)
+            for (var i = 0; i < items.Span.Length; i++)
             {
-                var seq = iter.Span[i];
+                var seq = items.Span[i];
                 var seq1 = Multiply(seq, err);
                 yield return seq1;
             }

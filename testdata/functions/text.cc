@@ -99,13 +99,13 @@ T CheckedMul(T a, T b) {
 }  // namespace
 
 std::int64_t Length(std::string_view s, std::string_view /*t*/,
-                    std::span<const std::string> /*list*/) noexcept {
+                    std::span<const std::string> /*items*/) noexcept {
   return static_cast<std::int64_t>(CodePointCount(s)) +
       static_cast<std::int64_t>(CodePointCount(s));
 }
 
 std::int64_t Order(std::string_view s, std::string_view t,
-                   std::span<const std::string> /*list*/) noexcept {
+                   std::span<const std::string> /*items*/) noexcept {
   if (s < t) {
     return -1;
   }
@@ -119,9 +119,9 @@ std::int64_t Order(std::string_view s, std::string_view t,
 }
 
 std::string Longest(std::string_view s, std::string_view /*t*/,
-                    std::span<const std::string> list) {
+                    std::span<const std::string> items) {
   std::string_view best = s;
-  for (const std::string& w : list) {
+  for (const std::string& w : items) {
     if (CodePointCount(w) > CodePointCount(best)) {
       best = w;
     }
@@ -130,7 +130,7 @@ std::string Longest(std::string_view s, std::string_view /*t*/,
 }
 
 std::vector<std::uint8_t> Encode(std::string_view s, std::string_view t,
-                                 std::span<const std::string> /*list*/) {
+                                 std::span<const std::string> /*items*/) {
   return Concat(Concat(EncodeUtf8(s), std::vector<std::uint8_t>{0x2d}),
           EncodeUtf8(t));
 }
@@ -247,7 +247,7 @@ std::vector<std::uint8_t> Literals(
 }
 
 bool Quote(std::string_view s, std::string_view t,
-           std::span<const std::string> /*list*/) noexcept {
+           std::span<const std::string> /*items*/) noexcept {
   return s == "\"é\\n𝔘" || t == "";
 }
 

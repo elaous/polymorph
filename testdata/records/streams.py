@@ -197,21 +197,21 @@ def checked(values: Sequence[int], limit: int) -> Iterator[bool]:
     return items()
 
 
-def hidden(iter_: Sequence[int], errors: int) -> Iterator[int]:
+def hidden(items: Sequence[int], errors: int) -> Iterator[int]:
     """The iterator can be read once.
 
-    iter_: int64 items, -2**63 to 2**63 - 1.
+    items: int64 items, -2**63 to 2**63 - 1.
     errors: int64, -2**63 to 2**63 - 1.
     """
     errors = operator.index(errors)
     err = _quotient(errors, 2)
 
-    def items() -> Iterator[int]:
-        for seq in map(operator.index, iter_):
+    def items1() -> Iterator[int]:
+        for seq in map(operator.index, items):
             seq1 = _int64(seq * err)
             yield seq1
 
-    return items()
+    return items1()
 
 
 def _bytes(data: bytes) -> bytes:

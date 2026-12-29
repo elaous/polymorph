@@ -332,7 +332,7 @@ func TestPolyFunctionsMayShareNamesWithMethods(t *testing.T) {
 	_, err := one(t, `function trim(s: string) -> string { s.strip(" ") }
 function split(s: string) -> string { s }
 function join(s: string) -> string { trim(s) }
-function all(s: list<string>) -> bool { s.all(x, x != "") }
+function exists(s: list<string>) -> bool { s.exists(x, x != "") }
 function parts(s: string) -> int64 { int64(size(s.split(","))) }
 function caller(s: string) -> string { split(s) }
 `)
@@ -405,7 +405,7 @@ func TestPolyReservedWords(t *testing.T) {
 			}
 		}
 	}
-	if _, err := one(t, "struct S { match: int8 }\nfunction g(set: S, list: int8) -> int8 {\n  let yields = set.match\n  yields + list\n}\n"); err != nil {
+	if _, err := one(t, "struct S { match: int8 }\nfunction g(s: S, n: int8) -> int8 {\n  let yields = s.match\n  yields + n\n}\n"); err != nil {
 		t.Error(err)
 	}
 }

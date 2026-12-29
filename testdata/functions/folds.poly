@@ -40,7 +40,7 @@ function peak(narrow: list<int8>, levels: list<uint8>, wide: list<int64>, values
   math.greatest(x, y, values[n])
 }
 
-function any(narrow: list<int8>, levels: list<uint8>, wide: list<int64>, values: list<float64>, n: int64, x: float64, y: float64) -> bool {
+function any_of(narrow: list<int8>, levels: list<uint8>, wide: list<int64>, values: list<float64>, n: int64, x: float64, y: float64) -> bool {
   values.exists(v, true)
 }
 

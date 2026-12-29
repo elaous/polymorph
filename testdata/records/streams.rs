@@ -172,12 +172,12 @@ pub fn checked(values: &[u8], limit: u8) -> impl Iterator<Item = Result<bool, Er
     until_error(items)
 }
 
-pub fn hidden(iter: &[i64], errors: i64) -> impl Iterator<Item = Result<i64, Error>> + '_ {
+pub fn hidden(items: &[i64], errors: i64) -> impl Iterator<Item = Result<i64, Error>> + '_ {
     let err = errors / 2;
-    let items = iter
+    let items1 = items
         .iter()
         .map(move |&seq| seq.checked_mul(err).ok_or(Error::Overflow));
-    until_error(items)
+    until_error(items1)
 }
 
 fn div_i64(a: i64, b: i64) -> Result<i64, Error> {

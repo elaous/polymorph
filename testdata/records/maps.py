@@ -134,12 +134,12 @@ def counted(counts: Mapping[str, int], labels: Mapping[int, str]) -> Tally:
     )
 
 
-def label(tally: Tally, id_: int) -> str:
-    """id_: int64, -2**63 to 2**63 - 1."""
-    id_ = operator.index(id_)
-    if id_ not in tally.labels:
+def label(tally: Tally, key: int) -> str:
+    """key: int64, -2**63 to 2**63 - 1."""
+    key = operator.index(key)
+    if key not in tally.labels:
         raise ValueError("no label")
-    return tally.labels[id_]
+    return tally.labels[key]
 
 
 def nested(tallies: Sequence[Tally], i: int, name: str) -> int:

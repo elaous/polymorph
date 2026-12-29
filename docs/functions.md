@@ -487,12 +487,12 @@ These are not guarded, and the build MUST NOT use them:
 ## Names that clash
 
 A name that a target cannot use MUST be rejected for that target; nothing is renamed to avoid it, so a public name
-never changes without an error. [syntax.md, section 6](syntax.md#6-names) lists the built-in names that are
-rejected for every target.
+never changes without an error. [syntax.md, section 6](syntax.md#6-names) lists the keywords and built-in names that
+MUST be rejected for every target, which includes package names that a target would rename.
 
 - C++: the first segment of a package is a global namespace. It MUST NOT be a name that the C, POSIX or glibc
   headers declare, such as `log`, `system`, `abs`, `exit` or `div`, or the macros `linux` and `unix`. Names with
-  `_` are not checked. A C++ keyword gets a trailing `_` as before.
+  `_` are not checked.
 - Python: the top-level module, `math` for `package math` and `math_v1` for `package math.v1`, MUST NOT be a
   standard library module of Python 3.9 to 3.14, which also covers the modules that generated code imports.
 

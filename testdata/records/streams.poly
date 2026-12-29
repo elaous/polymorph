@@ -63,7 +63,7 @@ function checked(values: list<uint8>, limit: uint8) -> stream<bool> {
   values.filter(v, values.all(w, w <= limit)).map(v, v - limit > uint8(1))
 }
 
-function hidden(iter: list<int64>, errors: int64) -> stream<int64> {
+function hidden(items: list<int64>, errors: int64) -> stream<int64> {
   let err = errors / 2
-  iter.map(seq, seq * err)
+  items.map(seq, seq * err)
 }

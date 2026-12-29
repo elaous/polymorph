@@ -45,10 +45,10 @@ function split_path(path: string) -> Path {
   checked(path, path.endsWith('/*') ? path.rstrip('*').rstrip('/') : path.rstrip('/'), path.endsWith('/*'))
 }
 
-function checked(path: string, prefix: string, all: bool) -> Path {
+function checked(path: string, prefix: string, whole: bool) -> Path {
   require prefix != '',
     'empty path: ' + path
-  Path{prefix: prefix, all: all, parts: prefix.split('/')}
+  Path{prefix: prefix, all: whole, parts: prefix.split('/')}
 }
 
 // domain lowers the ASCII letters after the first @.
@@ -73,6 +73,6 @@ function probe(layouts: list<Layout>, n: int64) -> string {
   cel.bind(pair, Pair{a: n, b: n}, (has(Pair{a: n, b: n}.seen) ? 'seen' : 'unseen') + (Pair{a: n, b: n}.a == pair.b ? ' same' : '') + (!has(layouts[0].sort) ? ' unsorted' : ''))
 }
 
-function default(name: string) -> Layout {
+function fallback(name: string) -> Layout {
   name == '' ? Layout{kind: 'string'} : Layout{sort: name, kind: 'string', limit: 100 / int64(size(name)), strict: false}
 }

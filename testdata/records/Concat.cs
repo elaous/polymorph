@@ -113,7 +113,7 @@ public static class Concat
         return true;
     }
 
-    public static long Sum(ReadOnlySpan<long> a, ReadOnlySpan<long> b)
+    public static long Summed(ReadOnlySpan<long> a, ReadOnlySpan<long> b)
     {
         var items = (long[])[.. a, .. b];
         var acc = 0L;

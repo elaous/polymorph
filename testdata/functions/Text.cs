@@ -13,12 +13,12 @@ namespace Text.V1;
 
 public static class Text
 {
-    public static long Length(string s, string t, ReadOnlySpan<string> list)
+    public static long Length(string s, string t, ReadOnlySpan<string> items)
     {
         return (long)CodePointCount(s) + CodePointCount(s);
     }
 
-    public static long Order(string s, string t, ReadOnlySpan<string> list)
+    public static long Order(string s, string t, ReadOnlySpan<string> items)
     {
         if (CompareCodePoints(s, t) < 0)
         {
@@ -35,10 +35,10 @@ public static class Text
         return 2;
     }
 
-    public static string Longest(string s, string t, ReadOnlySpan<string> list)
+    public static string Longest(string s, string t, ReadOnlySpan<string> items)
     {
         var best = s;
-        foreach (var w in list)
+        foreach (var w in items)
         {
             if (CodePointCount(w) > CodePointCount(best))
             {
@@ -48,7 +48,7 @@ public static class Text
         return best;
     }
 
-    public static byte[] Encode(string s, string t, ReadOnlySpan<string> list)
+    public static byte[] Encode(string s, string t, ReadOnlySpan<string> items)
     {
         return Concat(Concat(Encoding.UTF8.GetBytes(s), "-"u8), Encoding.UTF8.GetBytes(t));
     }
@@ -199,7 +199,7 @@ public static class Text
         return new byte[] { 0xff, 0x00, 0xc3, 0xa9, 0xe6, 0x97, 0xa5 };
     }
 
-    public static bool Quote(string s, string t, ReadOnlySpan<string> list)
+    public static bool Quote(string s, string t, ReadOnlySpan<string> items)
     {
         return s == "\"é\\n𝔘" || t == "";
     }

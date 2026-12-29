@@ -14,17 +14,17 @@ export interface Shelf {
   readonly bins: ReadonlyMap<bigint, Bin>;
 }
 
-/** @param id int64, -(2^63) to 2^63 - 1 */
-export function units(shelf: Shelf, name: string, id: bigint): number {
+/** @param key int64, -(2^63) to 2^63 - 1 */
+export function units(shelf: Shelf, name: string, key: bigint): number {
   if (shelf.units.has(name)) {
     return shelf.units.get(name)!;
   }
   return 0;
 }
 
-/** @param id int64, -(2^63) to 2^63 - 1 */
-export function code(shelf: Shelf, name: string, id: bigint): Uint8Array {
-  return new Uint8Array(valueAt(shelf.bins, id).code);
+/** @param key int64, -(2^63) to 2^63 - 1 */
+export function code(shelf: Shelf, name: string, key: bigint): Uint8Array {
+  return new Uint8Array(valueAt(shelf.bins, key).code);
 }
 
 /**

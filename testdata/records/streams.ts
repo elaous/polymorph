@@ -197,17 +197,17 @@ export function* checked(
 /**
  * The generator can be read once.
  *
- * @param iter int64 values, -(2^63) to 2^63 - 1
+ * @param items int64 values, -(2^63) to 2^63 - 1
  * @param errors int64, -(2^63) to 2^63 - 1
  */
 export function hidden(
-  iter: ArrayLike<bigint>,
+  items: ArrayLike<bigint>,
   errors: bigint,
 ): Generator<bigint, void, undefined> {
   const err = errors / 2n;
   return (function* () {
-    for (let i = 0; i < iter.length; i++) {
-      const seq = iter[i]!;
+    for (let i = 0; i < items.length; i++) {
+      const seq = items[i]!;
       const seq1 = checkInt64(seq * err);
       yield seq1;
     }

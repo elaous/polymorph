@@ -23,11 +23,11 @@ struct Shelf {
 };
 
 [[nodiscard]] std::int32_t Units(const Shelf& shelf, std::string_view name,
-                                 std::int64_t id) noexcept;
+                                 std::int64_t key) noexcept;
 
 [[nodiscard]] std::vector<std::uint8_t> Code(const Shelf& shelf,
                                              std::string_view name,
-                                             std::int64_t id);
+                                             std::int64_t key);
 
 // The returned map has no guaranteed order.
 [[nodiscard]] std::map<std::string, std::int32_t, std::less<>> Copy(

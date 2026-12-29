@@ -79,7 +79,7 @@ std::int64_t Counted(const std::set<std::int64_t, std::less<>>& s,
       static_cast<std::int64_t>(ToSet(a).size());
 }
 
-std::vector<std::string> Sorted(const std::set<std::string, std::less<>>& s) {
+std::vector<std::string> Ordered(const std::set<std::string, std::less<>>& s) {
   return SortedKeys(s);
 }
 

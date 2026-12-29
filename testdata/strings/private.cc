@@ -14,7 +14,7 @@
 #include <initializer_list>
 #include <limits>
 
-namespace private_::v1 {
+namespace helpers::v1 {
 namespace {
 
 std::size_t CodePointCount(std::string_view text) {
@@ -57,6 +57,7 @@ To CheckedTruncate(double value) {
 [[nodiscard]] std::string Divide(std::string_view name);
 [[nodiscard]] std::string Len(std::string_view text);
 [[nodiscard]] std::string Math(std::string_view text);
+[[nodiscard]] std::int32_t ToInt32(double value);
 [[nodiscard]] std::int32_t Truncate(double value);
 [[nodiscard]] std::string Delete(std::string_view text);
 
@@ -76,8 +77,8 @@ std::string Host(std::string_view errors, std::string_view ctx) {
   return Math(ctx);
 }
 
-std::int32_t ToInt32(double value) {
-  return Truncate(value);
+std::int32_t Narrowed(double value) {
+  return ToInt32(value);
 }
 
 std::string Delete1(std::string_view text) {
@@ -113,6 +114,10 @@ std::string Math(std::string_view text) {
   return StrCat({text, "!"});
 }
 
+std::int32_t ToInt32(double value) {
+  return Truncate(value);
+}
+
 std::int32_t Truncate(double value) {
   return CheckedTruncate<std::int32_t>(value);
 }
@@ -123,4 +128,4 @@ std::string Delete(std::string_view text) {
 
 }  // namespace
 
-}  // namespace private_::v1
+}  // namespace helpers::v1

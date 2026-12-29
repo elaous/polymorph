@@ -258,9 +258,9 @@ Stream<bool> Checked(std::span<const std::uint8_t> values, std::uint8_t limit) {
 
 namespace {
 
-Stream<std::int64_t> HiddenItems(std::span<const std::int64_t> iter,
+Stream<std::int64_t> HiddenItems(std::span<const std::int64_t> items,
                                  std::int64_t err) {
-  for (std::int64_t seq : iter) {
+  for (std::int64_t seq : items) {
     const std::int64_t seq1 = CheckedMul(seq, err);
     co_yield seq1;
   }
@@ -268,10 +268,10 @@ Stream<std::int64_t> HiddenItems(std::span<const std::int64_t> iter,
 
 }  // namespace
 
-Stream<std::int64_t> Hidden(std::span<const std::int64_t> iter,
+Stream<std::int64_t> Hidden(std::span<const std::int64_t> items,
                             std::int64_t errors) {
   const std::int64_t err = errors / 2;
-  return HiddenItems(iter, err);
+  return HiddenItems(items, err);
 }
 
 }  // namespace stream::v1

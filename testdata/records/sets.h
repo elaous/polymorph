@@ -141,7 +141,7 @@ inline constexpr std::string_view kRoot = "root";
 [[nodiscard]] std::int64_t Counted(const std::set<std::int64_t, std::less<>>& s,
                                    std::span<const std::string> a);
 
-[[nodiscard]] std::vector<std::string> Sorted(
+[[nodiscard]] std::vector<std::string> Ordered(
     const std::set<std::string, std::less<>>& s);
 
 [[nodiscard]] std::string Joined(std::span<const std::string> a);

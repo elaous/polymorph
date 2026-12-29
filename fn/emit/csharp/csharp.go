@@ -175,7 +175,7 @@ func (g *generator) service(out *strings.Builder, service string) {
 			c.members[g.consts[constant]] = true
 		}
 	}
-	taken := emit.NewNamer(frameworkNames...)
+	taken := emit.NewNamer(emit.CSharpFramework...)
 	for name := range c.members {
 		taken.Unique(name)
 	}
@@ -362,12 +362,6 @@ var keywords = words(`abstract as base bool break byte case catch char checked c
 // A member of one of these names hides what object declares.
 var objectMembers = []string{"Equals", "Finalize", "GetHashCode", "GetType", "MemberwiseClone", "ReferenceEquals", "ToString"}
 
-// Framework names that generated code writes unqualified.
-var frameworkNames = strings.Fields(`System Math MathF Encoding Utf8 List ReadOnlySpan Task CancellationToken IReadOnlyList
-	IEnumerable ReadOnlyMemory Func Regex RegexOptions GeneratedRegex Rune StringComparison ArgumentException ArgumentOutOfRangeException ArithmeticException DecoderFallbackException
-	DivideByZeroException IndexOutOfRangeException InvalidOperationException OverflowException
-	IBinaryInteger IMinMaxValue INumber StringBuilder ArrayBufferWriter KeyNotFoundException`)
-
 func words(s string) map[string]bool {
 	set := map[string]bool{}
 	for _, w := range strings.Fields(s) {
@@ -430,7 +424,7 @@ func newGenerator(file *ir.File) *generator {
 	}
 	g.namespace = strings.Join(segments, ".")
 
-	top := emit.NewNamer(frameworkNames...)
+	top := emit.NewNamer(emit.CSharpFramework...)
 	for _, m := range file.Messages {
 		if m.Results {
 			g.tupleNames(m)
@@ -468,7 +462,7 @@ func newGenerator(file *ir.File) *generator {
 			members[c.Service] = emit.NewNamer(g.classes[c.Service])
 		}
 		name := pascal(c.Name)
-		if slices.Contains(frameworkNames, name) || slices.Contains(objectMembers, name) {
+		if slices.Contains(emit.CSharpFramework, name) || slices.Contains(objectMembers, name) {
 			name += "1"
 		}
 		g.consts[c] = members[c.Service].Unique(name)

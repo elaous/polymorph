@@ -1,6 +1,10 @@
 package emit
 
-import "github.com/elaous/polymorph/fn/ir"
+import (
+	"strings"
+
+	"github.com/elaous/polymorph/fn/ir"
+)
 
 // FailsItself reports failures other than a host's.
 func FailsItself(f *ir.Function) bool {
@@ -18,4 +22,9 @@ func FailsItself(f *ir.Function) bool {
 		found = found || failure != ir.NoFailure && failure != ir.HostFailed
 	})
 	return found
+}
+
+// CutShort reports a message that a NUL would truncate.
+func CutShort(fail *ir.Fail) bool {
+	return fail.Kind == ir.RequireFailed && strings.ContainsRune(fail.Message, 0)
 }

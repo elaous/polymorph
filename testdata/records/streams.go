@@ -252,10 +252,10 @@ func Checked(values []uint8, limit uint8) iter.Seq2[bool, error] {
 }
 
 // The sequence is meant to be iterated once.
-func Hidden(iter1 []int64, errors1 int64) iter.Seq2[int64, error] {
+func Hidden(items []int64, errors1 int64) iter.Seq2[int64, error] {
 	err1 := errors1 / 2
 	return func(yield func(int64, error) bool) {
-		for _, seq := range iter1 {
+		for _, seq := range items {
 			seq1, err := mulInt(seq, err1)
 			if err != nil {
 				yield(0, err)

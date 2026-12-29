@@ -120,13 +120,13 @@ public static class Maps
         return new Tally(Counts: ToSortedDictionary(counts), Labels: ToSortedDictionary(labels));
     }
 
-    public static string Label(Tally tally, long id)
+    public static string Label(Tally tally, long key)
     {
-        if (!tally.Labels.ContainsKey(id))
+        if (!tally.Labels.ContainsKey(key))
         {
             throw new ArgumentException("no label");
         }
-        return tally.Labels[id];
+        return tally.Labels[key];
     }
 
     public static long Nested(ReadOnlySpan<Tally> tallies, long i, string name)

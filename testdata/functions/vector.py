@@ -244,21 +244,21 @@ def choose(x: float, low: float, high: float, values: Sequence[float]) -> float:
 
 
 def names(
-    type_: float,
-    len_: float,
-    range_: Sequence[float],
-    math_: float,
+    new: float,
+    func: float,
+    make: Sequence[float],
+    delete: float,
     errors: float,
 ) -> float:
     """Keywords and predeclared names as parameters and locals."""
-    type_ = float(type_)
-    len_ = float(len_)
-    math_ = float(math_)
+    new = float(new)
+    func = float(func)
+    delete = float(delete)
     errors = float(errors)
-    err = type_ + len_
+    err = new + func
     int_ = err
-    for float64 in map(float, range_):
-        int_ = int_ + float64 * math_ + errors
+    for float64 in map(float, make):
+        int_ = int_ + float64 * delete + errors
     return int_
 
 

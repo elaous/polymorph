@@ -24,7 +24,7 @@ function guarded(g: Group, x: string) -> bool { x == ROOT || x in g.members }
 
 function counted(s: set<int64>, a: list<string>) -> int64 { size(s) + size(set(a)) }
 
-function sorted(s: set<string>) -> list<string> { list(s) }
+function ordered(s: set<string>) -> list<string> { list(s) }
 
 function joined(a: list<string>) -> string { reduce(list(set(a)), x, out, "", out + x) }
 

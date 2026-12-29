@@ -71,9 +71,9 @@ function counted(counts: map<string, int64>, labels: map<int64, string>) -> Tall
   Tally{counts: counts, labels: labels}
 }
 
-function label(tally: Tally, id: int64) -> string {
-  require id in tally.labels, "no label"
-  tally.labels[id]
+function label(tally: Tally, key: int64) -> string {
+  require key in tally.labels, "no label"
+  tally.labels[key]
 }
 
 function nested(tallies: list<Tally>, i: int64, name: string) -> int64 {

@@ -295,12 +295,8 @@ func UsesRequirementError(f *ir.File) bool {
 	for _, fn := range f.Functions {
 		ir.Walk(fn.All(), func(s ir.Stmt) {
 			fail, ok := s.(*ir.Fail)
-			found = found || ok && cutShort(fail)
+			found = found || ok && emit.CutShort(fail)
 		}, func(ir.Expr) {})
 	}
 	return found
-}
-
-func cutShort(fail *ir.Fail) bool {
-	return fail.Kind == ir.RequireFailed && strings.ContainsRune(fail.Message, 0)
 }

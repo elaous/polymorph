@@ -157,11 +157,11 @@ Tally Counted(const std::map<std::string, std::int64_t, std::less<>>& counts,
   return Tally{.counts = counts, .labels = labels};
 }
 
-std::string Label(const Tally& tally, std::int64_t id) {
-  if (!tally.labels.contains(id)) {
+std::string Label(const Tally& tally, std::int64_t key) {
+  if (!tally.labels.contains(key)) {
     throw std::invalid_argument("no label");
   }
-  return tally.labels.find(id)->second;
+  return tally.labels.find(key)->second;
 }
 
 std::int64_t Nested(std::span<const Tally> tallies, std::int64_t i,

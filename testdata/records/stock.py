@@ -24,17 +24,17 @@ class Shelf:
     bins: Mapping[int, Bin]
 
 
-def units(shelf: Shelf, name: str, id_: int) -> int:
-    """id_: int64, -2**63 to 2**63 - 1."""
+def units(shelf: Shelf, name: str, key: int) -> int:
+    """key: int64, -2**63 to 2**63 - 1."""
     if name in shelf.units:
         return operator.index(shelf.units[name])
     return 0
 
 
-def code(shelf: Shelf, name: str, id_: int) -> bytes:
-    """id_: int64, -2**63 to 2**63 - 1."""
-    id_ = operator.index(id_)
-    return bytes(_bytes(_lookup(shelf.bins, id_).code))
+def code(shelf: Shelf, name: str, key: int) -> bytes:
+    """key: int64, -2**63 to 2**63 - 1."""
+    key = operator.index(key)
+    return bytes(_bytes(_lookup(shelf.bins, key).code))
 
 
 def copy(units: Mapping[str, int]) -> dict[str, int]:

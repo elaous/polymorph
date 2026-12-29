@@ -116,12 +116,12 @@ export function counted(
   return { counts: new Map(counts), labels: new Map(labels) };
 }
 
-/** @param id int64, -(2^63) to 2^63 - 1 */
-export function label(tally: Tally, id: bigint): string {
-  if (!tally.labels.has(id)) {
+/** @param key int64, -(2^63) to 2^63 - 1 */
+export function label(tally: Tally, key: bigint): string {
+  if (!tally.labels.has(key)) {
     throw new Error("no label");
   }
-  return tally.labels.get(id)!;
+  return tally.labels.get(key)!;
 }
 
 /** @param i int64, -(2^63) to 2^63 - 1 */

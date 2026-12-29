@@ -62,7 +62,7 @@ export function counted(s: ReadonlySet<bigint>, a: readonly string[]): bigint {
   return BigInt(s.size) + BigInt(new Set(a).size);
 }
 
-export function sorted(s: ReadonlySet<string>): string[] {
+export function ordered(s: ReadonlySet<string>): string[] {
   return sortedStringItems(s);
 }
 

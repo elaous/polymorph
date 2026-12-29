@@ -22,7 +22,7 @@ func TestPackageNamesThatClashAreRejected(t *testing.T) {
 		{"python", "a.poly", "package string\n" + half, "module string"},
 		{"python", "a.poly", "package types\n" + half, "module types"},
 		{"python", "a.poly", "package collections\n" + half, "module collections"},
-		{"python", "a.poly", "package operator\n" + half, "module operator"},
+		{"python", "a.poly", "package operator\n" + half, "package operator clashes with a built-in name in C++"},
 		{"python", "a.poly", "package unicode.data\n" + half, ""},
 		{"python", "a.poly", "package sre.compile\n" + half, "module sre_compile"},
 		{"python", "math.proto", `syntax = "proto3";

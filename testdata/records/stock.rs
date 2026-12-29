@@ -29,15 +29,15 @@ pub struct Shelf {
 }
 
 #[must_use]
-pub fn units(shelf: &Shelf, name: &str, _id: i64) -> i32 {
+pub fn units(shelf: &Shelf, name: &str, _key: i64) -> i32 {
     if shelf.units.contains_key(name) {
         return shelf.units[name];
     }
     0
 }
 
-pub fn code(shelf: &Shelf, _name: &str, id: i64) -> Result<Vec<u8>, Error> {
-    let entry = shelf.bins.get(&id).ok_or(Error::KeyNotFound)?;
+pub fn code(shelf: &Shelf, _name: &str, key: i64) -> Result<Vec<u8>, Error> {
+    let entry = shelf.bins.get(&key).ok_or(Error::KeyNotFound)?;
     Ok(entry.code.clone())
 }
 

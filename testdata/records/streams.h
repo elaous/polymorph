@@ -191,10 +191,10 @@ Stream<bool> Checked(std::vector<std::uint8_t>&& values,
                      std::uint8_t limit) = delete;
 
 // The stream reads its list arguments while it is read.
-[[nodiscard]] Stream<std::int64_t> Hidden(std::span<const std::int64_t> iter,
+[[nodiscard]] Stream<std::int64_t> Hidden(std::span<const std::int64_t> items,
                                           std::int64_t errors);
 
-Stream<std::int64_t> Hidden(std::vector<std::int64_t>&& iter,
+Stream<std::int64_t> Hidden(std::vector<std::int64_t>&& items,
                             std::int64_t errors) = delete;
 
 }  // namespace stream::v1

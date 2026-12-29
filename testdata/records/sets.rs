@@ -76,7 +76,7 @@ pub fn counted(s: &BTreeSet<i64>, a: &[String]) -> i64 {
 }
 
 #[must_use]
-pub fn sorted(s: &BTreeSet<String>) -> Vec<String> {
+pub fn ordered(s: &BTreeSet<String>) -> Vec<String> {
     s.iter().cloned().collect::<Vec<_>>()
 }
 

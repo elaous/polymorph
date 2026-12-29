@@ -23,7 +23,7 @@ const V& CheckedFind(
 }  // namespace
 
 std::int32_t Units(const Shelf& shelf, std::string_view name,
-                   std::int64_t /*id*/) noexcept {
+                   std::int64_t /*key*/) noexcept {
   if (shelf.units.contains(name)) {
     return shelf.units.find(name)->second;
   }
@@ -31,8 +31,8 @@ std::int32_t Units(const Shelf& shelf, std::string_view name,
 }
 
 std::vector<std::uint8_t> Code(const Shelf& shelf, std::string_view /*name*/,
-                               std::int64_t id) {
-  return CheckedFind(shelf.bins, id).code;
+                               std::int64_t key) {
+  return CheckedFind(shelf.bins, key).code;
 }
 
 std::map<std::string, std::int32_t, std::less<>> Copy(

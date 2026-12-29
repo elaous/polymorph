@@ -10,16 +10,9 @@ import (
 	"github.com/elaous/polymorph/fn/ir"
 )
 
-var keywords = set(`False None True and as assert async await break class continue def del elif else
-	except finally for from global if import in is lambda nonlocal not or pass raise return try while
-	with yield _`)
+var keywords = set(strings.Join(emit.PythonKeywords, " "))
 
-// reserved holds what generated code or a reader takes for granted.
-var reserved = set(`abs all any bin bool bytearray bytes chr complex dict dir divmod enumerate eval exec
-	filter float format hash hex id input int isinstance iter len list map max memoryview min next object
-	oct open ord pow print range repr reversed round set slice sorted str sum super tuple type vars zip
-	ArithmeticError Exception IndexError LookupError OverflowError UnicodeDecodeError ValueError ZeroDivisionError
-	ctypes math operator re dataclass AbstractSet Iterator Mapping Sequence TypeVar Protocol Final NamedTuple`)
+var reserved = set(strings.Join(emit.PythonReserved, " "))
 
 var fieldReserved = set(`bool bytes dict float int list str dataclass Mapping Sequence`)
 
@@ -76,15 +69,17 @@ func moduleName(name string) string {
 }
 
 func (g *generator) declareNames() {
-	members, results := fieldReserved, tupleReserved
+	members, results, classes := fieldReserved, tupleReserved, reserved
 	// A member named set would shadow the builtin in hints.
 	if slices.Contains(g.file.Features, ir.Sets) {
 		members, results = maps.Clone(members), maps.Clone(results)
 		members["set"], results["set"] = true, true
+		classes = maps.Clone(classes)
+		classes["AbstractSet"] = true
 	}
 	top := emit.NewNamer()
 	for _, m := range g.file.Messages {
-		g.types[m] = top.Unique(escape(pascal(m.Name), keywords, reserved))
+		g.types[m] = top.Unique(escape(pascal(m.Name), keywords, classes))
 		fields := emit.NewNamer()
 		for _, f := range m.Fields {
 			reserved := members
