@@ -128,7 +128,7 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 		fmt.Fprintf(&out, "use std::collections::%s;\n", name)
 	}
 	if user := emit.ImportLines(file.NativeImports["rust"], written, importStatements, importKey); len(user) > 0 {
-		out.WriteString("\n" + strings.Join(user, "\n") + "\n")
+		out.WriteString("\n" + keptImports(strings.Join(user, "\n")))
 	}
 	out.WriteString(g.errorSource())
 	out.WriteString(constants)

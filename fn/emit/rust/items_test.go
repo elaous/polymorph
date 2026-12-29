@@ -77,21 +77,29 @@ host Store {
 `)["naming_native.rs"])
 }
 
+var userImports = []string{
+	"use aws::A;",
+	"use zed::Z;\nuse aws::A;",
+	"use std::collections::HashMap as Map;\nuse aws::{b, a as c};",
+	"use  zed::{ Z };",
+	"#[cfg(unix)] use zed::Z;\n#[cfg(not(unix))]\nuse aws::Z;",
+	"// why\n   /* a\n   b */\nuse zed::Z;    // trailing\n/// doc\nuse aws::A; use bbb::B;",
+	"use zed::{\n    b,\n  // c\n    a,\n};\n#[cfg(feature = \"};\")]\nuse aws::A;\n   // end",
+	"extern crate zed;\nmacro_rules! m {\n    () => {};\n}\nuse aws::A;",
+	"use aws::A; /* t\n     u */\nuse zed::Z;\nuse bbb::B; /* v\n * w */",
+}
+
+// indented places imports within a native block.
+func indented(imports string) string {
+	return "    " + strings.ReplaceAll(imports, "\n", "\n    ")
+}
+
 func TestNativeModuleKeepsUserImports(t *testing.T) {
-	for _, imports := range []string{
-		"use aws::A;",
-		"use zed::Z;\nuse aws::A;",
-		"use std::collections::HashMap as Map;\nuse aws::{b, a as c};",
-		"use  zed::{ Z };",
-		"#[cfg(unix)] use zed::Z;\n#[cfg(not(unix))]\nuse aws::Z;",
-		"// why\n   /* a\n   b */\nuse zed::Z;    // trailing\n/// doc\nuse aws::A; use bbb::B;",
-		"use zed::{\n    b,\n  // c\n    a,\n};\n#[cfg(feature = \"};\")]\nuse aws::A;\n   // end",
-		"extern crate zed;\nmacro_rules! m {\n    () => {};\n}\nuse aws::A;",
-	} {
-		module := emitted(t, `package p.v1
+	for _, imports := range userImports {
+		passRustfmt(t, emitted(t, `package p.v1
 host Store {
   native rust imports {
-    `+strings.ReplaceAll(imports, "\n", "\n    ")+`
+`+indented(imports)+`
   }
 
   function keys(m: map<string, int64>, s: set<int64>) -> int64 {
@@ -100,8 +108,24 @@ host Store {
     }
   }
 }
-`)["naming_native.rs"]
-		passRustfmt(t, module)
+`)["naming_native.rs"])
+	}
+}
+
+func TestModuleKeepsUserImports(t *testing.T) {
+	for _, imports := range userImports {
+		passRustfmt(t, emitted(t, `package p.v1
+native rust imports {
+`+indented(imports)+`
+}
+
+function keys(m: map<string, int64>, s: set<int64>) -> int64 {
+  native rust {
+    (m.len() + s.len()) as i64
+  }
+  size(m) + size(s)
+}
+`)["naming.rs"])
 	}
 }
 

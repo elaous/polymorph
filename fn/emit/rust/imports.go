@@ -42,8 +42,8 @@ func keptImports(text string) string {
 		out.WriteString(text[start:i])
 		// rustfmt still spaces a comment that trails an item.
 		rest := strings.TrimLeft(text[i:], " \t")
-		if strings.HasPrefix(rest, "//") || strings.HasPrefix(rest, "/*") {
-			comment := rustComment.FindString(rest)
+		// A longer comment goes below, where the next skip covers it.
+		if comment := rustComment.FindString(rest); comment != "" && !strings.Contains(comment, "\n") {
 			out.WriteString(" " + strings.TrimRight(comment, " \t\r"))
 			i = len(text) - len(rest) + len(comment)
 		}
@@ -57,6 +57,9 @@ func keptImports(text string) string {
 	// No item follows these comments, so rustfmt lays them out.
 	for line := range strings.SplitSeq(text[start:], "\n") {
 		if line = strings.TrimSpace(line); line != "" {
+			if strings.HasPrefix(line, "*") {
+				line = " " + line
+			}
 			out.WriteString(line + "\n")
 		}
 	}
