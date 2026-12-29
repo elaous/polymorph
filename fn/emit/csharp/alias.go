@@ -139,12 +139,12 @@ func servable(e ir.Expr, a *ir.Var) bool {
 	case *ir.Ref:
 		return n.Var != a
 	case *ir.Len:
-		if isRef(n.X, a) {
-			return true
+		if parts, ok := measured(n.X, a); ok {
+			return all(parts)
 		}
 	case *ir.RuneCount:
-		if isRef(n.X, a) {
-			return true
+		if parts, ok := measured(n.X, a); ok {
+			return all(parts)
 		}
 	case *ir.Binary:
 		if _, _, _, other, ok := comparison(n, a); ok {

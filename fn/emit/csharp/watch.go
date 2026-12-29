@@ -1,10 +1,10 @@
 package csharp
 
 import (
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
-	"unicode/utf16"
 	"unicode/utf8"
 
 	"github.com/elaous/polymorph/fn/emit"
@@ -262,7 +262,11 @@ func steps(pattern string) string {
 
 // answered renders a read that the state of an accumulator answers.
 func (b *body) answered(e ir.Expr) (string, int, bool) {
-	for v := range b.builders {
+	// Two accumulators can both match; the order must be fixed.
+	vars := slices.SortedFunc(maps.Keys(b.builders), func(x, y *ir.Var) int {
+		return strings.Compare(b.builders[x], b.builders[y])
+	})
+	for _, v := range vars {
 		r, ok := readOf(e, v)
 		if !ok || r.state == nil && !r.text {
 			continue
@@ -368,10 +372,8 @@ func (b *body) joinedRead(e ir.Expr, v *ir.Var, r read) (string, int) {
 			if r.state.kind == watchSearch {
 				return call(partsContain, state)
 			}
-			b.usings["System"] = true
-			keep := strconv.Itoa(len(utf16.Encode([]rune(r.state.arg))) - 1)
-			return state + ".Count > 0 || " + b.use(partsSuffix) + "(" + builder + ", " + parts + ", " + keep + ")" +
-				".Contains(" + b.expr(e.Args[1]) + ", " + b.framework("StringComparison") + ".Ordinal)", precOr
+			// A helper call evaluates the parts even once found.
+			return call(partsFound, state+".Count > 0")
 		}
 		return with() + ".IsMatch()", precAtom
 	}

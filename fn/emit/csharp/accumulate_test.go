@@ -234,3 +234,20 @@ func TestCandidateContentIsReadWithoutJoining(t *testing.T) {
 		})
 	}
 }
+
+func TestMeasuredCandidatePlusPartIsNotJoined(t *testing.T) {
+	code := emitted(t, "string", `reduce(xs, x, acc, '', cel.bind(a, acc + x, size(a + x) > 3 ? acc : a))`)
+	if strings.Contains(code, "acc + ") || strings.Contains(code, "acc += ") {
+		t.Errorf("accumulator is copied:\n%s", code)
+	}
+}
+
+func TestComparedAccumulatorsEmitTheSameEachTime(t *testing.T) {
+	body := `reduce(bs, p, acc, b'', acc + reduce(bs, z, inner, b'', acc + p == inner + z ? inner : inner + z))`
+	first := emitted(t, "bytes", body)
+	for range 40 {
+		if emitted(t, "bytes", body) != first {
+			t.Fatal("output differs between runs")
+		}
+	}
+}

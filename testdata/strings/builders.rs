@@ -1349,6 +1349,19 @@ pub fn tried_bytes(parts: &[Vec<u8>]) -> Vec<u8> {
     acc
 }
 
+pub fn failing_needle_part(parts: &[Vec<u8>]) -> Result<String, Error> {
+    let mut acc = "".to_string();
+    for p in parts {
+        let text = String::from_utf8(p.clone()).map_err(|_| Error::InvalidUtf8)?;
+        if [acc.as_str(), &text].concat().contains('a') {
+            acc.push('a');
+        } else {
+            acc.push('b');
+        }
+    }
+    Ok(acc)
+}
+
 fn item_at<T>(items: &[T], index: i64) -> Result<&T, Error> {
     usize::try_from(index)
         .ok()

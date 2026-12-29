@@ -1333,4 +1333,16 @@ std::vector<std::uint8_t> TriedBytes(
   return acc;
 }
 
+std::string FailingNeedlePart(std::span<const std::vector<std::uint8_t>> parts) {
+  std::string acc = "";
+  for (const std::vector<std::uint8_t>& p : parts) {
+    if (StrCat({acc, DecodeUtf8(p)}).find("a") != std::string_view::npos) {
+      acc += "a";
+    } else {
+      acc += "b";
+    }
+  }
+  return acc;
+}
+
 }  // namespace builders::v1

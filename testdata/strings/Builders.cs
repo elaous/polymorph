@@ -1688,7 +1688,7 @@ public static class Builders
         foreach (var x in items)
         {
             var part = x;
-            if (!(accFind.Count > 0 || JoinedEnd(accBuilder, new string[] { part, "." }, 1).Contains("a.", StringComparison.Ordinal) || accFind1.Count > 0 || JoinedEnd(accBuilder, new string[] { part, "." }, 2).Contains("😀,", StringComparison.Ordinal) || accFind2.Count > 0))
+            if (!(JoinedFound(accFind.Count > 0, accBuilder, new string[] { part, "." }, "a.") || JoinedFound(accFind1.Count > 0, accBuilder, new string[] { part, "." }, "😀,") || accFind2.Count > 0))
             {
                 var part1 = part;
                 accBuilder.Append(part1).Append(".");
@@ -1950,6 +1950,29 @@ public static class Builders
         return acc.ToArray();
     }
 
+    public static string FailingNeedlePart(ReadOnlySpan<byte[]> parts)
+    {
+        var acc = "";
+        var accBuilder = new StringBuilder(acc);
+        var accFind = new Occurrences("a");
+        accFind.Append(acc);
+        foreach (var p in parts)
+        {
+            if (JoinedFound(accFind.Count > 0, accBuilder, new string[] { DecodeUtf8(p) }, "a"))
+            {
+                accBuilder.Append("a");
+                accFind.Append("a");
+            }
+            else
+            {
+                accBuilder.Append("b");
+                accFind.Append("b");
+            }
+        }
+        acc = accBuilder.ToString();
+        return acc;
+    }
+
     private static bool BuilderEndsWith(
         global::System.Text.StringBuilder text, string part)
     {
@@ -2033,15 +2056,15 @@ public static class Builders
         ReadOnlySpan<byte> text, byte[][] parts, int length)
     {
         var joined = new byte[length];
-        var size = Math.Min(text.Length, length);
+        var size = global::System.Math.Min(text.Length, length);
         text.Slice(0, size).CopyTo(joined);
         foreach (var part in parts)
         {
-            var kept = Math.Min(part.Length, length - size);
-            Array.Copy(part, 0, joined, size, kept);
+            var kept = global::System.Math.Min(part.Length, length - size);
+            global::System.Array.Copy(part, 0, joined, size, kept);
             size += kept;
         }
-        Array.Resize(ref joined, size);
+        global::System.Array.Resize(ref joined, size);
         return joined;
     }
 
@@ -2087,6 +2110,13 @@ public static class Builders
         global::System.Text.StringBuilder text, string[] parts, string other)
     {
         return JoinedStart(text, parts, other.Length + 1) == other;
+    }
+
+    private static bool JoinedFound(
+        bool found, global::System.Text.StringBuilder text, string[] parts, string other)
+    {
+        return found
+            || JoinedEnd(text, parts, other.Length - 1).Contains(other, StringComparison.Ordinal);
     }
 
     private static string JoinedStart(

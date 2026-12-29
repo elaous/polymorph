@@ -1224,6 +1224,22 @@ func TriedBytes(parts [][]byte) []byte {
 	return acc
 }
 
+func FailingNeedlePart(parts [][]byte) (string, error) {
+	acc := ""
+	for _, p := range parts {
+		text, err := decode(p)
+		if err != nil {
+			return "", err
+		}
+		if strings.Contains(acc+text, "a") {
+			acc += "a"
+		} else {
+			acc += "b"
+		}
+	}
+	return acc, nil
+}
+
 func at[T any](s []T, i int64) (T, error) {
 	if i < 0 || i >= int64(len(s)) {
 		var zero T

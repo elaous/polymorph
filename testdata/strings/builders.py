@@ -902,6 +902,16 @@ def tried_bytes(parts: Sequence[bytes]) -> bytes:
     return acc
 
 
+def failing_needle_part(parts: Sequence[bytes]) -> str:
+    acc = ""
+    for p in map(_bytes, parts):
+        if "a" in acc + _decode(p):
+            acc += "a"
+        else:
+            acc += "b"
+    return acc
+
+
 def _ascii_lower(text: str) -> str:
     """Lower A to Z alone."""
     return "".join(c.lower() if "A" <= c <= "Z" else c for c in text)

@@ -218,6 +218,9 @@ namespace builders::v1 {
 [[nodiscard]] std::vector<std::uint8_t> TriedBytes(
     std::span<const std::vector<std::uint8_t>> parts);
 
+[[nodiscard]] std::string FailingNeedlePart(
+    std::span<const std::vector<std::uint8_t>> parts);
+
 }  // namespace builders::v1
 
 #endif  // BUILDERS_V1_BUILDERS_H_

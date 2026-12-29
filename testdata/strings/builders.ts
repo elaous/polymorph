@@ -1033,6 +1033,18 @@ export function triedBytes(parts: readonly Uint8Array[]): Uint8Array {
   return acc;
 }
 
+export function failingNeedlePart(parts: readonly Uint8Array[]): string {
+  let acc = "";
+  for (const p of parts) {
+    if ((acc + decodeUtf8(p)).includes("a")) {
+      acc += "a";
+    } else {
+      acc += "b";
+    }
+  }
+  return acc;
+}
+
 const utf8Decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 const utf8Encoder = new TextEncoder();

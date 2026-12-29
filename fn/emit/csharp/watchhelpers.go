@@ -306,19 +306,27 @@ var partsContain = helper{name: "JoinedContains", usings: []string{"System"}, ne
         || $JoinedEnd(text, parts, other.Length - 1).Contains(other, StringComparison.Ordinal);
 }`}
 
+var partsFound = helper{name: "JoinedFound", usings: []string{"System"}, needs: []helper{partsSuffix},
+	source: `private static bool $JoinedFound(
+    bool found, global::System.Text.StringBuilder text, string[] parts, string other)
+{
+    return found
+        || $JoinedEnd(text, parts, other.Length - 1).Contains(other, StringComparison.Ordinal);
+}`}
+
 var bytesPrefix = helper{name: "JoinedBytes", usings: []string{"System"}, source: `private static byte[] $JoinedBytes(
     ReadOnlySpan<byte> text, byte[][] parts, int length)
 {
     var joined = new byte[length];
-    var size = Math.Min(text.Length, length);
+    var size = global::System.Math.Min(text.Length, length);
     text.Slice(0, size).CopyTo(joined);
     foreach (var part in parts)
     {
-        var kept = Math.Min(part.Length, length - size);
-        Array.Copy(part, 0, joined, size, kept);
+        var kept = global::System.Math.Min(part.Length, length - size);
+        global::System.Array.Copy(part, 0, joined, size, kept);
         size += kept;
     }
-    Array.Resize(ref joined, size);
+    global::System.Array.Resize(ref joined, size);
     return joined;
 }`}
 

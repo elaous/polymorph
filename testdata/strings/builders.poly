@@ -369,3 +369,7 @@ function tried_suffix(items: list<string>) -> string {
 function tried_bytes(parts: list<bytes>) -> bytes {
   reduce(parts, p, acc, b'', cel.bind(a, acc + p, a == p || a != p + p && a < p + b'b' || p + b'a' >= a ? a : acc + b'z'))
 }
+
+function failing_needle_part(parts: list<bytes>) -> string {
+  reduce(parts, p, acc, '', (acc + string(p)).contains('a') ? acc + 'a' : acc + 'b')
+}
