@@ -433,6 +433,15 @@ public static partial class Regressions
         }
     }
 
+    /// <summary>
+    /// The step folds to the accumulator itself.
+    /// </summary>
+    public static long[] Kept(ReadOnlySpan<long> a, long x)
+    {
+        var acc = new long[] { x };
+        return acc.AsSpan().ToArray();
+    }
+
     [GeneratedRegex("\\A[a-z]+\\z", RegexOptions.CultureInvariant)]
     private static partial Regex APattern1();
 

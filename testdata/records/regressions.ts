@@ -387,6 +387,17 @@ export function* nothingLeft(x: bigint): Generator<bigint, void, undefined> {
   }
 }
 
+/**
+ * The step folds to the accumulator itself.
+ *
+ * @param a int64 values, -(2^63) to 2^63 - 1
+ * @param x int64, -(2^63) to 2^63 - 1
+ */
+export function kept(a: ArrayLike<bigint>, x: bigint): bigint[] {
+  const acc: bigint[] = [x];
+  return [...acc];
+}
+
 function checkInt64(value: bigint): bigint {
   if (value < -(1n << 63n) || value > (1n << 63n) - 1n) {
     throw new RangeError("integer overflow");

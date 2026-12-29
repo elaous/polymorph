@@ -155,3 +155,8 @@ function chosen_set(s: set<string>, h: Holder, c: bool) -> set<string> {
 function nothing_left(x: int64) -> stream<int64> {
   lists.range(0).map(v, v + x)
 }
+
+// The step folds to the accumulator itself.
+function kept(a: list<int64>, x: int64) -> list<int64> {
+  reduce(a, v, acc, [x], true ? acc : a)
+}

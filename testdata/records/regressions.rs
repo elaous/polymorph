@@ -395,6 +395,12 @@ pub fn nothing_left(x: i64) -> impl Iterator<Item = Result<i64, Error>> {
     until_error(items)
 }
 
+/// The step folds to the accumulator itself.
+#[must_use]
+pub fn kept(_a: &[i64], x: i64) -> Vec<i64> {
+    vec![x]
+}
+
 fn checked_max<T: PartialOrd>(a: T, b: T) -> Result<T, Error> {
     match b.partial_cmp(&a) {
         None => Err(Error::NaNComparison),

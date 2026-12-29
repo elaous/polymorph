@@ -475,6 +475,12 @@ func NothingLeft(x int64) iter.Seq2[int64, error] {
 	}
 }
 
+// The step folds to the accumulator itself.
+func Kept(a []int64, x int64) []int64 {
+	acc := []int64{x}
+	return slices.Clone(acc)
+}
+
 type signed interface {
 	~int8 | ~int16 | ~int32 | ~int64
 }

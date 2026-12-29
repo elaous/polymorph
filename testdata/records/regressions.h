@@ -249,6 +249,10 @@ Stream<std::int64_t> Iterated(std::vector<std::int64_t>&& a) = delete;
 
 [[nodiscard]] Stream<std::int64_t> NothingLeft(std::int64_t x);
 
+// The step folds to the accumulator itself.
+[[nodiscard]] std::vector<std::int64_t> Kept(std::span<const std::int64_t> a,
+                                             std::int64_t x);
+
 }  // namespace regressions::v1
 
 #endif  // REGRESSIONS_V1_REGRESSIONS_H_

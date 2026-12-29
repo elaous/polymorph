@@ -406,6 +406,17 @@ def nothing_left(x: int) -> Iterator[int]:
     return items()
 
 
+def kept(a: Sequence[int], x: int) -> list[int]:
+    """The step folds to the accumulator itself.
+
+    a: int64 items, -2**63 to 2**63 - 1.
+    x: int64, -2**63 to 2**63 - 1.
+    """
+    x = operator.index(x)
+    acc = [x]
+    return list(map(operator.index, acc))
+
+
 _T = TypeVar("_T")
 
 

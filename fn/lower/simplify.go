@@ -87,6 +87,10 @@ func (l *lowerer) prune(stmts []ir.Stmt) []ir.Stmt {
 			}
 		case *ir.Assign:
 			s.Value = fold(s.Value)
+			// Targets reject a self-assignment.
+			if r, ok := s.Value.(*ir.Ref); ok && r.Var == s.Var {
+				return
+			}
 			if len(out) > 0 {
 				if let, ok := out[len(out)-1].(*ir.Let); ok && let.Var == s.Var && let.Value == nil {
 					let.Value = s.Value

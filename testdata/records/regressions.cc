@@ -442,6 +442,12 @@ Stream<std::int64_t> NothingLeft(std::int64_t x) {
   }
 }
 
+std::vector<std::int64_t> Kept(std::span<const std::int64_t> /*a*/,
+                               std::int64_t x) {
+  std::vector<std::int64_t> acc = std::vector<std::int64_t>{x};
+  return acc;
+}
+
 namespace {
 
 Stream<std::int64_t> Iter(std::span<const std::int64_t> a) {
