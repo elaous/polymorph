@@ -137,6 +137,7 @@ func TestRejectedBodies(t *testing.T) {
 		{"int64", "cel.bind(q, 1 / n, size([q > 0 && n > 0, int64(a[n]) > q]))", "can its body before it reads q"},
 		{"int64", "reduce(a, x, acc, 0, 100 / n + acc)", "a later item replace the failure"},
 		{"int64", "size(a.map(x, 100 / n > 0, n + 1))", "can fail in different ways"},
+		{"int64", "reduce(a, x, acc, 1 / n, [a[n] > 0.0 ? 1 : 2, size([acc])][1])", "the initial value of reduce can fail"},
 		{"int64", "cel.bind(q, 1 / n, 5)", "does not always use it"},
 		{"int64", "cel.bind(q, 1 / n, n > 0 ? q : 0)", "does not always use it"},
 		{"bool", "cel.bind(q, 1 / n, q > 0 && false)", "does not always use it"},

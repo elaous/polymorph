@@ -1742,7 +1742,7 @@ func (l *lowerer) reduce(c ast.ComprehensionExpr, env *scope) ir.Expr {
 		whole = body
 		l.emit(body...)
 	})
-	if preempts(initial, whole, acc, step, name) {
+	if len(initial) > 0 && l.precedes(initial, step, name) {
 		l.at = step.ID()
 		l.fail("the initial value of reduce can fail, and so can its step before it reads %s: CEL would report only one, so read %s first", name, name)
 	}
