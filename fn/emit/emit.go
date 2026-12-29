@@ -40,6 +40,16 @@ func Lookup(language string) (Emitter, bool) {
 	return b.emitter, ok
 }
 
+// Missing returns a feature of f that the backend lacks, or "".
+func Missing(language string, f *ir.File) ir.Feature {
+	for _, feature := range f.Features {
+		if !slices.Contains(backends[language].features, feature) {
+			return feature
+		}
+	}
+	return ""
+}
+
 // Translate emits f, or rejects a feature that the backend lacks.
 func Translate(language string, f *ir.File) (map[string]string, error) {
 	b, ok := backends[language]
@@ -47,14 +57,11 @@ func Translate(language string, f *ir.File) (map[string]string, error) {
 		return nil, fmt.Errorf("unknown language %q; choose from %s", language, strings.Join(Languages(), ", "))
 	}
 	natives := Natives(f, language)
-	used := f.Features
-	if len(natives) > 0 {
-		used = append(slices.Clone(used), NativeBlocks)
+	if feature := Missing(language, f); feature != "" {
+		return nil, fmt.Errorf("%s: %s is not supported yet", language, feature)
 	}
-	for _, feature := range used {
-		if !slices.Contains(b.features, feature) {
-			return nil, fmt.Errorf("%s: %s is not supported yet", language, feature)
-		}
+	if len(natives) > 0 && !slices.Contains(b.features, NativeBlocks) {
+		return nil, fmt.Errorf("%s: %s is not supported yet", language, NativeBlocks)
 	}
 	if err := complete(natives, language); err != nil {
 		return nil, fmt.Errorf("%s: %w", language, err)
@@ -73,4 +80,17 @@ func Languages() []string {
 	}
 	slices.Sort(names)
 	return names
+}
+
+// SameRead reports whether x and y read one variable or field.
+func SameRead(x, y ir.Expr) bool {
+	switch x := x.(type) {
+	case *ir.Ref:
+		y, ok := y.(*ir.Ref)
+		return ok && x.Var == y.Var
+	case *ir.Select:
+		y, ok := y.(*ir.Select)
+		return ok && x.Field == y.Field && SameRead(x.X, y.X)
+	}
+	return false
 }

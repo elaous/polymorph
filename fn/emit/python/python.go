@@ -11,7 +11,7 @@ import (
 	"github.com/elaous/polymorph/fn/ir"
 )
 
-func init() { emit.Register("python", Emitter{}, emit.NativeBlocks) }
+func init() { emit.Register("python", Emitter{}, ir.Streams, ir.Maps, ir.Sets, emit.NativeBlocks) }
 
 type Emitter struct{}
 
@@ -152,8 +152,10 @@ func (g *generator) importSource() string {
 	var plain, from, typed []string
 	for name := range g.imports {
 		switch name {
-		case "Sequence":
-			from = append(from, "from collections.abc import Sequence")
+		case "AbstractSet":
+			from = append(from, "from collections.abc import Set as AbstractSet")
+		case "Iterator", "Mapping", "Sequence":
+			from = append(from, "from collections.abc import "+name)
 		case "dataclass":
 			from = append(from, "from dataclasses import dataclass")
 		case "Final", "NamedTuple", "Protocol", "TypeVar":
@@ -268,6 +270,19 @@ func (g *generator) typeName(t ir.Type, view bool) string {
 			return "Sequence[" + g.typeName(*t.Elem, view) + "]"
 		}
 		return "list[" + g.typeName(*t.Elem, true) + "]"
+	case ir.Map:
+		entry := "[" + g.typeName(*t.Key, true) + ", " + g.typeName(*t.Elem, true) + "]"
+		if view {
+			g.imports["Mapping"] = true
+			return "Mapping" + entry
+		}
+		return "dict" + entry
+	case ir.Set:
+		if view {
+			g.imports["AbstractSet"] = true
+			return "AbstractSet[" + g.typeName(*t.Elem, true) + "]"
+		}
+		return "set[" + g.typeName(*t.Elem, true) + "]"
 	case ir.Record:
 		return g.types[t.Message]
 	}
@@ -278,11 +293,7 @@ func (g *generator) typeName(t ir.Type, view bool) string {
 func ranges(names []string, types []ir.Type) []string {
 	var order []string
 	byRange := map[string][]string{}
-	for i, t := range types {
-		suffix := ""
-		if t.Kind == ir.List {
-			t, suffix = *t.Elem, " items"
-		}
+	add := func(name string, t ir.Type, suffix string) {
 		var text string
 		switch k := t.Kind; {
 		case k.Signed():
@@ -292,12 +303,23 @@ func ranges(names []string, types []ir.Type) []string {
 		case k == ir.Float32:
 			text = "float32" + suffix
 		default:
-			continue
+			return
 		}
 		if byRange[text] == nil {
 			order = append(order, text)
 		}
-		byRange[text] = append(byRange[text], names[i])
+		byRange[text] = append(byRange[text], name)
+	}
+	for i, t := range types {
+		switch t.Kind {
+		case ir.List, ir.Set:
+			add(names[i], *t.Elem, " items")
+		case ir.Map:
+			add(names[i], *t.Key, " keys")
+			add(names[i], *t.Elem, " values")
+		default:
+			add(names[i], t, "")
+		}
 	}
 	out := make([]string, len(order))
 	for i, text := range order {

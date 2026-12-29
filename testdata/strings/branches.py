@@ -51,7 +51,7 @@ def same_product(n: int, f: float) -> bool:
 
 def same_size(items: Sequence[str]) -> bool:
     n = len(items)
-    return n == n
+    return bool(operator.eq(n, n))
 
 
 def same_counter(k: int) -> int:
@@ -60,7 +60,7 @@ def same_counter(k: int) -> int:
     count = _range_size(k)
     acc = 0
     for i in range(count):
-        if i == i and i <= i and not i < i and i == i:
+        if bool(operator.eq(i, i)) and bool(operator.le(i, i)) and not bool(operator.lt(i, i)) and bool(operator.eq(i, i)):
             acc += 1
     return acc
 

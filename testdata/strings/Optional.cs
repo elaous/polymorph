@@ -17,7 +17,7 @@ public readonly record struct Options(
     bool? Strict,
     string Label);
 
-public readonly record struct Group(Options Main, Options[] Rest);
+public readonly record struct Group(Options Primary, Options[] Rest);
 
 public static class Optional
 {
@@ -81,13 +81,13 @@ public static class Optional
     /// </summary>
     public static string Pick(Group g, long i)
     {
-        if (g.Main.Name is null && g.Rest.Length == 0)
+        if (g.Primary.Name is null && g.Rest.Length == 0)
         {
-            throw new ArgumentException("no name under " + g.Main.Label);
+            throw new ArgumentException("no name under " + g.Primary.Label);
         }
-        if (g.Main.Name is not null)
+        if (g.Primary.Name is not null)
         {
-            return (g.Main.Name ?? "");
+            return (g.Primary.Name ?? "");
         }
         return (ElementAt(g.Rest, i).Name ?? "");
     }

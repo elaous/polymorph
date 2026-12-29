@@ -150,10 +150,10 @@ class RequirementError : public std::invalid_argument {
 `
 
 func (g *generator) declarePatterns() {
-	names := emit.NewNamer()
+	g.namer()
 	for _, p := range emit.Patterns(g.file) {
 		subject := pascal(p.Subject)
-		g.patterns[p.Source] = names.Unique("k" + subject + "Pattern")
+		g.patterns[p.Source] = g.reserved.Unique("k" + subject + "Pattern")
 	}
 }
 
@@ -293,14 +293,10 @@ func UsesRequirementError(f *ir.File) bool {
 	}
 	found := false
 	for _, fn := range f.Functions {
-		ir.Walk(fn.Body, func(s ir.Stmt) {
+		ir.Walk(fn.All(), func(s ir.Stmt) {
 			fail, ok := s.(*ir.Fail)
-			found = found || ok && cutShort(fail)
+			found = found || ok && emit.CutShort(fail)
 		}, func(ir.Expr) {})
 	}
 	return found
-}
-
-func cutShort(fail *ir.Fail) bool {
-	return fail.Kind == ir.RequireFailed && strings.ContainsRune(fail.Message, 0)
 }

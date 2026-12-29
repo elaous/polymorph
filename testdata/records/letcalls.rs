@@ -103,7 +103,7 @@ pub fn chained(a: i64, b: i64, c: i64) -> Result<i64, Error> {
     Ok(r)
 }
 
-pub fn arguments(a: i64, b: i64) -> Result<i64, Error> {
+pub fn quotients(a: i64, b: i64) -> Result<i64, Error> {
     let one = quotient(a, 1)?;
     let arg = a.checked_add(STEP).ok_or(Error::Overflow)?;
     let result = if one == 0 { 1_i64 } else { rem_i64(a, b)? };

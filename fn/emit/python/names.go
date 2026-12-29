@@ -1,6 +1,8 @@
 package python
 
 import (
+	"maps"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -8,21 +10,14 @@ import (
 	"github.com/elaous/polymorph/fn/ir"
 )
 
-var keywords = set(`False None True and as assert async await break class continue def del elif else
-	except finally for from global if import in is lambda nonlocal not or pass raise return try while
-	with yield _`)
+var keywords = set(strings.Join(emit.PythonKeywords, " "))
 
-// reserved holds what generated code or a reader takes for granted.
-var reserved = set(`abs all any bin bool bytearray bytes chr complex dict dir divmod enumerate eval exec
-	filter float format hash hex id input int isinstance iter len list map max memoryview min next object
-	oct open ord pow print range repr reversed round set slice sorted str sum super tuple type vars zip
-	ArithmeticError Exception IndexError OverflowError UnicodeDecodeError ValueError ZeroDivisionError
-	ctypes math operator re dataclass Sequence TypeVar Protocol Final NamedTuple`)
+var reserved = set(strings.Join(emit.PythonReserved, " "))
 
-var fieldReserved = set(`bool bytes float int list str dataclass Sequence`)
+var fieldReserved = set(`bool bytes dict float int list str dataclass Mapping Sequence`)
 
 // A NamedTuple field cannot replace a tuple method.
-var tupleReserved = set(`bool bytes float int list str dataclass Sequence count index`)
+var tupleReserved = set(`bool bytes dict float int list str dataclass Mapping Sequence count index`)
 
 func set(words string) map[string]bool {
 	out := map[string]bool{}
@@ -74,15 +69,23 @@ func moduleName(name string) string {
 }
 
 func (g *generator) declareNames() {
+	members, results, classes := fieldReserved, tupleReserved, reserved
+	// A member named set would shadow the builtin in hints.
+	if slices.Contains(g.file.Features, ir.Sets) {
+		members, results = maps.Clone(members), maps.Clone(results)
+		members["set"], results["set"] = true, true
+		classes = maps.Clone(classes)
+		classes["AbstractSet"] = true
+	}
 	top := emit.NewNamer()
 	for _, m := range g.file.Messages {
-		g.types[m] = top.Unique(escape(pascal(m.Name), keywords, reserved))
+		g.types[m] = top.Unique(escape(pascal(m.Name), keywords, classes))
 		g.structNames[g.types[m]] = true
 		fields := emit.NewNamer()
 		for _, f := range m.Fields {
-			reserved := fieldReserved
+			reserved := members
 			if m.Results {
-				reserved = tupleReserved
+				reserved = results
 			}
 			g.fields[f] = fields.Unique(escape(snake(f.Name), keywords, reserved))
 		}
@@ -120,7 +123,7 @@ func (g *generator) declareNames() {
 		g.hosts[h] = top.Unique(escape(pascal(h.Service)+"Host", keywords, reserved))
 		methods := emit.NewNamer()
 		for _, m := range h.Methods {
-			g.methods[m] = methods.Unique(escape(snake(m.Name), keywords, fieldReserved))
+			g.methods[m] = methods.Unique(escape(snake(m.Name), keywords, members))
 		}
 	}
 	for _, h := range emit.Natives(g.file, "python") {

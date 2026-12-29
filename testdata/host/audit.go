@@ -11,6 +11,7 @@ import (
 type AuditLogHost interface {
 	// Writes one entry and returns its id.
 	Write(ctx context.Context, entry string) (string, error)
+	Append(ctx context.Context, entry string) (string, error)
 }
 
 // Record writes a checked entry.
@@ -24,4 +25,13 @@ func Record(ctx context.Context, host AuditLogHost, user, action string) (string
 // send reaches the host for its callers.
 func send(ctx context.Context, host AuditLogHost, entry string) (string, error) {
 	return host.Write(ctx, entry)
+}
+
+// A name long enough to wrap the host bound.
+func RecordTheActionOfAUserUnderANameLongEnoughToWrapTheBound(ctx context.Context, host AuditLogHost, user string) (string, error) {
+	return Record(ctx, host, user, "seen")
+}
+
+func RecordTwice(ctx context.Context, host AuditLogHost, user string) (string, error) {
+	return host.Append(ctx, user)
 }

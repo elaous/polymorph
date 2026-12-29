@@ -45,10 +45,10 @@ function or_third(items: list<string>, index: int64) -> string {
 }
 
 // shadowed has parameters named like what its body calls.
-function shadowed(path: string, strings: string, regexp: string, regexp_pattern: string, re: string) -> string {
-  require regexp.matches('^[a-z/]*$') && strings.contains(re),
-    regexp_pattern + path
-  path(path.strip('/'), strings, regexp)
+function shadowed(route: string, strings: string, regexp: string, regexp_pattern: string, pattern: string) -> string {
+  require regexp.matches('^[a-z/]*$') && strings.contains(pattern),
+    regexp_pattern + route
+  path(route.strip('/'), strings, regexp)
 }
 
 // checked uses a constant message and one that can hold any text.

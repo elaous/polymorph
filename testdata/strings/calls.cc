@@ -239,14 +239,14 @@ std::string OrThird(std::span<const std::string> items, std::int64_t index) {
   return Third(out);
 }
 
-std::string Shadowed(std::string_view path, std::string_view strings,
+std::string Shadowed(std::string_view route, std::string_view strings,
                      std::string_view regexp, std::string_view regexp_pattern,
-                     std::string_view re) {
+                     std::string_view pattern) {
   if (!MatchesPattern(regexp, kRegexpPattern) ||
-          !(strings.find(re) != std::string_view::npos)) {
-    throw RequirementError(StrCat({regexp_pattern, path}));
+          !(strings.find(pattern) != std::string_view::npos)) {
+    throw RequirementError(StrCat({regexp_pattern, route}));
   }
-  return Path(Strip(path, "/"), strings, regexp);
+  return Path(Strip(route, "/"), strings, regexp);
 }
 
 std::string Checked(std::string_view region, std::string_view kind,

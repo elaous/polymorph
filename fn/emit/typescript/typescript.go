@@ -3,6 +3,7 @@ package typescript
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -11,7 +12,7 @@ import (
 	"github.com/elaous/polymorph/fn/ir"
 )
 
-func init() { emit.Register("typescript", Emitter{}, emit.NativeBlocks) }
+func init() { emit.Register("typescript", Emitter{}, ir.Streams, ir.Maps, ir.Sets, emit.NativeBlocks) }
 
 // Emitter writes TypeScript modules.
 type Emitter struct{}
@@ -22,6 +23,7 @@ type generator struct {
 	bodies *emit.Namer
 	// taken holds the helper names that declarations must avoid.
 	taken   map[string]bool
+	globals []string
 	helpers map[string]bool
 	types   map[*ir.Message]string
 	fields  map[*ir.Field]string
@@ -89,6 +91,24 @@ func (g *generator) constants(out *strings.Builder, file *ir.File) {
 	}
 }
 
+// HelperClashes lists public functions that a helper would rename.
+func HelperClashes(file *ir.File) []*ir.Function {
+	public := func(f *ir.Function) bool { return !f.Private && helpers[camel(f.Name, false)].source != "" }
+	if !slices.ContainsFunc(file.Functions, public) {
+		return nil
+	}
+	g := newGenerator(file, nil)
+	g.render(file)
+	used := g.used()
+	var out []*ir.Function
+	for _, f := range file.Functions {
+		if !f.Private && used[camel(f.Name, false)] {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
 // Names returns the exported function names, in order, and property names.
 func Names(file *ir.File) ([]string, map[*ir.Field]string) {
 	g, _ := generate(file)
@@ -99,13 +119,6 @@ func Names(file *ir.File) ([]string, map[*ir.Field]string) {
 	return names, g.fields
 }
 
-var keywords = strings.Fields(`arguments await break case catch class const continue debugger default delete
-	do else enum eval export extends false finally for function if implements import in instanceof interface
-	let new null package private protected public return static super switch this throw true try typeof
-	undefined var void while with yield NaN Infinity`)
-
-var globals = strings.Fields(`Array ArrayLike BigInt Math Number Promise Uint8Array TextDecoder TextEncoder Error RangeError`)
-
 // namer serves a function body, once all file names are taken.
 func (g *generator) namer() *emit.Namer {
 	if g.bodies == nil {
@@ -115,7 +128,7 @@ func (g *generator) namer() *emit.Namer {
 }
 
 func (g *generator) reserved() []string {
-	names := append(append([]string{}, keywords...), globals...)
+	names := append(slices.Clone(emit.TypeScriptKeywords), g.globals...)
 	for name := range g.taken {
 		names = append(names, name)
 	}
@@ -146,7 +159,11 @@ func newGenerator(file *ir.File, taken map[string]bool) *generator {
 		consts: map[*ir.Constant]string{}, named: map[*ir.Constant]bool{},
 		natives: map[*ir.HostService]string{},
 	}
-	types := emit.NewNamer(append(globals, "string", "number", "boolean", "bigint")...)
+	g.globals = slices.Clip(emit.TypeScriptGlobals)
+	if slices.Contains(file.Features, ir.Sets) {
+		g.globals = append(g.globals, "ReadonlySet", "Set")
+	}
+	types := emit.NewNamer(append(g.globals, "string", "number", "boolean", "bigint")...)
 	for _, m := range file.Messages {
 		if !m.Results {
 			g.types[m] = types.Unique(camel(m.Name, true))
@@ -257,11 +274,22 @@ func (g *generator) host(out *strings.Builder, h *ir.HostService) {
 
 // rangeNote states the declared range that the TypeScript type is wider than.
 func rangeNote(t ir.Type) string {
-	suffix := ""
-	if t.Kind == ir.List {
-		t, suffix = *t.Elem, " values"
+	switch t.Kind {
+	case ir.List:
+		return kindNote(t.Elem.Kind, " values")
+	case ir.Set:
+		return kindNote(t.Elem.Kind, " values")
+	case ir.Map:
+		key, value := kindNote(t.Key.Kind, " keys"), kindNote(t.Elem.Kind, " values")
+		if key == "" || value == "" {
+			return key + value
+		}
+		return key + "; " + value
 	}
-	k := t.Kind
+	return kindNote(t.Kind, "")
+}
+
+func kindNote(k ir.Kind, suffix string) string {
 	switch {
 	case k == ir.Float32:
 		return "float32" + suffix
@@ -309,10 +337,20 @@ func (g *generator) typeName(t ir.Type) string {
 		}
 		return g.types[t.Message]
 	}
+	switch t.Kind {
+	case ir.Map:
+		return "ReadonlyMap" + g.entryTypes(t)
+	case ir.Set:
+		return "ReadonlySet<" + g.typeName(*t.Elem) + ">"
+	}
 	if numeric(t.Elem.Kind) {
 		return "ArrayLike<" + g.typeName(*t.Elem) + ">"
 	}
 	return "readonly " + g.arrayOf(*t.Elem)
+}
+
+func (g *generator) entryTypes(t ir.Type) string {
+	return "<" + g.typeName(*t.Key) + ", " + g.typeName(*t.Elem) + ">"
 }
 
 func (g *generator) arrayOf(elem ir.Type) string {
@@ -325,8 +363,13 @@ func (g *generator) arrayOf(elem ir.Type) string {
 
 // newType is the type of a newly allocated value.
 func (g *generator) newType(t ir.Type) string {
-	if t.Kind == ir.List {
+	switch t.Kind {
+	case ir.List:
 		return g.arrayOf(*t.Elem)
+	case ir.Map:
+		return "Map" + g.entryTypes(t)
+	case ir.Set:
+		return "Set<" + g.typeName(*t.Elem) + ">"
 	}
 	return g.typeName(t)
 }

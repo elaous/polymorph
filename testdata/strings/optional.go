@@ -23,8 +23,8 @@ type Options struct {
 }
 
 type Group struct {
-	Main Options
-	Rest []Options
+	Primary Options
+	Rest    []Options
 }
 
 // SetFields names the fields that are set.
@@ -94,11 +94,11 @@ func Same(a, b Options) bool {
 
 // Pick returns a name from a nested record.
 func Pick(g Group, i int64) (string, error) {
-	if g.Main.Name == nil && len(g.Rest) == 0 {
-		return "", errors.New("no name under " + g.Main.Label)
+	if g.Primary.Name == nil && len(g.Rest) == 0 {
+		return "", errors.New("no name under " + g.Primary.Label)
 	}
-	if g.Main.Name != nil {
-		return orZero(g.Main.Name), nil
+	if g.Primary.Name != nil {
+		return orZero(g.Primary.Name), nil
 	}
 	item, err := at(g.Rest, i)
 	if err != nil {

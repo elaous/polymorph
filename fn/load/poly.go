@@ -111,7 +111,7 @@ func loadPoly(dir string, names []string) (*File, error) {
 	p := &polyLoader{
 		emitted: map[*ir.Message]bool{},
 		loader: &loader{
-			file: &File{Source: strings.Join(names, ", "), Name: strings.TrimSuffix(names[0], polyExt)},
+			file: &File{Source: strings.Join(names, ", "), Name: strings.TrimSuffix(names[0], filepath.Ext(names[0]))},
 		},
 		roots:   []string{dir, "."},
 		read:    map[string]*polyFile{},
@@ -149,8 +149,17 @@ func loadPoly(dir string, names []string) (*File, error) {
 	constants := p.constants(inputs)
 	functions := p.declarations(inputs)
 	if len(p.file.Problems) == 0 {
+		// One index for each file keeps lookups linear.
+		indexes := map[*polyFile]map[string]*Constant{}
 		for _, fn := range functions {
 			fn.Constants = constants[fn.file]
+			if indexes[fn.file] == nil {
+				indexes[fn.file] = make(map[string]*Constant, len(fn.Constants))
+				for _, c := range fn.Constants {
+					indexes[fn.file][c.Name] = c
+				}
+			}
+			fn.named = indexes[fn.file]
 			p.define(fn)
 		}
 		p.reach(functions)
@@ -280,7 +289,7 @@ func (p *polyLoader) open(name, path string) (*polyFile, error) {
 
 func (p *polyLoader) follow(from *polyFile, i *syntax.Import) (*polyFile, error) {
 	switch {
-	case filepath.Ext(i.Path) != polyExt:
+	case !strings.EqualFold(filepath.Ext(i.Path), polyExt):
 		p.fail(from.name, i.Pos, "%s: only .poly files can be imported", i.Path)
 		return nil, nil
 	case !filepath.IsLocal(i.Path):
@@ -400,7 +409,7 @@ func (p *polyLoader) record(s *polyStruct) *ir.Message {
 		if !ok {
 			continue
 		}
-		if f.Optional && (t.Kind == ir.List || t.Kind == ir.Record || t.Kind == ir.Bytes) {
+		if f.Optional && (t.Kind == ir.List || t.Kind == ir.Record || t.Kind == ir.Bytes || t.Kind == ir.Map || t.Kind == ir.Set) {
 			p.fail(s.file.name, f.Pos, "%s: only a number, bool or string field can be optional", f.Name)
 		}
 		m.Fields = append(m.Fields, &ir.Field{Name: f.Name, Doc: f.Doc, Type: t, Optional: f.Optional})
@@ -416,6 +425,15 @@ var kinds = map[string]ir.Kind{
 }
 
 func (p *polyLoader) typeOf(f *polyFile, t *syntax.Type) (ir.Type, bool) {
+	if t.Key != nil {
+		key, found := p.typeOf(f, t.Key)
+		value, ok := p.typeOf(f, t.Elem)
+		return ir.MapOf(key, value), ok && found
+	}
+	if t.Name == "set" {
+		elem, ok := p.typeOf(f, t.Elem)
+		return ir.SetOf(elem), ok
+	}
 	if t.Elem != nil {
 		elem, ok := p.typeOf(f, t.Elem)
 		return ir.ListOf(elem), ok
@@ -485,6 +503,10 @@ func (p *polyLoader) shown(t ir.Type) string {
 	switch t.Kind {
 	case ir.List:
 		return "list<" + p.shown(*t.Elem) + ">"
+	case ir.Set:
+		return "set<" + p.shown(*t.Elem) + ">"
+	case ir.Map:
+		return "map<" + p.shown(*t.Key) + ", " + p.shown(*t.Elem) + ">"
 	case ir.Record:
 		return t.Message.Name
 	}
@@ -625,7 +647,7 @@ func (p *polyLoader) declarations(inputs []*polyFile) []*polyFunction {
 			}
 			fn := &polyFunction{decl: decl, file: f, hosts: map[*ir.HostService]bool{}}
 			fn.Function = &Function{
-				Service: service, Name: decl.Name, Doc: decl.Doc, Private: decl.Private, Params: params, Result: result, Peers: peers,
+				Service: service, Name: decl.Name, Doc: decl.Doc, Private: decl.Private, Params: params, Result: result, Stream: decl.Stream, Peers: peers,
 				methods: methods, owner: owner,
 				Problem: func(at Position, message string) Problem {
 					line, column := at.Line, at.Column
@@ -701,7 +723,7 @@ func (p *polyLoader) define(fn *polyFunction) {
 		if out == nil {
 			return nil
 		}
-		if got := out.OutputType().String(); want != "" && got != want && !emptyList(got, want) {
+		if got := out.OutputType().String(); want != "" && got != want && !emptyValue(got, want) {
 			shown := strings.ReplaceAll(typeName(got), p.file.Package+".", "")
 			expected := strings.ReplaceAll(typeName(want), p.file.Package+".", "")
 			p.loader.add(fn.Problem(Position{Line: x.Start.Line, Column: x.Start.Column},
@@ -877,7 +899,7 @@ func (p *polyLoader) bindings(fn *polyFunction, a *cel.Ast) bool {
 			if reservedHere[name] {
 				taken = " is a reserved word"
 			}
-			if slices.ContainsFunc(fn.Constants, func(c *Constant) bool { return c.Name == name }) {
+			if fn.named[name] != nil {
 				taken = " is a constant, so it cannot name a loop variable"
 			}
 			if taken != "" {

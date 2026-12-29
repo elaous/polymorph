@@ -26,6 +26,7 @@ func (l *lowerer) simplify(body []ir.Stmt) []ir.Stmt {
 	}
 	body = join(body)
 	trim(body)
+	body = discard(body, consumed(body))
 	return body
 }
 
@@ -88,6 +89,10 @@ func (l *lowerer) prune(stmts []ir.Stmt) []ir.Stmt {
 			}
 		case *ir.Assign:
 			s.Value = fold(s.Value)
+			// Targets reject a self-assignment.
+			if r, ok := s.Value.(*ir.Ref); ok && r.Var == s.Var {
+				return
+			}
 			if len(out) > 0 {
 				if let, ok := out[len(out)-1].(*ir.Let); ok && let.Var == s.Var && let.Value == nil {
 					let.Value = s.Value
@@ -96,6 +101,16 @@ func (l *lowerer) prune(stmts []ir.Stmt) []ir.Stmt {
 			}
 		case *ir.Append:
 			s.Value = fold(s.Value)
+		case *ir.Insert:
+			s.Key, s.Value = fold(s.Key), fold(s.Value)
+		case *ir.Yield:
+			if s.Value != nil {
+				s.Value = fold(s.Value)
+			}
+		case *ir.YieldAll:
+			for i, a := range s.Value.Args {
+				s.Value.Args[i] = fold(a)
+			}
 		case *ir.Return:
 			s.Value = fold(s.Value)
 		case *ir.Fail:
@@ -116,12 +131,15 @@ func (l *lowerer) prune(stmts []ir.Stmt) []ir.Stmt {
 				return
 			}
 			if len(s.Then) == 0 {
-				if len(s.Else) == 0 && !canFail(nil, s.Cond) {
+				if len(s.Else) == 0 {
+					// An empty if fails lints; keep only the failure.
+					if canFail(nil, s.Cond) {
+						v := &ir.Var{Name: "ok", Type: s.Cond.Type()}
+						out = append(out, &ir.Let{Var: v, Value: s.Cond})
+					}
 					return
 				}
-				if len(s.Else) > 0 {
-					s.Cond, s.Then, s.Else = l.not(s.Cond), s.Else, nil
-				}
+				s.Cond, s.Then, s.Else = l.not(s.Cond), s.Else, nil
 			}
 		case *ir.ForEach:
 			s.Body = l.prune(s.Body)
@@ -209,8 +227,20 @@ func fold(e ir.Expr) ir.Expr {
 		for i, x := range e.Items {
 			e.Items[i] = fold(x)
 		}
+	case *ir.MapValue:
+		for i := range e.Keys {
+			e.Keys[i], e.Values[i] = fold(e.Keys[i]), fold(e.Values[i])
+		}
 	case *ir.CheckedAt:
 		e.X, e.Index = fold(e.X), fold(e.Index)
+	case *ir.NewSet:
+		e.X = fold(e.X)
+	case *ir.SortedKeys:
+		e.X = fold(e.X)
+	case *ir.HasKey:
+		e.X, e.Key = fold(e.X), fold(e.Key)
+	case *ir.Lookup:
+		e.X, e.Key = fold(e.X), fold(e.Key)
 	case *ir.Count:
 		e.X = fold(e.X)
 	case *ir.Convert:
@@ -441,7 +471,7 @@ func effective(body []ir.Stmt) bool {
 	found := ir.CanFail(body)
 	ir.Walk(body, func(s ir.Stmt) {
 		switch s.(type) {
-		case *ir.Assign, *ir.Append, *ir.Return:
+		case *ir.Assign, *ir.Append, *ir.Insert, *ir.Return, *ir.Yield, *ir.YieldAll:
 			found = true
 		}
 	}, func(ir.Expr) {})
@@ -516,6 +546,48 @@ func unread(body []ir.Stmt) map[*ir.Var]bool {
 	return declared
 }
 
+// discard uses each local whose last value nothing reads.
+func discard(stmts []ir.Stmt, used map[*ir.Var]bool) []ir.Stmt {
+	for _, s := range stmts {
+		switch s := s.(type) {
+		case *ir.If:
+			s.Then, s.Else = discard(s.Then, used), discard(s.Else, used)
+		case *ir.ForEach:
+			s.Body = discard(s.Body, used)
+		case *ir.ForRange:
+			s.Body = discard(s.Body, used)
+		}
+	}
+	for i := len(stmts) - 1; i >= 0; i-- {
+		v, _ := written(stmts[i])
+		switch stmts[i].(type) {
+		case *ir.Let, *ir.NewList:
+		default:
+			continue
+		}
+		last := i
+		for j := i + 1; j < len(stmts); j++ {
+			if mentions(stmts[j], v) {
+				last = j
+			}
+		}
+		if used[v] && !assigns(stmts[last], v) {
+			continue
+		}
+		stmts = slices.Insert(stmts, last+1, ir.Stmt(&ir.Discard{Var: v}))
+	}
+	return stmts
+}
+
+func assigns(s ir.Stmt, v *ir.Var) bool {
+	found := false
+	ir.Walk([]ir.Stmt{s}, func(x ir.Stmt) {
+		a, ok := x.(*ir.Assign)
+		found = found || ok && a.Var == v
+	}, func(ir.Expr) {})
+	return found
+}
+
 // written returns the local a statement writes, and the value written.
 func written(s ir.Stmt) (*ir.Var, ir.Expr) {
 	switch s := s.(type) {
@@ -536,6 +608,9 @@ func consumed(body []ir.Stmt) map[*ir.Var]bool {
 	used := map[*ir.Var]bool{}
 	ir.Walk(body, func(s ir.Stmt) {
 		target, _ := written(s)
+		if in, ok := s.(*ir.Insert); ok {
+			used[in.Var] = true
+		}
 		for _, e := range ir.Exprs(s) {
 			ir.Walk([]ir.Stmt{&ir.Return{Value: e}}, func(ir.Stmt) {}, func(e ir.Expr) {
 				if r, ok := e.(*ir.Ref); ok && r.Var != target {

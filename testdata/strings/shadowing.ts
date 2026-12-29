@@ -24,7 +24,7 @@ export function utf8(b: Uint8Array): string {
  * @param a int64, -(2^63) to 2^63 - 1
  * @param b int64, -(2^63) to 2^63 - 1
  */
-export function math(a: bigint, b: bigint): bigint {
+export function mathF(a: bigint, b: bigint): bigint {
   if (a < b) {
     return a;
   }

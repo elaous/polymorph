@@ -14,27 +14,25 @@ namespace words::v1 {
 // Fields may use words that names may not.
 struct Words {
   std::int32_t match = 0;
-  std::int32_t switch_ = 0;
-  std::int32_t case_ = 0;
-  std::int32_t yield = 0;
-  std::int32_t await = 0;
-  std::int32_t try_ = 0;
-  std::int32_t catch_ = 0;
-  std::int32_t throw_ = 0;
+  std::int32_t let = 0;
+  std::int32_t loop = 0;
+  std::int32_t var = 0;
+  std::int32_t function = 0;
+  std::int32_t package = 0;
   std::int32_t defer = 0;
   std::int32_t guard = 0;
   std::int32_t mut = 0;
   std::int32_t set = 0;
-  std::vector<std::int32_t> list;
+  std::vector<std::int32_t> items;
   std::optional<std::string> note;
 };
 
-[[nodiscard]] std::int32_t Total(const Words& set);
+[[nodiscard]] std::int32_t Total(const Words& value);
 
-[[nodiscard]] std::int32_t First(const Words& list);
+[[nodiscard]] std::int32_t First(const Words& value);
 
-[[nodiscard]] Words Swapped(const Words& set,
-                            std::span<const std::int32_t> list);
+[[nodiscard]] Words Swapped(const Words& value,
+                            std::span<const std::int32_t> items);
 
 }  // namespace words::v1
 

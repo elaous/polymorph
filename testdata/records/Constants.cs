@@ -67,7 +67,7 @@ public static partial class Constants
 
     public const long Len = 3;
 
-    public const long Math1 = 2;
+    private const long Math1 = 2;
 
     public const string String = "s";
 

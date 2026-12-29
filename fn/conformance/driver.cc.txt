@@ -6,10 +6,13 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <exception>
 #include <iostream>
 #include <limits>
+#include <map>
 #include <memory>
+#include <set>
 #include <span>
 #include <sstream>
 #include <string>
@@ -90,6 +93,12 @@ void Decode(std::istream& in, std::vector<T>& out);
 template <typename T>
 void Decode(std::istream& in, std::optional<T>& out);
 
+template <typename T, typename C>
+void Decode(std::istream& in, std::set<T, C>& out);
+
+template <typename K, typename V, typename C>
+void Decode(std::istream& in, std::map<K, V, C>& out);
+
 template <typename T>
 void Decode(std::istream& in, std::optional<T>& out) {
   out.reset();
@@ -111,6 +120,30 @@ void Decode(std::istream& in, std::vector<T>& out) {
     T item{};
     Decode(in, item);
     out.push_back(std::move(item));
+  }
+}
+
+template <typename K, typename V, typename C>
+void Decode(std::istream& in, std::map<K, V, C>& out) {
+  const std::size_t size = std::stoull(Next(in));
+  out.clear();
+  for (std::size_t i = 0; i < size; ++i) {
+    K key{};
+    Decode(in, key);
+    V value{};
+    Decode(in, value);
+    out.insert_or_assign(std::move(key), std::move(value));
+  }
+}
+
+template <typename T, typename C>
+void Decode(std::istream& in, std::set<T, C>& out) {
+  const std::size_t size = std::stoull(Next(in));
+  out.clear();
+  for (std::size_t i = 0; i < size; ++i) {
+    T item{};
+    Decode(in, item);
+    out.insert(std::move(item));
   }
 }
 
@@ -170,6 +203,12 @@ void Encode(std::string& out, const std::vector<T>& value);
 template <typename T>
 void Encode(std::string& out, const std::optional<T>& value);
 
+template <typename T, typename C>
+void Encode(std::string& out, const std::set<T, C>& value);
+
+template <typename K, typename V, typename C>
+void Encode(std::string& out, const std::map<K, V, C>& value);
+
 template <typename T>
 void Encode(std::string& out, const std::optional<T>& value) {
   out += value ? " 1" : " 0";
@@ -192,6 +231,26 @@ void Encode(std::string& out, const std::vector<T>& value) {
   }
 }
 
+template <typename T, typename C>
+void Encode(std::string& out, const std::set<T, C>& value) {
+  out += ' ';
+  out += std::to_string(value.size());
+  for (const auto& item : value) {
+    Encode(out, item);
+  }
+}
+
+// std::less<> already orders keys as the protocol does.
+template <typename K, typename V, typename C>
+void Encode(std::string& out, const std::map<K, V, C>& value) {
+  out += ' ';
+  out += std::to_string(value.size());
+  for (const auto& [key, item] : value) {
+    Encode(out, key);
+    Encode(out, item);
+  }
+}
+
 template <typename Result, typename... Parameters>
 std::string Call(Result (*function)(Parameters...), std::istream& in) {
   std::tuple<typename Storage<std::remove_cvref_t<Parameters>>::type...> args;
@@ -203,9 +262,43 @@ std::string Call(Result (*function)(Parameters...), std::istream& in) {
   return answer;
 }
 
-using Handler = std::string (*)(std::istream&);
-
 std::string Message(const std::exception& error);
+
+template <typename Result, typename... Parameters>
+std::string Read(Result (*function)(Parameters...), std::istream& in) {
+  std::tuple<typename Storage<std::remove_cvref_t<Parameters>>::type...> args;
+  std::apply([&in](auto&... arg) { (Decode(in, arg), ...); }, args);
+  const long long most = std::stoll(Next(in));
+  auto stream = std::apply(
+      [function](const auto&... arg) { return function(arg...); }, args);
+  std::string items;
+  std::string end = " stop";
+  long long count = 0;
+  if (most != 0) {
+    try {
+      for (auto it = stream.begin();; ++it) {
+        if (it == stream.end()) {
+          end = " end";
+          break;
+        }
+        Encode(items, *it);
+        if (++count == most) {
+          break;
+        }
+      }
+    } catch (const std::exception& error) {
+      end = " fail";
+      HexString(end, Message(error));
+    }
+    if (end != " stop" && !(stream.begin() == stream.end())) {
+      std::cerr << "the stream went on after it ended\n";
+      std::abort();
+    }
+  }
+  return "stream " + std::to_string(count) + items + end;
+}
+
+using Handler = std::string (*)(std::istream&);
 
 template <std::size_t Count>
 int Run(const Handler (&functions)[Count]) {

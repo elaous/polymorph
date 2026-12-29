@@ -180,7 +180,7 @@ func Uncloned(x ir.Expr) ir.Expr {
 
 // Computed reports whether a require message of the file is computed.
 func Computed(f *ir.File) bool {
-	return slices.ContainsFunc(f.Functions, func(f *ir.Function) bool { return ComputesMessage(f.Body) })
+	return slices.ContainsFunc(f.Functions, func(f *ir.Function) bool { return ComputesMessage(f.All()) })
 }
 
 // ComputesMessage reports whether the statements compute a failure message.

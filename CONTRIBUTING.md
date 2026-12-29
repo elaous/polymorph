@@ -7,7 +7,7 @@ is the specification and holds the to-do list.
 
 ## Setup
 
-You need Go 1.24 or newer.
+You need Go 1.26 or newer.
 
 ```sh
 git clone https://github.com/elaous/polymorph.git

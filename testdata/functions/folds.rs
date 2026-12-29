@@ -213,7 +213,7 @@ pub fn peak(
 
 #[allow(clippy::needless_bool)]
 #[must_use]
-pub fn any(
+pub fn any_of(
     _narrow: &[i8],
     _levels: &[u8],
     _wide: &[i64],

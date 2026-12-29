@@ -68,7 +68,7 @@ pub const ERR: &str = "err";
 
 pub const LEN: i64 = 3;
 
-pub const MATH: i64 = 2;
+const MATH: i64 = 2;
 
 pub const STRING: &str = "s";
 

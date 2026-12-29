@@ -30,7 +30,7 @@ service Records {
   rpc Checked(CheckedRequest) returns (Path) {
     option (polymorph.v1.function) = {
       require: { cel: "prefix != ''", message_cel: "'empty path: ' + path" }
-      body: "Path{prefix: prefix, all: all, parts: prefix.split('/')}"
+      body: "Path{prefix: prefix, all: whole, parts: prefix.split('/')}"
     };
   }
 
@@ -63,7 +63,7 @@ service Records {
     };
   }
 
-  rpc Default(Name) returns (Layout) {
+  rpc Fallback(Name) returns (Layout) {
     option (polymorph.v1.function) = {
       body: "name == '' ? Layout{kind: 'string'} : Layout{sort: name, kind: 'string', limit: 100 / int64(size(name)), strict: false}"
     };
@@ -99,7 +99,7 @@ message PathRequest { string path = 1; }
 message CheckedRequest {
   string path = 1;
   string prefix = 2;
-  bool all = 3;
+  bool whole = 3;
 }
 message Text { string value = 1; }
 message Number { int64 value = 1; }

@@ -389,11 +389,11 @@ pub fn choose(x: f64, low: f64, high: f64, _values: &[f64]) -> f64 {
 
 /// Keywords and predeclared names as parameters and locals.
 #[must_use]
-pub fn names(r#type: f64, len: f64, range: &[f64], math: f64, errors: f64) -> f64 {
-    let err = r#type + len;
+pub fn names(new: f64, func: f64, make: &[f64], delete: f64, errors: f64) -> f64 {
+    let err = new + func;
     let mut int = err;
-    for &float64 in range {
-        int = int + float64 * math + errors;
+    for &float64 in make {
+        int = int + float64 * delete + errors;
     }
     int
 }

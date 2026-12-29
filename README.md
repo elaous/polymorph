@@ -17,7 +17,7 @@ A function can also call methods that the caller implements, such as a cloud SDK
 
 ## Install
 
-You need Go 1.24 or newer.
+You need Go 1.26 or newer.
 
 ```sh
 go install github.com/elaous/polymorph/cmd/polymorph@latest
@@ -281,6 +281,34 @@ function summarize(lines: list<Line>) -> Summary {
 - The last expression is the result.
 - `private function` stays out of the public API, and `host Name { ... }` declares what the caller implements.
 
+A file can also hold constants, a function can return [named results](docs/functions.md#named-results) or a
+[stream](docs/functions.md#streams), and a body can build lists, [maps](docs/functions.md#maps) and
+[sets](docs/functions.md#sets):
+
+```
+package stats.v1
+
+const LIMIT = 100
+
+function range_of(a: list<int64>) -> (low: int64, high: int64) {
+  require size(a) > 0, "a is empty"
+  (low: math.least(a), high: math.greatest(a))
+}
+
+function spread(a: list<int64>) -> int64 {
+  let (low, high) = range_of(a)
+  high - low
+}
+
+function capped(a: list<int64>, b: list<int64>) -> stream<int64> {
+  (a + b).filter(x, x < LIMIT)
+}
+
+function count_words(words: list<string>, known: set<string>) -> map<string, int64> {
+  {"known": int64(size(words.filter(w, w in known))), "all": int64(size(words))}
+}
+```
+
 [docs/syntax.md](docs/syntax.md) has the full rules.
 
 ## Types
@@ -295,12 +323,14 @@ function summarize(lines: list<Line>) -> Summary {
 | `bytes` | `[]byte` | `bytes` | `Uint8Array` | `&[u8]` | `std::span<const std::uint8_t>` | `ReadOnlySpan<byte>` |
 
 The table shows parameter types. `list<T>` gives a list, and a struct gives a struct or class.
-[docs/functions.md](docs/functions.md#numbers) has the full rules.
+[docs/functions.md](docs/functions.md#numbers) has the full rules, and the types of
+[maps](docs/functions.md#maps), [sets](docs/functions.md#sets) and [streams](docs/functions.md#streams).
 
 ## Protobuf input
 
 polymorph also compiles a `.proto` file, with the same bodies and the same output. It ships
-`polymorph/v1/function.proto`, so there is nothing to download. `let` and `private` are only in `.poly`.
+`polymorph/v1/function.proto`, so there is nothing to download. `let`, `private`, constants and `set<T>` are only in
+`.poly`.
 
 ```proto
 syntax = "proto3";
@@ -335,6 +365,8 @@ The reference is [`cel-go`](https://github.com/google/cel-go), CEL's Go implemen
   refuses `-ffast-math`; some flags [cannot be guarded](docs/functions.md#c-floating-point).
 - A function that can fail says so the way its language does: an `error` in Go, a `Result` in Rust, an
   exception elsewhere.
+- A C# caller that passes a map or set with `string` keys MUST give it an
+  [ordinal comparer](docs/functions.md#maps).
 - What the compiler cannot translate faithfully, it rejects, with the position in the source file.
 
 This is checked by tests, not proven: conformance runs the functions under `testdata/` in all six
@@ -354,10 +386,16 @@ Inside a full vector search the ratio is about 1.00. The other languages are not
 
 ## Limits
 
-- A function returns one scalar, list or struct, or two or more named results.
+- A function returns one scalar, list, map, set or struct, two or more named results, or a [stream](docs/functions.md#streams).
 - A function can call others of its file, only as its whole result or the whole value of a `let`. `let (name, ...)`
   reads named results.
-- No maps, enums, oneofs, `google.protobuf` types or recursive structs.
+- No enums, oneofs, `google.protobuf` types or recursive structs. No list or map holds a list, map or set.
+- A stream function cannot call a host method.
+- A public name that any target would have to rename is [rejected](docs/syntax.md#6-names).
+- A `.poly` file and a constant string are each at most 1 MiB.
+- A file with a stream needs `go 1.26` or newer in the `go.mod` that builds the Go output.
+- The Rust output follows `rustfmt` by emulation, so `rustfmt` MAY still
+  [reformat long lines](docs/functions.md#output).
 - Only part of CEL: see [expressions](docs/functions.md#expressions).
 - A package name that C++ or Python cannot use is [rejected](docs/functions.md#names-that-clash).
 - Python and TypeScript output does not check that an argument is within its declared integer range.

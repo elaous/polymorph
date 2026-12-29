@@ -1,0 +1,66 @@
+package records.layout.v1
+
+struct Entry { names: list<string>, m: map<string, string>, s: set<string> }
+
+// A choice binding a local inside a list element.
+function picked(flag: bool, a: int64, b: int64) -> list<int64> {
+  [b, flag ? cel.bind(low, math.least(a, b), low) : a]
+}
+
+function picked_stream(flag: bool, text: string, other: string) -> stream<string> {
+  [flag ? cel.bind(tagged, text + "x", tagged) : other]
+}
+
+function medium_stream_identifiers_for_the_values_1(medium_stream_identifiers_for_the_values: list<int64>) -> stream<int64> {
+  medium_stream_identifiers_for_the_values.map(medium_stream_element_identifier, 100 / medium_stream_element_identifier)
+}
+
+function very_long_parameter_types(very_long_dictionary_parameter_name_that_keeps_going_and_going: map<string, int64>, very_long_key_parameter_name: string) -> bool {
+  very_long_key_parameter_name in very_long_dictionary_parameter_name_that_keeps_going_and_going
+}
+
+function very_long_condition(very_long_condition_parameter_name_that_keeps_going_and_going_and_going: bool, b: int64) -> list<int64> {
+  [very_long_condition_parameter_name_that_keeps_going_and_going_and_going ? 100 / b : b]
+}
+
+function very_long_contains(very_long_number_parameter_name_that_keeps_going_and_going_and_going_on: int64) -> bool {
+  very_long_number_parameter_name_that_keeps_going_and_going_and_going_on >= 0 && very_long_number_parameter_name_that_keeps_going_and_going_and_going_on < 10
+}
+
+function very_long_concatenation(very_long_first_list_parameter_name_going_on: list<int64>, very_long_second_list_parameter_name: list<int64>) -> int64 {
+  let joined = very_long_first_list_parameter_name_going_on + very_long_second_list_parameter_name + very_long_first_list_parameter_name_going_on
+  size(joined)
+}
+
+function contains_concatenation(haystack_parameter_name: string, needle_parameter_name_first: string) -> bool {
+  haystack_parameter_name.contains(needle_parameter_name_first + needle_parameter_name_first + needle_parameter_name_first)
+}
+
+function lookup_and_clone(dictionary_parameter_name_long_enough: map<string, string>, key_parameter_name_long_enough_too: string) -> string {
+  dictionary_parameter_name_long_enough[key_parameter_name_long_enough_too]
+}
+
+private function suffixed(words: list<string>) -> stream<string> { words.map(w, w + "!") }
+
+private function counted(counts: map<string, int64>) -> stream<string> { counts.filter(k, counts[k] > 0) }
+
+function chosen_argument(flag: bool, words: list<string>) -> stream<string> {
+  suffixed(flag ? words : ["z"])
+}
+
+function map_argument(words: list<string>) -> stream<string> {
+  [""] + counted({"a": size(words)})
+}
+
+function set_part(a: string, b: string) -> stream<string> {
+  [b] + list(set([a, b, "\U0001F600", "\uffff"]))
+}
+
+function looked_up_twice(r: Entry, k: string) -> bool {
+  r.m[k + ""] in r.s
+}
+
+function returned_local(flag: bool, s: set<int64>, k: int64) -> set<int64> {
+  let chosen = flag ? s : set([k])
+  chosen
+}

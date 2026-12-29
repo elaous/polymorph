@@ -1,0 +1,65 @@
+package records.owned.v1
+
+struct Blob { data: bytes }
+
+function tail_repeated(a: string, n: int64) -> stream<string> {
+  let tail = a + "!"
+  [a] + lists.range(n % 3).map(k, tail)
+}
+
+function indexed(a: list<string>, n: int64) -> stream<string> {
+  [""] + lists.range(n % 3).map(k, a[k])
+}
+
+function indexed_from_computed(a: list<string>, x: int64) -> stream<string> {
+  indexed(a + a, x)
+}
+
+function chosen(a: list<string>, n: int64) -> stream<string> {
+  [""] + (10 / n > 0 ? a.map(v, v + v) : a)
+}
+
+function chosen_from_computed(a: list<string>, n: int64) -> stream<string> {
+  chosen(a + a, n)
+}
+
+private function split_then_repeat(t: string, s: string, n: int64) -> stream<string> {
+  t.split(",").map(p, p + s) + lists.range(10 / n).map(k, s)
+}
+
+function split_from_computed(t: string, n: int64) -> stream<string> {
+  split_then_repeat(t + "a", t + "b", n)
+}
+
+function data_repeated(i: Blob, n: int64) -> stream<bytes> {
+  [i.data] + lists.range(n % 5).map(k, i.data)
+}
+
+function data_from_computed(d: bytes, n: int64) -> stream<bytes> {
+  data_repeated(Blob{data: d + d}, n)
+}
+
+function mapped_then_indexed(x: int64, b: list<string>) -> stream<string> {
+  let w = b.map(x, x + "!")
+  lists.range(x).map(k, w[k])
+}
+
+function mapped_or_borrowed(a: list<int64>, x: int64, b: list<string>) -> stream<string> {
+  let w = b.map(x, x + "!")
+  a[x] > 1 ? w : b
+}
+
+function mapped_or_filtered(a: list<int64>, b: list<string>) -> stream<string> {
+  let w = b.map(x, x + "!")
+  1 / a[0] > 0 ? w : b.filter(z, z != "")
+}
+
+function remapped_or_borrowed(a: list<int64>, x: int64, b: list<string>) -> stream<string> {
+  let w = b.map(x, x + "!")
+  a[x] > 1 ? w.map(q, q + "a") : b
+}
+
+function sized_by_local(b: list<string>) -> stream<int64> {
+  let w = b.map(x, x + "!")
+  {1: 1, 2: 2}.map(k, k + size(w))
+}

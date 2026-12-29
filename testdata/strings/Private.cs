@@ -4,7 +4,7 @@
 
 using System;
 
-namespace Private.V1;
+namespace Helpers.V1;
 
 public static class Private
 {
@@ -70,9 +70,14 @@ public static class Private
     }
 
     /// <summary>
-    /// ToInt32 shares its name with a generated helper.
+    /// Narrowed calls a function that a generated helper is named like.
     /// </summary>
-    public static int ToInt32(double value)
+    public static int Narrowed(double value)
+    {
+        return ToInt32(value);
+    }
+
+    private static int ToInt32(double value)
     {
         return Truncate(value);
     }

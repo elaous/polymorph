@@ -87,7 +87,7 @@ func (g *generator) implementation(out *strings.Builder, file *ir.File, h *ir.Ho
 		fmt.Fprintf(out, "  constructor(client: %s) {\n    this.client = client;\n  }\n\n", client)
 	}
 	for i, m := range h.Methods {
-		taken := emit.NewNamer(keywords...)
+		taken := emit.NewNamer(emit.TypeScriptKeywords...)
 		var params []string
 		for _, p := range m.Params {
 			params = append(params, taken.Unique(camel(p.Name, false))+": "+g.typeName(p.Type))

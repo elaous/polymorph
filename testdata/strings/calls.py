@@ -76,16 +76,16 @@ def or_third(items: Sequence[str], index: int) -> str:
 
 
 def shadowed(
-    path1: str,
+    route: str,
     strings: str,
     regexp: str,
     regexp_pattern: str,
-    re_: str,
+    pattern: str,
 ) -> str:
     """shadowed has parameters named like what its body calls."""
-    if _REGEXP_PATTERN.fullmatch(regexp) is None or re_ not in strings:
-        raise ValueError(regexp_pattern + path1)
-    return path(path1.strip("/"), strings, regexp)
+    if _REGEXP_PATTERN.fullmatch(regexp) is None or pattern not in strings:
+        raise ValueError(regexp_pattern + route)
+    return path(route.strip("/"), strings, regexp)
 
 
 def checked(region: str, kind: str, name: str) -> str:

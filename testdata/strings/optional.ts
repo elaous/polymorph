@@ -14,7 +14,7 @@ export interface Options {
 }
 
 export interface Group {
-  readonly main: Options;
+  readonly primary: Options;
   readonly rest: readonly Options[];
 }
 
@@ -66,11 +66,11 @@ export function same(a: Options, b: Options): boolean {
  * @param i int64, -(2^63) to 2^63 - 1
  */
 export function pick(g: Group, i: bigint): string {
-  if (g.main.name == null && g.rest.length === 0) {
-    throw new Error("no name under " + g.main.label);
+  if (g.primary.name == null && g.rest.length === 0) {
+    throw new Error("no name under " + g.primary.label);
   }
-  if (g.main.name != null) {
-    return (g.main.name ?? "");
+  if (g.primary.name != null) {
+    return (g.primary.name ?? "");
   }
   return (itemAt(g.rest, i).name ?? "");
 }

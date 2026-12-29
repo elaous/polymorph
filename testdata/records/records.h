@@ -60,7 +60,7 @@ struct Pair {
 [[nodiscard]] Path SplitPath(std::string_view path);
 
 [[nodiscard]] Path Checked(std::string_view path, std::string_view prefix,
-                           bool all);
+                           bool whole);
 
 // Domain lowers the ASCII letters after the first @.
 [[nodiscard]] std::string Domain(std::string_view path);
@@ -75,7 +75,7 @@ struct Pair {
 [[nodiscard]] std::string Probe(std::span<const Layout> layouts,
                                 std::int64_t n);
 
-[[nodiscard]] Layout Default(std::string_view name);
+[[nodiscard]] Layout Fallback(std::string_view name);
 
 }  // namespace records::v1
 

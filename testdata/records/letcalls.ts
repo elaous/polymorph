@@ -89,7 +89,7 @@ export function chained(a: bigint, b: bigint, c: bigint): bigint {
  * @param a int64, -(2^63) to 2^63 - 1
  * @param b int64, -(2^63) to 2^63 - 1
  */
-export function arguments1(a: bigint, b: bigint): bigint {
+export function quotients(a: bigint, b: bigint): bigint {
   const one = quotient(a, 1n);
   const arg = checkInt64(a + STEP);
   let result: bigint;

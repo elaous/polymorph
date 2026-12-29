@@ -12,7 +12,7 @@ import (
 	"github.com/elaous/polymorph/fn/ir"
 )
 
-func init() { emit.Register("csharp", Emitter{}) }
+func init() { emit.Register("csharp", Emitter{}, ir.Streams, ir.Maps, ir.Sets) }
 
 type Emitter struct{}
 
@@ -155,7 +155,7 @@ func (g *generator) host(out *strings.Builder, h *ir.HostService) {
 		}
 		params = append(params, g.framework("CancellationToken")+" cancellationToken")
 		summary(out, "    ", emit.Doc(m.Doc, m.Name, g.hostMethods[m]))
-		signature(out, "    ", "Task<"+g.typeName(m.Result, repArray)+"> "+g.hostMethods[m], params, ";")
+		signature(out, "    ", "Task<"+g.resultName(m.Result)+"> "+g.hostMethods[m], params, ";")
 	}
 	out.WriteString("}\n")
 }
@@ -177,7 +177,7 @@ func (g *generator) service(out *strings.Builder, service string) {
 			c.members[g.consts[constant]] = true
 		}
 	}
-	taken := emit.NewNamer(frameworkNames...)
+	taken := emit.NewNamer(emit.CSharpFramework...)
 	for name := range c.members {
 		taken.Unique(name)
 	}
@@ -303,17 +303,42 @@ func (g *generator) typeName(t ir.Type, r rep) string {
 			return "List<" + item + ">"
 		}
 		return item + "[]"
+	case ir.Map:
+		return g.dictionary("IReadOnlyDictionary", t)
+	case ir.Set:
+		return g.set("IReadOnlySet", t)
 	case ir.Record:
 		if t.Message.Results {
 			fields := make([]string, len(t.Message.Fields))
 			for i, f := range t.Message.Fields {
-				fields[i] = g.typeName(f.Type, repArray) + " " + g.fields[f]
+				fields[i] = g.resultName(f.Type) + " " + g.fields[f]
 			}
 			return "(" + strings.Join(fields, ", ") + ")"
 		}
 		return g.types[t.Message]
 	}
 	return typeNames[t.Kind]
+}
+
+// resultName is the type of a value that a method returns.
+func (g *generator) resultName(t ir.Type) string {
+	switch t.Kind {
+	case ir.Map:
+		return g.dictionary("SortedDictionary", t)
+	case ir.Set:
+		return g.set("SortedSet", t)
+	}
+	return g.typeName(t, repArray)
+}
+
+func (g *generator) dictionary(name string, t ir.Type) string {
+	g.usings["System.Collections.Generic"] = true
+	return name + "<" + g.typeName(*t.Key, repArray) + ", " + g.typeName(*t.Elem, repArray) + ">"
+}
+
+func (g *generator) set(name string, t ir.Type) string {
+	g.usings["System.Collections.Generic"] = true
+	return name + "<" + g.typeName(*t.Elem, repArray) + ">"
 }
 
 var tupleMember = regexp.MustCompile(`^Item[0-9]+$`)
@@ -338,12 +363,6 @@ var keywords = words(`abstract as base bool break byte case catch char checked c
 
 // A member of one of these names hides what object declares.
 var objectMembers = []string{"Equals", "Finalize", "GetHashCode", "GetType", "MemberwiseClone", "ReferenceEquals", "ToString"}
-
-// Framework names that generated code writes unqualified.
-var frameworkNames = strings.Fields(`System Math MathF Encoding Utf8 List ReadOnlySpan Task CancellationToken IReadOnlyList
-	Func Regex RegexOptions GeneratedRegex Rune StringComparison ArgumentException ArgumentOutOfRangeException ArithmeticException DecoderFallbackException
-	DivideByZeroException IndexOutOfRangeException InvalidOperationException OverflowException
-	IBinaryInteger IMinMaxValue INumber StringBuilder ArrayBufferWriter`)
 
 func words(s string) map[string]bool {
 	set := map[string]bool{}
@@ -407,7 +426,7 @@ func newGenerator(file *ir.File) *generator {
 	}
 	g.namespace = strings.Join(segments, ".")
 
-	top := emit.NewNamer(frameworkNames...)
+	top := emit.NewNamer(emit.CSharpFramework...)
 	for _, m := range file.Messages {
 		if m.Results {
 			g.tupleNames(m)
@@ -445,7 +464,7 @@ func newGenerator(file *ir.File) *generator {
 			members[c.Service] = emit.NewNamer(g.classes[c.Service])
 		}
 		name := pascal(c.Name)
-		if slices.Contains(frameworkNames, name) || slices.Contains(objectMembers, name) {
+		if slices.Contains(emit.CSharpFramework, name) || slices.Contains(objectMembers, name) {
 			name += "1"
 		}
 		g.consts[c] = members[c.Service].Unique(name)
@@ -471,9 +490,10 @@ func (g *generator) segment(name string) bool {
 
 // namespaceOf lists the types that System does not hold itself.
 var namespaceOf = map[string]string{
-	"Encoding": "Text", "Rune": "Text", "Utf8": "Text.Unicode", "RegexOptions": "Text.RegularExpressions",
+	"Encoding": "Text", "IEnumerable": "Collections.Generic", "Rune": "Text", "Utf8": "Text.Unicode", "RegexOptions": "Text.RegularExpressions",
 	"StringBuilder": "Text", "ArrayBufferWriter": "Buffers",
 	"Regex": "Text.RegularExpressions", "CancellationToken": "Threading",
+	"KeyNotFoundException": "Collections.Generic",
 }
 
 func qualified(name string) string {

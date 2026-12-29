@@ -35,6 +35,15 @@ std::string Record(AuditLogHost& host, std::string_view user,
   return Send(host, StrCat({user, " ", action}));
 }
 
+std::string RecordTheActionOfAUserUnderANameLongEnoughToWrapTheBound(
+    AuditLogHost& host, std::string_view user) {
+  return Record(host, user, "seen");
+}
+
+std::string RecordTwice(AuditLogHost& host, std::string_view user) {
+  return host.Append(user);
+}
+
 namespace {
 
 std::string Send(AuditLogHost& host, std::string_view entry) {

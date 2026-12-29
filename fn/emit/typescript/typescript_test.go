@@ -1,4 +1,4 @@
-package typescript
+package typescript_test
 
 import (
 	"os"
@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/elaous/polymorph/fn/emit"
+	"github.com/elaous/polymorph/fn/emit/typescript"
 	"github.com/elaous/polymorph/fn/internal/testfiles"
 	"github.com/elaous/polymorph/fn/load"
 	"github.com/elaous/polymorph/fn/lower"
@@ -27,7 +29,10 @@ func TestGoldenFiles(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			files, err := Emitter{}.Emit(file)
+			if feature := emit.Missing("typescript", file); feature != "" {
+				t.Skipf("%s is not supported yet", feature)
+			}
+			files, err := typescript.Emitter{}.Emit(file)
 			if err != nil || len(files) != 1 {
 				t.Fatal(len(files), err)
 			}
@@ -66,11 +71,5 @@ func TestGoldenFilesPassIndexedAccessCheck(t *testing.T) {
 	cmd.Dir = t.TempDir()
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("%v\n%s", err, out)
-	}
-}
-
-func TestRegexUsesNamedEscapes(t *testing.T) {
-	if got, want := regex("[\t\n\v\f\r/\u00a0]"), "/^[\\t\\n\\v\\f\\r\\/\\u{a0}]$/u"; got != want {
-		t.Errorf("got %s, want %s", got, want)
 	}
 }

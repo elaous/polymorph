@@ -15,7 +15,9 @@ const (
 	// attributeWidth is attr_fn_like_width.
 	attributeWidth = 70
 	structWidth    = 18
-	tab            = 4
+	// movedWidth is measured from rustfmt's set literals.
+	movedWidth = 67
+	tab        = 4
 )
 
 const (
@@ -46,6 +48,8 @@ const (
 	structure
 	initializer
 	tuple
+	// entry is a key and value; unlike results, it breaks.
+	entry
 )
 
 type node struct {
@@ -57,6 +61,8 @@ type node struct {
 	links []link
 	// try appends ? to a call.
 	try bool
+	// nested braces an else that is itself an if.
+	nested bool
 }
 
 type link struct {
@@ -150,13 +156,13 @@ func (n *node) flat() string {
 		return out
 	case call:
 		return n.text + "(" + joined(n.kids) + ")" + question(n.try)
-	case tuple:
+	case tuple, entry:
 		return "(" + joined(n.kids) + ")"
 	case array:
 		return n.text + joined(n.kids) + "]"
 	case choice:
 		other := "{ " + n.kids[2].flat() + " }"
-		if n.kids[2].shape == choice {
+		if n.kids[2].shape == choice && !n.nested {
 			other = n.kids[2].flat()
 		}
 		return "if " + n.kids[0].flat() + " { " + n.kids[1].flat() + " } else " + other
@@ -216,7 +222,13 @@ func width(s string) int {
 }
 
 func unbreakable(args []*node) bool {
-	return len(args) == 1 && (args[0].shape == atom || args[0].shape == tuple || args[0].shape == cast || args[0].shape == chain && len(args[0].links) == 1)
+	return len(args) == 1 && (args[0].shape == atom || args[0].shape == tuple || args[0].shape == cast ||
+		args[0].shape == chain && len(args[0].links) == 1 || args[0].shape == prefix && borrowed(args[0].kids[0]))
+}
+
+// borrowed reports an operand rustfmt keeps beside its callee.
+func borrowed(x *node) bool {
+	return x.shape == atom || x.shape == chain && x.kids[0].shape == array && width(joined(x.kids[0].kids)) <= argsWidth
 }
 
 func (n *node) tooWide() bool {
@@ -233,19 +245,21 @@ func (n *node) tooWide() bool {
 			}
 		}
 	case call:
-		if width(joined(n.kids)) > argsWidth && !unbreakable(n.kids) {
+		// Entries have the array's limit, not the call's.
+		if width(joined(n.kids)) > argsWidth && !unbreakable(n.kids) && !entries(n.kids) && !setOf(n) {
 			return true
 		}
 	case array:
-		if width(joined(n.kids)) > argsWidth && !unbreakable(n.kids) {
+		// A sole entry is held to its own limit.
+		if width(joined(n.kids)) > argsWidth && !unbreakable(n.kids) && !(len(n.kids) == 1 && n.kids[0].shape == entry) {
 			return true
 		}
-	case tuple:
+	case tuple, entry:
 		if width(joined(n.kids)) > argsWidth {
 			return true
 		}
 	case choice:
-		if width(n.flat()) > ifWidth || n.kids[2].shape == choice {
+		if width(n.flat()) > ifWidth || n.kids[1].shape == choice || n.kids[2].shape == choice {
 			return true
 		}
 	case structure:
@@ -291,7 +305,11 @@ func (n *node) render(ind, col, trail int) string {
 	case paren:
 		return "(" + n.kids[0].render(ind, col+1, trail+1) + ")"
 	case cast:
-		return n.kids[0].render(ind, col, trail) + " as " + n.text
+		x := n.kids[0].render(ind, col, trail)
+		if !strings.Contains(x, "\n") && col+width(x+" as "+n.text)+trail > maxWidth {
+			return x + "\n" + pad(ind+tab) + "as " + n.text
+		}
+		return x + " as " + n.text
 	case index:
 		x := n.kids[0].render(ind, col, trail)
 		return x + "[" + n.kids[1].render(ind, column(x, col)+1, trail+1) + "]"
@@ -303,7 +321,7 @@ func (n *node) render(ind, col, trail int) string {
 		return renderArgs(n.text+"(", n.kids, ")"+question(n.try), ind, col, trail)
 	case array:
 		return n.opened(ind, col, trail)
-	case tuple:
+	case tuple, entry:
 		if short(n.kids) && !slices.ContainsFunc(n.kids, func(k *node) bool { return !k.simple() }) {
 			return packed("(", n.kids, ")", ind)
 		}
@@ -313,7 +331,11 @@ func (n *node) render(ind, col, trail int) string {
 	case structure:
 		return vertical(n.text+" {", n.kids, "}", ind)
 	case initializer:
-		return n.text + ": " + n.kids[0].render(ind, col+width(n.text)+2, trail)
+		x, at := n.kids[0], col+width(n.text)+2
+		if !x.fits(at, trail) && x.fits(ind+tab, trail) && !opensArray(x) {
+			return n.text + ":\n" + pad(ind+tab) + x.flat()
+		}
+		return n.text + ": " + x.render(ind, at, trail)
 	}
 	return n.text
 }
@@ -321,7 +343,7 @@ func (n *node) render(ind, col, trail int) string {
 func (n *node) renderChoice(ind, col int) string {
 	head := n.kids[0].header("if ", ind, col)
 	out := head + "\n" + pad(ind+tab) + n.kids[1].tail(ind+tab) + "\n" + pad(ind) + "} else "
-	if n.kids[2].shape == choice {
+	if n.kids[2].shape == choice && !n.nested {
 		return out + n.kids[2].renderChoice(ind, ind+len("} else "))
 	}
 	return out + "{\n" + pad(ind+tab) + n.kids[2].tail(ind+tab) + "\n" + pad(ind) + "}"
@@ -401,7 +423,17 @@ func (n *node) blockLike() bool {
 func (n *node) renderChain(ind, col, trail int) string {
 	out := n.kids[0].render(ind, col, trail)
 	links, at := n.links, ind+tab
+	// A lone call overflows beside its root.
+	if len(links) == 1 && links[0].args != nil && !strings.Contains(out, "\n") &&
+		col+width(out+"."+links[0].name+"(")+trail <= maxWidth &&
+		(at+width(links[0].flat())+trail > maxWidth || strings.Contains(links[0].render(at, at, trail), "\n")) {
+		return out + links[0].render(ind, col+width(out), trail)
+	}
+	// A closing line that starts a link is not dedented.
+	linked := n.kids[0].shape == paren && strings.HasPrefix(strings.TrimSpace(out[strings.LastIndexByte(out, '\n')+1:]), ".")
 	switch {
+	case strings.Contains(out, "\n") && linked:
+		out += "\n" + pad(at)
 	case strings.Contains(out, "\n"):
 		if n.kids[0].blockLike() {
 			at = ind
@@ -409,8 +441,13 @@ func (n *node) renderChain(ind, col, trail int) string {
 		out += "\n" + pad(at)
 	case col-ind+width(out) <= tab:
 		// A link on the root's line indents from the statement.
-		out += links[0].render(ind, col+width(out))
-		links = links[1:]
+		for len(links) > 0 && !strings.Contains(out, "\n") && col-ind+width(out) <= tab {
+			out += links[0].render(ind, col+width(out), 0)
+			links = links[1:]
+		}
+		if strings.Contains(out, "\n") {
+			at = ind
+		}
 		if len(links) > 0 {
 			out += "\n" + pad(at)
 		}
@@ -421,26 +458,26 @@ func (n *node) renderChain(ind, col, trail int) string {
 		if i > 0 {
 			out += "\n" + pad(at)
 		}
-		out += l.render(at, column(out, col))
+		out += l.render(at, column(out, col), 0)
 	}
 	return out
 }
 
-func (l link) render(ind, col int) string {
+func (l link) render(ind, col, trail int) string {
 	if l.args == nil {
 		return "." + l.name + question(l.try)
 	}
 	wide := slices.ContainsFunc(l.args, (*node).tooWide)
-	if !wide && col+width(l.flat()) <= maxWidth && (width(joined(l.args)) <= argsWidth || unbreakable(l.args)) {
+	if !wide && col+width(l.flat())+trail <= maxWidth && (width(joined(l.args)) <= argsWidth || unbreakable(l.args)) {
 		return l.flat()
 	}
-	return renderArgs("."+l.name+"(", l.args, ")"+question(l.try), ind, col, 0)
+	return renderArgs("."+l.name+"(", l.args, ")"+question(l.try), ind, col, trail)
 }
 
 // opened writes an array over several lines.
 func (n *node) opened(ind, col, trail int) string {
-	// rustfmt overflows a sole struct.
-	if len(n.kids) == 1 && n.kids[0].shape == structure {
+	// rustfmt overflows a sole struct or entry.
+	if len(n.kids) == 1 && (n.kids[0].shape == structure || n.kids[0].shape == entry) {
 		return n.text + n.kids[0].render(ind, col+len(n.text), trail+1) + "]"
 	}
 	if short(n.kids) {
@@ -454,12 +491,66 @@ func renderArgs(open string, args []*node, end string, ind, col, trail int) stri
 	if len(args) == 1 {
 		switch a := args[0]; a.shape {
 		case call:
+			// A nested call is held to the arguments' width.
+			if width(a.text) >= argsWidth {
+				if col+width(open+a.flat()+end)+trail <= maxWidth {
+					return open + a.flat() + end
+				}
+				break
+			}
 			inner := open + a.text + "("
+			// The outer call's limit opens a map literal.
+			if entries(a.kids) && (width(a.flat()) > argsWidth || col+width(open+a.flat()+end)+trail > maxWidth) {
+				list := a.kids[0]
+				text := ""
+				if len(list.kids) == 1 {
+					text = list.text + vertical("(", list.kids[0].kids, ")", ind) + "]"
+				} else {
+					text = list.opened(ind, col+width(inner), trail+len(end)+1)
+				}
+				return inner + text + ")" + question(a.try) + end
+			}
+			if arrayCall(a) {
+				if width(a.flat()) > argsWidth && !(setOf(a) && unbreakable(a.kids[0].kids)) {
+					inner := open + a.text + "("
+					text := a.kids[0].opened(ind, col+width(inner), trail+len(end)+1)
+					return inner + text + ")" + question(a.try) + end
+				}
+				return open + a.render(ind, col+width(open), trail+len(end)) + end
+			}
 			if width(joined(a.kids)) > argsWidth || width(a.flat()) > argsWidth {
+				// An overlong outer call forces these open.
+				if len(a.kids) == 1 && a.kids[0].shape == choice {
+					return inner + a.kids[0].renderChoice(ind, col+width(inner)) + ")" + question(a.try) + end
+				}
+				if k := a.kids[0]; len(a.kids) == 1 && k.shape == call && entries(k.kids) && len(k.kids[0].kids) == 1 {
+					return inner + k.text + "(" + vertical("[(", k.kids[0].kids[0].kids, ")]", ind) + ")" + question(k.try) + ")" + question(a.try) + end
+				}
+				// Nesting limits each level, so the innermost call breaks.
+				if len(a.kids) == 1 && a.kids[0].shape == call && len(a.kids[0].kids) > 0 {
+					k := a.kids[0]
+					// Each level takes its callee from that width.
+					if width(inner[strings.Index(inner, "(")+1:]+k.text) >= argsWidth && strings.Contains(open, "(") {
+						return vertical(inner, a.kids, ")"+question(a.try)+end, ind)
+					}
+					if width(k.flat()) <= argsWidth {
+						return vertical(inner+k.text+"(", k.kids, ")"+question(k.try)+")"+question(a.try)+end, ind)
+					}
+				}
+				if len(a.kids) == 1 && (a.kids[0].shape == call || a.kids[0].shape == structure) {
+					return renderArgs(inner, a.kids, ")"+question(a.try)+end, ind, col, trail)
+				}
 				return vertical(inner, a.kids, ")"+question(a.try)+end, ind)
 			}
 			return open + a.render(ind, col+width(open), trail+len(end)) + end
 		case array:
+			if open == setFrom {
+				// A short literal that fits below moves there whole.
+				if !a.fits(col+width(open), trail+len(end)) && !a.tooWide() && width(a.flat()) <= movedWidth {
+					return vertical(open, args, end, ind)
+				}
+				return open + a.render(ind, col+width(open), trail+len(end)) + end
+			}
 			// As an argument, the array as a whole has the limit.
 			if width(a.flat()) > argsWidth {
 				// A sole unbreakable element takes no trailing comma.
@@ -469,27 +560,63 @@ func renderArgs(open string, args []*node, end string, ind, col, trail int) stri
 				return open + a.opened(ind, col+width(open), trail+len(end)) + end
 			}
 			return open + a.render(ind, col+width(open), trail+len(end)) + end
-		case binary, paren, prefix:
-			if a.shape == prefix && a.kids[0].shape != paren {
+		case binary, prefix, paren, choice, structure, tuple, entry:
+			if a.shape == prefix && a.kids[0].shape == chain && a.kids[0].kids[0].shape == array && !borrowed(a.kids[0]) {
+				break
+			}
+			if a.shape == choice && width("if "+a.kids[0].flat()+" {") > argsWidth {
+				break
+			}
+			if a.shape == binary || a.shape == paren || a.shape == prefix && a.kids[0].shape == paren {
+				// A binary argument must also fit vertically, before its comma.
+				fits := a.shape != binary || ind+tab+width(a.flat()) < maxWidth
+				if flat := open + a.flat() + end; fits && !a.tooWide() && col+width(flat)+trail <= maxWidth {
+					return flat
+				}
+				if s, ok := overflowed(open, a, end, ind, col, trail); ok {
+					return s
+				}
+				break
+			}
+			return open + a.render(ind, col+width(open), trail+len(end)) + end
+		case cast:
+			if x := a.kids[0]; x.shape == chain && arrayCall(x.kids[0]) {
 				return open + a.render(ind, col+width(open), trail+len(end)) + end
 			}
-			// A binary argument must also fit vertically, before its comma.
-			fits := a.shape != binary || ind+tab+width(a.flat()) < maxWidth
-			if flat := open + a.flat() + end; fits && !a.tooWide() && col+width(flat)+trail <= maxWidth {
-				return flat
-			}
-			if s, ok := overflowed(open, a, end, ind, col, trail); ok {
-				return s
-			}
-		case choice, structure, tuple:
-			return open + a.render(ind, col+width(open), trail+len(end)) + end
 		case chain:
-			if a.kids[0].shape == array || overflows(open, a, ind, col, trail+len(end)) && !a.fits(col+width(open), trail+len(end)) {
+			// A clone follows its overflowing call.
+			cloned := len(a.links) == 1 && a.links[0].name == "clone" &&
+				a.kids[0].shape == call && width(joined(a.kids[0].kids)) > argsWidth
+			list := a.kids[0]
+			short := len(a.links) == 1 || list.tooWide() || width(list.flat()) <= argsWidth
+			if a.kids[0].shape == array && short && combines(open) || cloned ||
+				combines(open) && a.kids[0].shape == atom && len(a.links) > 1 ||
+				overflows(open, a, ind, col, trail+len(end)) && !a.fits(col+width(open), trail+len(end)) {
 				return open + a.render(ind, col+width(open), trail+len(end)) + end
 			}
 		}
 	}
 	return vertical(open, args, end, ind)
+}
+
+// combines reports a callee narrower than a tab, which keeps broken chains.
+func combines(open string) bool {
+	callee := strings.TrimSuffix(open, "(")
+	return len(callee)-strings.LastIndex(callee, "(")-1 < tab
+}
+
+func arrayCall(x *node) bool {
+	return x.shape == call && len(x.kids) == 1 && x.kids[0].shape == array
+}
+
+const setFrom = "BTreeSet::from("
+
+// setOf is a set literal, held to its array's limit.
+func setOf(n *node) bool { return n.text+"(" == setFrom && arrayCall(n) }
+
+// entries reports the sole argument of a map literal.
+func entries(args []*node) bool {
+	return len(args) == 1 && args[0].shape == array && len(args[0].kids) > 0 && args[0].kids[0].shape == entry
 }
 
 // overflows reports whether rustfmt keeps a sole argument beside its callee.
@@ -556,6 +683,14 @@ func vertical(open string, args []*node, end string, ind int) string {
 }
 
 func (n *node) header(keyword string, ind, col int) string {
+	// The brace moves down before the condition breaks.
+	if at := col + len(keyword); !n.fits(at, 2) && n.fits(at, 0) {
+		return keyword + n.flat() + "\n" + pad(ind) + "{"
+	}
+	// A loop's iterator moves below "in".
+	if strings.HasPrefix(keyword, "for ") && !n.fits(col+len(keyword), 2) && n.fits(ind+tab, 0) {
+		return strings.TrimRight(keyword, " ") + "\n" + pad(ind+tab) + n.flat() + "\n" + pad(ind) + "{"
+	}
 	s := n.render(ind, col+len(keyword), 2)
 	if strings.Contains(s, "\n") {
 		// The brace moves to its own line and takes no width.
@@ -563,6 +698,18 @@ func (n *node) header(keyword string, ind, col int) string {
 		return keyword + s + "\n" + pad(ind) + "{"
 	}
 	return keyword + s + " {"
+}
+
+// opensArray reports a chain that can break after its "[".
+func opensArray(x *node) bool {
+	if x.shape != chain {
+		return false
+	}
+	root := x.kids[0]
+	if arrayCall(root) {
+		root = root.kids[0]
+	}
+	return root.shape == array && width(joined(root.kids)) > argsWidth
 }
 
 func statement(lhs string, rhs *node, end string, ind int) string {
@@ -575,16 +722,26 @@ func statement(lhs string, rhs *node, end string, ind int) string {
 		lhs += " "
 		col = column(lhs, col)
 	}
-	if rhs.fits(col, trail) {
+	charge := 0
+	if rhs.shape == chain && (len(rhs.links) > 1 || rhs.kids[0].shape == call) && rhs.links[len(rhs.links)-1].try {
+		// rustfmt charges a trailing ? beyond its width.
+		charge = 2
+	}
+	if rhs.fits(col, trail+charge) {
 		return pad(ind) + lhs + rhs.flat() + end
 	}
-	splits := rhs.shape == chain && (len(rhs.links) > 1 || rhs.kids[0].shape == call)
 	assigns := strings.HasSuffix(lhs, "= ")
-	if assigns && !splits && rhs.shape != choice && rhs.fits(ind+tab, len(end)) {
+	if assigns && rhs.fits(ind+tab, len(end)) && !opensArray(rhs) {
 		return pad(ind) + strings.TrimRight(lhs, " ") + "\n" + pad(ind+tab) + rhs.flat() + end
 	}
 	// A callee that cannot start the line moves below.
-	if lhs != "" && rhs.shape == call && col+width(rhs.text)+1 > maxWidth {
+	if lhs != "" && (rhs.shape == call && col+width(rhs.text)+1 > maxWidth ||
+		rhs.shape == structure && col+width(rhs.text)+2 > maxWidth ||
+		rhs.shape == chain && rhs.kids[0].shape != array && rhs.kids[0].shape != paren && !opensArray(rhs) && col+width(rhs.kids[0].flat()) > maxWidth) {
+		return pad(ind) + strings.TrimRight(lhs, " ") + "\n" + pad(ind+tab) + rhs.render(ind+tab, ind+tab, len(end)) + end
+	}
+	// A condition that cannot share the line moves the whole if.
+	if lhs != "" && rhs.shape == choice && rhs.kids[0].shape != binary && rhs.kids[0].shape != chain && !rhs.kids[0].fits(col+len("if "), 0) {
 		return pad(ind) + strings.TrimRight(lhs, " ") + "\n" + pad(ind+tab) + rhs.render(ind+tab, ind+tab, len(end)) + end
 	}
 	same := rhs.render(ind, col, trail)

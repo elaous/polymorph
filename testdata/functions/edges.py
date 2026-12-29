@@ -21,8 +21,8 @@ class P:
 
 def a(
     at: Sequence[float],
-    len_: Sequence[int],
-    min_: int,
+    sizes: Sequence[int],
+    least: int,
     concat: int,
     f: float,
     ps: Sequence[P],
@@ -32,8 +32,8 @@ def a(
     flag: bool,
     flags: Sequence[bool],
 ) -> list[float]:
-    """len_: int64 items, -2**63 to 2**63 - 1.
-    min_: int64, -2**63 to 2**63 - 1.
+    """sizes: int64 items, -2**63 to 2**63 - 1.
+    least: int64, -2**63 to 2**63 - 1.
     concat: uint64, 0 to 2**64 - 1.
     f: float32.
     """
@@ -44,8 +44,8 @@ def a(
 
 def bb(
     at: Sequence[float],
-    len_: Sequence[int],
-    min_: int,
+    sizes: Sequence[int],
+    least: int,
     concat: int,
     f: float,
     ps: Sequence[P],
@@ -55,30 +55,31 @@ def bb(
     flag: bool,
     flags: Sequence[bool],
 ) -> int:
-    """len_: int64 items, -2**63 to 2**63 - 1.
-    min_: int64, -2**63 to 2**63 - 1.
+    """sizes: int64 items, -2**63 to 2**63 - 1.
+    least: int64, -2**63 to 2**63 - 1.
     concat: uint64, 0 to 2**64 - 1.
     f: float32.
     """
-    min_ = operator.index(min_)
+    least = operator.index(least)
+    result: Sequence[int]
     if flag:
-        result = len_
+        result = sizes
     else:
-        out = [x for x in map(operator.index, len_) if x > 0]
+        out = [x for x in map(operator.index, sizes) if x > 0]
         result = out
-    if min_ > 0:
-        result1 = min_
+    if least > 0:
+        result1 = least
     else:
-        result1 = operator.index(_at(len_, 0))
+        result1 = operator.index(_at(sizes, 0))
     return (
-        _int64(_int64(len(result) + result1) + (_quotient(min_, 2) if flag else _remainder(min_, 3) if min_ < 0 else 7))
+        _int64(_int64(len(result) + result1) + (_quotient(least, 2) if flag else _remainder(least, 3) if least < 0 else 7))
     )
 
 
 def c(
     at: Sequence[float],
-    len_: Sequence[int],
-    min_: int,
+    sizes: Sequence[int],
+    least: int,
     concat: int,
     f: float,
     ps: Sequence[P],
@@ -88,8 +89,8 @@ def c(
     flag: bool,
     flags: Sequence[bool],
 ) -> bool:
-    """len_: int64 items, -2**63 to 2**63 - 1.
-    min_: int64, -2**63 to 2**63 - 1.
+    """sizes: int64 items, -2**63 to 2**63 - 1.
+    least: int64, -2**63 to 2**63 - 1.
     concat: uint64, 0 to 2**64 - 1.
     f: float32.
     """
@@ -106,8 +107,8 @@ def c(
 
 def dd(
     at: Sequence[float],
-    len_: Sequence[int],
-    min_: int,
+    sizes: Sequence[int],
+    least: int,
     concat: int,
     f: float,
     ps: Sequence[P],
@@ -117,8 +118,8 @@ def dd(
     flag: bool,
     flags: Sequence[bool],
 ) -> str:
-    """len_: int64 items, -2**63 to 2**63 - 1.
-    min_: int64, -2**63 to 2**63 - 1.
+    """sizes: int64 items, -2**63 to 2**63 - 1.
+    least: int64, -2**63 to 2**63 - 1.
     concat: uint64, 0 to 2**64 - 1.
     f: float32.
     """
@@ -132,8 +133,8 @@ def dd(
 
 def e(
     at: Sequence[float],
-    len_: Sequence[int],
-    min_: int,
+    sizes: Sequence[int],
+    least: int,
     concat: int,
     f: float,
     ps: Sequence[P],
@@ -143,8 +144,8 @@ def e(
     flag: bool,
     flags: Sequence[bool],
 ) -> P:
-    """len_: int64 items, -2**63 to 2**63 - 1.
-    min_: int64, -2**63 to 2**63 - 1.
+    """sizes: int64 items, -2**63 to 2**63 - 1.
+    least: int64, -2**63 to 2**63 - 1.
     concat: uint64, 0 to 2**64 - 1.
     f: float32.
     """
@@ -157,8 +158,8 @@ def e(
 
 def ff(
     at: Sequence[float],
-    len_: Sequence[int],
-    min_: int,
+    sizes: Sequence[int],
+    least: int,
     concat: int,
     f: float,
     ps: Sequence[P],
@@ -168,19 +169,19 @@ def ff(
     flag: bool,
     flags: Sequence[bool],
 ) -> list[int]:
-    """len_: int64 items, -2**63 to 2**63 - 1.
-    min_: int64, -2**63 to 2**63 - 1.
+    """sizes: int64 items, -2**63 to 2**63 - 1.
+    least: int64, -2**63 to 2**63 - 1.
     concat: uint64, 0 to 2**64 - 1.
     f: float32.
     """
-    r = list(range(len(len_)))
-    return [_int64(operator.index(_at(len_, i)) + i) for i in r]
+    r = list(range(len(sizes)))
+    return [_int64(operator.index(_at(sizes, i)) + i) for i in r]
 
 
 def g(
     at: Sequence[float],
-    len_: Sequence[int],
-    min_: int,
+    sizes: Sequence[int],
+    least: int,
     concat: int,
     f: float,
     ps: Sequence[P],
@@ -190,8 +191,8 @@ def g(
     flag: bool,
     flags: Sequence[bool],
 ) -> int:
-    """len_: int64 items, -2**63 to 2**63 - 1.
-    min_: int64, -2**63 to 2**63 - 1.
+    """sizes: int64 items, -2**63 to 2**63 - 1.
+    least: int64, -2**63 to 2**63 - 1.
     concat: uint64, 0 to 2**64 - 1.
     f: float32.
     """
@@ -201,8 +202,8 @@ def g(
 
 def h(
     at: Sequence[float],
-    len_: Sequence[int],
-    min_: int,
+    sizes: Sequence[int],
+    least: int,
     concat: int,
     f: float,
     ps: Sequence[P],
@@ -212,8 +213,8 @@ def h(
     flag: bool,
     flags: Sequence[bool],
 ) -> float:
-    """len_: int64 items, -2**63 to 2**63 - 1.
-    min_: int64, -2**63 to 2**63 - 1.
+    """sizes: int64 items, -2**63 to 2**63 - 1.
+    least: int64, -2**63 to 2**63 - 1.
     concat: uint64, 0 to 2**64 - 1.
     f: float32.
     """
@@ -223,8 +224,8 @@ def h(
 
 def hh(
     at: Sequence[float],
-    len_: Sequence[int],
-    min_: int,
+    sizes: Sequence[int],
+    least: int,
     concat: int,
     f: float,
     ps: Sequence[P],
@@ -234,8 +235,8 @@ def hh(
     flag: bool,
     flags: Sequence[bool],
 ) -> float:
-    """len_: int64 items, -2**63 to 2**63 - 1.
-    min_: int64, -2**63 to 2**63 - 1.
+    """sizes: int64 items, -2**63 to 2**63 - 1.
+    least: int64, -2**63 to 2**63 - 1.
     concat: uint64, 0 to 2**64 - 1.
     f: float32.
     """
@@ -247,8 +248,8 @@ def hh(
 
 def i2(
     at: Sequence[float],
-    len_: Sequence[int],
-    min_: int,
+    sizes: Sequence[int],
+    least: int,
     concat: int,
     f: float,
     ps: Sequence[P],
@@ -258,25 +259,25 @@ def i2(
     flag: bool,
     flags: Sequence[bool],
 ) -> int:
-    """len_: int64 items, -2**63 to 2**63 - 1.
-    min_: int64, -2**63 to 2**63 - 1.
+    """sizes: int64 items, -2**63 to 2**63 - 1.
+    least: int64, -2**63 to 2**63 - 1.
     concat: uint64, 0 to 2**64 - 1.
     f: float32.
     """
-    min_ = operator.index(min_)
-    left = _int64(abs(min_))
-    if len(len_) == 0:
+    least = operator.index(least)
+    left = _int64(abs(least))
+    if len(sizes) == 0:
         raise ValueError("empty list")
-    smallest = operator.index(len_[0])
-    for i in range(1, len(len_)):
-        smallest = min(smallest, operator.index(len_[i]))
-    return _int64(_int64(left + smallest) + max(min(min_, 3), 2, len(s)))
+    smallest = operator.index(sizes[0])
+    for i in range(1, len(sizes)):
+        smallest = min(smallest, operator.index(sizes[i]))
+    return _int64(_int64(left + smallest) + max(min(least, 3), 2, len(s)))
 
 
 def j(
     at: Sequence[float],
-    len_: Sequence[int],
-    min_: int,
+    sizes: Sequence[int],
+    least: int,
     concat: int,
     f: float,
     ps: Sequence[P],
@@ -286,8 +287,8 @@ def j(
     flag: bool,
     flags: Sequence[bool],
 ) -> float:
-    """len_: int64 items, -2**63 to 2**63 - 1.
-    min_: int64, -2**63 to 2**63 - 1.
+    """sizes: int64 items, -2**63 to 2**63 - 1.
+    least: int64, -2**63 to 2**63 - 1.
     concat: uint64, 0 to 2**64 - 1.
     f: float32.
     """
@@ -302,8 +303,8 @@ def j(
 
 def k(
     at: Sequence[float],
-    len_: Sequence[int],
-    min_: int,
+    sizes: Sequence[int],
+    least: int,
     concat: int,
     f: float,
     ps: Sequence[P],
@@ -313,8 +314,8 @@ def k(
     flag: bool,
     flags: Sequence[bool],
 ) -> bytes:
-    """len_: int64 items, -2**63 to 2**63 - 1.
-    min_: int64, -2**63 to 2**63 - 1.
+    """sizes: int64 items, -2**63 to 2**63 - 1.
+    least: int64, -2**63 to 2**63 - 1.
     concat: uint64, 0 to 2**64 - 1.
     f: float32.
     """
@@ -326,8 +327,8 @@ def k(
 
 def ll(
     at: Sequence[float],
-    len_: Sequence[int],
-    min_: int,
+    sizes: Sequence[int],
+    least: int,
     concat: int,
     f: float,
     ps: Sequence[P],
@@ -337,8 +338,8 @@ def ll(
     flag: bool,
     flags: Sequence[bool],
 ) -> list[bytes]:
-    """len_: int64 items, -2**63 to 2**63 - 1.
-    min_: int64, -2**63 to 2**63 - 1.
+    """sizes: int64 items, -2**63 to 2**63 - 1.
+    least: int64, -2**63 to 2**63 - 1.
     concat: uint64, 0 to 2**64 - 1.
     f: float32.
     """
@@ -348,8 +349,8 @@ def ll(
 
 def m(
     at: Sequence[float],
-    len_: Sequence[int],
-    min_: int,
+    sizes: Sequence[int],
+    least: int,
     concat: int,
     f: float,
     ps: Sequence[P],
@@ -359,8 +360,8 @@ def m(
     flag: bool,
     flags: Sequence[bool],
 ) -> list[P]:
-    """len_: int64 items, -2**63 to 2**63 - 1.
-    min_: int64, -2**63 to 2**63 - 1.
+    """sizes: int64 items, -2**63 to 2**63 - 1.
+    least: int64, -2**63 to 2**63 - 1.
     concat: uint64, 0 to 2**64 - 1.
     f: float32.
     """
@@ -369,8 +370,8 @@ def m(
 
 def n(
     at: Sequence[float],
-    len_: Sequence[int],
-    min_: int,
+    sizes: Sequence[int],
+    least: int,
     concat: int,
     f: float,
     ps: Sequence[P],
@@ -380,24 +381,24 @@ def n(
     flag: bool,
     flags: Sequence[bool],
 ) -> bool:
-    """len_: int64 items, -2**63 to 2**63 - 1.
-    min_: int64, -2**63 to 2**63 - 1.
+    """sizes: int64 items, -2**63 to 2**63 - 1.
+    least: int64, -2**63 to 2**63 - 1.
     concat: uint64, 0 to 2**64 - 1.
     f: float32.
     """
-    min_ = operator.index(min_)
+    least = operator.index(least)
     if len(ps) != len(at):
         raise ValueError("requirement failed: size(ps) == size(at)")
     for at_i, ps_i in zip(map(float, at), ps):
         if at_i != float(ps_i.type):
             raise ValueError("requirement failed: lists.range(size(ps)).all(i, at[i] == ps[i].type)")
-    return not (flag and not min_ > 0) and (s == "a" or len(s) > 1 and s < "m")
+    return not (flag and not least > 0) and (s == "a" or len(s) > 1 and s < "m")
 
 
 def o(
     at: Sequence[float],
-    len_: Sequence[int],
-    min_: int,
+    sizes: Sequence[int],
+    least: int,
     concat: int,
     f: float,
     ps: Sequence[P],
@@ -407,22 +408,22 @@ def o(
     flag: bool,
     flags: Sequence[bool],
 ) -> int:
-    """len_: int64 items, -2**63 to 2**63 - 1.
-    min_: int64, -2**63 to 2**63 - 1.
+    """sizes: int64 items, -2**63 to 2**63 - 1.
+    least: int64, -2**63 to 2**63 - 1.
     concat: uint64, 0 to 2**64 - 1.
     f: float32.
     """
     out = [1.0 for _ in at]
     out1 = list(out)
-    out2 = [_int64(x * 2) for x in map(operator.index, len_)]
+    out2 = [_int64(x * 2) for x in map(operator.index, sizes)]
     acc = 0
     return len(out1) + len(out2) + acc
 
 
 def pp(
     at: Sequence[float],
-    len_: Sequence[int],
-    min_: int,
+    sizes: Sequence[int],
+    least: int,
     concat: int,
     f: float,
     ps: Sequence[P],
@@ -432,13 +433,13 @@ def pp(
     flag: bool,
     flags: Sequence[bool],
 ) -> int:
-    """len_: int64 items, -2**63 to 2**63 - 1.
-    min_: int64, -2**63 to 2**63 - 1.
+    """sizes: int64 items, -2**63 to 2**63 - 1.
+    least: int64, -2**63 to 2**63 - 1.
     concat: uint64, 0 to 2**64 - 1.
     f: float32.
     """
-    min_ = operator.index(min_)
-    out = [_int64(x + min_) for x in map(operator.index, len_)]
+    least = operator.index(least)
+    out = [_int64(x + least) for x in map(operator.index, sizes)]
     acc = 0
     for y in out:
         acc = _int64(acc + y)
@@ -447,8 +448,8 @@ def pp(
 
 def q(
     at: Sequence[float],
-    len_: Sequence[int],
-    min_: int,
+    sizes: Sequence[int],
+    least: int,
     concat: int,
     f: float,
     ps: Sequence[P],
@@ -458,23 +459,23 @@ def q(
     flag: bool,
     flags: Sequence[bool],
 ) -> int:
-    """len_: int64 items, -2**63 to 2**63 - 1.
-    min_: int64, -2**63 to 2**63 - 1.
+    """sizes: int64 items, -2**63 to 2**63 - 1.
+    least: int64, -2**63 to 2**63 - 1.
     concat: uint64, 0 to 2**64 - 1.
     f: float32.
     """
-    min_ = operator.index(min_)
+    least = operator.index(least)
     b = _bytes(b)
     t = 0
-    for x in map(operator.index, len_):
+    for x in map(operator.index, sizes):
         t = _int64(t + x)
-    return _int64(_int64(_int64(t * t) + _at(b, len(s))) + _int64(-min_))
+    return _int64(_int64(_int64(t * t) + _at(b, len(s))) + _int64(-least))
 
 
 def rr(
     at: Sequence[float],
-    len_: Sequence[int],
-    min_: int,
+    sizes: Sequence[int],
+    least: int,
     concat: int,
     f: float,
     ps: Sequence[P],
@@ -484,8 +485,8 @@ def rr(
     flag: bool,
     flags: Sequence[bool],
 ) -> bool:
-    """len_: int64 items, -2**63 to 2**63 - 1.
-    min_: int64, -2**63 to 2**63 - 1.
+    """sizes: int64 items, -2**63 to 2**63 - 1.
+    least: int64, -2**63 to 2**63 - 1.
     concat: uint64, 0 to 2**64 - 1.
     f: float32.
     """
@@ -494,7 +495,7 @@ def rr(
     found = any(b[i] == 0 for i in range(n))
     if not found:
         return False
-    return all(len_i < len(len_) for len_i in map(operator.index, len_))
+    return all(size < len(sizes) for size in map(operator.index, sizes))
 
 
 _T = TypeVar("_T")
