@@ -123,3 +123,40 @@ func TestBrokenBlockIsOneError(t *testing.T) {
 		t.Errorf("got %v", err)
 	}
 }
+
+func TestNativeWordsStayCEL(t *testing.T) {
+	head := "package t\nfunction f(native: string, client: list<string>) -> bool {\n"
+	for _, body := range []string{
+		"  native in client || native == \"x\"\n}\n",
+		"  native in client // ok\n}\n",
+		"  native in {\n    \"a\": true\n  }\n}\n",
+		"  true ||\n  native in client\n}\n",
+	} {
+		if _, err := syntax.Parse(head + body); err != nil {
+			t.Errorf("%q: %v", body, err)
+		}
+	}
+}
+
+func TestNearlyNativeLines(t *testing.T) {
+	host := func(s string) string { return "package t\nhost H {\n" + s + "\n}\n\nfunction g() -> int64 { 1 }\n" }
+	method := func(s string) string { return host("  function f() -> bool {\n" + s + "\n  }") }
+	for source, want := range map[string]string{
+		method("    native go { // note\n      x\n    }"):                                    `4:5: "{" ends the opening line of a native block`,
+		method("    native go { return x }"):                                                 `4:5: "{" ends the opening line of a native block`,
+		method("    native rust { // x\n      let c = |x: &'static str| {\n      };\n    }"): `4:5: "{" ends the opening line`,
+		method("    native Go {\n      x\n    }"):                                            `4:5: there is no language "Go"`,
+		method("    native c++ {\n      x\n    }"):                                           `4:5: there is no language "c++"`,
+		method("    native typescript {\n  x\nconst a = 1;\nfunction y() {}\n    }"):         "5:1: a native block ends with",
+		host("  native go client\n  function f() -> bool"):                                   `3:3: write the client type after "client"`,
+		"package t\nfunction f() -> bool {\n  native go client T\n  true\n}\n":               "3:3: a native client goes inside a host",
+		"package t\nstruct S {\n  native go {\n    x\n  }\n}\n":                              "3:3: a field name is snake_case, found a native block",
+		"package t\nnative go imports {\n  x\n}\nimport \"a.poly\"\n":                        "5:1: imports come before declarations",
+	} {
+		_, err := syntax.Parse(source)
+		var errs syntax.Errors
+		if !errors.As(err, &errs) || len(errs) != 1 || !strings.HasPrefix(errs[0].Error(), want) {
+			t.Errorf("%q: got %v, want one error %q", source, err, want)
+		}
+	}
+}

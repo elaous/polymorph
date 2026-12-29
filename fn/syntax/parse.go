@@ -242,6 +242,10 @@ func (p *parser) found(t token) string {
 		return "the end of the file"
 	case newline:
 		return "the end of the line"
+	case nativeBlock:
+		return "a native block"
+	case nativeClient:
+		return "a native client"
 	}
 	return fmt.Sprintf("%q", p.lit(t))
 }
@@ -294,7 +298,7 @@ func (p *parser) declaration(file *File) {
 	}
 	switch p.lit(t) {
 	case "import":
-		if len(file.Structs)+len(file.Hosts)+len(file.Functions)+len(file.Constants) > 0 {
+		if len(file.Structs)+len(file.Hosts)+len(file.Functions)+len(file.Constants)+len(file.NativeImports) > 0 {
 			p.fail(t, "imports come before declarations")
 		}
 		s := p.word()
@@ -482,9 +486,10 @@ func (p *parser) host(pos Pos, doc string) *Host {
 
 // block reads a native block and reports whether it holds imports.
 func (p *parser) block(t token) (*Block, bool) {
+	line := p.src[t.pos.Offset:lineEnd(p.src, t.pos.Offset)]
+	p.language(t, nativeLine.FindStringSubmatch(line)[1])
 	read := readBlock(p.src, t.pos.Offset)
-	head := blockOpening.FindStringSubmatch(p.src[t.pos.Offset:lineEnd(p.src, t.pos.Offset)])
-	p.language(t, head[1])
+	head := blockOpening.FindStringSubmatch(line)
 	if read.problem != "" {
 		at := position(p.src, read.at)
 		panic(failure{at.Line, at.Column, read.problem})
@@ -499,18 +504,18 @@ func (p *parser) language(t token, name string) {
 }
 
 func (p *parser) client(h *Host, t token) {
-	m := clientLine.FindStringSubmatch(p.lit(t))
-	p.language(t, m[1])
-	name, _, _ := strings.Cut(m[2], "//")
+	lang := nativeLine.FindStringSubmatch(p.lit(t))[1]
+	p.language(t, lang)
+	name, _, _ := strings.Cut(clientLine.FindStringSubmatch(p.lit(t))[1], "//")
 	if name = strings.TrimSpace(name); name == "" {
 		p.fail(t, "write the client type after \"client\"")
 	}
 	for _, c := range h.Clients {
-		if c.Lang == m[1] {
-			p.fail(t, "the host already has a %s client", m[1])
+		if c.Lang == lang {
+			p.fail(t, "the host already has a %s client", lang)
 		}
 	}
-	h.Clients = append(h.Clients, &Client{t.pos, m[1], name})
+	h.Clients = append(h.Clients, &Client{t.pos, lang, name})
 }
 
 // paired rejects a client or imports for a language without blocks.
@@ -704,7 +709,9 @@ func (p *parser) expression(statement, comma bool) Expr {
 		switch {
 		case t.kind == unterminated:
 			p.fail(t, "")
-		case t.kind == nativeBlock || t.kind == nativeClient:
+		case t.kind == nativeClient:
+			p.fail(t, "a native client goes inside a host")
+		case t.kind == nativeBlock:
 			p.fail(t, "native blocks come before the result")
 		case t.kind == eof || p.declares():
 			if len(open) > 0 {

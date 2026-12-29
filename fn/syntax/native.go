@@ -26,10 +26,11 @@ var languages = map[string]bool{
 }
 
 var (
+	// nativeLine starts anything meant as a block or client.
+	nativeLine   = regexp.MustCompile(`^native[ \t]+([A-Za-z0-9_+#]+)[ \t]*(\{|imports\b|client\b)`)
 	blockOpening = regexp.MustCompile(`^native[ \t]+([a-z0-9]+)([ \t]+imports)?[ \t]*\{[ \t\r]*$`)
-	clientLine   = regexp.MustCompile(`^native[ \t]+([a-z0-9]+)[ \t]+client[ \t]+([^ \t\r].*)$`)
-	// resumes finds where lexing restarts after a broken block.
-	resumes = regexp.MustCompile(`\n(struct|host|function|private|const)[ \t]`)
+	clientLine   = regexp.MustCompile(`^native[ \t]+[A-Za-z0-9_+#]+[ \t]+client\b(.*)$`)
+	resumes      = regexp.MustCompile(`\n(struct|host|function|private|const)[ \t]`)
 )
 
 type foreign struct {
@@ -54,11 +55,10 @@ func firstOnLine(src string, i int) bool {
 func readBlock(src string, start int) foreign {
 	indent := src[strings.LastIndexByte(src[:start], '\n')+1 : start]
 	broken := func(at int, problem string) foreign {
-		end := len(src)
-		if found := resumes.FindStringIndex(src[start:]); found != nil {
-			end = start + found[0]
-		}
-		return foreign{end: end, problem: problem, at: at}
+		return foreign{end: resume(src, start, indent), problem: problem, at: at}
+	}
+	if !blockOpening.MatchString(src[start:lineEnd(src, start)]) {
+		return broken(start, `"{" ends the opening line of a native block`)
 	}
 	var lines []string
 	var offsets []int
@@ -87,6 +87,23 @@ func readBlock(src string, start int) foreign {
 		pos = end + 1
 	}
 	return broken(start, "the native block is not closed")
+}
+
+// resume finds where lexing restarts after a broken block.
+func resume(src string, start int, indent string) int {
+	for pos := lineEnd(src, start) + 1; pos < len(src); pos = lineEnd(src, pos) + 1 {
+		line := src[pos:lineEnd(src, pos)]
+		if strings.TrimRight(line, " \t\r") == indent+"}" {
+			return pos + len(indent) + 1
+		}
+		if nativeLine.MatchString(strings.TrimLeft(line, " \t")) {
+			break
+		}
+	}
+	if found := resumes.FindStringIndex(src[start:]); found != nil {
+		return start + found[0]
+	}
+	return len(src)
 }
 
 // margin removes the indentation of the first line from every line.
