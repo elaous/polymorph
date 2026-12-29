@@ -531,3 +531,16 @@ func TestPolyNamedResults(t *testing.T) {
 		}
 	}
 }
+
+func TestPolyRejectsNativeBlocks(t *testing.T) {
+	_, err := one(t, `function f() -> bool {
+  native go {
+    return true
+  }
+  true
+}
+`)
+	if err == nil || !strings.Contains(err.Error(), "t.poly:3:3: native blocks are not supported yet") {
+		t.Errorf("got %v", err)
+	}
+}

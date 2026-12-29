@@ -1,6 +1,6 @@
 # Native blocks
 
-Status: design, not built. Nothing here is accepted by the compiler today. The choices still open are in
+Status: step 1 of [section 9](#9-order-of-work) is built: the parser reads blocks, and the compiler still rejects a\nfile that has one. The choices still open are in
 [section 10](#10-choices-still-open).
 
 A native block is code in one target language, written inside a `.poly` file. polymorph copies it into that

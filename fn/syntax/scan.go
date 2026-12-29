@@ -17,6 +17,9 @@ const (
 	text
 	punct
 	unterminated
+	// nativeBlock and nativeClient hold text that is not CEL.
+	nativeBlock
+	nativeClient
 )
 
 type token struct {
@@ -73,6 +76,14 @@ func scan(src string) []token {
 			continue
 		}
 		k, end := lexeme(src, i)
+		if k == identifier && src[i:end] == "native" && firstOnLine(src, i) {
+			switch line := src[i:lineEnd(src, i)]; {
+			case blockOpening.MatchString(line):
+				k, end = nativeBlock, readBlock(src, i).end
+			case clientLine.MatchString(line):
+				k, end = nativeClient, lineEnd(src, i)
+			}
+		}
 		out = append(out, token{k, Pos{line, column, i}, end})
 		for _, r := range src[i:end] {
 			if r == '\n' {
