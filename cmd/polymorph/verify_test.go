@@ -213,3 +213,30 @@ function halves(n: int64) -> int64 {
 		t.Errorf("no %q in:\n%s", want, out.String())
 	}
 }
+
+func TestVerifyAllowsNamesOfCELOverloads(t *testing.T) {
+	if _, err := exec.LookPath("python3"); err != nil {
+		if os.Getenv("POLYMORPH_REQUIRE_TOOLCHAINS") == "1" {
+			t.Fatal(err)
+		}
+		t.Skip("python3 is not on the path")
+	}
+	// cel-go has overloads of these names for + and uint().
+	source := `package sums.v1
+
+function add_int64(a: int64, b: int64) -> int64 { a + b }
+
+function int64_to_uint64(a: int64) -> uint64 { uint64(a) }
+
+function twice(a: int64) -> uint64 {
+  let sum = add_int64(a, a)
+  int64_to_uint64(sum + a)
+}
+
+function counted(a: int64) -> stream<int64> { [a + 1, a + 2] }
+`
+	var out strings.Builder
+	if err := run([]string{"verify", "--lang", "python", write(t, source)}, &out); err != nil {
+		t.Fatal(err, out.String())
+	}
+}

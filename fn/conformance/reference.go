@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"cel.dev/cel-go/cel"
+	"cel.dev/cel-go/common/functions"
 	"cel.dev/cel-go/common/types"
 	"cel.dev/cel-go/common/types/ref"
 	"cel.dev/cel-go/common/types/traits"
@@ -51,20 +52,24 @@ func references(ctx context.Context, f *load.File) ([]*reference, error) {
 	}
 	for i, fn := range f.Functions {
 		var calls []cel.EnvOption
+		var bound []*functions.Overload
 		for _, peer := range fn.Peers {
-			calls = append(calls, peer.Declare(cel.FunctionBinding(byFunction[peer].call)))
+			calls = append(calls, peer.Declare())
+			bound = append(bound, &functions.Overload{Operator: peer.OverloadID(), Function: byFunction[peer].call})
 		}
+		// A declared binding also takes the name, which may be a built-in overload's.
+		peers := cel.Functions(bound...)
 		env, err := fn.Env.Extend(append(calls, mapFunctions()...)...)
 		if err != nil {
 			return nil, err
 		}
 		for _, r := range fn.Statements {
 			next := statement{name: r.Name, bindings: r.Bindings, message: r.Message}
-			if next.value, err = program(env, r.AST); err != nil {
+			if next.value, err = program(env, r.AST, peers); err != nil {
 				return nil, err
 			}
 			if r.MessageAST != nil {
-				if next.text, err = program(env, r.MessageAST); err != nil {
+				if next.text, err = program(env, r.MessageAST, peers); err != nil {
 					return nil, err
 				}
 			}
@@ -79,10 +84,10 @@ func references(ctx context.Context, f *load.File) ([]*reference, error) {
 			}
 			var body *cel.Ast
 			if body, err = replaced(fn.Body); err == nil {
-				out[i].items, err = streamed(env, body, streams)
+				out[i].items, err = streamed(env, body, streams, peers)
 			}
 		} else {
-			out[i].body, err = program(env, fn.Body)
+			out[i].body, err = program(env, fn.Body, peers)
 		}
 		if err != nil {
 			return nil, err
@@ -91,12 +96,12 @@ func references(ctx context.Context, f *load.File) ([]*reference, error) {
 	return out, nil
 }
 
-func program(env *cel.Env, a *cel.Ast) (cel.Program, error) {
+func program(env *cel.Env, a *cel.Ast, peers cel.ProgramOption) (cel.Program, error) {
 	a, err := replaced(a)
 	if err != nil {
 		return nil, err
 	}
-	return env.Program(a, cel.InterruptCheckFrequency(1000))
+	return env.Program(a, peers, cel.InterruptCheckFrequency(1000))
 }
 
 func (r *reference) call(args ...ref.Val) ref.Val {

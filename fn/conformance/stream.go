@@ -41,11 +41,11 @@ type called struct {
 	args []cel.Program
 }
 
-func streamed(env *cel.Env, body *cel.Ast, peers map[string]*reference) (items, error) {
+func streamed(env *cel.Env, body *cel.Ast, peers map[string]*reference, bound cel.ProgramOption) (items, error) {
 	native := body.NativeRep()
 	refs := maps.Clone(native.ReferenceMap())
 	plan := func(e ast.Expr) (cel.Program, error) {
-		return env.PlanProgram(ast.NewCheckedAST(ast.NewAST(e, native.SourceInfo()), native.TypeMap(), refs))
+		return env.PlanProgram(ast.NewCheckedAST(ast.NewAST(e, native.SourceInfo()), native.TypeMap(), refs), bound)
 	}
 	plans := func(exprs []ast.Expr) ([]cel.Program, error) {
 		out := make([]cel.Program, len(exprs))

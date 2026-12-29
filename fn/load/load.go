@@ -139,8 +139,11 @@ func (f *Function) Declare(opts ...cel.OverloadOpt) cel.EnvOption {
 	for i, p := range f.Params {
 		args[i] = CELType(p.Type)
 	}
-	return cel.Function(f.Name, cel.Overload("function_"+f.Name, args, CELType(f.Result), opts...))
+	return cel.Function(f.Name, cel.Overload(f.OverloadID(), args, CELType(f.Result), opts...))
 }
+
+// OverloadID names the overload that Declare adds.
+func (f *Function) OverloadID() string { return "function_" + f.Name }
 
 type Param struct {
 	Name string
