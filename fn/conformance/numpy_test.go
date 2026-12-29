@@ -1,6 +1,7 @@
 package conformance
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -170,10 +171,11 @@ func TestPythonConvertsNumPyWidths(t *testing.T) {
 	for name, content := range files {
 		out[name[len("python/"):]] = content
 	}
-	got, err := execute(Program{Files: out, Run: []string{"python3", "driver.py"}}, dir, "")
+	runs, err := execute(context.Background(), Program{Files: out, Run: []string{"python3", "driver.py"}}, dir, "")
 	if err != nil {
 		t.Fatal(err)
 	}
+	got := runs[0].output
 	want := widthsWant + "TypeError\n"
 	if len(got) > len(want) {
 		want += "numpy\n" + widthsWant + "bytes b'\\xc8d'\n"

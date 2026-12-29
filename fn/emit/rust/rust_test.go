@@ -1,10 +1,12 @@
 package rust
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/elaous/polymorph/fn/emit"
@@ -71,7 +73,11 @@ func TestToolsAccept(t *testing.T) {
 			if _, err := exec.LookPath(tool); err != nil {
 				t.Skipf("%s is not on the path", tool)
 			}
-			for _, source := range sources {
+			checked := sources
+			if tool == "rustfmt" {
+				checked = append(slices.Clone(sources), unskipped(t, sources)...)
+			}
+			for _, source := range checked {
 				command := append(slices.Clone(args), source)
 				if tool == "clippy-driver" {
 					command = append(command, "--out-dir", t.TempDir())
@@ -82,4 +88,31 @@ func TestToolsAccept(t *testing.T) {
 			}
 		})
 	}
+}
+
+// unskipped copies the golden files without item skips, to test the layout.
+func unskipped(t *testing.T, sources []string) []string {
+	dir := t.TempDir()
+	var copies []string
+	for i, source := range sources {
+		text, err := os.ReadFile(source)
+		if err != nil {
+			t.Fatal(err)
+		}
+		lines := strings.Split(string(text), "\n")
+		var out []string
+		for n, line := range lines {
+			// Pattern tables keep their skip.
+			table := strings.Contains(strings.Join(lines[n:min(n+3, len(lines))], " "), ": &[Atom]")
+			if line != "#[rustfmt::skip]" || table {
+				out = append(out, line)
+			}
+		}
+		path := filepath.Join(dir, fmt.Sprintf("%d_%s", i, filepath.Base(source)))
+		if err := os.WriteFile(path, []byte(strings.Join(out, "\n")), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		copies = append(copies, path)
+	}
+	return copies
 }

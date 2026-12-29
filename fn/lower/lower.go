@@ -17,7 +17,7 @@ import (
 
 // The error is load.Problems, including loading problems.
 func File(f *load.File) (*ir.File, error) {
-	out := &ir.File{Source: f.Source, Name: f.Name, Package: f.Package, Messages: f.Messages, Hosts: f.Hosts}
+	out := &ir.File{Source: f.Source, Name: f.Name, Package: f.Package, Messages: f.Messages, Hosts: f.Hosts, NativeImports: f.NativeImports}
 	problems := slices.Clone(f.Problems)
 	p := &program{
 		file: out, functions: map[*load.Function]*ir.Function{}, done: map[*load.Function]bool{},
@@ -101,6 +101,7 @@ func (p *program) function(fn *load.Function) *ir.Function {
 	if out == nil {
 		out = &ir.Function{
 			Service: fn.Service, Name: fn.Name, Doc: fn.Doc, Result: fn.Result, Private: fn.Private, Stream: fn.Stream,
+			Natives: fn.Natives,
 		}
 		for _, param := range fn.Params {
 			out.Params = append(out.Params, &ir.Var{Name: param.Name, Type: param.Type})
@@ -124,6 +125,29 @@ func (p *program) lower(fn *load.Function) {
 		p.lower(callee)
 	}
 	p.failures[fn] = p.define(fn)
+	if p.failures[fn] == nil && fn.Natives != nil {
+		p.failures[fn] = p.guard(fn)
+	}
+}
+
+// guard lowers what a function with blocks runs before them.
+func (p *program) guard(fn *load.Function) (failed *rejection) {
+	l := newLowerer(p)
+	l.peers, l.locate = fn.Peers, fn.Locate
+	defer l.recover(&failed)
+
+	out := p.function(fn)
+	env := p.constants(fn.Constants)
+	for _, v := range out.Params {
+		l.borrowed[v] = true
+		env = env.with(v.Name, &ir.Ref{Var: v})
+	}
+	for i, s := range fn.Statements {
+		l.ast, l.label = s.AST.NativeRep(), fmt.Sprintf("require %d", i+1)
+		l.requirement(l.ast.Expr(), env, s.MessageAST == nil, l.failure(s, env, l.label))
+	}
+	out.Guard = l.simplify(l.out)
+	return nil
 }
 
 func callees(fn *load.Function) []*load.Function {
@@ -270,6 +294,8 @@ type lowerer struct {
 	borrowed map[*ir.Var]bool
 	// fallibleStages remembers which fused loops can fail.
 	fallibleStages map[node]bool
+	// safe marks operations that every lowering proved infallible.
+	safe map[node]bool
 }
 
 type node struct {
@@ -281,7 +307,7 @@ func newLowerer(p *program) *lowerer {
 	return &lowerer{
 		ranges: map[*ir.Var]interval{}, sizeVars: map[*ir.Var]ir.Expr{}, counters: map[*ir.Var]string{},
 		sizes: map[string]string{}, keys: map[*ir.Var]ir.Expr{}, present: map[string]bool{}, fresh: map[*ir.Var]bool{}, borrowed: map[*ir.Var]bool{},
-		results: map[int64]ir.Type{}, fallibleStages: map[node]bool{},
+		results: map[int64]ir.Type{}, fallibleStages: map[node]bool{}, safe: map[node]bool{},
 		splits: map[*ir.Var]bool{}, program: p,
 	}
 }
@@ -356,6 +382,7 @@ func (p *program) define(fn *load.Function) (failed *rejection) {
 			l.label = "let (...)"
 			var bound *ir.LetResults
 			env, bound = l.letResults(s.Bindings, env)
+			l.replaced(l.ast.Expr())
 			results = append(results, resultLet{bound, s.Names(), l.ast, l.label})
 			continue
 		}
@@ -363,14 +390,17 @@ func (p *program) define(fn *load.Function) (failed *rejection) {
 			l.label = "let " + s.Name
 			before := len(l.out)
 			env = l.let(s.Name, env)
+			l.replaced(l.ast.Expr())
 			lets = append(lets, namedLet{s.Name, declarations(l.out[before:]), l.ast, l.label})
 			continue
 		}
 		requires++
 		l.label = fmt.Sprintf("require %d", requires)
 		l.requirement(l.ast.Expr(), env, s.MessageAST == nil, l.failure(s, env, l.label))
+		l.replaced(l.ast.Expr())
 	}
 	l.ast, l.label = fn.Body.NativeRep(), "body"
+	guarded := len(l.out)
 	l.result = out.Result
 	resultIDs(l.ast.Expr(), out.Result, l.results)
 	if fn.Stream {
@@ -384,8 +414,13 @@ func (p *program) define(fn *load.Function) (failed *rejection) {
 		}
 	} else {
 		l.tail(l.ast.Expr(), env)
+		if fn.Natives != nil && ir.CanFail(l.out[guarded:]) {
+			l.at = l.ast.Expr().ID()
+			l.fail("a function with native blocks cannot fail outside require")
+		}
 		out.Body = l.simplify(l.out)
 	}
+	l.replaced(l.ast.Expr())
 	if k := out.Result.Kind; k == ir.Map || k == ir.Set {
 		note := "\n\nThe returned " + k.String() + " has no guaranteed order."
 		out.Doc = strings.TrimPrefix(out.Doc+note, "\n\n")
@@ -404,6 +439,10 @@ func (p *program) define(fn *load.Function) (failed *rejection) {
 			}
 		}
 	})
+	if fn.Natives != nil && out.Host != nil {
+		l.at = l.ast.Expr().ID()
+		l.fail("a function with native blocks cannot reach a host method")
+	}
 	if out.Stream && out.Host != nil {
 		l.at = l.ast.Expr().ID()
 		l.fail("a stream function cannot reach a host method yet")
@@ -748,7 +787,9 @@ func (l *lowerer) lower(e ast.Expr, env *scope) ir.Expr {
 		}
 		l.fail("field %s is not supported", sel.FieldName())
 	case ast.CallKind:
-		return l.call(e, env)
+		x := l.call(e, env)
+		l.note(e, x)
+		return x
 	case ast.ComprehensionKind:
 		return l.comprehension(e.AsComprehension(), env)
 	case ast.ListKind:
@@ -1667,9 +1708,15 @@ func (l *lowerer) comprehension(c ast.ComprehensionExpr, env *scope) ir.Expr {
 func (l *lowerer) bind(c ast.ComprehensionExpr, env *scope) *scope {
 	name, body := c.AccuVar(), c.Result()
 	stmts, x := l.captured(c.AccuInit(), env)
-	if canFail(stmts, x) && !strict(body, name) {
+	fails := canFail(stmts, x)
+	if fails && !strict(body, name) {
 		l.at = c.AccuInit().ID()
 		l.fail("cel.bind of %s can fail but the body does not always use it, and CEL would ignore that failure", name)
+	}
+	// cel-go evaluates the value at its first read.
+	if fails && l.precedes(failures(append(slices.Clip(stmts), &ir.Return{Value: x})), body, name) {
+		l.at = c.AccuInit().ID()
+		l.fail("cel.bind of %s can fail, and so can its body before it reads %s: CEL would report only one, so read %s first", name, name, name)
 	}
 	if !refs(body, name) {
 		return env
@@ -1728,9 +1775,14 @@ func (l *lowerer) reduce(c ast.ComprehensionExpr, env *scope) ir.Expr {
 		whole = body
 		l.emit(body...)
 	})
-	if preempts(initial, whole, acc, step, name) {
+	if len(initial) > 0 && l.precedes(initial, step, name) {
 		l.at = step.ID()
 		l.fail("the initial value of reduce can fail, and so can its step before it reads %s: CEL would report only one, so read %s first", name, name)
+	}
+	before, _ := l.orders(c)
+	if all := failures(whole); replaces(before, all) {
+		l.at = step.ID()
+		l.fail("the step of reduce can fail before it reads %s, and in another way too: CEL lets a later item replace the failure, so read %s first", name, name)
 	}
 	if fails && !strict(step, name) {
 		l.at = step.ID()

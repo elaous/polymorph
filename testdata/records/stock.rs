@@ -16,11 +16,13 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
+#[rustfmt::skip]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Bin {
     pub code: Vec<u8>,
 }
 
+#[rustfmt::skip]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Shelf {
     /// Units by product.
@@ -28,6 +30,7 @@ pub struct Shelf {
     pub bins: BTreeMap<i64, Bin>,
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn units(shelf: &Shelf, name: &str, _key: i64) -> i32 {
     if shelf.units.contains_key(name) {
@@ -36,12 +39,14 @@ pub fn units(shelf: &Shelf, name: &str, _key: i64) -> i32 {
     0
 }
 
+#[rustfmt::skip]
 pub fn code(shelf: &Shelf, _name: &str, key: i64) -> Result<Vec<u8>, Error> {
     let entry = shelf.bins.get(&key).ok_or(Error::KeyNotFound)?;
     Ok(entry.code.clone())
 }
 
 /// The returned map has no guaranteed order.
+#[rustfmt::skip]
 #[must_use]
 pub fn copy(units: &BTreeMap<String, i32>) -> BTreeMap<String, i32> {
     units.clone()

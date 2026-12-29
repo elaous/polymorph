@@ -21,6 +21,7 @@ impl std::fmt::Display for Error {
 impl std::error::Error for Error {}
 
 /// Fields may use words that names may not.
+#[rustfmt::skip]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Words {
     pub r#match: i32,
@@ -37,6 +38,7 @@ pub struct Words {
     pub note: Option<String>,
 }
 
+#[rustfmt::skip]
 pub fn total(value: &Words) -> Result<i32, Error> {
     let sum = value
         .r#match
@@ -55,6 +57,7 @@ pub fn total(value: &Words) -> Result<i32, Error> {
     sum5.checked_add(value.set).ok_or(Error::Overflow)
 }
 
+#[rustfmt::skip]
 pub fn first(value: &Words) -> Result<i32, Error> {
     if value.items.is_empty() {
         return Err(Error::RequirementFailed("list is empty"));
@@ -62,6 +65,7 @@ pub fn first(value: &Words) -> Result<i32, Error> {
     Ok(*item_at(&value.items, 0)?)
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn swapped(value: &Words, items: &[i32]) -> Words {
     let mut out = Vec::with_capacity(items.len());

@@ -545,3 +545,23 @@ func TestPolyNamedResults(t *testing.T) {
 		}
 	}
 }
+
+func TestPolyLoadsFunctionBlocks(t *testing.T) {
+	file, err := one(t, `native go imports {
+  import "strings"
+}
+
+function f() -> bool {
+  native go {
+    return true
+  }
+  true
+}
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(file.NativeImports["go"]) != 1 || file.Functions[0].Natives["go"].Text != "return true" {
+		t.Errorf("got %v and %v", file.NativeImports, file.Functions[0].Natives)
+	}
+}

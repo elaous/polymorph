@@ -3,7 +3,7 @@ import struct
 import sys
 import types
 
-from functions import functions
+from polymorph_functions import functions
 
 FORMATS = {"float32": ">f", "float64": ">d"}
 FAILURES = (ValueError, OverflowError, ZeroDivisionError, IndexError, LookupError)

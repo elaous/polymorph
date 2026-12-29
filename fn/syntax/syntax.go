@@ -23,6 +23,8 @@ type File struct {
 	Hosts     []*Host
 	Functions []*Function
 	Constants []*Constant
+	// NativeImports are those of the blocks in functions.
+	NativeImports []*Block
 }
 
 type Import struct {
@@ -59,6 +61,8 @@ type Host struct {
 	Doc     string
 	Name    string
 	Methods []*Signature
+	Clients []*Client
+	Imports []*Block
 }
 
 type Signature struct {
@@ -69,6 +73,8 @@ type Signature struct {
 	// Result is nil when Results names two or more.
 	Result  *Type
 	Results []*Param
+	// Blocks holds at most one native body for each language.
+	Blocks []*Block
 	// Stream marks stream<T>; Result is then list<T>.
 	Stream bool
 }

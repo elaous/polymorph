@@ -21,7 +21,7 @@
 #include <type_traits>
 #include <vector>
 
-namespace driver {
+namespace polymorph_driver {
 
 // std::vector<bool> cannot back a span.
 struct Bools {
@@ -317,4 +317,4 @@ int Run(const Handler (&functions)[Count]) {
   return 0;
 }
 
-}  // namespace driver
+}  // namespace polymorph_driver

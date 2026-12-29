@@ -54,7 +54,7 @@ func typescriptShape(t ir.Type, names map[*ir.Field]string) tsShape {
 }
 
 func (typescriptRunner) Program(f *ir.File, generated map[string]string) (Program, error) {
-	files := map[string]string{"package.json": `{"type": "module"}`, "driver.ts": typescriptDriver}
+	files := map[string]string{"package.json": `{"type": "module"}`, "polymorph_driver.ts": typescriptDriver}
 	var module string
 	for name, content := range generated {
 		files[name] = content
@@ -64,7 +64,7 @@ func (typescriptRunner) Program(f *ir.File, generated map[string]string) (Progra
 	var table strings.Builder
 	fmt.Fprintf(&table, "import * as generated from \"./%s.js\";\n\nexport const functions = [\n", module)
 	for i, fn := range f.Functions {
-		if fn.Private {
+		if !Tested(fn) {
 			continue
 		}
 		var params []tsShape
@@ -87,10 +87,10 @@ func (typescriptRunner) Program(f *ir.File, generated map[string]string) (Progra
 			names[i], in, out, fn.Stream, copies(fn))
 	}
 	table.WriteString("];\n")
-	files["functions.ts"] = table.String()
+	files["polymorph_functions.ts"] = table.String()
 	return Program{
 		Files: files,
-		Build: [][]string{{"tsc", "--strict", "--noUncheckedIndexedAccess", "--target", "ES2022", "--noUnusedLocals", "--module", "nodenext", "driver.ts"}},
-		Run:   []string{"node", "driver.js"},
+		Build: [][]string{{"tsc", "--strict", "--noUncheckedIndexedAccess", "--target", "ES2022", "--noUnusedLocals", "--module", "nodenext", "polymorph_driver.ts"}},
+		Run:   []string{"node", "polymorph_driver.js"},
 	}, nil
 }

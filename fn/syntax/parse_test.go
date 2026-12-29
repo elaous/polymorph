@@ -211,6 +211,9 @@ func FuzzParse(f *testing.F) {
 	f.Add(every)
 	f.Add("package t\nfunction f() -> int64 { (\"")
 	f.Add("}}}{{{ struct host function private import")
+	f.Add(natives)
+	f.Add("host A{\nnative goclient")
+	f.Add("package t\nhost H {\n  native go client T\n  function f() -> bool {\n    native go {\n")
 	f.Fuzz(func(t *testing.T, source string) {
 		file, err := syntax.Parse(source)
 		if err != nil {

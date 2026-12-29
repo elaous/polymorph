@@ -24,18 +24,22 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
+#[rustfmt::skip]
 pub const STEP: i64 = 3;
 
+#[rustfmt::skip]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Point {
     pub x: i32,
     pub label: String,
 }
 
+#[rustfmt::skip]
 pub fn quotient(a: i64, b: i64) -> Result<i64, Error> {
     div_i64(a, b)
 }
 
+#[rustfmt::skip]
 pub fn twice(a: i64) -> Result<i64, Error> {
     if !(-1000..=1000).contains(&a) {
         return Ok(a);
@@ -43,31 +47,37 @@ pub fn twice(a: i64) -> Result<i64, Error> {
     a.checked_mul(2).ok_or(Error::Overflow)
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn tag(name: &str) -> String {
     [name, "!"].concat()
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn raw(data: &[u8]) -> Vec<u8> {
     data.to_vec()
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn flag(a: i64) -> bool {
     a > 0
 }
 
+#[rustfmt::skip]
 pub fn numbers(a: i32) -> Result<Vec<i32>, Error> {
     let sum = a.checked_add(1).ok_or(Error::Overflow)?;
     Ok(vec![a, sum])
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn same(values: &[i64]) -> Vec<i64> {
     values.to_vec()
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn at_point(x: i32, label: &str) -> Point {
     Point {
@@ -76,20 +86,24 @@ pub fn at_point(x: i32, label: &str) -> Point {
     }
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn ratio(a: f64, b: f64) -> f64 {
     a / b
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn narrow(a: f32) -> f32 {
     a * a
 }
 
+#[rustfmt::skip]
 pub fn quiet(a: i64) -> Result<i64, Error> {
     twice(a)
 }
 
+#[rustfmt::skip]
 pub fn chained(a: i64, b: i64, c: i64) -> Result<i64, Error> {
     let q = quotient(a, b)?;
     let r = quotient(q, c)?;
@@ -103,6 +117,7 @@ pub fn chained(a: i64, b: i64, c: i64) -> Result<i64, Error> {
     Ok(r)
 }
 
+#[rustfmt::skip]
 pub fn quotients(a: i64, b: i64) -> Result<i64, Error> {
     let one = quotient(a, 1)?;
     let arg = a.checked_add(STEP).ok_or(Error::Overflow)?;
@@ -110,6 +125,7 @@ pub fn quotients(a: i64, b: i64) -> Result<i64, Error> {
     quotient(arg, result)
 }
 
+#[rustfmt::skip]
 pub fn words(name: &str, data: &[u8]) -> Result<String, Error> {
     let t = tag(name);
     let u = tag(&t);
@@ -123,6 +139,7 @@ pub fn words(name: &str, data: &[u8]) -> Result<String, Error> {
     Ok(u)
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn positive(a: i64) -> bool {
     let f = flag(a);
@@ -130,6 +147,7 @@ pub fn positive(a: i64) -> bool {
     f && !g
 }
 
+#[rustfmt::skip]
 pub fn total(a: i32, i: i64) -> Result<i32, Error> {
     let all = numbers(a)?;
     let first = *item_at(&all, i)?;
@@ -137,6 +155,7 @@ pub fn total(a: i32, i: i64) -> Result<i32, Error> {
     item.checked_add(first).ok_or(Error::Overflow)
 }
 
+#[rustfmt::skip]
 pub fn mapped(values: &[i64]) -> Result<Vec<i64>, Error> {
     let v = same(values);
     let mut out = Vec::with_capacity(v.len());
@@ -146,11 +165,13 @@ pub fn mapped(values: &[i64]) -> Result<Vec<i64>, Error> {
     Ok(out)
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn returned(values: &[i64]) -> Vec<i64> {
     same(values)
 }
 
+#[rustfmt::skip]
 pub fn labelled(x: i32, label: &str) -> Result<Point, Error> {
     let p = at_point(x, label);
     if p.x == 0 {
@@ -159,18 +180,21 @@ pub fn labelled(x: i32, label: &str) -> Result<Point, Error> {
     Ok(p)
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn relabelled(p: &Point) -> String {
     let q = at_point(p.x, &p.label);
     tag(&q.label)
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn mean(a: f64, b: f64) -> f64 {
     let r = ratio(a, b);
     r + r
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn squared(a: f32) -> f32 {
     let n = narrow(a);

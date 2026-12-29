@@ -45,6 +45,7 @@ const ACC_PATTERN2: &[Atom] = &[
     (|c| c == 'a', 1, usize::MAX),
 ];
 
+#[rustfmt::skip]
 #[must_use]
 pub fn listed(items: &[String]) -> String {
     let mut acc = "<".to_string();
@@ -55,6 +56,7 @@ pub fn listed(items: &[String]) -> String {
     [acc.as_str(), ">"].concat()
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn separated(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -65,6 +67,7 @@ pub fn separated(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn skipped(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -76,6 +79,7 @@ pub fn skipped(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn pairs(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -90,6 +94,7 @@ pub fn pairs(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn prefixes(items: &[String]) -> Vec<String> {
     let mut out = Vec::with_capacity(items.len());
@@ -103,6 +108,7 @@ pub fn prefixes(items: &[String]) -> Vec<String> {
     out
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn positions(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -112,6 +118,7 @@ pub fn positions(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn doubled(items: &[String]) -> String {
     let mut all = "".to_string();
@@ -125,6 +132,7 @@ pub fn doubled(items: &[String]) -> String {
     out
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn packed(head: &[u8], parts: &[Vec<u8>]) -> Vec<u8> {
     let mut acc = head.to_vec();
@@ -134,6 +142,7 @@ pub fn packed(head: &[u8], parts: &[Vec<u8>]) -> Vec<u8> {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn framed(head: &[u8], parts: &[Vec<u8>]) -> Vec<u8> {
     let mut acc = b"".to_vec();
@@ -143,6 +152,7 @@ pub fn framed(head: &[u8], parts: &[Vec<u8>]) -> Vec<u8> {
     [acc.as_slice(), head].concat()
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn delimited(head: &[u8], parts: &[Vec<u8>]) -> Vec<u8> {
     let mut acc = head.to_vec();
@@ -157,6 +167,7 @@ pub fn delimited(head: &[u8], parts: &[Vec<u8>]) -> Vec<u8> {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn blocks(head: &[u8], parts: &[Vec<u8>]) -> Vec<Vec<u8>> {
     let mut out = Vec::with_capacity(parts.len());
@@ -172,6 +183,7 @@ pub fn blocks(head: &[u8], parts: &[Vec<u8>]) -> Vec<Vec<u8>> {
     out
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn capped_text(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -183,6 +195,7 @@ pub fn capped_text(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn bounded(parts: &[Vec<u8>]) -> Vec<u8> {
     let mut acc = b"".to_vec();
@@ -194,6 +207,7 @@ pub fn bounded(parts: &[Vec<u8>]) -> Vec<u8> {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn marked(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -208,6 +222,7 @@ pub fn marked(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn seeded(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -221,6 +236,7 @@ pub fn seeded(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn bound(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -235,6 +251,7 @@ pub fn bound(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn suffixed(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -249,6 +266,7 @@ pub fn suffixed(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 pub fn failing_part(parts: &[Vec<u8>]) -> Result<String, Error> {
     let mut acc = "".to_string();
     for x in parts {
@@ -264,6 +282,7 @@ pub fn failing_part(parts: &[Vec<u8>]) -> Result<String, Error> {
     Ok(acc)
 }
 
+#[rustfmt::skip]
 pub fn failing_then(parts: &[Vec<u8>]) -> Result<String, Error> {
     let mut acc = "".to_string();
     for x in parts {
@@ -278,6 +297,7 @@ pub fn failing_then(parts: &[Vec<u8>]) -> Result<String, Error> {
     Ok(acc)
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn nested_bound(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -296,6 +316,7 @@ pub fn nested_bound(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn nested_bytes(parts: &[Vec<u8>]) -> Vec<u8> {
     let mut acc = b"".to_vec();
@@ -309,6 +330,7 @@ pub fn nested_bytes(parts: &[Vec<u8>]) -> Vec<u8> {
     acc
 }
 
+#[rustfmt::skip]
 pub fn kept_branch(items: &[String]) -> Result<String, Error> {
     let mut acc = "".to_string();
     for x in items {
@@ -322,6 +344,7 @@ pub fn kept_branch(items: &[String]) -> Result<String, Error> {
     Ok(acc)
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn repeated(items: &[String]) -> String {
     let mut z = "".to_string();
@@ -331,6 +354,7 @@ pub fn repeated(items: &[String]) -> String {
     z
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn prepended(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -341,6 +365,7 @@ pub fn prepended(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn forked(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -355,6 +380,7 @@ pub fn forked(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn searched(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -371,6 +397,7 @@ pub fn searched(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn bound_choice(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -385,6 +412,7 @@ pub fn bound_choice(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn nested_choice(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -402,6 +430,7 @@ pub fn nested_choice(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 pub fn failing_choice(parts: &[Vec<u8>]) -> Result<String, Error> {
     let mut acc = "".to_string();
     for x in parts {
@@ -418,6 +447,7 @@ pub fn failing_choice(parts: &[Vec<u8>]) -> Result<String, Error> {
     Ok(acc)
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn guarded(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -433,6 +463,7 @@ pub fn guarded(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn limited(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -448,6 +479,7 @@ pub fn limited(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn either(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -470,6 +502,7 @@ pub fn either(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn half_bound(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -484,6 +517,7 @@ pub fn half_bound(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn read_choice(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -498,6 +532,7 @@ pub fn read_choice(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn joined(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -512,6 +547,7 @@ pub fn joined(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn rejoined(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -526,6 +562,7 @@ pub fn rejoined(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn restarted(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -539,6 +576,7 @@ pub fn restarted(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn wrapping(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -550,6 +588,7 @@ pub fn wrapping(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn twice_read(items: &[String]) -> i64 {
     let mut acc = "😀".to_string();
@@ -560,6 +599,7 @@ pub fn twice_read(items: &[String]) -> i64 {
     acc.chars().count() as i64
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn affixed(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -573,6 +613,7 @@ pub fn affixed(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn alone(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -587,6 +628,7 @@ pub fn alone(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn chosen(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -601,6 +643,7 @@ pub fn chosen(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn capped_bytes(parts: &[Vec<u8>]) -> Vec<u8> {
     let mut acc = b"".to_vec();
@@ -614,6 +657,7 @@ pub fn capped_bytes(parts: &[Vec<u8>]) -> Vec<u8> {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn listed_bytes(head: &[u8], parts: &[Vec<u8>]) -> Vec<u8> {
     let mut acc = head.to_vec();
@@ -632,6 +676,7 @@ pub fn listed_bytes(head: &[u8], parts: &[Vec<u8>]) -> Vec<u8> {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn held(parts: &[Vec<u8>]) -> Vec<u8> {
     let mut acc = b"".to_vec();
@@ -643,6 +688,7 @@ pub fn held(parts: &[Vec<u8>]) -> Vec<u8> {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn guarded_alias(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -659,6 +705,7 @@ pub fn guarded_alias(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn sized_alias(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -675,6 +722,7 @@ pub fn sized_alias(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn sized_alias_loop(parts: &[Vec<u8>]) -> Vec<u8> {
     let mut acc = b"".to_vec();
@@ -694,6 +742,7 @@ pub fn sized_alias_loop(parts: &[Vec<u8>]) -> Vec<u8> {
     acc
 }
 
+#[rustfmt::skip]
 #[allow(clippy::useless_vec)]
 pub fn listed_self(items: &[String]) -> Result<String, Error> {
     let mut acc = "".to_string();
@@ -708,6 +757,7 @@ pub fn listed_self(items: &[String]) -> Result<String, Error> {
     Ok(acc)
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn stopped(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -721,6 +771,7 @@ pub fn stopped(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn matched_parts(items: &[String]) -> String {
     let mut acc = "😀".to_string();
@@ -736,6 +787,7 @@ pub fn matched_parts(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn capped_csv(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -748,6 +800,7 @@ pub fn capped_csv(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn capped_bound(items: &[String]) -> String {
     let mut acc = "😀".to_string();
@@ -762,6 +815,7 @@ pub fn capped_bound(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn capped_joined(parts: &[Vec<u8>]) -> Vec<u8> {
     let mut acc = b"".to_vec();
@@ -773,6 +827,7 @@ pub fn capped_joined(parts: &[Vec<u8>]) -> Vec<u8> {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn capped_named(parts: &[Vec<u8>]) -> Vec<u8> {
     let mut acc = b"\xc3\xa9".to_vec();
@@ -783,6 +838,7 @@ pub fn capped_named(parts: &[Vec<u8>]) -> Vec<u8> {
     acc
 }
 
+#[rustfmt::skip]
 pub fn failing_size(parts: &[Vec<u8>]) -> Result<String, Error> {
     let mut acc = "".to_string();
     for p in parts {
@@ -794,6 +850,7 @@ pub fn failing_size(parts: &[Vec<u8>]) -> Result<String, Error> {
     Ok(acc)
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn partly_used(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -807,6 +864,7 @@ pub fn partly_used(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn partly_suffixed(items: &[String]) -> String {
     let mut acc = "é".to_string();
@@ -824,6 +882,7 @@ pub fn partly_suffixed(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn partly_sized(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -841,6 +900,7 @@ pub fn partly_sized(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn partly_bytes(parts: &[Vec<u8>]) -> Vec<u8> {
     let mut acc = b"".to_vec();
@@ -854,6 +914,7 @@ pub fn partly_bytes(parts: &[Vec<u8>]) -> Vec<u8> {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn partly_nested(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -871,6 +932,7 @@ pub fn partly_nested(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn has_mark(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -885,6 +947,7 @@ pub fn has_mark(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn has_item(items: &[String]) -> String {
     let mut acc = "ab".to_string();
@@ -898,6 +961,7 @@ pub fn has_item(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn has_part(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -912,6 +976,7 @@ pub fn has_part(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn has_nothing(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -925,6 +990,7 @@ pub fn has_nothing(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn still_matching(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -938,6 +1004,7 @@ pub fn still_matching(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn matching_wide(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -951,6 +1018,7 @@ pub fn matching_wide(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn field_count(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -966,6 +1034,7 @@ pub fn field_count(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn pair_count(items: &[String]) -> String {
     let mut acc = "aaa".to_string();
@@ -981,6 +1050,7 @@ pub fn pair_count(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn replaced_size(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -995,6 +1065,7 @@ pub fn replaced_size(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn replaced_same(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -1008,6 +1079,7 @@ pub fn replaced_same(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn stripped_size(items: &[String]) -> String {
     let mut acc = " ".to_string();
@@ -1023,6 +1095,7 @@ pub fn stripped_size(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn trimmed_end_size(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -1036,6 +1109,7 @@ pub fn trimmed_end_size(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn lower_size(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -1049,6 +1123,7 @@ pub fn lower_size(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn lower_equal(items: &[String]) -> String {
     let mut acc = "A".to_string();
@@ -1064,6 +1139,7 @@ pub fn lower_equal(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn lower_ends(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -1082,6 +1158,7 @@ pub fn lower_ends(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn lower_searched(items: &[String]) -> String {
     let mut acc = "AB".to_string();
@@ -1100,6 +1177,7 @@ pub fn lower_searched(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn lower_twice(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -1120,6 +1198,7 @@ pub fn lower_twice(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn bound_needle(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -1134,6 +1213,7 @@ pub fn bound_needle(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn tried_equal(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -1151,6 +1231,7 @@ pub fn tried_equal(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn tried_order(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -1168,6 +1249,7 @@ pub fn tried_order(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn acc_order(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -1184,6 +1266,7 @@ pub fn acc_order(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn tried_contains(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -1198,6 +1281,7 @@ pub fn tried_contains(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn tried_search(items: &[String]) -> String {
     let mut acc = "ab".to_string();
@@ -1215,6 +1299,7 @@ pub fn tried_search(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn tried_affixes(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -1232,6 +1317,7 @@ pub fn tried_affixes(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn tried_match(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -1246,6 +1332,7 @@ pub fn tried_match(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn tried_split(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -1262,6 +1349,7 @@ pub fn tried_split(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn tried_replace(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -1278,6 +1366,7 @@ pub fn tried_replace(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn tried_strip(items: &[String]) -> String {
     let mut acc = " ".to_string();
@@ -1294,6 +1383,7 @@ pub fn tried_strip(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn tried_lower(items: &[String]) -> String {
     let mut acc = "A".to_string();
@@ -1314,6 +1404,7 @@ pub fn tried_lower(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn tried_suffix(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -1331,6 +1422,7 @@ pub fn tried_suffix(items: &[String]) -> String {
     acc
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn tried_bytes(parts: &[Vec<u8>]) -> Vec<u8> {
     let mut acc = b"".to_vec();
@@ -1349,6 +1441,7 @@ pub fn tried_bytes(parts: &[Vec<u8>]) -> Vec<u8> {
     acc
 }
 
+#[rustfmt::skip]
 pub fn failing_needle_part(parts: &[Vec<u8>]) -> Result<String, Error> {
     let mut acc = "".to_string();
     for p in parts {

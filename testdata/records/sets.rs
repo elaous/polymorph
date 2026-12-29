@@ -20,8 +20,10 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
+#[rustfmt::skip]
 pub const ROOT: &str = "root";
 
+#[rustfmt::skip]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Group {
     pub name: String,
@@ -30,24 +32,28 @@ pub struct Group {
 }
 
 /// The returned set has no guaranteed order.
+#[rustfmt::skip]
 #[must_use]
 pub fn of(a: &[i64]) -> BTreeSet<i64> {
     a.iter().copied().collect::<BTreeSet<_>>()
 }
 
 /// The returned set has no guaranteed order.
+#[rustfmt::skip]
 #[must_use]
 pub fn pair(x: i32, y: i32) -> BTreeSet<i32> {
     BTreeSet::from([x, y])
 }
 
 /// The returned set has no guaranteed order.
+#[rustfmt::skip]
 #[must_use]
 pub fn none() -> BTreeSet<u8> {
     BTreeSet::<u8>::new()
 }
 
 /// The returned set has no guaranteed order.
+#[rustfmt::skip]
 pub fn failing(x: i64, y: i64) -> Result<BTreeSet<i64>, Error> {
     let arg = div_i64(100, x)?;
     let sum = x.checked_add(y).ok_or(Error::Overflow)?;
@@ -55,31 +61,37 @@ pub fn failing(x: i64, y: i64) -> Result<BTreeSet<i64>, Error> {
 }
 
 /// The returned set has no guaranteed order.
+#[rustfmt::skip]
 #[must_use]
 pub fn same(s: &BTreeSet<String>) -> BTreeSet<String> {
     s.clone()
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn holds(s: &BTreeSet<String>, x: &str) -> bool {
     s.contains(x)
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn guarded(g: &Group, x: &str) -> bool {
     x == ROOT || g.members.contains(x)
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn counted(s: &BTreeSet<i64>, a: &[String]) -> i64 {
     s.len() as i64 + a.iter().cloned().collect::<BTreeSet<_>>().len() as i64
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn ordered(s: &BTreeSet<String>) -> Vec<String> {
     s.iter().cloned().collect::<Vec<_>>()
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn joined(a: &[String]) -> String {
     let items = a
@@ -95,6 +107,7 @@ pub fn joined(a: &[String]) -> String {
     out
 }
 
+#[rustfmt::skip]
 pub fn ratios(s: &BTreeSet<i64>) -> Result<Vec<i64>, Error> {
     let items = s.iter().copied().collect::<Vec<_>>();
     let mut out = Vec::with_capacity(items.len());
@@ -105,6 +118,7 @@ pub fn ratios(s: &BTreeSet<i64>) -> Result<Vec<i64>, Error> {
 }
 
 /// The returned set has no guaranteed order.
+#[rustfmt::skip]
 #[must_use]
 pub fn chosen(flag: bool, s: &BTreeSet<i16>) -> BTreeSet<i16> {
     if flag {
@@ -113,6 +127,7 @@ pub fn chosen(flag: bool, s: &BTreeSet<i16>) -> BTreeSet<i16> {
     BTreeSet::<i16>::new()
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn build(name: &str, members: &[String], ids: &BTreeSet<u64>) -> Group {
     Group {
@@ -123,11 +138,13 @@ pub fn build(name: &str, members: &[String], ids: &BTreeSet<u64>) -> Group {
 }
 
 /// The returned set has no guaranteed order.
+#[rustfmt::skip]
 #[must_use]
 pub fn copied(g: &Group) -> BTreeSet<String> {
     g.members.clone()
 }
 
+#[rustfmt::skip]
 pub fn lazily(s: &BTreeSet<i8>) -> impl Iterator<Item = i8> + '_ {
     let items = s.iter().copied().collect::<Vec<_>>();
     items.into_iter()
@@ -136,12 +153,14 @@ pub fn lazily(s: &BTreeSet<i8>) -> impl Iterator<Item = i8> + '_ {
 /// Returned maps and sets have no guaranteed order.
 ///
 /// Returns `(items, total)`.
+#[rustfmt::skip]
 #[must_use]
 pub fn several(a: &[String]) -> (BTreeSet<String>, i64) {
     let items = a.iter().cloned().collect::<BTreeSet<_>>();
     (items.clone(), items.len() as i64)
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn viewed(f: bool, s: &BTreeSet<String>, a: &[String]) -> i64 {
     if f {
@@ -162,6 +181,7 @@ pub fn viewed(f: bool, s: &BTreeSet<String>, a: &[String]) -> i64 {
     acc.len() as i64
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn rebuilt(f: bool, a: &[String]) -> i64 {
     if f {
@@ -183,6 +203,7 @@ pub fn rebuilt(f: bool, a: &[String]) -> i64 {
 }
 
 /// The returned set has no guaranteed order.
+#[rustfmt::skip]
 #[must_use]
 pub fn replaced(s: &BTreeSet<String>, a: &[String]) -> BTreeSet<String> {
     let mut acc = BTreeSet::<String>::new();

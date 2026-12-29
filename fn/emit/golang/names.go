@@ -71,7 +71,7 @@ func packageName(pkg, base string) string {
 
 func (g *generator) declareNames() {
 	// Private functions are unexported, so they share the lower-case names.
-	top := emit.NewNamer(slices.Concat(helperNames, predeclared, privateReserved)...)
+	top := emit.NewNamer(slices.Concat(helperNames, predeclared, privateReserved, nativePackages(g.file))...)
 	for _, m := range g.file.Messages {
 		if m.Results {
 			continue
@@ -99,6 +99,11 @@ func (g *generator) declareNames() {
 	for _, c := range g.file.Constants {
 		g.consts[c] = top.Unique(camel(c.Name, !c.Private))
 	}
+	for _, f := range g.file.Functions {
+		if _, ok := f.Natives["go"]; ok {
+			g.blocks[f] = top.Unique(camel(f.Name, false) + "Native")
+		}
+	}
 	for _, p := range emit.Patterns(g.file) {
 		g.patterns[p.Source] = top.Unique(camel(p.Subject, false) + "Pattern")
 		g.packages = []string{"regexp"}
@@ -115,6 +120,9 @@ func (g *generator) declareNames() {
 		for _, m := range h.Methods {
 			g.methods[m] = methods.Unique(camel(m.Name, true))
 		}
+	}
+	for _, h := range emit.Natives(g.file, "go") {
+		g.natives[h] = top.Unique(camel(h.Service, true) + "Native")
 	}
 }
 
@@ -136,6 +144,9 @@ func (g *generator) namer() *emit.Namer {
 		reserved = append(reserved, n)
 	}
 	for _, n := range g.hosts {
+		reserved = append(reserved, n)
+	}
+	for _, n := range g.blocks {
 		reserved = append(reserved, n)
 	}
 	g.reserved = emit.NewNamer(reserved...)

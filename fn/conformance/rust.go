@@ -63,7 +63,7 @@ func (rustRunner) Program(f *ir.File, generated map[string]string) (Program, err
 	main.WriteString("\nfn call(index: usize, tokens: &mut Tokens) -> String {\n    match index {\n")
 	public := 0
 	for i, fn := range f.Functions {
-		if fn.Private {
+		if !Tested(fn) {
 			continue
 		}
 		fmt.Fprintf(&main, "        %d => {\n", public)
@@ -99,11 +99,11 @@ func (rustRunner) Program(f *ir.File, generated map[string]string) (Program, err
 		fmt.Fprintf(&main, "            %s(generated::%s(%s))\n        }\n", answer, names.Functions[i], strings.Join(args, ", "))
 	}
 	main.WriteString("        _ => panic!(\"unknown function\"),\n    }\n}\n")
-	files["main.rs"] = main.String()
+	files["polymorph_main.rs"] = main.String()
 	return Program{
 		Files: files,
 		// Overflow checks stay on, so a wrong proof panics.
-		Build: [][]string{{"rustc", "--edition", "2021", "-D", "warnings", "-C", "debuginfo=0", "-C", "debug-assertions=on", "-o", "run", "main.rs"}},
+		Build: [][]string{{"rustc", "--edition", "2021", "-D", "warnings", "-C", "debuginfo=0", "-C", "debug-assertions=on", "-o", "run", "polymorph_main.rs"}},
 		Run:   []string{"./run"},
 	}, nil
 }

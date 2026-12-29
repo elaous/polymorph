@@ -47,6 +47,39 @@ jobs:
         env:
           POLYMORPH_REQUIRE_TOOLCHAINS: "1"
 
+  aws:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.sum
+            examples/aws/go/go.sum
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "8.0.x"
+      - name: Rust
+        run: |
+          rustup toolchain install 1.97.0 --profile minimal
+          rustup default 1.97.0
+      - name: Run the SDK blocks against a local S3 stand-in
+        run: examples/aws/test.sh
+      - name: Generated code is current
+        run: |
+          git status --porcelain examples/aws
+          test -z "$(git status --porcelain examples/aws)"
+
   vscode:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

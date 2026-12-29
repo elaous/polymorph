@@ -66,6 +66,14 @@ func (g *generator) function(out *strings.Builder, f *ir.Function, owning bool) 
 		}
 	}
 	b.analyze()
+	helper, native := g.blocks[f]
+	if native {
+		b.names.Unique(helper)
+		// The call of the helper reads every parameter.
+		for _, p := range f.Params {
+			b.reads[p] = true
+		}
+	}
 	var params []string
 	for _, p := range f.Params {
 		hint := snake(p.Name)
@@ -89,7 +97,18 @@ func (g *generator) function(out *strings.Builder, f *ir.Function, owning bool) 
 	if f.Host != nil {
 		b.host = b.names.Unique("host")
 	}
-	b.stmts(f.Body, !f.Stream || f.Items == nil)
+	b.stmts(f.Body, !native && (!f.Stream || f.Items == nil))
+	if native {
+		var args []string
+		for _, p := range f.Params {
+			args = append(args, b.vars[p].name)
+		}
+		call := helper + "(" + strings.Join(args, ", ") + ")"
+		if f.Fails {
+			call = "Ok(" + call + ")"
+		}
+		b.line("%s", call)
+	}
 	var result string
 	wide := g.wideResults(f.Result.Message)
 	if f.Stream {
@@ -114,6 +133,10 @@ func (g *generator) function(out *strings.Builder, f *ir.Function, owning bool) 
 	}
 	if complexResults(f.Result.Message) {
 		b.allow("clippy::type_complexity")
+	}
+	if f.Orphan {
+		// Only a block may call it, which the compiler may not see.
+		b.allow("dead_code")
 	}
 
 	out.WriteString("\n")
