@@ -176,6 +176,38 @@ export function parameterComparedWithItself(n: bigint, s: string): boolean {
   return n === n && compareStrings(s, s) <= 0;
 }
 
+export function wideLiteralBranch(p: boolean): boolean {
+  return (p ? 7n : 9187624714812522495n) > 0n;
+}
+
+export function wideUnsignedBranch(p: boolean): boolean {
+  return (p ? 1n : 3000000000n) > 0n;
+}
+
+export function wideNestedBranch(p: boolean, q: boolean): boolean {
+  return (p ? 1n : q ? 2n : -3000000000n) > 0n;
+}
+
+export function wideBranchesCompared(p: boolean): boolean {
+  return (p ? 5000000000n : 1n) as bigint === (p ? 2n : 3n);
+}
+
+/** @param xs int64 values, -(2^63) to 2^63 - 1 */
+export function wideBranchBehindAFailure(xs: ArrayLike<bigint>, p: boolean): boolean {
+  let result: bigint;
+  if (p) {
+    result = itemAt(xs, 0n) > 0n ? 1n : 2n;
+  } else {
+    result = 5000000000n;
+  }
+  return result > 0n;
+}
+
+export function wideBranchInAList(p: boolean): boolean {
+  const items: bigint[] = [p ? 1n : 5000000000n, 2n];
+  return itemAt(items, 0n) > 0n;
+}
+
 /** Orders by code point, unlike the < operator. */
 function compareStrings(a: string, b: string): number {
   const length = Math.min(a.length, b.length);

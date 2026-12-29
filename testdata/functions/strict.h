@@ -101,6 +101,19 @@ struct Nest {
 [[nodiscard]] bool ParameterComparedWithItself(std::int64_t n,
                                                std::string_view s) noexcept;
 
+[[nodiscard]] bool WideLiteralBranch(bool p) noexcept;
+
+[[nodiscard]] bool WideUnsignedBranch(bool p) noexcept;
+
+[[nodiscard]] bool WideNestedBranch(bool p, bool q) noexcept;
+
+[[nodiscard]] bool WideBranchesCompared(bool p) noexcept;
+
+[[nodiscard]] bool WideBranchBehindAFailure(std::span<const std::int64_t> xs,
+                                            bool p);
+
+[[nodiscard]] bool WideBranchInAList(bool p);
+
 }  // namespace strict::v1
 
 #endif  // STRICT_V1_STRICT_H_
