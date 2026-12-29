@@ -204,4 +204,18 @@ bool FailingFloatGreater(std::span<const Cell> xs, std::int64_t i) {
   return CheckedAt(xs, i).f > CheckedAt(xs, i).f;
 }
 
+bool FieldComparedWithItself(const Pair& p) noexcept {
+  return (std::cmp_equal(p.n, p.n) && std::cmp_less(p.u, p.u)) || p.s != p.s;
+}
+
+bool FieldBoundsOnItself(const Nest& p) noexcept {
+  return std::cmp_less_equal(p.inner.n, p.inner.n) &&
+      std::cmp_greater_equal(p.inner.n, p.inner.n) &&
+      std::cmp_not_equal(p.inner.n, p.inner.n);
+}
+
+bool ParameterComparedWithItself(std::int64_t n, std::string_view s) noexcept {
+  return std::cmp_equal(n, n) && s <= s;
+}
+
 }  // namespace strict::v1

@@ -111,7 +111,7 @@ func loadPoly(dir string, names []string) (*File, error) {
 	p := &polyLoader{
 		emitted: map[*ir.Message]bool{},
 		loader: &loader{
-			file: &File{Source: strings.Join(names, ", "), Name: strings.TrimSuffix(names[0], polyExt)},
+			file: &File{Source: strings.Join(names, ", "), Name: strings.TrimSuffix(names[0], filepath.Ext(names[0]))},
 		},
 		roots:   []string{dir, "."},
 		read:    map[string]*polyFile{},
@@ -237,7 +237,7 @@ func (p *polyLoader) open(name, path string) (*polyFile, error) {
 
 func (p *polyLoader) follow(from *polyFile, i *syntax.Import) (*polyFile, error) {
 	switch {
-	case filepath.Ext(i.Path) != polyExt:
+	case !strings.EqualFold(filepath.Ext(i.Path), polyExt):
 		p.fail(from.name, i.Pos, "%s: only .poly files can be imported", i.Path)
 		return nil, nil
 	case !filepath.IsLocal(i.Path):

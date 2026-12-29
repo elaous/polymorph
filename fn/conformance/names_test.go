@@ -90,7 +90,12 @@ func TestAcceptedPackagesCompileAsNamespaces(t *testing.T) {
 	words := []string{"linux", "unix", "log", "system"}
 	for _, compiler := range []string{"g++", "clang++"} {
 		text := output(t, dir, compiler, "-std=gnu++20", "-E", "-P", "-x", "c++", "std.h")
-		words = append(words, regexp.MustCompile(`\b[a-z][a-z0-9]*\b`).FindAllString(text, -1)...)
+		words = append(words, regexp.MustCompile(`\b[a-z][a-z0-9_]*\b`).FindAllString(text, -1)...)
+		// Macros are expanded away above.
+		text = output(t, dir, compiler, "-std=gnu++20", "-E", "-dM", "-x", "c++", "std.h")
+		for _, m := range regexp.MustCompile(`(?m)^#define ([a-z][a-z0-9_]*) `).FindAllStringSubmatch(text, -1) {
+			words = append(words, m[1])
+		}
 	}
 	slices.Sort(words)
 	cpp, ok := emit.Lookup("cpp")

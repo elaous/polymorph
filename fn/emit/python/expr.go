@@ -320,6 +320,9 @@ func isName(e ir.Expr) bool {
 	return false
 }
 
+// comparisons name the functions of the operator module.
+var comparisons = map[ir.BinaryOp]string{ir.Eq: "eq", ir.Ne: "ne", ir.Lt: "lt", ir.Le: "le", ir.Gt: "gt", ir.Ge: "ge"}
+
 // selfComparison holds for everything or nothing but NaN.
 func (b *body) selfComparison(op ir.BinaryOp, x string) (string, int) {
 	if op == ir.Lt || op == ir.Gt {
@@ -346,8 +349,16 @@ func (b *body) binary(e *ir.Binary) (string, int) {
 		return b.integerDivision(e)
 	}
 	// ruff rejects comparing a name with itself.
-	if x := b.operand(e.X, precAtom); e.Op.Comparison() && k.Float() && isName(e.X) && !ir.CanFail([]ir.Stmt{&ir.Return{Value: e.X}}) && x == b.operand(e.Y, precAtom) {
-		return b.selfComparison(e.Op, x)
+	// Rendering an operand twice doubles the work per level.
+	if e.Op.Comparison() && k.Float() && isName(e.X) && !ir.CanFail([]ir.Stmt{&ir.Return{Value: e.X}}) {
+		if x := b.operand(e.X, precAtom); x == b.operand(e.Y, precAtom) {
+			return b.selfComparison(e.Op, x)
+		}
+	}
+	if _, ok := e.X.(*ir.Ref); ok && e.Op.Comparison() && !k.Float() && emit.SameRead(e.X, e.Y) {
+		b.imports["operator"] = true
+		x := b.expr(e.X)
+		return "bool(operator." + comparisons[e.Op] + "(" + x + ", " + x + "))", precAtom
 	}
 	left, right := op.prec, op.prec+1
 	switch e.Op {

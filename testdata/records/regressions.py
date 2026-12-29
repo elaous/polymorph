@@ -318,7 +318,7 @@ def ordered(k: int, t: str, s: AbstractSet[str]) -> str:
 
 
 def none() -> list[int]:
-    return [v for v in range(0) if v != v]
+    return [v for v in range(0) if bool(operator.ne(v, v))]
 
 
 def nothing(x: int) -> list[int]:

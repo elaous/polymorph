@@ -38,7 +38,6 @@ them, so run `go install ./cmd/polymorph` from a checkout of the repository inst
 - Unsaved changes are not checked.
 - Saving an imported file checks again the open files that show errors in it. A file without errors is checked
   again only when it is opened or saved.
-- The CLI reads only a lower-case `.poly` extension.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |

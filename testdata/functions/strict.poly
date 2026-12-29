@@ -126,3 +126,25 @@ function failing_float_less(xs: list<Cell>, i: int64) -> bool {
 function failing_float_greater(xs: list<Cell>, i: int64) -> bool {
   xs[i].f > xs[i].f
 }
+
+struct Pair {
+  n: int64
+  u: uint32
+  s: string
+}
+
+struct Nest {
+  inner: Pair
+}
+
+function field_compared_with_itself(p: Pair) -> bool {
+  p.n == p.n && p.u < p.u || p.s != p.s
+}
+
+function field_bounds_on_itself(p: Nest) -> bool {
+  p.inner.n <= p.inner.n && p.inner.n >= p.inner.n && p.inner.n != p.inner.n
+}
+
+function parameter_compared_with_itself(n: int64, s: string) -> bool {
+  n == n && s <= s
+}

@@ -140,6 +140,20 @@ func TestPolySeveralFilesAndImports(t *testing.T) {
 	}
 }
 
+func TestPolyExtensionIgnoresCase(t *testing.T) {
+	files := map[string]string{
+		"Lib.POLY": "package t.v1\nstruct S { a: int64 }\n",
+		"T.Poly":   "package t.v1\nimport \"Lib.POLY\"\nfunction f(s: S) -> int64 { s.a }\n",
+	}
+	file, err := build(t, files, "T.Poly")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if file.Base() != "T" {
+		t.Fatalf("the output is named %q", file.Base())
+	}
+}
+
 func TestPolyProblems(t *testing.T) {
 	const f = "function f() -> int64 { 1 }\n"
 	for source, want := range map[string]string{
