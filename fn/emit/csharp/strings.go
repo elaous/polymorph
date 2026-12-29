@@ -175,6 +175,10 @@ func atomTest(a emit.Atom) string {
 
 func (c *class) patternSource(out *strings.Builder) {
 	for _, source := range c.used {
+		// A pattern only run incrementally needs no member.
+		if !c.matched[source] {
+			continue
+		}
 		name, atoms := c.patterns[source], emit.Atoms(source)
 		out.WriteString("\n")
 		if exact(source) {
@@ -222,8 +226,12 @@ func charArgument(r rune) string {
 
 // stringCall renders the functions of the string library.
 func (b *body) stringCall(c *ir.Call) (string, int) {
+	if s, prec, ok := b.answered(c); ok {
+		return s, prec
+	}
 	if c.Func == ir.Matches {
 		source := emit.PatternOf(c)
+		b.matched[source] = true
 		if exact(source) {
 			return b.patterns[source] + "().IsMatch(" + b.expr(c.Args[0]) + ")", precAtom
 		}

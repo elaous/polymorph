@@ -167,7 +167,7 @@ def verdict(a: Sequence[float], b: Sequence[float]) -> int:
     found = any(v > 1.0 for v in map(float, a))
     if found:
         return len(a)
-    ok = all(v == v for v in map(float, a))
+    ok = all(not math.isnan(v) for v in map(float, a))
     if ok:
         return -1
     return -2

@@ -226,9 +226,6 @@ func unbreakable(args []*node) bool {
 		args[0].shape == chain && len(args[0].links) == 1 || args[0].shape == prefix && borrowed(args[0].kids[0]))
 }
 
-// rustfmt keeps a lone operation beside its callee.
-func soleBinary(args []*node) bool { return len(args) == 1 && args[0].shape == binary }
-
 // borrowed reports an operand rustfmt keeps beside its callee.
 func borrowed(x *node) bool {
 	return x.shape == atom || x.shape == chain && x.kids[0].shape == array && width(joined(x.kids[0].kids)) <= argsWidth
@@ -249,7 +246,7 @@ func (n *node) tooWide() bool {
 		}
 	case call:
 		// Entries have the array's limit, not the call's.
-		if width(joined(n.kids)) > argsWidth && !unbreakable(n.kids) && !soleBinary(n.kids) && !entries(n.kids) && !setOf(n) {
+		if width(joined(n.kids)) > argsWidth && !unbreakable(n.kids) && !entries(n.kids) && !setOf(n) {
 			return true
 		}
 	case array:
@@ -374,6 +371,16 @@ func (n *node) renderBinary(ind, col, trail int) string {
 		operands = append(operands, x)
 	}
 	flatten(n)
+	// rustfmt keeps a head of up to tab_spaces columns.
+	if len(operands) == 2 {
+		head := operands[0].flat() + " " + operators[0] + " "
+		if width(head) <= tab {
+			last := operands[1].render(ind, col+width(head), trail)
+			if !strings.HasPrefix(last, "(") && fitsAfter(head+last, col, trail) {
+				return head + last
+			}
+		}
+	}
 	// A closing delimiter narrows every line, not only the last.
 	out := operands[0].render(ind, col, trail)
 	for i, op := range operators {
@@ -560,13 +567,14 @@ func renderArgs(open string, args []*node, end string, ind, col, trail int) stri
 			if a.shape == choice && width("if "+a.kids[0].flat()+" {") > argsWidth {
 				break
 			}
-			if a.shape == binary && !a.fits(col+width(open), trail+len(end)) && a.fits(ind+tab, 1) {
-				return vertical(open, args, end, ind)
-			}
-			if a.shape == paren || a.shape == prefix && a.kids[0].shape == paren {
-				// Kept only when the sole argument stays on the line.
-				if flat := open + a.flat() + end; !a.tooWide() && col+width(flat)+trail <= maxWidth {
+			if a.shape == binary || a.shape == paren || a.shape == prefix && a.kids[0].shape == paren {
+				// A binary argument must also fit vertically, before its comma.
+				fits := a.shape != binary || ind+tab+width(a.flat()) < maxWidth
+				if flat := open + a.flat() + end; fits && !a.tooWide() && col+width(flat)+trail <= maxWidth {
 					return flat
+				}
+				if s, ok := overflowed(open, a, end, ind, col, trail); ok {
+					return s
 				}
 				break
 			}
@@ -582,7 +590,8 @@ func renderArgs(open string, args []*node, end string, ind, col, trail int) stri
 			list := a.kids[0]
 			short := len(a.links) == 1 || list.tooWide() || width(list.flat()) <= argsWidth
 			if a.kids[0].shape == array && short && combines(open) || cloned ||
-				combines(open) && a.kids[0].shape == atom && len(a.links) > 1 {
+				combines(open) && a.kids[0].shape == atom && len(a.links) > 1 ||
+				overflows(open, a, ind, col, trail+len(end)) && !a.fits(col+width(open), trail+len(end)) {
 				return open + a.render(ind, col+width(open), trail+len(end)) + end
 			}
 		}
@@ -608,6 +617,29 @@ func setOf(n *node) bool { return n.text+"(" == setFrom && arrayCall(n) }
 // entries reports the sole argument of a map literal.
 func entries(args []*node) bool {
 	return len(args) == 1 && args[0].shape == array && len(args[0].kids) > 0 && args[0].kids[0].shape == entry
+}
+
+// overflows reports whether rustfmt keeps a sole argument beside its callee.
+func overflows(open string, a *node, ind, col, trail int) bool {
+	// Only callees shorter than tab_spaces take any expression.
+	if len(strings.TrimSuffix(open, "(")) >= tab {
+		return false
+	}
+	first, _, _ := strings.Cut(a.render(ind, col+width(open), trail), "\n")
+	return width(first) <= argsWidth
+}
+
+// overflowed lays out a sole argument rustfmt does not move down.
+func overflowed(open string, a *node, end string, ind, col, trail int) (string, bool) {
+	if !overflows(open, a, ind, col, trail+len(end)) {
+		return "", false
+	}
+	out := a.render(ind, col+width(open), trail+len(end))
+	// Needing one line below, it moves down without a comma.
+	if strings.Count(out, "\n") == 1 && ind+tab+width(a.flat()) < maxWidth {
+		return open + "\n" + pad(ind+tab) + a.flat() + "\n" + pad(ind) + end, true
+	}
+	return open + out + end, true
 }
 
 // shortElement is rustfmt's short_array_element_width_threshold.
@@ -683,7 +715,7 @@ func opensArray(x *node) bool {
 func statement(lhs string, rhs *node, end string, ind int) string {
 	col, trail := ind, len(end)
 	// rustfmt reserves one more column after return.
-	if lhs == "return" && (rhs.shape == binary || rhs.shape == call) {
+	if lhs == "return" {
 		trail++
 	}
 	if lhs != "" {
@@ -705,19 +737,34 @@ func statement(lhs string, rhs *node, end string, ind int) string {
 	// A callee that cannot start the line moves below.
 	if lhs != "" && (rhs.shape == call && col+width(rhs.text)+1 > maxWidth ||
 		rhs.shape == structure && col+width(rhs.text)+2 > maxWidth ||
-		rhs.shape == chain && rhs.kids[0].shape != array && !opensArray(rhs) && col+width(rhs.kids[0].flat()) > maxWidth) {
+		rhs.shape == chain && rhs.kids[0].shape != array && rhs.kids[0].shape != paren && !opensArray(rhs) && col+width(rhs.kids[0].flat()) > maxWidth) {
 		return pad(ind) + strings.TrimRight(lhs, " ") + "\n" + pad(ind+tab) + rhs.render(ind+tab, ind+tab, len(end)) + end
 	}
 	// A condition that cannot share the line moves the whole if.
-	if lhs != "" && rhs.shape == choice && !rhs.kids[0].fits(col+len("if "), 0) {
+	if lhs != "" && rhs.shape == choice && rhs.kids[0].shape != binary && rhs.kids[0].shape != chain && !rhs.kids[0].fits(col+len("if "), 0) {
 		return pad(ind) + strings.TrimRight(lhs, " ") + "\n" + pad(ind+tab) + rhs.render(ind+tab, ind+tab, len(end)) + end
 	}
 	same := rhs.render(ind, col, trail)
-	if assigns && (rhs.shape == binary || rhs.shape == chain && width(rhs.kids[0].flat()) <= tab) {
+	if assigns {
 		next := rhs.render(ind+tab, ind+tab, len(end))
-		if strings.Count(same, "\n") > strings.Count(next, "\n")+1 {
+		// Only the first line gives up room for the semicolon.
+		head, _, _ := strings.Cut(next, "\n")
+		if ind+tab+width(head) <= maxWidth-len(end) && !overlong(next, maxWidth) && prefersNextLine(same, next) {
 			return pad(ind) + strings.TrimRight(lhs, " ") + "\n" + pad(ind+tab) + next + end
 		}
 	}
 	return pad(ind) + lhs + same + end
+}
+
+func overlong(s string, limit int) bool {
+	return slices.ContainsFunc(strings.Split(s, "\n"), func(l string) bool { return width(l) > limit })
+}
+
+// prefersNextLine is rustfmt's prefer_next_line.
+func prefersNextLine(same, next string) bool {
+	first, _, _ := strings.Cut(same, "\n")
+	other, _, _ := strings.Cut(next, "\n")
+	opens := func(c string) bool { return strings.HasSuffix(first, c) && !strings.HasSuffix(other, c) }
+	return !strings.Contains(next, "\n") || strings.Count(same, "\n") > strings.Count(next, "\n")+1 ||
+		opens("(") || opens("{") || opens("[")
 }

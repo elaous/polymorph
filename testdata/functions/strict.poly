@@ -75,3 +75,54 @@ function constant_sizes(s: string) -> bool {
 function bound_sizes() -> bool {
   cel.bind(a, "abc", size(a) == 0 || a == "")
 }
+
+function constant_on_the_left(x: int64) -> bool {
+  1 == x && x == 2
+}
+
+function equal_to_a_narrowed_value(x: int64, y: int64) -> bool {
+  x == 1 && y == x && y == 2
+}
+
+function narrowed_by_both_branches(x: int64, f: bool) -> bool {
+  (f ? x == 1 : x == 2) && x == 3
+}
+
+function narrowed_branches(x: int64) -> bool {
+  let y = x == 1 ? x : 2
+  y == 3
+}
+
+function denied_twice(p: bool) -> bool {
+  !(p == false) || !p
+}
+
+function compared_with_itself(p: bool) -> bool {
+  (p == true) == p
+}
+
+function nan_checks(x: float64) -> bool {
+  x != x || x == x && x <= x
+}
+
+struct Cell {
+  n: int64
+  f: float64
+  b: bool
+}
+
+function failing_self_comparison(xs: list<Cell>, i: int64) -> bool {
+  xs[i].n <= xs[i].n
+}
+
+function failing_bool_comparison(xs: list<Cell>, i: int64) -> bool {
+  xs[i].b == xs[i].b
+}
+
+function failing_float_less(xs: list<Cell>, i: int64) -> bool {
+  xs[i].f < xs[i].f
+}
+
+function failing_float_greater(xs: list<Cell>, i: int64) -> bool {
+  xs[i].f > xs[i].f
+}

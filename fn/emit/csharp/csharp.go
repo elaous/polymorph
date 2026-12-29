@@ -41,6 +41,7 @@ type class struct {
 	// patterns names the member of each regular expression used.
 	patterns map[string]string
 	used     []string
+	matched  map[string]bool
 }
 
 // Emit writes one file, <Source>.cs.
@@ -163,6 +164,7 @@ func (g *generator) service(out *strings.Builder, service string) {
 	c := &class{
 		generator: g, name: g.classes[service], service: service, members: map[string]bool{},
 		helpers: map[string]helper{}, patterns: map[string]string{},
+		matched: map[string]bool{},
 	}
 	c.members[c.name] = true
 	for _, f := range g.file.Functions {
@@ -194,7 +196,7 @@ func (g *generator) service(out *strings.Builder, service string) {
 	c.helperSource(&body)
 	modifiers := "public static"
 	// The Regex source generator completes the class.
-	if slices.ContainsFunc(c.used, func(s string) bool { return exact(s) }) {
+	if slices.ContainsFunc(c.used, func(s string) bool { return c.matched[s] && exact(s) }) {
 		modifiers += " partial"
 	}
 	declared := c.constantSource()

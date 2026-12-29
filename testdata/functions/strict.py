@@ -4,6 +4,18 @@ from __future__ import annotations
 
 import math
 import operator
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import TypeVar
+
+
+@dataclass(frozen=True)
+class Cell:
+    """n: int64, -2**63 to 2**63 - 1."""
+
+    n: int
+    f: float
+    b: bool
 
 
 def long_chain(alpha: float, beta: float, gamma: float, delta: float) -> float:
@@ -110,6 +122,77 @@ def constant_sizes(s: str) -> bool:
 
 def bound_sizes() -> bool:
     return len("abc") == 0
+
+
+def constant_on_the_left(x: int) -> bool:
+    """x: int64, -2**63 to 2**63 - 1."""
+    return False
+
+
+def equal_to_a_narrowed_value(x: int, y: int) -> bool:
+    """x, y: int64, -2**63 to 2**63 - 1."""
+    x = operator.index(x)
+    y = operator.index(y)
+    return x == 1 and y == x and y == 2
+
+
+def narrowed_by_both_branches(x: int, f: bool) -> bool:
+    """x: int64, -2**63 to 2**63 - 1."""
+    x = operator.index(x)
+    return (x == 1 if f else x == 2) and x == 3
+
+
+def narrowed_branches(x: int) -> bool:
+    """x: int64, -2**63 to 2**63 - 1."""
+    x = operator.index(x)
+    y = x if x == 1 else 2
+    return y == 3
+
+
+def denied_twice(p: bool) -> bool:
+    return True
+
+
+def compared_with_itself(p: bool) -> bool:
+    return True
+
+
+def nan_checks(x: float) -> bool:
+    x = float(x)
+    return math.isnan(x) or not math.isnan(x) and not math.isnan(x)
+
+
+def failing_self_comparison(xs: Sequence[Cell], i: int) -> bool:
+    """i: int64, -2**63 to 2**63 - 1."""
+    i = operator.index(i)
+    return operator.index(_at(xs, i).n) <= operator.index(_at(xs, i).n)
+
+
+def failing_bool_comparison(xs: Sequence[Cell], i: int) -> bool:
+    """i: int64, -2**63 to 2**63 - 1."""
+    i = operator.index(i)
+    return _at(xs, i).b == _at(xs, i).b
+
+
+def failing_float_less(xs: Sequence[Cell], i: int) -> bool:
+    """i: int64, -2**63 to 2**63 - 1."""
+    i = operator.index(i)
+    return float(_at(xs, i).f) < float(_at(xs, i).f)
+
+
+def failing_float_greater(xs: Sequence[Cell], i: int) -> bool:
+    """i: int64, -2**63 to 2**63 - 1."""
+    i = operator.index(i)
+    return float(_at(xs, i).f) > float(_at(xs, i).f)
+
+
+_T = TypeVar("_T")
+
+
+def _at(items: Sequence[_T], index: int) -> _T:
+    if not 0 <= index < len(items):
+        raise IndexError("index out of range")
+    return items[index]
 
 
 def _bytes(data: bytes) -> bytes:

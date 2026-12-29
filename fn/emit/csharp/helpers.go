@@ -2,6 +2,7 @@ package csharp
 
 import (
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -392,12 +393,21 @@ func narrowing(from, to ir.Kind) helper {
 	return h
 }
 
-// helperName avoids the public methods of the class.
+// helperName avoids the public methods of the class and the types.
 func (c *class) helperName(name string) string {
-	for c.members[name] {
+	for c.members[name] || c.typeNamed(name) {
 		name = "Checked" + name
 	}
 	return name
+}
+
+func (g *generator) typeNamed(name string) bool {
+	for _, t := range g.types {
+		if t == name {
+			return true
+		}
+	}
+	return false
 }
 
 func (c *class) use(h helper) string {
@@ -422,17 +432,7 @@ func (c *class) nameOf(h helper) string {
 
 // declared reports a top-level type of the file.
 func (c *class) declared(name string) bool {
-	for _, n := range c.types {
-		if n == name {
-			return true
-		}
-	}
-	for _, n := range c.classes {
-		if n == name {
-			return true
-		}
-	}
-	return false
+	return c.typeNamed(name) || slices.Contains(slices.Collect(maps.Values(c.classes)), name)
 }
 
 func (c *class) helperSource(out *strings.Builder) {

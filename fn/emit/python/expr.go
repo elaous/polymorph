@@ -312,6 +312,26 @@ func (b *body) convert(e *ir.Convert) (string, int) {
 // checked names the helper that fails outside the range of k.
 func (b *body) checked(k ir.Kind) string { return b.helper("_" + k.String()) }
 
+func isName(e ir.Expr) bool {
+	switch e.(type) {
+	case *ir.Ref, *ir.Select:
+		return true
+	}
+	return false
+}
+
+// selfComparison holds for everything or nothing but NaN.
+func (b *body) selfComparison(op ir.BinaryOp, x string) (string, int) {
+	if op == ir.Lt || op == ir.Gt {
+		return "False", precAtom
+	}
+	b.imports["math"] = true
+	if op == ir.Ne {
+		return "math.isnan(" + x + ")", precAtom
+	}
+	return "not math.isnan(" + x + ")", precNot
+}
+
 func (b *body) binary(e *ir.Binary) (string, int) {
 	k := e.X.Type().Kind
 	op := operators[e.Op]
@@ -324,6 +344,10 @@ func (b *body) binary(e *ir.Binary) (string, int) {
 		return s, prec
 	case (e.Op == ir.Div || e.Op == ir.Rem) && k.Integer():
 		return b.integerDivision(e)
+	}
+	// ruff rejects comparing a name with itself.
+	if x := b.operand(e.X, precAtom); e.Op.Comparison() && k.Float() && isName(e.X) && !ir.CanFail([]ir.Stmt{&ir.Return{Value: e.X}}) && x == b.operand(e.Y, precAtom) {
+		return b.selfComparison(e.Op, x)
 	}
 	left, right := op.prec, op.prec+1
 	switch e.Op {

@@ -233,6 +233,14 @@ export function rebound(a: bigint): { readonly total: bigint; readonly tally: bi
   return { total, tally: count };
 }
 
+/** @param a int64, -(2^63) to 2^63 - 1 */
+export function many(
+  a: bigint,
+  s: string,
+): { readonly b: bigint; readonly c: bigint; readonly d: bigint; readonly e: bigint; readonly f: bigint; readonly g: string; readonly h: string[]; readonly j: Uint8Array; readonly k: Uint8Array[]; readonly l: string; readonly m: string; readonly n: number[]; readonly o: boolean } {
+  return { b: a, c: a, d: a, e: a, f: a, g: s, h: [s], j: new Uint8Array(0), k: [new Uint8Array(0)], l: s, m: s, n: [1.5], o: a > 0n };
+}
+
 function checkInt64(value: bigint): bigint {
   if (value < -(1n << 63n) || value > (1n << 63n) - 1n) {
     throw new RangeError("integer overflow");

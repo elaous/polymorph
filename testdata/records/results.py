@@ -136,6 +136,24 @@ class HoistedResult(NamedTuple):
 ReboundResult = ShadowResult
 
 
+class ManyResult(NamedTuple):
+    """b, c, d, e, f: int64, -2**63 to 2**63 - 1."""
+
+    b: int
+    c: int
+    d: int
+    e: int
+    f: int
+    g: str
+    h: Sequence[str]
+    j: bytes
+    k: Sequence[bytes]
+    l: str
+    m: str
+    n: Sequence[float]
+    o: bool
+
+
 def summarize(a: Sequence[float]) -> SummarizeResult:
     """summarize returns the mean and the variance of a."""
     if len(a) == 0:
@@ -307,6 +325,14 @@ def rebound(a: int) -> ReboundResult:
     total1 = _int64(a * 2)
     count = _int64(_int64(total1 + 1) + total)
     return ReboundResult(total=total, tally=count)
+
+
+def many(a: int, s: str) -> ManyResult:
+    """a: int64, -2**63 to 2**63 - 1."""
+    a = operator.index(a)
+    return (
+        ManyResult(b=a, c=a, d=a, e=a, f=a, g=s, h=[s], j=b"", k=[b""], l=s, m=s, n=[1.5], o=a > 0)
+    )
 
 
 def _bytes(data: bytes) -> bytes:

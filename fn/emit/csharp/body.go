@@ -31,6 +31,8 @@ type body struct {
 	iterator bool
 	// counts names the code point count of a built string.
 	counts map[*ir.Var]string
+	// watched names the search state of a built string.
+	watched map[*ir.Var]map[watch]string
 }
 
 // C# rejects a name declared after a nested block used it.
@@ -88,8 +90,8 @@ func (c *class) function(out *strings.Builder, f *ir.Function) {
 	b := &body{
 		class: c, fn: f, depth: 2, scopes: []*scope{newScope()}, vars: map[*ir.Var]string{},
 		reads: emit.Reads(append(slices.Clone(code), items...)), builders: map[*ir.Var]string{},
-		counts: map[*ir.Var]string{}, decided: map[*ir.Var]bool{}, memory: map[*ir.Var]bool{},
-		sorted: map[*ir.Var]bool{},
+		counts: map[*ir.Var]string{}, watched: map[*ir.Var]map[watch]string{},
+		decided: map[*ir.Var]bool{}, memory: map[*ir.Var]bool{}, sorted: map[*ir.Var]bool{},
 	}
 	planned := append(slices.Clone(code), items...)
 	b.plan(f, planned)

@@ -103,6 +103,22 @@ struct HoistedResult {
 
 using ReboundResult = ShadowResult;
 
+struct ManyResult {
+  std::int64_t b = 0;
+  std::int64_t c = 0;
+  std::int64_t d = 0;
+  std::int64_t e = 0;
+  std::int64_t f = 0;
+  std::string g;
+  std::vector<std::string> h;
+  std::vector<std::uint8_t> j;
+  std::vector<std::vector<std::uint8_t>> k;
+  std::string l;
+  std::string m;
+  std::vector<double> n;
+  bool o = false;
+};
+
 inline constexpr double kUnit = 1.0;
 
 // Summarize returns the mean and the variance of a.
@@ -143,6 +159,8 @@ inline constexpr double kUnit = 1.0;
 [[nodiscard]] HoistedResult Hoisted(std::int64_t a);
 
 [[nodiscard]] ReboundResult Rebound(std::int64_t a);
+
+[[nodiscard]] ManyResult Many(std::int64_t a, std::string_view s);
 
 }  // namespace results::v1
 

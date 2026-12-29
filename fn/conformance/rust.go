@@ -3,6 +3,8 @@ package conformance
 import (
 	_ "embed"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/elaous/polymorph/fn/emit/rust"
@@ -29,8 +31,10 @@ func (rustRunner) Program(f *ir.File, generated map[string]string) (Program, err
 	var main strings.Builder
 	fmt.Fprintf(&main, "#[path = \"%s.rs\"]\n#[allow(dead_code)]\nmod generated;\n\n", names.Module)
 	main.WriteString(rustDriver)
+	arities := map[int]bool{}
 	for _, m := range f.Messages {
 		if m.Results {
+			arities[len(m.Fields)] = true
 			continue
 		}
 		kind := "generated::" + names.Types[m]
@@ -44,6 +48,18 @@ func (rustRunner) Program(f *ir.File, generated map[string]string) (Program, err
 		}
 		main.WriteString("    }\n}\n")
 	}
+	main.WriteString("\ntuples!(")
+	for _, n := range slices.Sorted(maps.Keys(arities)) {
+		main.WriteString("(")
+		for i := range n {
+			if i > 0 {
+				main.WriteString(", ")
+			}
+			fmt.Fprintf(&main, "T%d %d", i, i)
+		}
+		main.WriteString(")")
+	}
+	main.WriteString(");\n")
 	main.WriteString("\nfn call(index: usize, tokens: &mut Tokens) -> String {\n    match index {\n")
 	public := 0
 	for i, fn := range f.Functions {

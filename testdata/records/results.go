@@ -289,6 +289,10 @@ func Rebound(a int64) (total, tally int64, err error) {
 	return total, count, nil
 }
 
+func Many(a int64, s string) (b, c, d, e, f int64, g string, h []string, j []byte, k [][]byte, l, m string, n []float64, o bool) {
+	return a, a, a, a, a, s, []string{s}, []byte(""), [][]byte{[]byte("")}, s, s, []float64{1.5}, a > 0
+}
+
 type integer interface{ signed | unsigned }
 
 type signed interface {

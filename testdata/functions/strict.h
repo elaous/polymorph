@@ -11,6 +11,12 @@
 
 namespace strict::v1 {
 
+struct Cell {
+  std::int64_t n = 0;
+  double f = 0;
+  bool b = false;
+};
+
 // Cases whose output once failed a formatter or linter.
 [[nodiscard]] double LongChain(double alpha, double beta, double gamma,
                                double delta) noexcept;
@@ -51,6 +57,32 @@ namespace strict::v1 {
 [[nodiscard]] bool ConstantSizes(std::string_view s);
 
 [[nodiscard]] bool BoundSizes() noexcept;
+
+[[nodiscard]] bool ConstantOnTheLeft(std::int64_t x) noexcept;
+
+[[nodiscard]] bool EqualToANarrowedValue(std::int64_t x,
+                                         std::int64_t y) noexcept;
+
+[[nodiscard]] bool NarrowedByBothBranches(std::int64_t x, bool f) noexcept;
+
+[[nodiscard]] bool NarrowedBranches(std::int64_t x) noexcept;
+
+[[nodiscard]] bool DeniedTwice(bool p) noexcept;
+
+[[nodiscard]] bool ComparedWithItself(bool p) noexcept;
+
+[[nodiscard]] bool NanChecks(double x) noexcept;
+
+[[nodiscard]] bool FailingSelfComparison(std::span<const Cell> xs,
+                                         std::int64_t i);
+
+[[nodiscard]] bool FailingBoolComparison(std::span<const Cell> xs,
+                                         std::int64_t i);
+
+[[nodiscard]] bool FailingFloatLess(std::span<const Cell> xs, std::int64_t i);
+
+[[nodiscard]] bool FailingFloatGreater(std::span<const Cell> xs,
+                                       std::int64_t i);
 
 }  // namespace strict::v1
 
