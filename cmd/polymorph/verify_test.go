@@ -240,3 +240,32 @@ function counted(a: int64) -> stream<int64> { [a + 1, a + 2] }
 		t.Fatal(err, out.String())
 	}
 }
+
+func TestVerifyPlansWhatItDoesNotRun(t *testing.T) {
+	if _, err := exec.LookPath("python3"); err != nil {
+		if os.Getenv("POLYMORPH_REQUIRE_TOOLCHAINS") == "1" {
+			t.Fatal(err)
+		}
+		t.Skip("python3 is not on the path")
+	}
+	// Each name is also one cel-go or verify uses.
+	source := `package sums.v1
+
+host Clock {
+  function now() -> int64
+  function int64_to_uint64(a: int64, b: int64) -> uint64
+}
+
+function stamp() -> int64 { now() }
+
+function converted(a: int64) -> uint64 { int64_to_uint64(a, a) }
+
+function polymorph_keys(a: map<string, int64>) -> list<string> { ["x"] }
+
+function names(a: map<string, int64>) -> list<string> { a.map(k, k) }
+`
+	var out strings.Builder
+	if err := run([]string{"verify", "--lang", "python", write(t, source)}, &out); err != nil {
+		t.Fatal(err, out.String())
+	}
+}

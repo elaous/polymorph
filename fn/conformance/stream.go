@@ -11,7 +11,7 @@ import (
 	"cel.dev/cel-go/common/types/traits"
 )
 
-const sourceName = "__source"
+const sourceName = "@source"
 
 // items evaluates a stream one item at a time.
 type items interface {

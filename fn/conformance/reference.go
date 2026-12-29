@@ -57,6 +57,12 @@ func references(ctx context.Context, f *load.File) ([]*reference, error) {
 			calls = append(calls, peer.Declare())
 			bound = append(bound, &functions.Overload{Operator: peer.OverloadID(), Function: byFunction[peer].call})
 		}
+		// Unbound, a host method takes whatever its name finds.
+		if fn.Host != nil {
+			for _, m := range fn.Host.Methods {
+				bound = append(bound, &functions.Overload{Operator: load.HostOverloadID(m.Name), Function: unbound})
+			}
+		}
 		// A declared binding also takes the name, which may be a built-in overload's.
 		peers := cel.Functions(bound...)
 		env, err := fn.Env.Extend(append(calls, mapFunctions()...)...)
@@ -95,6 +101,9 @@ func references(ctx context.Context, f *load.File) ([]*reference, error) {
 	}
 	return out, nil
 }
+
+// unbound stands for a host method, whose callers are not run.
+func unbound(...ref.Val) ref.Val { return types.NewErr("a host is not run") }
 
 func program(env *cel.Env, a *cel.Ast, peers cel.ProgramOption) (cel.Program, error) {
 	a, err := replaced(a)

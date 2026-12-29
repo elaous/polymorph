@@ -142,6 +142,9 @@ func (f *Function) Declare(opts ...cel.OverloadOpt) cel.EnvOption {
 	return cel.Function(f.Name, cel.Overload(f.OverloadID(), args, CELType(f.Result), opts...))
 }
 
+// HostOverloadID names the overload of a host method.
+func HostOverloadID(name string) string { return "host_" + name }
+
 // OverloadID names the overload that Declare adds.
 func (f *Function) OverloadID() string { return "function_" + f.Name }
 
@@ -697,7 +700,7 @@ func newEnv(p *provider, fn *Function, sources []string, extra ...cel.EnvOption)
 		for i, p := range m.Params {
 			args[i] = CELType(p.Type)
 		}
-		opts = append(opts, cel.Function(m.Name, cel.Overload("host_"+m.Name, args, CELType(m.Result))))
+		opts = append(opts, cel.Function(m.Name, cel.Overload(HostOverloadID(m.Name), args, CELType(m.Result))))
 	}
 	return cel.NewEnv(append(opts, extra...)...)
 }
