@@ -332,4 +332,12 @@ std::vector<std::string> Borrowed(std::span<const std::string> a,
   return acc;
 }
 
+std::int64_t Offset(std::span<const std::int64_t> a, std::int64_t n) {
+  std::int64_t acc = CheckedDiv(std::int64_t{1}, n);
+  for (std::int64_t x : a) {
+    acc = CheckedAdd(acc, CheckedRem(std::int64_t{1}, x));
+  }
+  return acc;
+}
+
 }  // namespace lists::v1

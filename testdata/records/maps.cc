@@ -272,6 +272,23 @@ std::int64_t Adopted(const std::map<std::string, std::string, std::less<>>& m,
   return static_cast<std::int64_t>(acc.size());
 }
 
+std::int64_t Early(std::string_view s,
+                   const std::map<std::string, std::int64_t, std::less<>>& m,
+                   std::span<const std::string> xs) {
+  std::map<std::string, std::int64_t, std::less<>> entries;
+  if (!entries.emplace(std::string(s), 1).second) {
+    throw std::invalid_argument("duplicate key");
+  }
+  if (!entries.emplace("", 2).second) {
+    throw std::invalid_argument("duplicate key");
+  }
+  std::int64_t acc = static_cast<std::int64_t>(entries.size());
+  for (const std::string& x : xs) {
+    acc = CheckedAdd(acc, CheckedFind(m, x));
+  }
+  return acc;
+}
+
 namespace {
 
 std::vector<std::uint8_t> Held(

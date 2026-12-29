@@ -11,6 +11,7 @@ import (
 
 var (
 	errDivisionByZero = errors.New("division by zero")
+	errDuplicate      = errors.New("duplicate key")
 	errIndex          = errors.New("index out of range")
 	errKey            = errors.New("key not found")
 	errOverflow       = errors.New("integer overflow")
@@ -259,6 +260,30 @@ func Adopted(m map[string]string, a []string) int64 {
 		}
 	}
 	return int64(len(acc))
+}
+
+func Early(s string, m map[string]int64, xs []string) (int64, error) {
+	entries := map[string]int64{}
+	if _, found := entries[s]; found {
+		return 0, errDuplicate
+	}
+	entries[s] = 1
+	if _, found := entries[""]; found {
+		return 0, errDuplicate
+	}
+	entries[""] = 2
+	acc := int64(len(entries))
+	for _, x := range xs {
+		entry, err := lookup(m, x)
+		if err != nil {
+			return 0, err
+		}
+		acc, err = addInt(acc, entry)
+		if err != nil {
+			return 0, err
+		}
+	}
+	return acc, nil
 }
 
 type signed interface {

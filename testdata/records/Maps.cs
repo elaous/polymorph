@@ -253,6 +253,25 @@ public static class Maps
         return acc.Count;
     }
 
+    public static long Early(string s, IReadOnlyDictionary<string, long> m, ReadOnlySpan<string> xs)
+    {
+        var entries = new SortedDictionary<string, long>(CodePointOrder.Instance);
+        if (!entries.TryAdd(s, 1))
+        {
+            throw new ArgumentException("duplicate key");
+        }
+        if (!entries.TryAdd("", 2))
+        {
+            throw new ArgumentException("duplicate key");
+        }
+        var acc = (long)entries.Count;
+        foreach (var x in xs)
+        {
+            acc = Add(acc, ValueAt(RequireOrdinal(m), x));
+        }
+        return acc;
+    }
+
     private static T Add<T>(T x, T y)
         where T : IBinaryInteger<T>
     {

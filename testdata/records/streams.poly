@@ -96,3 +96,10 @@ function decided(values: list<int64>) -> stream<int64> {
 private function iter(n: int64) -> stream<int64> { lists.range(n % 5).map(i, i) }
 
 function delegated(n: int64) -> stream<int64> { iter(n) }
+
+const ITEMS = 5
+
+function capped(a: list<int64>) -> stream<int64> {
+  require size(a) > 0
+  a.map(x, x + ITEMS)
+}

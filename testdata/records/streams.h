@@ -116,6 +116,8 @@ struct Item {
   std::int64_t count = 0;
 };
 
+inline constexpr std::int64_t kItems = 5;
+
 // Shares divides total by every part that is not negative.
 //
 // The stream reads its list arguments while it is read.
@@ -235,6 +237,11 @@ Stream<std::int64_t> Tested(std::vector<std::int64_t>&& values) = delete;
 Stream<std::int64_t> Decided(std::vector<std::int64_t>&& values) = delete;
 
 [[nodiscard]] Stream<std::int64_t> Delegated(std::int64_t n);
+
+// The stream reads its list arguments while it is read.
+[[nodiscard]] Stream<std::int64_t> Capped(std::span<const std::int64_t> a);
+
+Stream<std::int64_t> Capped(std::vector<std::int64_t>&& a) = delete;
 
 }  // namespace stream::v1
 

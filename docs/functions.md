@@ -165,6 +165,9 @@ rejected, because its comparer cannot be read. `Dictionary` is ordinal by defaul
 `ImmutableSortedDictionary` MUST be given `StringComparer.Ordinal`, as they compare by culture unless told. Integer
 keys, loops and `size(m)` are not checked.
 
+A C# host method that returns a map with string keys MUST give its `SortedDictionary` `StringComparer.Ordinal`,
+otherwise a later lookup throws `ArgumentException`.
+
 ## Sets
 
 `set<T>` is a parameter, result or struct field. Items are strings or integers.
@@ -191,6 +194,9 @@ A C# membership test uses the comparer of the set that the caller passes, so wit
 other implementation, including an immutable set builder, MUST be rejected. `HashSet` is ordinal by default; a
 `SortedSet` and an `ImmutableSortedSet` MUST be given `StringComparer.Ordinal`. Integer items, `list(s)` and
 `size(s)` are not checked.
+
+A C# host method that returns a set of strings MUST give its `SortedSet` `StringComparer.Ordinal`, otherwise a later
+lookup throws `ArgumentException`.
 
 ## Streams
 
@@ -440,7 +446,9 @@ The reference is `cel-go`. Every backend MUST give the same value, or fail where
 
 - an `all` or `exists` predicate that can fail, because another element may decide;
 - a `reduce` whose initial value or step can fail, unless the step always uses the accumulator;
-- a `cel.bind` whose value can fail, unless the body always uses the variable.
+- a `cel.bind` whose value can fail, unless the body always uses the variable;
+- a `reduce` whose initial value can fail, when its step can fail in another way before it reads the accumulator.
+  `cel-go` evaluates the initial value at the first read, so write `acc + m[x]`, not `m[x] + acc`.
 
 "Always uses" means that no `&&`, `||`, untaken branch or empty loop can skip it.
 

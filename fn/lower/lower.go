@@ -1601,7 +1601,9 @@ func (l *lowerer) reduce(c ast.ComprehensionExpr, env *scope) ir.Expr {
 	start, integer := l.ranges[acc]
 	delete(l.ranges, acc)
 	fails := canFail(initStmts, init)
+	initial := failures(append(slices.Clip(initStmts), &ir.Return{Value: init}))
 	var proven *interval
+	var whole []ir.Stmt
 	l.iterate(p, item, used, func(x ir.Expr) {
 		var sums []*ir.Binary
 		body := l.capture(func() {
@@ -1615,8 +1617,13 @@ func (l *lowerer) reduce(c ast.ComprehensionExpr, env *scope) ir.Expr {
 			l.at = step.ID()
 			l.fail("the step of reduce cannot use + on a list: it copies the list each time")
 		}
+		whole = body
 		l.emit(body...)
 	})
+	if preempts(initial, whole, acc, step, name) {
+		l.at = step.ID()
+		l.fail("the initial value of reduce can fail, and so can its step before it reads %s: CEL would report only one, so read %s first", name, name)
+	}
 	if fails && !strict(step, name) {
 		l.at = step.ID()
 		l.fail("reduce can fail but its step does not always use %s, and CEL would drop that failure", name)

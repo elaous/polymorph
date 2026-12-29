@@ -135,3 +135,7 @@ function swapped(f: bool, x: int64, m: map<string, int64>) -> int64 {
 function adopted(m: map<string, string>, a: list<string>) -> int64 {
   size(reduce(a, x, acc, {}, x in m ? m : acc))
 }
+
+function early(s: string, m: map<string, int64>, xs: list<string>) -> int64 {
+  reduce(xs, x, acc, size({s: 1, "": 2}), acc + m[x])
+}

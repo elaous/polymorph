@@ -180,6 +180,9 @@ func (b *body) free(hint string) string {
 	for _, n := range b.types {
 		taken[n] = true
 	}
+	for n := range b.members {
+		taken[n] = true
+	}
 	name := hint
 	for i := 1; taken[name]; i++ {
 		name = fmt.Sprintf("%s%d", hint, i)

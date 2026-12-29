@@ -265,6 +265,24 @@ func Borrowed(a, b []string) []string {
 	return slices.Clone(acc)
 }
 
+func Offset(a []int64, n int64) (int64, error) {
+	acc, err := divInt(1, n)
+	if err != nil {
+		return 0, err
+	}
+	for _, x := range a {
+		remainder, err := remInt(1, x)
+		if err != nil {
+			return 0, err
+		}
+		acc, err = addInt(acc, remainder)
+		if err != nil {
+			return 0, err
+		}
+	}
+	return acc, nil
+}
+
 type integer interface{ signed | unsigned }
 
 type signed interface {

@@ -275,9 +275,9 @@ func (b *body) stringCall(c *ir.Call) (string, int) {
 	return name + "(" + b.expr(c.Args[0]) + ")", precAtom
 }
 
-// framework also qualifies a type that a member of the class hides.
+// framework also qualifies a type that a member or declaration hides.
 func (c *class) framework(name string) string {
-	if c.members[name] {
+	if c.members[name] || c.declared(name) {
 		return qualified(name)
 	}
 	return c.generator.framework(name)

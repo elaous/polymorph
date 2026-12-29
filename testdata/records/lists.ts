@@ -243,6 +243,19 @@ export function borrowed(a: readonly string[], b: readonly string[]): string[] {
   return [...acc];
 }
 
+/**
+ * @param a int64 values, -(2^63) to 2^63 - 1
+ * @param n int64, -(2^63) to 2^63 - 1
+ */
+export function offset(a: ArrayLike<bigint>, n: bigint): bigint {
+  let acc = divideInt64(1n, n);
+  for (let i = 0; i < a.length; i++) {
+    const x = a[i]!;
+    acc = checkInt64(acc + remainderInt64(1n, x));
+  }
+  return acc;
+}
+
 const utf8Encoder = new TextEncoder();
 
 function checkInt32(value: number): number {
@@ -312,6 +325,16 @@ function remainderInt32(a: number, b: number): number {
     throw new RangeError("integer overflow");
   }
   return dropNegativeZero(a % b);
+}
+
+function remainderInt64(a: bigint, b: bigint): bigint {
+  if (b === 0n) {
+    throw new Error("modulus by zero");
+  }
+  if (b === -1n && a === -(1n << 63n)) {
+    throw new RangeError("integer overflow");
+  }
+  return a % b;
 }
 
 function toInt32(value: number): number {

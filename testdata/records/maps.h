@@ -231,6 +231,11 @@ Stream<std::int32_t> Spread(Item item,
     const std::map<std::string, std::string, std::less<>>& m,
     std::span<const std::string> a);
 
+[[nodiscard]] std::int64_t Early(
+    std::string_view s,
+    const std::map<std::string, std::int64_t, std::less<>>& m,
+    std::span<const std::string> xs);
+
 }  // namespace maps::v1
 
 #endif  // MAPS_V1_MAPS_H_

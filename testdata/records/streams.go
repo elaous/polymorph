@@ -18,6 +18,8 @@ var (
 	errRange          = errors.New("range size out of bounds")
 )
 
+const Items int64 = 5
+
 type Item struct {
 	Name  string
 	Count int64
@@ -425,6 +427,25 @@ func Delegated(n int64) iter.Seq2[int64, error] {
 			}
 		}
 	}
+}
+
+// The sequence is meant to be iterated once.
+func Capped(a []int64) (iter.Seq2[int64, error], error) {
+	if len(a) == 0 {
+		return nil, errors.New("requirement failed: size(a) > 0")
+	}
+	return func(yield func(int64, error) bool) {
+		for _, x := range a {
+			x1, err := addInt(x, Items)
+			if err != nil {
+				yield(0, err)
+				return
+			}
+			if !yield(x1, nil) {
+				return
+			}
+		}
+	}, nil
 }
 
 type signed interface {

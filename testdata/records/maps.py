@@ -262,6 +262,17 @@ def adopted(m: Mapping[str, str], a: Sequence[str]) -> int:
     return len(acc)
 
 
+def early(s: str, m: Mapping[str, int], xs: Sequence[str]) -> int:
+    """m: int64 values, -2**63 to 2**63 - 1."""
+    entries: dict[str, int] = {}
+    _insert(entries, s, 1)
+    _insert(entries, "", 2)
+    acc = len(entries)
+    for x in xs:
+        acc = _int64(acc + operator.index(_lookup(m, x)))
+    return acc
+
+
 _T = TypeVar("_T")
 
 
@@ -276,14 +287,20 @@ def _bytes(data: bytes) -> bytes:
     return data if type(data) is bytes else bytes(map(operator.index, data))
 
 
+_K = TypeVar("_K")
+_V = TypeVar("_V")
+
+
+def _insert(entries: dict[_K, _V], key: _K, value: _V) -> None:
+    if key in entries:
+        raise LookupError("duplicate key")
+    entries[key] = value
+
+
 def _int64(value: int) -> int:
     if not -(2**63) <= value < 2**63:
         raise OverflowError("integer overflow")
     return value
-
-
-_K = TypeVar("_K")
-_V = TypeVar("_V")
 
 
 def _lookup(entries: Mapping[_K, _V], key: _K) -> _V:

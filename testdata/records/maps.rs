@@ -10,6 +10,7 @@ pub enum Error {
     DivisionByZero,
     IndexOutOfRange,
     KeyNotFound,
+    DuplicateKey,
 }
 
 impl std::fmt::Display for Error {
@@ -20,6 +21,7 @@ impl std::fmt::Display for Error {
             Error::DivisionByZero => "division by zero",
             Error::IndexOutOfRange => "index out of range",
             Error::KeyNotFound => "key not found",
+            Error::DuplicateKey => "duplicate key",
         })
     }
 }
@@ -246,6 +248,22 @@ pub fn adopted(m: &BTreeMap<String, String>, a: &[String]) -> i64 {
         }
     }
     acc.len() as i64
+}
+
+pub fn early(s: &str, m: &BTreeMap<String, i64>, xs: &[String]) -> Result<i64, Error> {
+    let mut entries = BTreeMap::new();
+    if entries.insert(s.to_string(), 1_i64).is_some() {
+        return Err(Error::DuplicateKey);
+    }
+    if entries.insert("".to_string(), 2_i64).is_some() {
+        return Err(Error::DuplicateKey);
+    }
+    let mut acc = entries.len() as i64;
+    for x in xs {
+        let entry = m.get(x).copied().ok_or(Error::KeyNotFound)?;
+        acc = acc.checked_add(entry).ok_or(Error::Overflow)?;
+    }
+    Ok(acc)
 }
 
 fn div_i64(a: i64, b: i64) -> Result<i64, Error> {

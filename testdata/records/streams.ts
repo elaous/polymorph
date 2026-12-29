@@ -6,6 +6,8 @@ export interface Item {
   readonly count: bigint;
 }
 
+export const ITEMS = 5n;
+
 /**
  * shares divides total by every part that is not negative.
  *
@@ -346,6 +348,24 @@ function* iter(n: bigint): Generator<bigint, void, undefined> {
  */
 export function* delegated(n: bigint): Generator<bigint, void, undefined> {
   yield* iter(n);
+}
+
+/**
+ * The generator can be read once.
+ *
+ * @param a int64 values, -(2^63) to 2^63 - 1
+ */
+export function capped(a: ArrayLike<bigint>): Generator<bigint, void, undefined> {
+  if (a.length === 0) {
+    throw new Error("requirement failed: size(a) > 0");
+  }
+  return (function* () {
+    for (let i = 0; i < a.length; i++) {
+      const x = a[i]!;
+      const x1 = checkInt64(x + ITEMS);
+      yield x1;
+    }
+  })();
 }
 
 const utf8Encoder = new TextEncoder();

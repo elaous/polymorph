@@ -12,6 +12,8 @@ public readonly record struct Item(string Name, long Count);
 
 public static class Streams
 {
+    public const long Items = 5;
+
     /// <summary>
     /// Shares divides total by every part that is not negative.
     ///
@@ -23,9 +25,9 @@ public static class Streams
         {
             throw new ArgumentException("total is negative");
         }
-        return Items();
+        return Items1();
 
-        IEnumerable<long> Items()
+        IEnumerable<long> Items1()
         {
             for (var i = 0; i < parts.Span.Length; i++)
             {
@@ -116,9 +118,9 @@ public static class Streams
         {
             throw new ArgumentException("too many " + suffix);
         }
-        return Items();
+        return Items1();
 
-        IEnumerable<string> Items()
+        IEnumerable<string> Items1()
         {
             for (var i = 0; i < values.Span.Length; i++)
             {
@@ -228,9 +230,9 @@ public static class Streams
     public static IEnumerable<long> Hidden(ReadOnlyMemory<long> items, long errors)
     {
         var err = errors / 2;
-        return Items();
+        return Items1();
 
-        IEnumerable<long> Items()
+        IEnumerable<long> Items1()
         {
             for (var i = 0; i < items.Span.Length; i++)
             {
@@ -381,6 +383,28 @@ public static class Streams
         foreach (var item in Iter(n))
         {
             yield return item;
+        }
+    }
+
+    /// <summary>
+    /// The sequence is meant to be read once.
+    /// </summary>
+    public static IEnumerable<long> Capped(ReadOnlyMemory<long> a)
+    {
+        if (a.Span.Length == 0)
+        {
+            throw new ArgumentException("requirement failed: size(a) > 0");
+        }
+        return Items1();
+
+        IEnumerable<long> Items1()
+        {
+            for (var i = 0; i < a.Span.Length; i++)
+            {
+                var x = a.Span[i];
+                var x1 = Add(x, Items);
+                yield return x1;
+            }
         }
     }
 

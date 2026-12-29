@@ -24,6 +24,8 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
+pub const ITEMS: i64 = 5;
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Item {
     pub name: String,
@@ -272,6 +274,18 @@ fn iter(n: i64) -> impl Iterator<Item = Result<i64, Error>> {
 
 pub fn delegated(n: i64) -> impl Iterator<Item = Result<i64, Error>> {
     until_error(Box::new(iter(n)))
+}
+
+pub fn capped(a: &[i64]) -> Result<impl Iterator<Item = Result<i64, Error>> + '_, Error> {
+    if a.is_empty() {
+        return Err(Error::RequirementFailed(
+            "requirement failed: size(a) > 0".into(),
+        ));
+    }
+    let items = a
+        .iter()
+        .map(|&x| x.checked_add(ITEMS).ok_or(Error::Overflow));
+    Ok(until_error(items))
 }
 
 fn div_i64(a: i64, b: i64) -> Result<i64, Error> {

@@ -6,6 +6,9 @@ import operator
 from collections.abc import Iterator
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Final
+
+ITEMS: Final[int] = 5
 
 
 @dataclass(frozen=True)
@@ -345,6 +348,22 @@ def delegated(n: int) -> Iterator[int]:
 
     def items() -> Iterator[int]:
         yield from _iter(n)
+
+    return items()
+
+
+def capped(a: Sequence[int]) -> Iterator[int]:
+    """The iterator can be read once.
+
+    a: int64 items, -2**63 to 2**63 - 1.
+    """
+    if len(a) == 0:
+        raise ValueError("requirement failed: size(a) > 0")
+
+    def items() -> Iterator[int]:
+        for x in map(operator.index, a):
+            x1 = _int64(x + ITEMS)
+            yield x1
 
     return items()
 

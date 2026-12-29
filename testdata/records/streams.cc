@@ -357,6 +357,24 @@ Stream<std::int64_t> Delegated(std::int64_t n) {
 
 namespace {
 
+Stream<std::int64_t> CappedItems(std::span<const std::int64_t> a) {
+  for (std::int64_t x : a) {
+    const std::int64_t x1 = CheckedAdd(x, std::int64_t{kItems});
+    co_yield x1;
+  }
+}
+
+}  // namespace
+
+Stream<std::int64_t> Capped(std::span<const std::int64_t> a) {
+  if (a.empty()) {
+    throw RequirementError("requirement failed: size(a) > 0");
+  }
+  return CappedItems(a);
+}
+
+namespace {
+
 Stream<std::int64_t> Iter(std::int64_t n) {
   const std::size_t count = CheckedRangeSize(n % 5);
   for (std::size_t i = 0; i < count; ++i) {

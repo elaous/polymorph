@@ -255,6 +255,18 @@ export function adopted(m: ReadonlyMap<string, string>, a: readonly string[]): b
   return BigInt(acc.size);
 }
 
+/** @param m int64 values, -(2^63) to 2^63 - 1 */
+export function early(s: string, m: ReadonlyMap<string, bigint>, xs: readonly string[]): bigint {
+  const entries = new Map<string, bigint>();
+  insertUnique(entries, s, 1n);
+  insertUnique(entries, "", 2n);
+  let acc = BigInt(entries.size);
+  for (const x of xs) {
+    acc = checkInt64(acc + valueAt(m, x));
+  }
+  return acc;
+}
+
 function checkInt64(value: bigint): bigint {
   if (value < -(1n << 63n) || value > (1n << 63n) - 1n) {
     throw new RangeError("integer overflow");
@@ -278,6 +290,13 @@ function divideInt64(a: bigint, b: bigint): bigint {
 
 function hasKey<K>(key: K, entries: ReadonlyMap<K, unknown>): boolean {
   return entries.has(key);
+}
+
+function insertUnique<K, V>(entries: Map<K, V>, key: K, value: V): void {
+  if (entries.has(key)) {
+    throw new Error("duplicate key");
+  }
+  entries.set(key, value);
 }
 
 function itemAt<T>(items: ArrayLike<T>, index: bigint): T {
