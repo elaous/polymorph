@@ -21,7 +21,7 @@ func File(f *load.File) (*ir.File, error) {
 	problems := slices.Clone(f.Problems)
 	p := &program{
 		file: out, functions: map[*load.Function]*ir.Function{}, done: map[*load.Function]bool{},
-		failures: map[*load.Function]*rejection{},
+		failures: map[*load.Function]*rejection{}, recursive: recursive(f.Functions),
 	}
 	for _, c := range f.Constants {
 		out.Constants = append(out.Constants, c.Constant)
@@ -71,6 +71,7 @@ type program struct {
 	functions map[*load.Function]*ir.Function
 	done      map[*load.Function]bool
 	failures  map[*load.Function]*rejection
+	recursive map[*load.Function]bool
 }
 
 // function has no body or Fails until fn is lowered.
@@ -92,8 +93,8 @@ func (p *program) lower(fn *load.Function) {
 		return
 	}
 	p.done[fn] = true
-	if cycle := recursion(fn); cycle != nil {
-		p.failures[fn] = &rejection{message: "recursion is not supported: " + strings.Join(cycle, " calls ")}
+	if p.recursive[fn] {
+		p.failures[fn] = &rejection{message: "recursion is not supported: " + strings.Join(recursion(fn), " calls ")}
 		return
 	}
 	for _, callee := range callees(fn) {
@@ -123,6 +124,52 @@ func callees(fn *load.Function) []*load.Function {
 	}
 	if fn.Body != nil {
 		visit(fn.Body.NativeRep().Expr())
+	}
+	return out
+}
+
+// recursive finds the functions on a cycle of calls, by Tarjan's method.
+func recursive(functions []*load.Function) map[*load.Function]bool {
+	out := map[*load.Function]bool{}
+	index, low := map[*load.Function]int{}, map[*load.Function]int{}
+	var stack []*load.Function
+	open := map[*load.Function]bool{}
+	var visit func(fn *load.Function)
+	visit = func(fn *load.Function) {
+		index[fn] = len(index) + 1
+		low[fn] = index[fn]
+		stack = append(stack, fn)
+		open[fn] = true
+		self := false
+		for _, callee := range callees(fn) {
+			self = self || callee == fn
+			if index[callee] == 0 {
+				visit(callee)
+				low[fn] = min(low[fn], low[callee])
+			} else if open[callee] {
+				low[fn] = min(low[fn], index[callee])
+			}
+		}
+		if low[fn] != index[fn] {
+			return
+		}
+		cycle := self || stack[len(stack)-1] != fn
+		for {
+			top := stack[len(stack)-1]
+			stack = stack[:len(stack)-1]
+			open[top] = false
+			if cycle {
+				out[top] = true
+			}
+			if top == fn {
+				return
+			}
+		}
+	}
+	for _, fn := range functions {
+		if index[fn] == 0 {
+			visit(fn)
+		}
 	}
 	return out
 }
@@ -163,7 +210,9 @@ type scope struct {
 func (s *scope) with(name string, value ir.Expr) *scope { return &scope{name, value, s} }
 
 type lowerer struct {
-	ast *ast.AST
+	// locate finds a node of an AST in its file.
+	locate func(*ast.AST, int64) (int, int)
+	ast    *ast.AST
 	// label names the CEL source in messages.
 	label string
 	at    int64
@@ -216,7 +265,7 @@ func constants(declared []*load.Constant) *scope {
 func (p *program) constant(c *load.Constant) (failed *rejection) {
 	l := newLowerer(p)
 	defer l.recover(&failed)
-	l.ast, l.label = c.AST.NativeRep(), "value"
+	l.ast, l.label, l.locate = c.AST.NativeRep(), "value", c.Locate
 	l.lower(l.ast.Expr(), constants(c.Earlier))
 	return nil
 }
@@ -233,7 +282,7 @@ func (l *lowerer) recover(failed **rejection) {
 
 func (p *program) define(fn *load.Function) (failed *rejection) {
 	l := newLowerer(p)
-	l.peers = fn.Peers
+	l.peers, l.locate = fn.Peers, fn.Locate
 	defer l.recover(&failed)
 
 	out := p.function(fn)
@@ -319,8 +368,8 @@ func (l *lowerer) failure(r load.Statement, env *scope, label string) func() []i
 }
 
 func (l *lowerer) fail(format string, args ...any) {
-	at := l.ast.SourceInfo().GetStartLocation(l.at)
-	panic(rejection{load.Position{Label: l.label, Line: at.Line(), Column: at.Column() + 1}, fmt.Sprintf(format, args...)})
+	line, column := l.locate(l.ast, l.at)
+	panic(rejection{load.Position{Label: l.label, Line: line, Column: column}, fmt.Sprintf(format, args...)})
 }
 
 func (l *lowerer) emit(s ...ir.Stmt) { l.out = append(l.out, s...) }

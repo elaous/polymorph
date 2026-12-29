@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -96,6 +97,9 @@ type polyLoader struct {
 	// opened holds the parsed files in the order read.
 	opened  []*polyFile
 	structs map[string]*polyStruct
+	// visible caches visibleMessages by file.
+	visible map[*polyFile]map[string]*ir.Message
+	emitted map[*ir.Message]bool
 }
 
 func (p *polyLoader) fail(file string, at syntax.Pos, format string, args ...any) {
@@ -105,12 +109,14 @@ func (p *polyLoader) fail(file string, at syntax.Pos, format string, args ...any
 // loadPoly is Load for .poly files, given in sorted order.
 func loadPoly(dir string, names []string) (*File, error) {
 	p := &polyLoader{
+		emitted: map[*ir.Message]bool{},
 		loader: &loader{
 			file: &File{Source: strings.Join(names, ", "), Name: strings.TrimSuffix(names[0], polyExt)},
 		},
 		roots:   []string{dir, "."},
 		read:    map[string]*polyFile{},
 		structs: map[string]*polyStruct{},
+		visible: map[*polyFile]map[string]*ir.Message{},
 	}
 	var inputs []*polyFile
 	for _, name := range names {
@@ -300,9 +306,10 @@ func (p *polyLoader) records(inputs []*polyFile) {
 
 // emit writes a struct out, after the structs it holds.
 func (p *polyLoader) emit(m *ir.Message) {
-	if m == nil || slices.Contains(p.file.Messages, m) {
+	if m == nil || p.emitted[m] {
 		return
 	}
+	p.emitted[m] = true
 	for _, field := range m.Fields {
 		p.emit(element(field.Type).Message)
 	}
@@ -604,18 +611,31 @@ func (p *polyLoader) define(fn *polyFunction) {
 		p.loader.add(fn.Problem(Position{}, err.Error()))
 		return
 	}
-	messages := p.visibleMessages(fn.file)
+	visible := p.visible[fn.file]
+	if visible == nil {
+		visible = p.visibleMessages(fn.file)
+		p.visible[fn.file] = visible
+	}
+	messages := visible
 	if m := fn.Result.Message; m != nil && m.Results {
+		messages = maps.Clone(visible)
 		messages[m.FullName] = m
 	}
 	provide := &provider{Registry: registry, pkg: p.file.Package, messages: messages}
-	env, err := newEnv(provide, fn.Function, cel.ParserExpressionSizeLimit(-1))
+	tree := fn.file.tree
+	sources := []string{tree.Text(fn.decl.Body)}
+	for _, s := range fn.decl.Statements {
+		sources = append(sources, tree.Text(s.Value))
+		if s.Message != nil {
+			sources = append(sources, tree.Text(*s.Message))
+		}
+	}
+	env, err := newEnv(provide, fn.Function, sources, cel.ParserExpressionSizeLimit(-1))
 	if err != nil {
 		p.loader.add(fn.Problem(Position{}, err.Error()))
 		return
 	}
 	fn.Env = env
-	tree := fn.file.tree
 	compile := func(label string, x syntax.Expr, want string) *cel.Ast {
 		out := p.compileNamed(fn, env, label, x)
 		if out == nil {
@@ -801,8 +821,8 @@ func (p *polyLoader) bindings(fn *polyFunction, a *cel.Ast) bool {
 				taken = " is a constant, so it cannot name a loop variable"
 			}
 			if taken != "" {
-				at := a.NativeRep().SourceInfo().GetStartLocation(e.ID())
-				p.loader.add(fn.Problem(Position{Line: at.Line(), Column: at.Column() + 1}, name+taken))
+				line, column := fn.Locate(a.NativeRep(), e.ID())
+				p.loader.add(fn.Problem(Position{Line: line, Column: column}, name+taken))
 				ok = false
 			}
 		}
@@ -820,8 +840,8 @@ func (p *polyLoader) emitBuilt(fn *polyFunction, provide *provider, a *cel.Ast) 
 			continue
 		}
 		if fn.file.visible[m.Name] == nil {
-			at := a.NativeRep().SourceInfo().GetStartLocation(e.ID())
-			p.loader.add(fn.Problem(Position{Line: at.Line(), Column: at.Column() + 1},
+			line, column := fn.Locate(a.NativeRep(), e.ID())
+			p.loader.add(fn.Problem(Position{Line: line, Column: column},
 				fmt.Sprintf("there is no struct %s here", m.Name)))
 			ok = false
 			continue
@@ -843,38 +863,43 @@ func (p *polyLoader) collectHosts(fn *polyFunction, a *cel.Ast) {
 
 // reach gives each function the one host it calls, itself or through peers.
 func (p *polyLoader) reach(functions []*polyFunction) {
-	byFunction := map[*Function]*polyFunction{}
+	callers := map[*Function][]*polyFunction{}
 	for _, fn := range functions {
-		byFunction[fn.Function] = fn
-	}
-	found := map[*polyFunction][]*ir.HostService{}
-	for _, fn := range functions {
-		seen := map[*polyFunction]bool{}
-		var visit func(*polyFunction)
-		visit = func(at *polyFunction) {
-			if seen[at] {
-				return
-			}
-			seen[at] = true
-			for _, h := range p.file.Hosts {
-				if at.hosts[h] && !slices.Contains(found[fn], h) {
-					found[fn] = append(found[fn], h)
-				}
-			}
-			if at.Body == nil {
-				return
-			}
-			for _, name := range calls(at.Body) {
-				if peer := at.Peers[name]; peer != nil {
-					visit(byFunction[peer])
-				}
+		if fn.Body == nil {
+			continue
+		}
+		for _, name := range calls(fn.Body) {
+			if peer := fn.Peers[name]; peer != nil {
+				callers[peer] = append(callers[peer], fn)
 			}
 		}
-		visit(fn)
+	}
+	found := map[*polyFunction][]*ir.HostService{}
+	for _, h := range p.file.Hosts {
+		seen := map[*polyFunction]bool{}
+		var queue []*polyFunction
+		visit := func(fn *polyFunction) {
+			if !seen[fn] {
+				seen[fn] = true
+				queue = append(queue, fn)
+				found[fn] = append(found[fn], h)
+			}
+		}
+		for _, fn := range functions {
+			if fn.hosts[h] {
+				visit(fn)
+			}
+		}
+		for i := 0; i < len(queue); i++ {
+			for _, caller := range callers[queue[i].Function] {
+				visit(caller)
+			}
+		}
 	}
 	for _, fn := range functions {
 		switch hosts := found[fn]; {
 		case len(hosts) > 1:
+			hosts = p.discovered(fn, functions)
 			p.loader.add(fn.Problem(Position{}, fmt.Sprintf("calls two hosts, %s and %s", hosts[0].Service, hosts[1].Service)))
 		case len(hosts) == 1:
 			fn.Host = hosts[0]
@@ -922,12 +947,44 @@ func (p *polyLoader) collisions(functions []*polyFunction) {
 	}
 }
 
+// discovered lists the hosts fn reaches, nearest call first.
+func (p *polyLoader) discovered(fn *polyFunction, functions []*polyFunction) []*ir.HostService {
+	byFunction := map[*Function]*polyFunction{}
+	for _, f := range functions {
+		byFunction[f.Function] = f
+	}
+	var found []*ir.HostService
+	seen := map[*polyFunction]bool{}
+	var visit func(*polyFunction)
+	visit = func(at *polyFunction) {
+		if seen[at] {
+			return
+		}
+		seen[at] = true
+		for _, h := range p.file.Hosts {
+			if at.hosts[h] && !slices.Contains(found, h) {
+				found = append(found, h)
+			}
+		}
+		if at.Body == nil {
+			return
+		}
+		for _, name := range calls(at.Body) {
+			if peer := at.Peers[name]; peer != nil {
+				visit(byFunction[peer])
+			}
+		}
+	}
+	visit(fn)
+	return found
+}
+
 // compileNamed compiles x, reading "(name: value)" as named results.
 func (p *polyLoader) compileNamed(fn *polyFunction, env *cel.Env, label string, x syntax.Expr) *cel.Ast {
 	tree := fn.file.tree
 	text, opens := syntax.Braced(tree.Text(x))
 	if len(opens) == 0 {
-		return p.compile(fn.Function, env, label, tree.Padded(x))
+		return p.compile(fn.Function, env, label, tree.Text(x), originOf(x))
 	}
 	at := func(line, column int, message string) *cel.Ast {
 		p.loader.add(fn.Problem(Position{Label: label, Line: line, Column: column}, message))
@@ -940,15 +997,9 @@ func (p *polyLoader) compileNamed(fn *polyFunction, env *cel.Env, label string, 
 	case label != "body":
 		return at(x.Start.Line, x.Start.Column, "(name: value) can only be the result")
 	}
-	padded := tree.Padded(x)
-	start := len(padded) - len(tree.Text(x))
-	parsed, issues := env.Parse(padded[:start] + text)
+	parsed, issues := env.Parse(text)
 	if issues.Err() != nil {
-		return p.compile(fn.Function, env, label, padded[:start]+text)
-	}
-	skipped := utf8.RuneCountInString(padded[:start])
-	for i := range opens {
-		opens[i] += skipped
+		return p.compile(fn.Function, env, label, text, originOf(x))
 	}
 	native := parsed.NativeRep()
 	tail := map[int64]bool{}
@@ -961,16 +1012,17 @@ func (p *polyLoader) compileNamed(fn *polyFunction, env *cel.Env, label string, 
 			return
 		}
 		where := native.SourceInfo().GetStartLocation(e.ID())
+		line, column := shift(originOf(x), where.Line(), where.Column()+1)
 		fields, matched := namedFields(e, m)
 		switch {
 		case !tail[e.ID()]:
-			ok, problem = false, at(where.Line(), where.Column()+1, "(name: value) can only be the whole result or a branch of ?:")
+			ok, problem = false, at(line, column, "(name: value) can only be the whole result or a branch of ?:")
 		case !matched:
 			var names []string
 			for _, f := range m.Fields {
 				names = append(names, f.Name)
 			}
-			ok, problem = false, at(where.Line(), where.Column()+1, "name each result once, in the order "+strings.Join(names, ", "))
+			ok, problem = false, at(line, column, "name each result once, in the order "+strings.Join(names, ", "))
 		default:
 			e.SetKindCase(ast.NewExprFactory().NewStruct(e.ID(), m.FullName, fields))
 		}
@@ -980,9 +1032,10 @@ func (p *polyLoader) compileNamed(fn *polyFunction, env *cel.Env, label string, 
 	}
 	checked, issues := env.Check(parsed)
 	if issues.Err() != nil {
-		p.loader.issues(fn.Function, label, issues)
+		p.loader.issues(fn.Function, label, issues, originOf(x))
 		return nil
 	}
+	fn.record(checked, originOf(x))
 	return checked
 }
 
@@ -1013,3 +1066,5 @@ func namedFields(e ast.Expr, m *ir.Message) ([]ast.EntryExpr, bool) {
 	}
 	return out, true
 }
+
+func originOf(x syntax.Expr) Position { return Position{Line: x.Start.Line, Column: x.Start.Column} }

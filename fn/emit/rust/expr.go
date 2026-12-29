@@ -903,6 +903,11 @@ func (b *body) contains(e *ir.Binary) (*node, bool) {
 	low, high, ok := span(e.Op, e.X, e.Y)
 	// The range includes its start and may include its end.
 	included := map[ir.BinaryOp]ir.BinaryOp{ir.And: ir.Ge, ir.Or: ir.Lt}
+	// A negated range would accept NaN.
+	if ok && e.Op == ir.Or && low.x.Var.Type.Kind.Float() {
+		b.allow("clippy::manual_range_contains")
+		return nil, false
+	}
 	if !ok || low.op != included[e.Op] {
 		if inner, same := e.X.(*ir.Binary); ok || same && inner.Op == e.Op && paired(e.Op, inner.Y, e.Y) {
 			b.allow("clippy::manual_range_contains")

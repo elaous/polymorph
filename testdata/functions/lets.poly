@@ -50,3 +50,11 @@ function nested(l: list<int64>, a: int64, b: int64) -> int64 {
   let s = size(l.map(x, x / b))
   q ? p : int64(s)
 }
+
+function outside(x: float64) -> bool {
+  x < 1.0 || x >= 5.0
+}
+
+function outside_nothing(x: float32) -> bool {
+  x < float32(1.0) || x >= float32(1.0)
+}

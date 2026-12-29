@@ -21,7 +21,13 @@ type Constant struct {
 	Earlier []*Constant
 	// Problem returns an error at this constant.
 	Problem func(at Position, message string) Problem
+
+	// source holds where its CEL starts.
+	source *Function
 }
+
+// Locate returns the line and column of a node of a.
+func (c *Constant) Locate(a *ast.AST, id int64) (line, column int) { return c.source.Locate(a, id) }
 
 // Bounds what a constant expression can cost the compiler.
 const (
@@ -37,7 +43,7 @@ func (p *polyLoader) constants(inputs []*polyFile) map[*polyFile][]*Constant {
 		p.loader.add(Problem{File: inputs[0].name, Message: err.Error()})
 		return out
 	}
-	base, err := newEnv(&provider{Registry: registry, pkg: p.file.Package}, &Function{},
+	base, err := newEnv(&provider{Registry: registry, pkg: p.file.Package}, &Function{}, nil,
 		cel.ParserExpressionSizeLimit(-1))
 	if err != nil {
 		p.loader.add(Problem{File: inputs[0].name, Message: err.Error()})
@@ -89,10 +95,11 @@ func (p *polyLoader) evaluate(base *cel.Env, f *polyFile, decl *syntax.Constant,
 		}
 		want = ir.Scalar(kind)
 	}
-	source := f.tree.Padded(decl.Value)
+	source, origin := f.tree.Text(decl.Value), originOf(decl.Value)
+	c.source = &Function{Problem: c.Problem}
 	parsed, issues := base.Parse(source)
 	if issues.Err() != nil {
-		p.compile(&Function{Problem: c.Problem}, base, "value", source)
+		p.compile(c.source, base, "value", source, origin)
 		return false
 	}
 	var options []cel.EnvOption
@@ -134,7 +141,7 @@ func (p *polyLoader) evaluate(base *cel.Env, f *polyFile, decl *syntax.Constant,
 	if err != nil {
 		return fail("%v", err)
 	}
-	compiled := p.compile(&Function{Problem: c.Problem}, env, "value", source)
+	compiled := p.compile(c.source, env, "value", source, origin)
 	if compiled == nil {
 		return false
 	}

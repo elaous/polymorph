@@ -21,6 +21,10 @@ namespace branches::v1 {
 
 [[nodiscard]] bool SameProduct(std::int64_t n, double f);
 
+[[nodiscard]] bool SameSize(std::span<const std::string> items) noexcept;
+
+[[nodiscard]] std::int64_t SameCounter(std::int64_t k);
+
 }  // namespace branches::v1
 
 #endif  // BRANCHES_V1_BRANCHES_H_

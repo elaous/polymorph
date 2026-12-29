@@ -31,6 +31,10 @@ namespace lets::v1 {
 [[nodiscard]] std::int64_t Nested(std::span<const std::int64_t> l,
                                   std::int64_t a, std::int64_t b);
 
+[[nodiscard]] bool Outside(double x) noexcept;
+
+[[nodiscard]] bool OutsideNothing(float x) noexcept;
+
 }  // namespace lets::v1
 
 #endif  // LETS_V1_LETS_H_

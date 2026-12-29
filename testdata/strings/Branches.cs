@@ -81,6 +81,26 @@ public static class Branches
         return !Multiply(n, 2).Equals(Multiply(n, 2));
     }
 
+    public static bool SameSize(ReadOnlySpan<string> items)
+    {
+        var n = items.Length;
+        return n.Equals(n);
+    }
+
+    public static long SameCounter(long k)
+    {
+        var count = RangeSize(k);
+        var acc = 0L;
+        for (var i = 0; i < count; i++)
+        {
+            if (i.Equals(i) && i.Equals(i) && !(i.CompareTo(i) < 0) && i.Equals(i))
+            {
+                acc++;
+            }
+        }
+        return acc;
+    }
+
     private static T Multiply<T>(T x, T y)
         where T : IBinaryInteger<T>
     {
@@ -93,4 +113,9 @@ public static class Branches
             throw new OverflowException("integer overflow");
         }
     }
+
+    private static int RangeSize(long n) =>
+        n is >= 0 and <= int.MaxValue
+            ? (int)n
+            : throw new ArgumentOutOfRangeException(null, "range size out of bounds");
 }
