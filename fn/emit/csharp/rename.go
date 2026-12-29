@@ -53,7 +53,7 @@ func replaced(stmts []ir.Stmt, u, v *ir.Var, with ir.Expr) []ir.Stmt {
 			out = append(out, &ir.Yield{Value: expr(s.Value)})
 		case *ir.YieldAll:
 			c := *s
-			c.Value = renamedExpr(s.Value, u, v).(*ir.FuncCall)
+			c.Value = expr(s.Value).(*ir.FuncCall)
 			out = append(out, &c)
 		case *ir.Return:
 			out = append(out, &ir.Return{Value: expr(s.Value)})
