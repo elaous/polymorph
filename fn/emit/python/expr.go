@@ -239,11 +239,7 @@ func (b *body) print(e ir.Expr) (string, int) {
 			return b.copied(e.X), precAtom
 		}
 		if e.Type().Kind == ir.Set {
-			items := b.narrowed(e.X)
-			if displayed(e.X) && items != "[]" {
-				return "{" + items[1:len(items)-1] + "}", precAtom
-			}
-			return "set(" + items + ")", precAtom
+			return setOf(e.X, b.narrowed(e.X)), precAtom
 		}
 		return "list(" + b.each(b.expr(e.X), e.X) + ")", precAtom
 	}
@@ -269,8 +265,13 @@ func (b *body) newSet(e *ir.NewSet) string {
 		}
 		return "{" + strings.Join(b.elements(list), ", ") + "}"
 	}
-	items := b.each(b.expr(e.X), e.X)
-	if displayed(e.X) && items != "[]" {
+	return setOf(e.X, b.each(b.expr(e.X), e.X))
+}
+
+// setOf writes a set display where the items print as a list one.
+func setOf(e ir.Expr, items string) string {
+	// A converted list prints as map(...), not in brackets.
+	if displayed(e) && strings.HasPrefix(items, "[") && items != "[]" {
 		return "{" + items[1:len(items)-1] + "}"
 	}
 	return "set(" + items + ")"

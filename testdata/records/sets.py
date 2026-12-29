@@ -173,6 +173,25 @@ def replaced(s: AbstractSet[str], a: Sequence[str]) -> set[str]:
     return set(acc)
 
 
+def joined_numbers(xs: Sequence[int], ys: Sequence[int]) -> set[int]:
+    """The returned set has no guaranteed order.
+
+    xs, ys: int64 items, -2**63 to 2**63 - 1.
+    """
+    return (
+        set(map(operator.index, [*list(map(operator.index, xs)), *list(map(operator.index, ys))]))
+    )
+
+
+def joined_literals(x: int) -> set[int]:
+    """The returned set has no guaranteed order.
+
+    x: int64, -2**63 to 2**63 - 1.
+    """
+    x = operator.index(x)
+    return set(map(operator.index, [*[x, 2], *[3]]))
+
+
 def _int64(value: int) -> int:
     if not -(2**63) <= value < 2**63:
         raise OverflowError("integer overflow")

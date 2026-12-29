@@ -176,6 +176,14 @@ inline constexpr std::string_view kRoot = "root";
     const std::set<std::string, std::less<>>& s,
     std::span<const std::string> a);
 
+// The returned set has no guaranteed order.
+[[nodiscard]] std::set<std::int64_t, std::less<>> JoinedNumbers(
+    std::span<const std::int64_t> xs, std::span<const std::int64_t> ys);
+
+// The returned set has no guaranteed order.
+[[nodiscard]] std::set<std::int64_t, std::less<>> JoinedLiterals(
+    std::int64_t x);
+
 }  // namespace sets::v1
 
 #endif  // SETS_V1_SETS_H_
