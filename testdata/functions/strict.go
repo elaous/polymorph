@@ -18,6 +18,16 @@ type Cell struct {
 	B bool
 }
 
+type Pair struct {
+	N int64
+	U uint32
+	S string
+}
+
+type Nest struct {
+	Inner Pair
+}
+
 // Cases whose output once failed a formatter or linter.
 func LongChain(alpha, beta, gamma, delta float64) float64 {
 	return alpha + beta - gamma + delta - alpha + beta - gamma + delta - alpha + beta - gamma + delta - alpha + beta - gamma + delta
@@ -199,6 +209,18 @@ func FailingFloatGreater(xs []Cell, i int64) (bool, error) {
 		return false, err
 	}
 	return item.F > item1.F, nil
+}
+
+func FieldComparedWithItself(p Pair) bool {
+	return p.N == p.N && p.U < p.U || p.S != p.S
+}
+
+func FieldBoundsOnItself(p Nest) bool {
+	return p.Inner.N <= p.Inner.N && p.Inner.N >= p.Inner.N && p.Inner.N != p.Inner.N
+}
+
+func ParameterComparedWithItself(n int64, s string) bool {
+	return n == n && s <= s
 }
 
 func at[T any](s []T, i int64) (T, error) {

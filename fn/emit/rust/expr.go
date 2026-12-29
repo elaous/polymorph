@@ -827,13 +827,7 @@ func emptyConstant(c *ir.Const) bool {
 func sameOperands(x, y ir.Expr) bool {
 	a, aok := x.(*ir.Binary)
 	b, bok := y.(*ir.Binary)
-	return aok && bok && a.Op.Comparison() && b.Op.Comparison() && same(a.X, b.X) && same(a.Y, b.Y)
-}
-
-func same(x, y ir.Expr) bool {
-	a, aok := x.(*ir.Ref)
-	b, bok := y.(*ir.Ref)
-	return aok && bok && a.Var == b.Var
+	return aok && bok && a.Op.Comparison() && b.Op.Comparison() && emit.SameRead(a.X, b.X) && emit.SameRead(a.Y, b.Y)
 }
 
 func (b *body) trivia(e *ir.Binary) {

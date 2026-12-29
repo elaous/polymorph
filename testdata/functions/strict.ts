@@ -7,6 +7,18 @@ export interface Cell {
   readonly b: boolean;
 }
 
+export interface Pair {
+  /** int64, -(2^63) to 2^63 - 1. */
+  readonly n: bigint;
+  /** uint32, 0 to 4294967295. */
+  readonly u: number;
+  readonly s: string;
+}
+
+export interface Nest {
+  readonly inner: Pair;
+}
+
 /** Cases whose output once failed a formatter or linter. */
 export function longChain(alpha: number, beta: number, gamma: number, delta: number): number {
   return alpha + beta - gamma + delta - alpha + beta - gamma + delta - alpha + beta - gamma + delta - alpha + beta - gamma + delta;
@@ -149,6 +161,32 @@ export function failingFloatLess(xs: readonly Cell[], i: bigint): boolean {
 /** @param i int64, -(2^63) to 2^63 - 1 */
 export function failingFloatGreater(xs: readonly Cell[], i: bigint): boolean {
   return itemAt(xs, i).f > itemAt(xs, i).f;
+}
+
+export function fieldComparedWithItself(p: Pair): boolean {
+  return p.n === p.n && p.u < p.u || p.s !== p.s;
+}
+
+export function fieldBoundsOnItself(p: Nest): boolean {
+  return p.inner.n <= p.inner.n && p.inner.n >= p.inner.n && p.inner.n !== p.inner.n;
+}
+
+/** @param n int64, -(2^63) to 2^63 - 1 */
+export function parameterComparedWithItself(n: bigint, s: string): boolean {
+  return n === n && compareStrings(s, s) <= 0;
+}
+
+/** Orders by code point, unlike the < operator. */
+function compareStrings(a: string, b: string): number {
+  const length = Math.min(a.length, b.length);
+  for (let i = 0; i < length; i++) {
+    const x = a.codePointAt(i)!;
+    const y = b.codePointAt(i)!;
+    if (x !== y) {
+      return x - y;
+    }
+  }
+  return a.length - b.length;
 }
 
 function concatBytes(a: Uint8Array, b: Uint8Array): Uint8Array {
