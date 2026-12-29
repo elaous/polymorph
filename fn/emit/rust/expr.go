@@ -338,8 +338,6 @@ func escape(out *strings.Builder, r rune) {
 		out.WriteString(`\r`)
 	case '\t':
 		out.WriteString(`\t`)
-	case 0:
-		out.WriteString(`\0`)
 	default:
 		if unicode.IsPrint(r) {
 			out.WriteRune(r)
@@ -352,18 +350,34 @@ func escape(out *strings.Builder, r rune) {
 func quote(s string) string {
 	var out strings.Builder
 	out.WriteByte('"')
-	for _, r := range s {
+	for i, r := range s {
+		if r == 0 {
+			out.WriteString(null(s[i+1:]))
+			continue
+		}
 		escape(&out, r)
 	}
 	out.WriteByte('"')
 	return out.String()
 }
 
+// Clippy reads \0 before a digit as octal.
+func null(rest string) string {
+	if rest != "" && rest[0] >= '0' && rest[0] <= '7' {
+		return `\x00`
+	}
+	return `\0`
+}
+
 func quoteBytes(v []byte) string {
 	var out strings.Builder
 	out.WriteString(`b"`)
-	for _, c := range v {
-		if c >= 0x80 || c < 0x20 && c != '\n' && c != '\r' && c != '\t' && c != 0 || c == 0x7f {
+	for i, c := range v {
+		if c == 0 {
+			out.WriteString(null(string(v[i+1:])))
+			continue
+		}
+		if c >= 0x80 || c < 0x20 && c != '\n' && c != '\r' && c != '\t' || c == 0x7f {
 			fmt.Fprintf(&out, `\x%02x`, c)
 			continue
 		}
@@ -723,11 +737,30 @@ func (b *body) emptiness(e *ir.Binary) (*node, bool) {
 	default:
 		return nil, false
 	}
-	out := method(receiver(b.sized(sized)), "is_empty")
+	out := b.isEmpty(b.sized(sized), sized)
 	if empty {
 		return out, true
 	}
 	return negate(out), true
+}
+
+func (b *body) isEmpty(x *node, e ir.Expr) *node {
+	if b.evaluable(e) {
+		b.allow("clippy::const_is_empty")
+	}
+	return method(receiver(x), "is_empty")
+}
+
+func (b *body) evaluable(e ir.Expr) bool {
+	switch e := e.(type) {
+	case *ir.Const:
+		return !e.T.Kind.Numeric() && e.T.Kind != ir.Bool
+	case *ir.Ref:
+		return b.constants[e.Var]
+	case *ir.Convert:
+		return e.To == ir.Bytes && b.evaluable(e.X)
+	}
+	return false
 }
 
 func extreme(e ir.Expr) bool {
@@ -799,8 +832,12 @@ func (b *body) binary(e *ir.Binary) *node {
 		b.allow("clippy::double_comparisons")
 	}
 	if (k == ir.String || k == ir.Bytes) && (e.Op == ir.Eq || e.Op == ir.Ne) {
-		if c, ok := e.Y.(*ir.Const); ok && emptyConstant(c) {
-			out := method(receiver(b.value(e.X)), "is_empty")
+		x, y := e.X, e.Y
+		if _, ok := x.(*ir.Const); ok {
+			x, y = y, x
+		}
+		if c, ok := y.(*ir.Const); ok && emptyConstant(c) {
+			out := b.isEmpty(b.value(x), x)
 			if e.Op == ir.Eq {
 				return out
 			}
@@ -983,6 +1020,11 @@ func (b *body) contains(e *ir.Binary) (*node, bool) {
 	low, high, ok := span(e.Op, e.X, e.Y)
 	// The range includes its start and may include its end.
 	included := map[ir.BinaryOp]ir.BinaryOp{ir.And: ir.Ge, ir.Or: ir.Lt}
+	// A negated range would accept NaN.
+	if ok && e.Op == ir.Or && low.x.Var.Type.Kind.Float() {
+		b.allow("clippy::manual_range_contains")
+		return nil, false
+	}
 	if !ok || low.op != included[e.Op] {
 		if inner, same := e.X.(*ir.Binary); ok || same && inner.Op == e.Op && paired(e.Op, inner.Y, e.Y) {
 			b.allow("clippy::manual_range_contains")

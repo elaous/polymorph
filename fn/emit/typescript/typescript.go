@@ -20,6 +20,7 @@ type Emitter struct{}
 const lineWidth = 100
 
 type generator struct {
+	bodies *emit.Namer
 	// taken holds the helper names that declarations must avoid.
 	taken   map[string]bool
 	globals []string
@@ -111,6 +112,14 @@ func Names(file *ir.File) ([]string, map[*ir.Field]string) {
 		names[i] = g.funcs[f]
 	}
 	return names, g.fields
+}
+
+// namer serves a function body, once all file names are taken.
+func (g *generator) namer() *emit.Namer {
+	if g.bodies == nil {
+		g.bodies = emit.NewNamer(g.reserved()...)
+	}
+	return g.bodies.Fork()
 }
 
 func (g *generator) reserved() []string {

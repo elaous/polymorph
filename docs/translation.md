@@ -2534,8 +2534,6 @@ These need input that the types do not promise. The reference cannot see them.
 
 ## Open: builds and names
 
-- Rust: a constant that the source tests for emptiness, such as `size(b"bytes") > 0`, fails `clippy -D warnings`
-  (`const_is_empty`). `rustc` accepts it.
 - C++: these flags change float results and are not guarded, so a build MUST NOT use them: Clang `-ffp-contract=fast`,
   `-funsafe-math-optimizations`, `-fassociative-math` and `-freciprocal-math`; x87 arithmetic; `-fno-signed-zeros`;
   flush-to-zero set at run time; a changed rounding mode.

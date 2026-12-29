@@ -119,6 +119,9 @@ func (g *generator) declareNames() {
 }
 
 func (g *generator) namer() *emit.Namer {
+	if g.reserved != nil {
+		return g.reserved.Fork()
+	}
 	reserved := append(append(g.packages[:len(g.packages):len(g.packages)], predeclared...), helperNames...)
 	for _, n := range g.patterns {
 		reserved = append(reserved, n)
@@ -135,7 +138,8 @@ func (g *generator) namer() *emit.Namer {
 	for _, n := range g.hosts {
 		reserved = append(reserved, n)
 	}
-	return emit.NewNamer(reserved...)
+	g.reserved = emit.NewNamer(reserved...)
+	return g.reserved.Fork()
 }
 
 // FunctionNames returns the Go name of each function of the file, in order.

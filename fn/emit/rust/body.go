@@ -38,6 +38,8 @@ type body struct {
 	// some wraps an item inside a filtering closure.
 	some     string
 	fallible bool
+	// constants are locals that clippy can evaluate.
+	constants map[*ir.Var]bool
 	// typing is positive inside arithmetic on literals alone.
 	typing int
 }
@@ -51,6 +53,7 @@ func (g *generator) function(out *strings.Builder, f *ir.Function, owning bool) 
 		reads: map[*ir.Var]bool{}, assigned: map[*ir.Var]bool{}, receivers: map[*ir.Var]bool{},
 		ownedVars: map[*ir.Var]bool{}, pinned: map[*ir.Var]bool{},
 		loops: map[*ir.ForRange]*plan{}, counters: map[*ir.Var]map[string]*binding{}, allows: map[string]bool{},
+		constants: map[*ir.Var]bool{},
 	}
 	if owning {
 		for _, p := range f.Params {
@@ -612,6 +615,7 @@ func (b *body) let(s *ir.Let) {
 		return
 	}
 	b.hoist(s.Value)
+	b.constants[s.Var] = !b.assigned[s.Var] && b.evaluable(s.Value)
 	var value *node
 	if m, ok := s.Value.(*ir.MapValue); ok && len(m.Keys) == 0 && inserted(b.fn.All(), s.Var) {
 		// The inserts fix the types.

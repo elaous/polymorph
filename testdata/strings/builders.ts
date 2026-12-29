@@ -108,7 +108,7 @@ export function blocks(head: Uint8Array, parts: readonly Uint8Array[]): Uint8Arr
   return out;
 }
 
-export function capped(items: readonly string[]): string {
+export function cappedText(items: readonly string[]): string {
   let acc = "";
   for (const x of items) {
     if (countCodePoints(acc) < 5) {
@@ -557,6 +557,78 @@ export function listedSelf(items: readonly string[]): string {
       inner += itemAt(items1, 1n);
     }
     acc = inner;
+  }
+  return acc;
+}
+
+export function stopped(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    if (acc === "stop" || x !== acc) {
+      acc += x;
+    } else {
+      acc += ";";
+    }
+  }
+  return acc;
+}
+
+export function matchedParts(items: readonly string[]): string {
+  let acc = "😀";
+  for (const x of items) {
+    if (x + "a" === acc || acc !== x + x) {
+      acc += x;
+    } else {
+      acc += "é";
+    }
+  }
+  return acc;
+}
+
+export function cappedCsv(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    if (countCodePoints(acc + "," + x) <= 6) {
+      acc += "," + x;
+    }
+  }
+  return acc;
+}
+
+export function cappedBound(items: readonly string[]): string {
+  let acc = "😀";
+  for (const x of items) {
+    const a = acc + x;
+    acc = countCodePoints(a) <= 6 ? a : acc;
+  }
+  return acc;
+}
+
+export function cappedJoined(parts: readonly Uint8Array[]): Uint8Array {
+  let acc: Uint8Array = new Uint8Array(0);
+  for (const p of parts) {
+    if (concatBytes(concatBytes(acc, utf8Encoder.encode(",")), p).length <= 6) {
+      acc = concatBytes(concatBytes(acc, utf8Encoder.encode(",")), p);
+    }
+  }
+  return acc;
+}
+
+export function cappedNamed(parts: readonly Uint8Array[]): Uint8Array {
+  let acc: Uint8Array = utf8Encoder.encode("é");
+  for (const p of parts) {
+    const a = concatBytes(acc, p);
+    acc = a.length > 6 ? acc : a;
+  }
+  return acc;
+}
+
+export function failingSize(parts: readonly Uint8Array[]): string {
+  let acc = "";
+  for (const p of parts) {
+    if (countCodePoints(acc + decodeUtf8(p) + "é") <= 6) {
+      acc += decodeUtf8(p);
+    }
   }
   return acc;
 }

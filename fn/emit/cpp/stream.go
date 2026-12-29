@@ -39,6 +39,7 @@ func (g *generator) split(f *ir.Function) []*body {
 	call := g.newBody(f)
 	items := &ir.Function{Result: f.Result, Body: f.Items, Stream: true}
 	g.funcs[items] = g.namer().Unique(g.funcs[f] + "Items")
+	g.reserved.Unique(g.funcs[items])
 	// Locals of the caller die with it, so the stream owns them.
 	locals := map[*ir.Var]bool{}
 	read := map[*ir.Var]bool{}

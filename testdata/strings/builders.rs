@@ -146,7 +146,7 @@ pub fn blocks(head: &[u8], parts: &[Vec<u8>]) -> Vec<Vec<u8>> {
 }
 
 #[must_use]
-pub fn capped(items: &[String]) -> String {
+pub fn capped_text(items: &[String]) -> String {
     let mut acc = "".to_string();
     for x in items {
         if acc.chars().count() < 5 {
@@ -677,6 +677,92 @@ pub fn listed_self(items: &[String]) -> Result<String, Error> {
             inner.push_str(item_at(&items1, 1)?);
         }
         acc = inner.clone();
+    }
+    Ok(acc)
+}
+
+#[must_use]
+pub fn stopped(items: &[String]) -> String {
+    let mut acc = "".to_string();
+    for x in items {
+        if acc.as_str() == "stop" || x.as_str() != acc.as_str() {
+            acc.push_str(x);
+        } else {
+            acc.push(';');
+        }
+    }
+    acc
+}
+
+#[must_use]
+pub fn matched_parts(items: &[String]) -> String {
+    let mut acc = "😀".to_string();
+    for x in items {
+        if [x.as_str(), "a"].concat().as_str() == acc.as_str()
+            || acc.as_str() != [x.as_str(), x].concat().as_str()
+        {
+            acc.push_str(x);
+        } else {
+            acc.push('\u{e9}');
+        }
+    }
+    acc
+}
+
+#[must_use]
+pub fn capped_csv(items: &[String]) -> String {
+    let mut acc = "".to_string();
+    for x in items {
+        if [acc.as_str(), ",", x].concat().chars().count() <= 6 {
+            acc.push(',');
+            acc.push_str(x);
+        }
+    }
+    acc
+}
+
+#[must_use]
+pub fn capped_bound(items: &[String]) -> String {
+    let mut acc = "😀".to_string();
+    for x in items {
+        let a = [acc.as_str(), x].concat();
+        acc = if a.chars().count() <= 6 {
+            a.clone()
+        } else {
+            acc.clone()
+        };
+    }
+    acc
+}
+
+#[must_use]
+pub fn capped_joined(parts: &[Vec<u8>]) -> Vec<u8> {
+    let mut acc = b"".to_vec();
+    for p in parts {
+        if [acc.as_slice(), b",", p].concat().len() <= 6 {
+            acc = [acc.as_slice(), b",", p].concat();
+        }
+    }
+    acc
+}
+
+#[must_use]
+pub fn capped_named(parts: &[Vec<u8>]) -> Vec<u8> {
+    let mut acc = b"\xc3\xa9".to_vec();
+    for p in parts {
+        let a = [acc.as_slice(), p].concat();
+        acc = if a.len() > 6 { acc.clone() } else { a.clone() };
+    }
+    acc
+}
+
+pub fn failing_size(parts: &[Vec<u8>]) -> Result<String, Error> {
+    let mut acc = "".to_string();
+    for p in parts {
+        let text = String::from_utf8(p.clone()).map_err(|_| Error::InvalidUtf8)?;
+        if [acc.as_str(), &text, "é"].concat().chars().count() <= 6 {
+            acc.push_str(&String::from_utf8(p.clone()).map_err(|_| Error::InvalidUtf8)?);
+        }
     }
     Ok(acc)
 }

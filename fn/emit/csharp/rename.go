@@ -30,6 +30,10 @@ func replaced(stmts []ir.Stmt, u, v *ir.Var, with ir.Expr) []ir.Stmt {
 			case s.Value != nil && !isRef(expr(s.Value), v):
 				out = append(out, &ir.Assign{Var: v, Value: expr(s.Value)})
 			}
+		case *ir.LetResults:
+			c := *s
+			c.Value = expr(s.Value).(*ir.FuncCall)
+			out = append(out, &c)
 		case *ir.Assign:
 			if value := expr(s.Value); !isRef(value, swap(s.Var)) {
 				out = append(out, &ir.Assign{Var: swap(s.Var), Value: value})
@@ -87,6 +91,8 @@ func renamedExpr(e ir.Expr, u *ir.Var, with ir.Expr) ir.Expr {
 		return out
 	}
 	switch e := e.(type) {
+	case *ir.Const:
+		return e
 	case *ir.Ref:
 		return with
 	case *ir.Select:

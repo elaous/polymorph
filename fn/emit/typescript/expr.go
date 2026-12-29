@@ -3,6 +3,7 @@ package typescript
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -254,7 +255,10 @@ func (b *body) print(e ir.Expr) (string, int) {
 		return b.binary(e)
 	case *ir.Cond:
 		cond := b.operand(e.If, precOr)
+		release := b.narrow(e.If, true)
 		then := b.operand(e.Then, precOr)
+		release()
+		defer b.narrow(e.If, false)()
 		return cond + " ? " + then + " : " + b.expr(e.Else), precCond
 	case *ir.Call:
 		return b.library(e)
@@ -405,9 +409,79 @@ func (b *body) infix(e *ir.Binary) (string, int) {
 		return s
 	}
 	x := side(e.X, left)
+	switch e.Op {
+	case ir.And, ir.Or:
+		defer b.narrow(e.X, e.Op == ir.And)()
+	case ir.Eq, ir.Ne:
+		// tsc rejects comparing literal types that cannot overlap.
+		if b.literal(e.X) && b.literal(e.Y) {
+			x = b.operand(e.X, precUnary) + " as " + b.typeName(e.X.Type())
+		}
+	}
 	return x + " " + op.text + " " + side(e.Y, right), op.prec
 }
 
+// literal reports whether tsc may give e a literal type.
+func (b *body) literal(e ir.Expr) bool {
+	switch e := e.(type) {
+	case *ir.Const:
+		return e.T.Kind != ir.Bytes
+	case *ir.Cond:
+		return b.literal(e.Then) && b.literal(e.Else)
+	case *ir.Ref:
+		return b.literals[e.Var] || b.narrowed[b.expr(e)] > 0
+	case *ir.Select:
+		return b.narrowed[b.expr(e)] > 0
+	case *ir.Unary:
+		return e.Op == ir.Not && b.literal(e.X)
+	}
+	return false
+}
+
+// narrow records what e narrows, until the result is called.
+func (b *body) narrow(e ir.Expr, truth bool) func() {
+	found := b.facts(e, truth)
+	for _, name := range found {
+		b.narrowed[name]++
+	}
+	return func() {
+		for _, name := range found {
+			b.narrowed[name]--
+		}
+	}
+}
+
+// facts lists the references tsc narrows where e is truth.
+func (b *body) facts(e ir.Expr, truth bool) []string {
+	switch e := e.(type) {
+	case *ir.Ref, *ir.Select:
+		if e.Type().Kind == ir.Bool {
+			return []string{b.expr(e)}
+		}
+	case *ir.Unary:
+		if e.Op == ir.Not {
+			return b.facts(e.X, !truth)
+		}
+	case *ir.Binary:
+		switch e.Op {
+		case ir.And, ir.Or:
+			x, y := b.facts(e.X, truth), b.facts(e.Y, truth)
+			if truth == (e.Op == ir.And) {
+				return append(x, y...)
+			}
+			// Either side may be the reason: keep what both narrow.
+			return slices.DeleteFunc(x, func(name string) bool { return !slices.Contains(y, name) })
+		case ir.Eq, ir.Ne:
+			if _, ok := e.Y.(*ir.Const); ok && truth == (e.Op == ir.Eq) {
+				switch e.X.(type) {
+				case *ir.Ref, *ir.Select:
+					return []string{b.expr(e.X)}
+				}
+			}
+		}
+	}
+	return nil
+}
 func positive(e ir.Expr) bool {
 	c, ok := e.(*ir.Const)
 	if !ok {

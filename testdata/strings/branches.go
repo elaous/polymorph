@@ -2,6 +2,16 @@
 
 package branchesv1
 
+import (
+	"errors"
+	"math"
+)
+
+var (
+	errOverflow = errors.New("integer overflow")
+	errRange    = errors.New("range size out of bounds")
+)
+
 func KeptFirst(items []string) string {
 	acc := ""
 	for _, x := range items {
@@ -35,4 +45,65 @@ func KeptChained(items []string) string {
 		}
 	}
 	return acc
+}
+
+func SameSum(items []string) bool {
+	return int64(len(items))+1 < int64(len(items))+1
+}
+
+func SameNegation(items []string) bool {
+	return -int64(len(items)) == -int64(len(items))
+}
+
+func SameProduct(n int64, f float64) (bool, error) {
+	if f+1.0 > f+1.0 {
+		return true, nil
+	}
+	product, err := mulInt(n, 2)
+	if err != nil {
+		return false, err
+	}
+	product1, err := mulInt(n, 2)
+	if err != nil {
+		return false, err
+	}
+	return product != product1, nil
+}
+
+func SameSize(items []string) bool {
+	n := len(items)
+	return n == n
+}
+
+func SameCounter(k int64) (int64, error) {
+	count, err := rangeLen(k)
+	if err != nil {
+		return 0, err
+	}
+	acc := int64(0)
+	for i := 0; i < count; i++ {
+		if i == i && i <= i && !(i < i) && !(i != i) {
+			acc++
+		}
+	}
+	return acc, nil
+}
+
+type signed interface {
+	~int8 | ~int16 | ~int32 | ~int64
+}
+
+func mulInt[T signed](a, b T) (T, error) {
+	c := a * b
+	if a != 0 && (c/a != b || a == -1 && b < 0 && b == c) {
+		return 0, errOverflow
+	}
+	return c, nil
+}
+
+func rangeLen(n int64) (int, error) {
+	if n < 0 || n > math.MaxInt32 {
+		return 0, errRange
+	}
+	return int(n), nil
 }

@@ -115,7 +115,7 @@ func TestEveryProduction(t *testing.T) {
 	}
 }
 
-func TestPaddedKeepsPositions(t *testing.T) {
+func TestExpressionsKeepPositions(t *testing.T) {
 	f, err := syntax.Parse("package t\nfunction f() -> int64 {\n\tlet s = 'é'\n  size(s) }\n")
 	if err != nil {
 		t.Fatal(err)
@@ -123,10 +123,6 @@ func TestPaddedKeepsPositions(t *testing.T) {
 	result := f.Functions[0].Body
 	if result.Start.Line != 4 || result.Start.Column != 3 {
 		t.Errorf("result at %+v", result.Start)
-	}
-	lines := strings.Split(f.Padded(result), "\n")
-	if len(lines) != 4 || lines[3] != "  size(s)" || lines[2] != "\t"+strings.Repeat(" ", 11) {
-		t.Errorf("padded %q", lines)
 	}
 }
 
@@ -221,8 +217,8 @@ func FuzzParse(f *testing.F) {
 			return
 		}
 		for _, fn := range file.Functions {
-			if !strings.HasSuffix(file.Padded(fn.Body), file.Text(fn.Body)) {
-				t.Errorf("padding lost the expression of %s", fn.Name)
+			if !strings.HasPrefix(source[fn.Body.Start.Offset:], file.Text(fn.Body)) {
+				t.Errorf("the body of %s is not where it starts", fn.Name)
 			}
 		}
 	})

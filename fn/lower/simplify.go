@@ -1,6 +1,8 @@
 package lower
 
 import (
+	"math"
+	"reflect"
 	"slices"
 
 	"cel.dev/cel-go/common/types"
@@ -174,6 +176,11 @@ func fold(e ir.Expr) ir.Expr {
 		return evaluate(e)
 	case *ir.Binary:
 		e.X, e.Y = fold(e.X), fold(e.Y)
+		if e.Op == ir.Eq || e.Op == ir.Ne {
+			if x, ok := unwrapped(e); ok {
+				return x
+			}
+		}
 		if e.Op != ir.And && e.Op != ir.Or {
 			return evaluate(e)
 		}
@@ -193,6 +200,7 @@ func fold(e ir.Expr) ir.Expr {
 				return e.Y
 			}
 		}
+		return reduced(e)
 	case *ir.FuncCall:
 		for i := range e.Args {
 			e.Args[i] = fold(e.Args[i])
@@ -248,6 +256,97 @@ func fold(e ir.Expr) ir.Expr {
 		}
 	}
 	return e
+}
+
+// unwrapped drops a comparison of a bool with a constant.
+func unwrapped(e *ir.Binary) (ir.Expr, bool) {
+	x, y := e.X, e.Y
+	if _, ok := x.(*ir.Const); ok {
+		x, y = y, x
+	}
+	c, ok := y.(*ir.Const)
+	if !ok || x.Type().Kind != ir.Bool {
+		return nil, false
+	}
+	if _, both := x.(*ir.Const); both {
+		return nil, false
+	}
+	if c.Value.(bool) == (e.Op == ir.Eq) {
+		return x, true
+	}
+	return (*lowerer)(nil).not(x), true
+}
+
+// reduced drops repeated and complementary operands of && and ||.
+func reduced(e *ir.Binary) ir.Expr {
+	var all, kept []ir.Expr
+	var flatten func(x ir.Expr)
+	flatten = func(x ir.Expr) {
+		if b, ok := x.(*ir.Binary); ok && b.Op == e.Op {
+			flatten(b.X)
+			flatten(b.Y)
+			return
+		}
+		all = append(all, x)
+	}
+	flatten(e)
+	for i, x := range all {
+		if slices.ContainsFunc(kept, func(k ir.Expr) bool { return identical(k, x) }) {
+			continue
+		}
+		opposed := func(k ir.Expr) bool { return identical((*lowerer)(nil).not(k), x) }
+		unsafe := func(k ir.Expr) bool { return canFail(nil, k) }
+		decided := slices.ContainsFunc(kept, opposed) ||
+			slices.ContainsFunc(kept, func(k ir.Expr) bool { return excludes(e.Op, k, x) })
+		if decided && !slices.ContainsFunc(all[:i+1], unsafe) {
+			return boolConst(e.Op == ir.Or)
+		}
+		kept = append(kept, x)
+	}
+	if len(kept) == len(all) {
+		return e
+	}
+	out := kept[0]
+	for _, x := range kept[1:] {
+		out = &ir.Binary{Op: e.Op, X: out, Y: x}
+	}
+	return out
+}
+
+// excludes reports x == 1 && x == 2, or x != 1 || x != 2.
+func excludes(op ir.BinaryOp, a, b ir.Expr) bool {
+	want := ir.Eq
+	if op == ir.Or {
+		want = ir.Ne
+	}
+	x, ok := a.(*ir.Binary)
+	y, also := b.(*ir.Binary)
+	if !ok || !also || x.Op != want || y.Op != want || !identical(x.X, y.X) {
+		return false
+	}
+	c, ok := x.Y.(*ir.Const)
+	d, also := y.Y.(*ir.Const)
+	return ok && also && !reflect.DeepEqual(c.Value, d.Value)
+}
+
+// identical reports whether two expressions compute the same value.
+func identical(a, b ir.Expr) bool {
+	// DeepEqual looks through variables and ignores the sign of zero.
+	leaves := func(e ir.Expr) []any {
+		var out []any
+		ir.Walk([]ir.Stmt{&ir.Return{Value: e}}, func(ir.Stmt) {}, func(e ir.Expr) {
+			switch e := e.(type) {
+			case *ir.Ref:
+				out = append(out, e.Var)
+			case *ir.Const:
+				if f, ok := e.Value.(float64); ok {
+					out = append(out, math.Float64bits(f))
+				}
+			}
+		})
+		return out
+	}
+	return reflect.DeepEqual(a, b) && slices.Equal(leaves(a), leaves(b))
 }
 
 // evaluate computes an operation whose operands folding made constant.

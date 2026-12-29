@@ -45,7 +45,7 @@ type element struct {
 func (g *generator) function(f *ir.Function) string {
 	b := &body{
 		generator: g, indent: 1, vars: map[*ir.Var]string{}, reads: emit.Reads(f.All()), refs: map[*ir.Var]int{},
-		scopes: []map[string]bool{{}}, used: map[string]string{}, items: map[element]string{},
+		scopes: []map[string]bool{g.structNames, {}}, used: map[string]string{}, items: map[element]string{},
 		built: map[*ir.Var]bool{},
 	}
 	b.viewed, b.mixed = views(f)
@@ -77,11 +77,8 @@ func (g *generator) function(f *ir.Function) string {
 			hand(e.Args)
 		}
 	})
-	for _, m := range g.types {
-		b.scopes[0][m] = true
-	}
 	for _, called := range emit.Calls(f.All()) {
-		b.scopes[0][g.funcs[called]] = true
+		b.scopes[1][g.funcs[called]] = true
 	}
 	var params, names []string
 	var types []ir.Type

@@ -67,6 +67,22 @@ func (b *body) isView(e ir.Expr) bool {
 	return false
 }
 
+// isLiteral reports whether e prints as a character array.
+func (b *body) isLiteral(e ir.Expr) bool {
+	if e.Type().Kind != ir.String || b.hoisted[e] != "" {
+		return false
+	}
+	switch e := e.(type) {
+	case *ir.Const:
+		return !strings.ContainsRune(e.Value.(string), 0)
+	case *ir.Cond:
+		_, first := e.Then.(*ir.Const)
+		_, second := e.Else.(*ir.Const)
+		return first == second && b.isLiteral(e.Then) && b.isLiteral(e.Else)
+	}
+	return false
+}
+
 // copied prints e as a value that its receiver can own.
 func (b *body) copied(e ir.Expr) string {
 	t := e.Type()
@@ -581,7 +597,12 @@ func (b *body) binary(e *ir.Binary) (string, int) {
 	if e.Op.Comparison() && strings.HasPrefix(x, "!") {
 		x = "(" + x + ")"
 	}
-	s := x + " " + op.text + " " + b.operand(e.Y, right)
+	y := b.operand(e.Y, right)
+	// Two literals would compare as pointers.
+	if e.Op.Comparison() && b.isLiteral(e.X) && b.isLiteral(e.Y) {
+		x = b.view(e.X.Type()) + "(" + b.expr(e.X) + ")"
+	}
+	s := x + " " + op.text + " " + y
 	if narrow(k) && !e.Op.Comparison() {
 		return b.cast(e.Type(), s), precAtom
 	}
