@@ -767,6 +767,83 @@ pub fn failing_size(parts: &[Vec<u8>]) -> Result<String, Error> {
     Ok(acc)
 }
 
+#[must_use]
+pub fn partly_used(items: &[String]) -> String {
+    let mut acc = "".to_string();
+    for x in items {
+        let mut t = acc.clone();
+        for y in items {
+            t.push_str(y);
+        }
+        acc = if x.is_empty() { acc.clone() } else { t.clone() };
+    }
+    acc
+}
+
+#[must_use]
+pub fn partly_suffixed(items: &[String]) -> String {
+    let mut acc = "é".to_string();
+    for x in items {
+        let mut t = [acc.as_str(), ","].concat();
+        for y in items {
+            t.push_str(y);
+        }
+        acc = if x.as_str() == "a" {
+            [acc.as_str(), ";"].concat()
+        } else {
+            [t.as_str(), "."].concat()
+        };
+    }
+    acc
+}
+
+#[must_use]
+pub fn partly_sized(items: &[String]) -> String {
+    let mut acc = "".to_string();
+    for x in items {
+        let mut t = [acc.as_str(), x].concat();
+        for y in items {
+            t.push_str(y);
+        }
+        acc = if t.chars().count() > 8 {
+            acc.clone()
+        } else {
+            t.clone()
+        };
+    }
+    acc
+}
+
+#[must_use]
+pub fn partly_bytes(parts: &[Vec<u8>]) -> Vec<u8> {
+    let mut acc = b"".to_vec();
+    for x in parts {
+        let mut t = acc.clone();
+        for y in parts {
+            t = [t.as_slice(), y, b"."].concat();
+        }
+        acc = if x.is_empty() { acc.clone() } else { t.clone() };
+    }
+    acc
+}
+
+#[must_use]
+pub fn partly_nested(items: &[String]) -> String {
+    let mut acc = "".to_string();
+    for x in items {
+        let mut t = acc.clone();
+        for _ in items {
+            let mut deep = t.clone();
+            for z in items {
+                deep.push_str(z);
+            }
+            t = deep.clone();
+        }
+        acc = if x.is_empty() { acc.clone() } else { t.clone() };
+    }
+    acc
+}
+
 fn item_at<T>(items: &[T], index: i64) -> Result<&T, Error> {
     usize::try_from(index)
         .ok()

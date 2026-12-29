@@ -539,6 +539,63 @@ def failing_size(parts: Sequence[bytes]) -> str:
     return acc
 
 
+def partly_used(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        t = acc
+        for y in items:
+            t += y
+        if x != "":
+            acc = t
+    return acc
+
+
+def partly_suffixed(items: Sequence[str]) -> str:
+    acc = "é"
+    for x in items:
+        t = acc + ","
+        for y in items:
+            t += y
+        acc = acc + ";" if x == "a" else t + "."
+    return acc
+
+
+def partly_sized(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        t = acc + x
+        for y in items:
+            t += y
+        if len(t) <= 8:
+            acc = t
+    return acc
+
+
+def partly_bytes(parts: Sequence[bytes]) -> bytes:
+    acc = b""
+    for x in map(_bytes, parts):
+        t = acc
+        for y in map(_bytes, parts):
+            t = t + y + b"."
+        if x != b"":
+            acc = t
+    return acc
+
+
+def partly_nested(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        t = acc
+        for _ in items:
+            deep = t
+            for z in items:
+                deep += z
+            t = deep
+        if x != "":
+            acc = t
+    return acc
+
+
 _T = TypeVar("_T")
 
 

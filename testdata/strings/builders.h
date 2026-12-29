@@ -144,6 +144,17 @@ namespace builders::v1 {
 [[nodiscard]] std::string FailingSize(
     std::span<const std::vector<std::uint8_t>> parts);
 
+[[nodiscard]] std::string PartlyUsed(std::span<const std::string> items);
+
+[[nodiscard]] std::string PartlySuffixed(std::span<const std::string> items);
+
+[[nodiscard]] std::string PartlySized(std::span<const std::string> items);
+
+[[nodiscard]] std::vector<std::uint8_t> PartlyBytes(
+    std::span<const std::vector<std::uint8_t>> parts);
+
+[[nodiscard]] std::string PartlyNested(std::span<const std::string> items);
+
 }  // namespace builders::v1
 
 #endif  // BUILDERS_V1_BUILDERS_H_

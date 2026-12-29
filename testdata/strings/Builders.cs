@@ -215,17 +215,22 @@ public static class Builders
     public static string Marked(ReadOnlySpan<string> items)
     {
         var acc = "";
+        var accBuilder = new StringBuilder(acc);
+        var accLength = CodePointCount(acc);
         for (var i = 0; i < items.Length; i++)
         {
-            var inner = acc;
+            var inner = "";
             var innerBuilder = new StringBuilder(inner);
             foreach (var y in items)
             {
-                innerBuilder.Append(y).Append(CodePointCount(acc) > 3 ? "!" : "?");
+                innerBuilder.Append(y).Append(accLength > 3 ? "!" : "?");
             }
             inner = innerBuilder.ToString();
-            acc = inner;
+            var part = inner;
+            accBuilder.Append(part);
+            accLength += CodePointCount(part);
         }
+        acc = accBuilder.ToString();
         return acc;
     }
 
@@ -1014,6 +1019,131 @@ public static class Builders
                 var part = DecodeUtf8(p);
                 accBuilder.Append(part);
                 accLength += CodePointCount(part);
+            }
+        }
+        acc = accBuilder.ToString();
+        return acc;
+    }
+
+    public static string PartlyUsed(ReadOnlySpan<string> items)
+    {
+        var acc = "";
+        var accBuilder = new StringBuilder(acc);
+        foreach (var x in items)
+        {
+            var t = "";
+            var tBuilder = new StringBuilder(t);
+            foreach (var y in items)
+            {
+                tBuilder.Append(y);
+            }
+            t = tBuilder.ToString();
+            if (!(x == ""))
+            {
+                accBuilder.Append(t);
+            }
+        }
+        acc = accBuilder.ToString();
+        return acc;
+    }
+
+    public static string PartlySuffixed(ReadOnlySpan<string> items)
+    {
+        var acc = "é";
+        var accBuilder = new StringBuilder(acc);
+        foreach (var x in items)
+        {
+            var t = "";
+            t += ",";
+            var tBuilder = new StringBuilder(t);
+            foreach (var y in items)
+            {
+                tBuilder.Append(y);
+            }
+            t = tBuilder.ToString();
+            if (x == "a")
+            {
+                accBuilder.Append(";");
+            }
+            else
+            {
+                accBuilder.Append(t).Append(".");
+            }
+        }
+        acc = accBuilder.ToString();
+        return acc;
+    }
+
+    public static string PartlySized(ReadOnlySpan<string> items)
+    {
+        var acc = "";
+        var accBuilder = new StringBuilder(acc);
+        var accLength = CodePointCount(acc);
+        foreach (var x in items)
+        {
+            var t = "";
+            t += x;
+            var tBuilder = new StringBuilder(t);
+            foreach (var y in items)
+            {
+                tBuilder.Append(y);
+            }
+            t = tBuilder.ToString();
+            if (!(accLength + CodePointCount(t) > 8))
+            {
+                var part = t;
+                accBuilder.Append(part);
+                accLength += CodePointCount(part);
+            }
+        }
+        acc = accBuilder.ToString();
+        return acc;
+    }
+
+    public static byte[] PartlyBytes(ReadOnlySpan<byte[]> parts)
+    {
+        var acc = ""u8;
+        var accBuffer = new ArrayBufferWriter<byte>();
+        accBuffer.Write(acc);
+        foreach (var x in parts)
+        {
+            var t = ""u8;
+            var tBuffer = new ArrayBufferWriter<byte>();
+            tBuffer.Write(t);
+            foreach (var y in parts)
+            {
+                tBuffer.Write(y);
+                tBuffer.Write("."u8);
+            }
+            t = tBuffer.WrittenSpan;
+            if (!x.AsSpan().SequenceEqual(""u8))
+            {
+                accBuffer.Write(t);
+            }
+        }
+        acc = accBuffer.WrittenSpan;
+        return acc.ToArray();
+    }
+
+    public static string PartlyNested(ReadOnlySpan<string> items)
+    {
+        var acc = "";
+        var accBuilder = new StringBuilder(acc);
+        foreach (var x in items)
+        {
+            var t = "";
+            var tBuilder = new StringBuilder(t);
+            for (var i = 0; i < items.Length; i++)
+            {
+                foreach (var z in items)
+                {
+                    tBuilder.Append(z);
+                }
+            }
+            t = tBuilder.ToString();
+            if (!(x == ""))
+            {
+                accBuilder.Append(t);
             }
         }
         acc = accBuilder.ToString();

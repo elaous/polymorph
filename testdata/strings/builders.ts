@@ -633,6 +633,70 @@ export function failingSize(parts: readonly Uint8Array[]): string {
   return acc;
 }
 
+export function partlyUsed(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    let t = acc;
+    for (const y of items) {
+      t += y;
+    }
+    acc = x === "" ? acc : t;
+  }
+  return acc;
+}
+
+export function partlySuffixed(items: readonly string[]): string {
+  let acc = "é";
+  for (const x of items) {
+    let t = acc + ",";
+    for (const y of items) {
+      t += y;
+    }
+    acc = x === "a" ? acc + ";" : t + ".";
+  }
+  return acc;
+}
+
+export function partlySized(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    let t = acc + x;
+    for (const y of items) {
+      t += y;
+    }
+    acc = countCodePoints(t) > 8 ? acc : t;
+  }
+  return acc;
+}
+
+export function partlyBytes(parts: readonly Uint8Array[]): Uint8Array {
+  let acc: Uint8Array = new Uint8Array(0);
+  for (const x of parts) {
+    let t: Uint8Array = acc;
+    for (const y of parts) {
+      t = concatBytes(concatBytes(t, y), utf8Encoder.encode("."));
+    }
+    acc = equalBytes(x, new Uint8Array(0)) ? acc : t;
+  }
+  return acc;
+}
+
+export function partlyNested(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    let t = acc;
+    for (const _ of items) {
+      let deep = t;
+      for (const z of items) {
+        deep += z;
+      }
+      t = deep;
+    }
+    acc = x === "" ? acc : t;
+  }
+  return acc;
+}
+
 const utf8Decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 const utf8Encoder = new TextEncoder();

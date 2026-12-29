@@ -147,3 +147,20 @@ func TestAccumulatorsThatAreComparedOrMeasuredGrowInPlace(t *testing.T) {
 		})
 	}
 }
+
+func TestPartlyUsedInnerReduceAppendsOnlyItsSuffix(t *testing.T) {
+	for name, c := range map[string]struct{ result, body string }{
+		"oneBranch": {"string", `reduce(xs, x, acc, '', cel.bind(t, reduce(xs, y, inner, acc, inner + y), x == '' ? acc : t))`},
+		"suffixed":  {"string", `reduce(xs, x, acc, '', cel.bind(t, reduce(xs, y, inner, acc + ',', inner + y), x == '' ? acc + ';' : t + '.'))`},
+		"sized":     {"string", `reduce(xs, x, acc, '', cel.bind(t, reduce(xs, y, inner, acc, inner + y), size(t) > 80 ? acc : t))`},
+		"bytes":     {"bytes", `reduce(bs, x, acc, b'', cel.bind(t, reduce(bs, y, inner, acc, inner + y), x == b'' ? acc : t))`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			code := emitted(t, c.result, c.body)
+			if strings.Contains(code, "= acc;") || strings.Contains(code, "(acc);\n            foreach") ||
+				strings.Contains(code, "acc + ") || strings.Contains(code, "acc += ") || strings.Contains(code, "Concat(") {
+				t.Errorf("accumulator is copied:\n%s", code)
+			}
+		})
+	}
+}

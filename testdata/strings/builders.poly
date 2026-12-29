@@ -223,3 +223,25 @@ function capped_named(parts: list<bytes>) -> bytes {
 function failing_size(parts: list<bytes>) -> string {
   reduce(parts, p, acc, '', size(acc + string(p) + 'é') > 6 ? acc : acc + string(p))
 }
+
+function partly_used(items: list<string>) -> string {
+  reduce(items, x, acc, '', cel.bind(t, reduce(items, y, inner, acc, inner + y), x == '' ? acc : t))
+}
+
+function partly_suffixed(items: list<string>) -> string {
+  reduce(items, x, acc, 'é', cel.bind(t, reduce(items, y, inner, acc + ',', inner + y), x == 'a' ? acc + ';' : t + '.'))
+}
+
+function partly_sized(items: list<string>) -> string {
+  reduce(items, x, acc, '', cel.bind(t, reduce(items, y, inner, acc + x, inner + y), size(t) > 8 ? acc : t))
+}
+
+function partly_bytes(parts: list<bytes>) -> bytes {
+  reduce(parts, x, acc, b'', cel.bind(t, reduce(parts, y, inner, acc, inner + y + b'.'), x == b'' ? acc : t))
+}
+
+function partly_nested(items: list<string>) -> string {
+  reduce(items, x, acc, '', cel.bind(t,
+    reduce(items, y, inner, acc, reduce(items, z, deep, inner, deep + z)),
+    x == '' ? acc : t))
+}

@@ -760,6 +760,82 @@ func FailingSize(parts [][]byte) (string, error) {
 	return acc, nil
 }
 
+func PartlyUsed(items []string) string {
+	acc := ""
+	for _, x := range items {
+		t := acc
+		for _, y := range items {
+			t += y
+		}
+		if !(x == "") {
+			acc = t
+		}
+	}
+	return acc
+}
+
+func PartlySuffixed(items []string) string {
+	acc := "é"
+	for _, x := range items {
+		t := acc + ","
+		for _, y := range items {
+			t += y
+		}
+		if x == "a" {
+			acc += ";"
+		} else {
+			acc = t + "."
+		}
+	}
+	return acc
+}
+
+func PartlySized(items []string) string {
+	acc := ""
+	for _, x := range items {
+		t := acc + x
+		for _, y := range items {
+			t += y
+		}
+		if !(utf8.RuneCountInString(t) > 8) {
+			acc = t
+		}
+	}
+	return acc
+}
+
+func PartlyBytes(parts [][]byte) []byte {
+	acc := []byte("")
+	for _, x := range parts {
+		t := acc
+		for _, y := range parts {
+			t = concat(concat(t, y), []byte("."))
+		}
+		if !bytes.Equal(x, []byte("")) {
+			acc = t
+		}
+	}
+	return acc
+}
+
+func PartlyNested(items []string) string {
+	acc := ""
+	for _, x := range items {
+		t := acc
+		for range items {
+			deep := t
+			for _, z := range items {
+				deep += z
+			}
+			t = deep
+		}
+		if !(x == "") {
+			acc = t
+		}
+	}
+	return acc
+}
+
 func at[T any](s []T, i int64) (T, error) {
 	if i < 0 || i >= int64(len(s)) {
 		var zero T

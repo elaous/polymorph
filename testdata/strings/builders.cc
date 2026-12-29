@@ -763,4 +763,70 @@ std::string FailingSize(std::span<const std::vector<std::uint8_t>> parts) {
   return acc;
 }
 
+std::string PartlyUsed(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    std::string t = acc;
+    for (const std::string& y : items) {
+      t += y;
+    }
+    acc = x == "" ? acc : t;
+  }
+  return acc;
+}
+
+std::string PartlySuffixed(std::span<const std::string> items) {
+  std::string acc = "é";
+  for (const std::string& x : items) {
+    std::string t = StrCat({acc, ","});
+    for (const std::string& y : items) {
+      t += y;
+    }
+    acc = x == "a" ? StrCat({acc, ";"}) : StrCat({t, "."});
+  }
+  return acc;
+}
+
+std::string PartlySized(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    std::string t = StrCat({acc, x});
+    for (const std::string& y : items) {
+      t += y;
+    }
+    acc = CodePointCount(t) > 8 ? acc : t;
+  }
+  return acc;
+}
+
+std::vector<std::uint8_t> PartlyBytes(
+    std::span<const std::vector<std::uint8_t>> parts) {
+  std::vector<std::uint8_t> acc = std::vector<std::uint8_t>{};
+  for (const std::vector<std::uint8_t>& x : parts) {
+    std::vector<std::uint8_t> t = acc;
+    for (const std::vector<std::uint8_t>& y : parts) {
+      AppendBytes(t, y);
+      AppendBytes(t, std::vector<std::uint8_t>{0x2e});
+    }
+    acc = std::ranges::equal(x, std::vector<std::uint8_t>{}) ? acc : t;
+  }
+  return acc;
+}
+
+std::string PartlyNested(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    std::string t = acc;
+    for ([[maybe_unused]] const auto& item : items) {
+      std::string deep = t;
+      for (const std::string& z : items) {
+        deep += z;
+      }
+      t = deep;
+    }
+    acc = x == "" ? acc : t;
+  }
+  return acc;
+}
+
 }  // namespace builders::v1
