@@ -50,6 +50,15 @@ pub struct Row {
     pub items: Vec<i64>,
 }
 
+#[rustfmt::skip]
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Flags {
+    pub n: i64,
+    pub f: f64,
+    pub a: bool,
+    pub c: bool,
+}
+
 /// Cases whose output once failed a formatter or linter.
 #[rustfmt::skip]
 #[must_use]
@@ -333,6 +342,67 @@ pub fn divided_flags(a: i64, b: i64) -> Result<(i64, bool), Error> {
 pub fn results_contradicted(a: i64, b: i64) -> Result<bool, Error> {
     let (quotient, _) = divided_flags(a, b)?;
     Ok(!(quotient < 0) && quotient < 0)
+}
+
+#[rustfmt::skip]
+pub fn same_branches_behind_a_failure(xs: &[bool], i: i64) -> Result<bool, Error> {
+    let _a = *item_at(xs, i)?;
+    Ok(true)
+}
+
+#[rustfmt::skip]
+pub fn same_values_behind_a_failure(xs: &[bool], i: i64) -> Result<i64, Error> {
+    let _a = *item_at(xs, i)?;
+    Ok(1)
+}
+
+#[rustfmt::skip]
+#[allow(clippy::needless_bool)]
+#[must_use]
+pub fn every_item_differs(v: &[bool]) -> bool {
+    if !v.is_empty() {
+        return false;
+    }
+    true
+}
+
+#[rustfmt::skip]
+#[allow(clippy::eq_op)]
+#[must_use]
+pub fn float_local_below_itself(p: &Flags) -> bool {
+    let a = p.f;
+    a < a
+}
+
+#[rustfmt::skip]
+#[allow(clippy::eq_op)]
+#[must_use]
+pub fn comparisons_compared(p: &Flags) -> bool {
+    !p.f.is_nan() == !p.f.is_nan() && (p.n <= p.n) != (p.n >= p.n)
+}
+
+#[rustfmt::skip]
+#[must_use]
+pub fn narrowed_through_a_constant(a: bool, p: &Flags) -> i64 {
+    let either = a || p.c;
+    let both = p.a;
+    if both {
+        if either {
+            return 1;
+        }
+        if both != a {
+            return 2;
+        }
+        return 3;
+    }
+    4
+}
+
+#[rustfmt::skip]
+#[allow(clippy::eq_op)]
+#[must_use]
+pub fn constant_comparisons_compared(n: i64, p: &Flags) -> bool {
+    (n < 1) == (n < 1) && (p.n < 1) != (p.n < 1)
 }
 
 fn div_i64(a: i64, b: i64) -> Result<i64, Error> {

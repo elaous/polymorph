@@ -70,6 +70,7 @@ pub fn entries(a: &BTreeMap<String, i64>, n: i64) -> Result<BTreeMap<String, i64
 }
 
 #[rustfmt::skip]
+#[allow(clippy::if_same_then_else, clippy::needless_bool)]
 pub fn members(a: &BTreeSet<i64>, n: i64) -> Result<bool, Error> {
     let quotient = div_i64(10, n)?;
     let _ = quotient > 0;
@@ -78,6 +79,7 @@ pub fn members(a: &BTreeSet<i64>, n: i64) -> Result<bool, Error> {
 }
 
 #[rustfmt::skip]
+#[allow(clippy::if_same_then_else, clippy::needless_bool)]
 #[must_use]
 pub fn fields(i: &Item, n: i64) -> Item {
     let _ = n > 0;
@@ -107,6 +109,7 @@ pub fn chained(a: &str, n: i64) -> bool {
 }
 
 #[rustfmt::skip]
+#[allow(clippy::if_same_then_else, clippy::needless_bool)]
 pub fn later(a: &[i64], n: i64) -> Result<i64, Error> {
     let result = if n > 0 {
         *item_at(a, 1)?
@@ -118,6 +121,7 @@ pub fn later(a: &[i64], n: i64) -> Result<i64, Error> {
 }
 
 #[rustfmt::skip]
+#[allow(clippy::if_same_then_else, clippy::needless_bool)]
 pub fn lone(a: &[i64], n: i64) -> Result<i64, Error> {
     let quotient = div_i64(10, n)?;
     let _ = quotient > 0;
@@ -126,6 +130,7 @@ pub fn lone(a: &[i64], n: i64) -> Result<i64, Error> {
 }
 
 #[rustfmt::skip]
+#[allow(clippy::if_same_then_else, clippy::needless_bool)]
 pub fn each(a: &[i64], n: i64) -> Result<Vec<i64>, Error> {
     let mut out = Vec::with_capacity(a.len());
     for &v in a {
@@ -213,6 +218,7 @@ pub fn picked(
 }
 
 #[rustfmt::skip]
+#[allow(clippy::if_same_then_else, clippy::needless_bool)]
 pub fn stepped(a: &[i64]) -> Result<i64, Error> {
     let mut acc = 0_i64;
     for &x in a {
@@ -225,6 +231,7 @@ pub fn stepped(a: &[i64]) -> Result<i64, Error> {
 }
 
 #[rustfmt::skip]
+#[allow(clippy::if_same_then_else, clippy::needless_bool)]
 pub fn nested(a: &[i64], flag: bool, n: i64) -> Result<i64, Error> {
     if flag {
         let _ = n > 0;

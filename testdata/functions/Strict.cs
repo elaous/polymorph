@@ -15,6 +15,8 @@ public readonly record struct Nest(Pair Inner);
 
 public readonly record struct Row(long[] Items);
 
+public readonly record struct Flags(long N, double F, bool A, bool C);
+
 public static class Strict
 {
     /// <summary>
@@ -251,6 +253,66 @@ public static class Strict
     {
         var (quotient, _) = DividedFlags(a, b);
         return !(quotient < 0) && quotient < 0;
+    }
+
+    public static bool SameBranchesBehindAFailure(ReadOnlySpan<bool> xs, long i)
+    {
+        var a = ElementAt(xs, i);
+        _ = a;
+        var r = true;
+        return r;
+    }
+
+    public static long SameValuesBehindAFailure(ReadOnlySpan<bool> xs, long i)
+    {
+        var a = ElementAt(xs, i);
+        _ = a;
+        var r = 1L;
+        return r;
+    }
+
+    public static bool EveryItemDiffers(ReadOnlySpan<bool> v)
+    {
+        if (v.Length != 0)
+        {
+            return false;
+        }
+        return true;
+    }
+
+    public static bool FloatLocalBelowItself(Flags p)
+    {
+        var a = p.F;
+        return a.CompareTo(a) < 0;
+    }
+
+    public static bool ComparisonsCompared(Flags p)
+    {
+        return (!double.IsNaN(p.F)).Equals(!double.IsNaN(p.F)) && !p.N.Equals(p.N).Equals(p.N.Equals(p.N));
+    }
+
+    public static long NarrowedThroughAConstant(bool a, Flags p)
+    {
+        var either = a || p.C;
+        var both = p.A;
+        if (both)
+        {
+            if (either)
+            {
+                return 1;
+            }
+            if (both != a)
+            {
+                return 2;
+            }
+            return 3;
+        }
+        return 4;
+    }
+
+    public static bool ConstantComparisonsCompared(long n, Flags p)
+    {
+        return (n < 1).Equals(n < 1) && !(p.N < 1).Equals(p.N < 1);
     }
 
     private static int CodePointCount(string s)

@@ -23,7 +23,10 @@ type body struct {
 	literals map[*ir.Var]bool
 	// narrowed counts the conditions that narrow a reference.
 	narrowed map[string]int
-	analyzed map[ir.Expr]narrowing
+	analyzed map[analysis]narrowing
+	// aliases counts the constants being followed.
+	aliases int
+	defined map[*ir.Var]ir.Expr
 	// host names the parameter that implements the host methods.
 	host string
 }
@@ -32,7 +35,7 @@ func (g *generator) function(out *strings.Builder, f *ir.Function) {
 	b := &body{generator: g, indent: 1, names: g.namer(), vars: map[*ir.Var]string{}, reads: emit.Reads(f.All())}
 	b.analyze(f)
 	b.literals, b.narrowed = map[*ir.Var]bool{}, map[string]int{}
-	b.analyzed = map[ir.Expr]narrowing{}
+	b.analyzed, b.defined = map[analysis]narrowing{}, map[*ir.Var]ir.Expr{}
 	for _, called := range emit.Calls(f.All()) {
 		b.names.Unique(g.funcs[called])
 	}
@@ -284,6 +287,9 @@ func (b *body) let(s *ir.Let) {
 	}
 	value := b.expr(s.Value)
 	b.literals[s.Var] = !b.assigned[s.Var] && b.literal(s.Value)
+	if !b.assigned[s.Var] && s.Value.Type().Kind == ir.Bool {
+		b.defined[s.Var] = s.Value
+	}
 	keyword, name := "const", b.name(s.Var)
 	// Inference would narrow a message literal to its set fields.
 	_, literal := s.Value.(*ir.ListValue)

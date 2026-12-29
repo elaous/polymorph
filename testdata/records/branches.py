@@ -57,14 +57,14 @@ def members(a: AbstractSet[int], n: int) -> bool:
     n: int64, -2**63 to 2**63 - 1.
     """
     n = operator.index(n)
-    return 1 in (a if _int64(_quotient(10, n)) > 0 else a)
+    return 1 in (_int64(_quotient(10, n)) > 0, a)[1]
 
 
 def fields(i: Item, n: int) -> Item:
     """n: int64, -2**63 to 2**63 - 1."""
     n = operator.index(n)
     return (
-        Item(data=bytes(_bytes(i.data) if n > 0 else _bytes(i.data)), name=i.name, tags=list(i.tags if n > 0 else i.tags))
+        Item(data=bytes((n > 0, _bytes(i.data))[1]), name=i.name, tags=list((n > 0, i.tags)[1]))
     )
 
 

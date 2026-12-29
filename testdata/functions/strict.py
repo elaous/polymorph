@@ -41,6 +41,16 @@ class Row:
     items: Sequence[int]
 
 
+@dataclass(frozen=True)
+class Flags:
+    """n: int64, -2**63 to 2**63 - 1."""
+
+    n: int
+    f: float
+    a: bool
+    c: bool
+
+
 class DividedFlagsResult(NamedTuple):
     """quotient: int64, -2**63 to 2**63 - 1."""
 
@@ -300,6 +310,57 @@ def results_contradicted(a: int, b: int) -> bool:
     """a, b: int64, -2**63 to 2**63 - 1."""
     quotient, _ = divided_flags(a, b)
     return not quotient < 0 and quotient < 0
+
+
+def same_branches_behind_a_failure(xs: Sequence[bool], i: int) -> bool:
+    """i: int64, -2**63 to 2**63 - 1."""
+    i = operator.index(i)
+    a = _at(xs, i)
+    _ = a
+    r = True
+    return r
+
+
+def same_values_behind_a_failure(xs: Sequence[bool], i: int) -> int:
+    """i: int64, -2**63 to 2**63 - 1."""
+    i = operator.index(i)
+    a = _at(xs, i)
+    _ = a
+    r = 1
+    return r
+
+
+def every_item_differs(v: Sequence[bool]) -> bool:
+    return len(v) == 0
+
+
+def float_local_below_itself(p: Flags) -> bool:
+    a = float(p.f)
+    return bool(operator.lt(a, a))
+
+
+def comparisons_compared(p: Flags) -> bool:
+    return (
+        (not math.isnan(float(p.f))) == (not math.isnan(float(p.f))) and (operator.index(p.n) <= operator.index(p.n)) != (operator.index(p.n) >= operator.index(p.n))
+    )
+
+
+def narrowed_through_a_constant(a: bool, p: Flags) -> int:
+    either = a or p.c
+    both = p.a
+    if both:
+        if either:
+            return 1
+        if both != a:
+            return 2
+        return 3
+    return 4
+
+
+def constant_comparisons_compared(n: int, p: Flags) -> bool:
+    """n: int64, -2**63 to 2**63 - 1."""
+    n = operator.index(n)
+    return (n < 1) == (n < 1) and (operator.index(p.n) < 1) != (operator.index(p.n) < 1)
 
 
 _T = TypeVar("_T")

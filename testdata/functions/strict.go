@@ -34,6 +34,13 @@ type Row struct {
 	Items []int64
 }
 
+type Flags struct {
+	N int64
+	F float64
+	A bool
+	C bool
+}
+
 // Cases whose output once failed a formatter or linter.
 func LongChain(alpha, beta, gamma, delta float64) float64 {
 	return alpha + beta - gamma + delta - alpha + beta - gamma + delta - alpha + beta - gamma + delta - alpha + beta - gamma + delta
@@ -302,6 +309,61 @@ func ResultsContradicted(a, b int64) (bool, error) {
 		return false, err
 	}
 	return !(quotient < 0) && quotient < 0, nil
+}
+
+func SameBranchesBehindAFailure(xs []bool, i int64) (bool, error) {
+	a, err := at(xs, i)
+	if err != nil {
+		return false, err
+	}
+	_ = a
+	r := true
+	return r, nil
+}
+
+func SameValuesBehindAFailure(xs []bool, i int64) (int64, error) {
+	a, err := at(xs, i)
+	if err != nil {
+		return 0, err
+	}
+	_ = a
+	r := int64(1)
+	return r, nil
+}
+
+func EveryItemDiffers(v []bool) bool {
+	if len(v) != 0 {
+		return false
+	}
+	return true
+}
+
+func FloatLocalBelowItself(p Flags) bool {
+	a := p.F
+	return a < a
+}
+
+func ComparisonsCompared(p Flags) bool {
+	return (p.F == p.F) == (p.F == p.F) && (p.N <= p.N) != (p.N >= p.N)
+}
+
+func NarrowedThroughAConstant(a bool, p Flags) int64 {
+	either := a || p.C
+	both := p.A
+	if both {
+		if either {
+			return 1
+		}
+		if both != a {
+			return 2
+		}
+		return 3
+	}
+	return 4
+}
+
+func ConstantComparisonsCompared(n int64, p Flags) bool {
+	return (n < 1) == (n < 1) && (p.N < 1) != (p.N < 1)
 }
 
 type signed interface {

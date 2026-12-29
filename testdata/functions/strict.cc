@@ -11,6 +11,7 @@
 #include <cmath>
 #include <concepts>
 #include <cstddef>
+#include <functional>
 #include <initializer_list>
 #include <limits>
 #include <stdexcept>
@@ -278,6 +279,57 @@ DividedFlagsResult DividedFlags(std::int64_t a, std::int64_t b) {
 bool ResultsContradicted(std::int64_t a, std::int64_t b) {
   const auto [quotient, unused] = DividedFlags(a, b);
   return !(quotient < 0) && quotient < 0;
+}
+
+bool SameBranchesBehindAFailure(std::span<const bool> xs, std::int64_t i) {
+  const bool a = CheckedAt(xs, i);
+  static_cast<void>(a);
+  const bool r = true;
+  return r;
+}
+
+std::int64_t SameValuesBehindAFailure(std::span<const bool> xs, std::int64_t i) {
+  const bool a = CheckedAt(xs, i);
+  static_cast<void>(a);
+  const std::int64_t r = 1;
+  return r;
+}
+
+bool EveryItemDiffers(std::span<const bool> v) noexcept {
+  if (!v.empty()) {
+    return false;
+  }
+  return true;
+}
+
+bool FloatLocalBelowItself(const Flags& p) noexcept {
+  const double a = p.f;
+  return a < a;
+}
+
+bool ComparisonsCompared(const Flags& p) noexcept {
+  return std::equal_to<>{}(p.f == p.f, p.f == p.f) &&
+      std::cmp_less_equal(p.n, p.n) != std::cmp_greater_equal(p.n, p.n);
+}
+
+std::int64_t NarrowedThroughAConstant(bool a, const Flags& p) noexcept {
+  const bool either = a || p.c;
+  const bool both = p.a;
+  if (both) {
+    if (either) {
+      return 1;
+    }
+    if (both != a) {
+      return 2;
+    }
+    return 3;
+  }
+  return 4;
+}
+
+bool ConstantComparisonsCompared(std::int64_t n, const Flags& p) noexcept {
+  return std::equal_to<>{}(n < 1, n < 1) &&
+      std::not_equal_to<>{}(p.n < 1, p.n < 1);
 }
 
 }  // namespace strict::v1

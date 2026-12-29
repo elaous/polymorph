@@ -24,6 +24,14 @@ export interface Row {
   readonly items: ArrayLike<bigint>;
 }
 
+export interface Flags {
+  /** int64, -(2^63) to 2^63 - 1. */
+  readonly n: bigint;
+  readonly f: number;
+  readonly a: boolean;
+  readonly c: boolean;
+}
+
 /** Cases whose output once failed a formatter or linter. */
 export function longChain(alpha: number, beta: number, gamma: number, delta: number): number {
   return alpha + beta - gamma + delta - alpha + beta - gamma + delta - alpha + beta - gamma + delta - alpha + beta - gamma + delta;
@@ -249,6 +257,58 @@ export function dividedFlags(
 export function resultsContradicted(a: bigint, b: bigint): boolean {
   const { quotient } = dividedFlags(a, b);
   return !(quotient < 0n) && quotient < 0n;
+}
+
+/** @param i int64, -(2^63) to 2^63 - 1 */
+export function sameBranchesBehindAFailure(xs: readonly boolean[], i: bigint): boolean {
+  const a = itemAt(xs, i);
+  void a;
+  const r = true;
+  return r;
+}
+
+/** @param i int64, -(2^63) to 2^63 - 1 */
+export function sameValuesBehindAFailure(xs: readonly boolean[], i: bigint): bigint {
+  const a = itemAt(xs, i);
+  void a;
+  const r = 1n;
+  return r;
+}
+
+export function everyItemDiffers(v: readonly boolean[]): boolean {
+  if (v.length !== 0) {
+    return false;
+  }
+  return true;
+}
+
+export function floatLocalBelowItself(p: Flags): boolean {
+  const a = p.f;
+  return a < a;
+}
+
+export function comparisonsCompared(p: Flags): boolean {
+  return (p.f === p.f) === (p.f === p.f) && (p.n <= p.n) !== (p.n >= p.n);
+}
+
+export function narrowedThroughAConstant(a: boolean, p: Flags): bigint {
+  const either = a || p.c;
+  const both = p.a;
+  if (both) {
+    if (either) {
+      return 1n;
+    }
+    if (both as boolean !== a) {
+      return 2n;
+    }
+    return 3n;
+  }
+  return 4n;
+}
+
+/** @param n int64, -(2^63) to 2^63 - 1 */
+export function constantComparisonsCompared(n: bigint, p: Flags): boolean {
+  return (n < 1n) === (n < 1n) && (p.n < 1n) !== (p.n < 1n);
 }
 
 function checkInt64(value: bigint): bigint {
