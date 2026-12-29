@@ -19,6 +19,10 @@ type body struct {
 	assigned map[*ir.Var]bool
 	// views may hold a read-only input rather than a new array.
 	views map[*ir.Var]bool
+	// literals are locals tsc gives a literal type.
+	literals map[*ir.Var]bool
+	// narrowed counts the conditions that narrow a reference.
+	narrowed map[string]int
 	// host names the parameter that implements the host methods.
 	host string
 }
@@ -26,6 +30,7 @@ type body struct {
 func (g *generator) function(out *strings.Builder, f *ir.Function) {
 	b := &body{generator: g, indent: 1, names: g.namer(), vars: map[*ir.Var]string{}, reads: emit.Reads(f.Body)}
 	b.analyze(f)
+	b.literals, b.narrowed = map[*ir.Var]bool{}, map[string]int{}
 	for _, called := range emit.Calls(f.Body) {
 		b.names.Unique(g.funcs[called])
 	}
@@ -131,9 +136,35 @@ func (b *body) nest(write func()) {
 func (b *body) block(stmts []ir.Stmt) { b.nest(func() { b.stmts(stmts) }) }
 
 func (b *body) stmts(stmts []ir.Stmt) {
+	var narrowed []func()
 	for _, s := range stmts {
 		b.stmt(s)
+		if s, ok := s.(*ir.If); ok {
+			// A branch that leaves narrows what follows.
+			switch {
+			case exits(s.Then):
+				narrowed = append(narrowed, b.narrow(s.Cond, false))
+			case exits(s.Else):
+				narrowed = append(narrowed, b.narrow(s.Cond, true))
+			}
+		}
 	}
+	for _, release := range narrowed {
+		release()
+	}
+}
+
+func exits(stmts []ir.Stmt) bool {
+	if len(stmts) == 0 {
+		return false
+	}
+	switch s := stmts[len(stmts)-1].(type) {
+	case *ir.Return, *ir.Fail, *ir.Break:
+		return true
+	case *ir.If:
+		return exits(s.Then) && exits(s.Else)
+	}
+	return false
 }
 
 func (b *body) annotation(v *ir.Var) string {
@@ -207,6 +238,7 @@ func (b *body) let(s *ir.Let) {
 		return
 	}
 	value := b.expr(s.Value)
+	b.literals[s.Var] = !b.assigned[s.Var] && b.literal(s.Value)
 	keyword, name := "const", b.name(s.Var)
 	// Inference would narrow a message literal to its set fields.
 	_, literal := s.Value.(*ir.ListValue)
@@ -252,7 +284,10 @@ func (b *body) assign(s *ir.Assign) {
 
 func (b *body) ifStmt(prefix string, s *ir.If) {
 	b.line("%sif (%s) {", prefix, b.expr(s.Cond))
+	release := b.narrow(s.Cond, true)
 	b.block(s.Then)
+	release()
+	defer b.narrow(s.Cond, false)()
 	if len(s.Else) == 1 {
 		if next, ok := s.Else[0].(*ir.If); ok {
 			b.ifStmt("} else ", next)

@@ -494,7 +494,7 @@ func (b *body) binary(e *ir.Binary) (string, int) {
 		y = b.operand(e.Y, right)
 	}
 	if e.Op.Comparison() && x == y && (k.Numeric() || k == ir.Bool || k == ir.String && e.Op <= ir.Ne) {
-		return selfComparison(e.Op, k, x)
+		return selfComparison(e.Op, k, b.operand(e.X, precAtom), b.expr(e.X))
 	}
 	s := x + " " + op.text + " " + y
 	switch {
@@ -507,18 +507,18 @@ func (b *body) binary(e *ir.Binary) (string, int) {
 }
 
 // selfComparison avoids the compiler warning for x == x.
-func selfComparison(op ir.BinaryOp, k ir.Kind, x string) (string, int) {
+func selfComparison(op ir.BinaryOp, k ir.Kind, x, arg string) (string, int) {
 	switch {
 	case op == ir.Lt || op == ir.Gt:
-		return x + ".CompareTo(" + x + ") " + operators[op].text + " 0", precRelational
+		return x + ".CompareTo(" + arg + ") " + operators[op].text + " 0", precRelational
 	case k.Float() && op == ir.Ne:
-		return typeNames[k] + ".IsNaN(" + x + ")", precAtom
+		return typeNames[k] + ".IsNaN(" + arg + ")", precAtom
 	case k.Float():
-		return "!" + typeNames[k] + ".IsNaN(" + x + ")", precUnary
+		return "!" + typeNames[k] + ".IsNaN(" + arg + ")", precUnary
 	case op == ir.Ne:
-		return "!" + x + ".Equals(" + x + ")", precUnary
+		return "!" + x + ".Equals(" + arg + ")", precUnary
 	}
-	return x + ".Equals(" + x + ")", precAtom
+	return x + ".Equals(" + arg + ")", precAtom
 }
 
 func (b *body) bytes(e *ir.Binary) (string, int) {
