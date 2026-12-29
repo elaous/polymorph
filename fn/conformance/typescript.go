@@ -64,7 +64,7 @@ func (typescriptRunner) Program(f *ir.File, generated map[string]string) (Progra
 	var table strings.Builder
 	fmt.Fprintf(&table, "import * as generated from \"./%s.js\";\n\nexport const functions = [\n", module)
 	for i, fn := range f.Functions {
-		if fn.Private {
+		if !Tested(fn) {
 			continue
 		}
 		var params []tsShape

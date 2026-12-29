@@ -60,7 +60,7 @@ func (pythonRunner) Program(f *ir.File, generated map[string]string) (Program, e
 		strings.ReplaceAll(python.ModulePath(f), "/", "."))
 	for i, name := range python.FunctionNames(f) {
 		fn := f.Functions[i]
-		if fn.Private {
+		if !Tested(fn) {
 			continue
 		}
 		var params strings.Builder

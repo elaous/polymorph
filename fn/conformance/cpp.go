@@ -75,7 +75,7 @@ func (cppRunner) Program(f *ir.File, generated map[string]string) (Program, erro
 		main.WriteString("}\n")
 	}
 	for i, name := range names.Functions {
-		if pointer := names.Pointers[i]; pointer != "" && !f.Functions[i].Private {
+		if pointer := names.Pointers[i]; pointer != "" && Tested(f.Functions[i]) {
 			fmt.Fprintf(&main, "inline constexpr auto polymorph_%s =\n    static_cast<%s>(&%s);\n", name, pointer, name)
 		}
 	}
@@ -90,7 +90,7 @@ func (cppRunner) Program(f *ir.File, generated map[string]string) (Program, erro
 	main.WriteString("  return error.what();\n}\n")
 	main.WriteString("\nint main() {\n  static constexpr driver::Handler functions[] = {\n")
 	for i, name := range names.Functions {
-		if f.Functions[i].Private {
+		if !Tested(f.Functions[i]) {
 			continue
 		}
 		if f.Functions[i].Stream {

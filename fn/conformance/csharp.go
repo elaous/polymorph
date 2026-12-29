@@ -168,7 +168,7 @@ func csharpCalls(f *ir.File) string {
 				message(fail.Message)
 			}
 		}, func(ir.Expr) {})
-		if fn.Private {
+		if !Tested(fn) {
 			continue
 		}
 		if computes(fn) {

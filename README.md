@@ -57,6 +57,12 @@ PYTHONPATH=gen/python python3 -c 'from vector_v1.vector import dot; print(dot([1
 
 The last command prints `11.0`.
 
+To run the functions of a file against cel-go, on the toolchains on your path:
+
+```sh
+polymorph verify --lang go,python vector.poly
+```
+
 ## Output
 
 These are the files the command above writes, unedited. C++ also gets a header, `vector.h`.

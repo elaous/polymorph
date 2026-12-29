@@ -54,9 +54,18 @@ type Result struct {
 	Mismatches []string
 }
 
-// Check builds once and runs every case in one process.
+// Tested reports whether fn is run: private ones are tested through their
+// callers, and nothing stands in for a host.
+func Tested(fn *ir.Function) bool { return !fn.Private && fn.Host == nil }
+
+// Check builds once and runs every case of the files in one process.
 func Check(path string, runner Runner, seed uint64, dir string) (*Result, error) {
-	loaded, err := load.Load(path)
+	return CheckFiles([]string{path}, runner, seed, dir)
+}
+
+// CheckFiles checks files that compile together.
+func CheckFiles(paths []string, runner Runner, seed uint64, dir string) (*Result, error) {
+	loaded, err := load.Load(paths...)
 	if err != nil {
 		return nil, err
 	}
@@ -68,12 +77,11 @@ func Check(path string, runner Runner, seed uint64, dir string) (*Result, error)
 	if err != nil {
 		return nil, err
 	}
-	// Private functions are tested through their callers.
 	public := *file
 	public.Functions = nil
 	var index []int
 	for i, fn := range file.Functions {
-		if !fn.Private {
+		if Tested(fn) {
 			public.Functions = append(public.Functions, fn)
 			index = append(index, i)
 		}

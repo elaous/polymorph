@@ -63,7 +63,7 @@ func (rustRunner) Program(f *ir.File, generated map[string]string) (Program, err
 	main.WriteString("\nfn call(index: usize, tokens: &mut Tokens) -> String {\n    match index {\n")
 	public := 0
 	for i, fn := range f.Functions {
-		if fn.Private {
+		if !Tested(fn) {
 			continue
 		}
 		fmt.Fprintf(&main, "        %d => {\n", public)

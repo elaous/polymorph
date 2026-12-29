@@ -711,6 +711,16 @@ Function and struct names MUST be unique across them, and `.proto` files MUST im
 alone. Nothing is written when any function has a problem, and every
 problem is reported with its position. Nothing is written either when two outputs would have the same path.
 
+```sh
+polymorph verify --lang go,python --seed 1 vector.poly
+```
+
+`verify` runs the [conformance](#conformance) check on your files: it compiles the output of each language with
+that language's toolchain, runs it on the edge cases and random inputs of the seed, and compares every answer
+with `cel-go`. It exits with an error when one differs. A function that reaches a [host](#host-methods) is skipped,
+and private functions are checked through their callers. `verify` builds and runs the generated code on your
+machine, so run it only on files you trust.
+
 ## Conformance
 
 `fn/conformance` compiles each file of `testdata/functions/`, `testdata/strings/` and `testdata/records/` for each
