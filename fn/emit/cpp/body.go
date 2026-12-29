@@ -39,24 +39,40 @@ type body struct {
 	params  []string
 	// host names the parameter that implements the host.
 	host string
+	// forward is the function that holds the items of this stream.
+	forward *ir.Function
+	// holdsItems marks the body that gives the items.
+	holdsItems bool
 	// typing is positive inside arithmetic on literals alone.
 	typing int
 }
 
-func (g *generator) newBody(f *ir.Function) *body {
+func (g *generator) newBody(f *ir.Function) *body { return g.newStream(f, nil) }
+
+// newStream takes parameters that hold a value instead of reading one.
+func (g *generator) newStream(f *ir.Function, held map[*ir.Var]bool) *body {
 	b := &body{
 		generator: g, fn: f, names: g.namer(), depth: 1, vars: map[*ir.Var]string{}, reprs: map[*ir.Var]repr{},
-		reads: emit.Reads(f.Body), reassigned: map[*ir.Var]bool{}, rooted: map[*ir.Var]bool{}, hoisted: map[ir.Expr]string{},
+		reads: emit.Reads(f.All()), reassigned: map[*ir.Var]bool{}, rooted: map[*ir.Var]bool{}, hoisted: map[ir.Expr]string{},
 	}
 	for _, p := range f.Params {
 		name := b.name(p, snake(p.Name))
 		b.params = append(b.params, name)
 		b.rooted[p] = true
 		switch p.Type.Kind {
-		case ir.Record:
-			b.reprs[p] = asRef
-		case ir.String, ir.Bytes, ir.List:
-			b.reprs[p] = asView
+		case ir.Record, ir.Map, ir.Set:
+			// A stream copies what it could outlive.
+			if !f.Stream {
+				b.reprs[p] = asRef
+			}
+		case ir.String:
+			if !f.Stream {
+				b.reprs[p] = asView
+			}
+		case ir.Bytes, ir.List:
+			if !held[p] {
+				b.reprs[p] = asView
+			}
 		}
 	}
 	if f.Host != nil {
@@ -68,10 +84,33 @@ func (g *generator) newBody(f *ir.Function) *body {
 
 // signature is the declaration; definitions hide the names of unread parameters.
 func (b *body) signature(definition bool) string {
+	params := b.parameters(definition)
+	var head string
+	if b.fn.Stream {
+		head = b.yield()
+	} else {
+		head = b.owned(b.fn.Result)
+	}
+	head += " " + b.funcs[b.fn] + "("
+	// A host call has effects, so its result may go unused.
+	if !definition && b.fn.Host == nil {
+		head = "[[nodiscard]] " + head
+	}
+	tail := ")"
+	if b.noexcept() {
+		tail += " noexcept"
+	}
+	return parameters(head, params, tail)
+}
+
+func (b *body) parameters(definition bool) []string {
 	params := make([]string, len(b.fn.Params))
 	for i, p := range b.fn.Params {
 		t := b.view(p.Type)
-		if p.Type.Kind == ir.Record {
+		switch {
+		case b.reprs[p] == byValue && (allocates(p.Type) || b.fn.Stream && p.Type.Kind == ir.Record):
+			t = b.owned(p.Type)
+		case byReference(p.Type):
 			t = "const " + t + "&"
 		}
 		name := b.params[i]
@@ -83,16 +122,7 @@ func (b *body) signature(definition bool) string {
 	if b.fn.Host != nil {
 		params = append([]string{b.hosts[b.fn.Host] + "& " + b.host}, params...)
 	}
-	head := b.owned(b.fn.Result) + " " + b.funcs[b.fn] + "("
-	// A host call has effects, so its result may go unused.
-	if !definition && b.fn.Host == nil {
-		head = "[[nodiscard]] " + head
-	}
-	tail := ")"
-	if b.noexcept() {
-		tail += " noexcept"
-	}
-	return parameters(head, params, tail)
+	return params
 }
 
 // noexcept reports whether nothing in the function throws or allocates.
@@ -113,7 +143,7 @@ func (b *body) calls(f *ir.Function) bool {
 }
 
 func (b *body) inspect() bool {
-	if b.fn.Fails || allocates(b.fn.Result) {
+	if b.fn.Stream || b.fn.Fails || allocates(b.fn.Result) {
 		return false
 	}
 	safe := true
@@ -139,7 +169,7 @@ func (b *body) inspect() bool {
 				e.Func == ir.StartsWith || e.Func == ir.EndsWith || e.Func == ir.Contains)
 		case *ir.Convert:
 			safe = safe && !allocates(e.Type())
-		case *ir.Clone, *ir.ListValue:
+		case *ir.Clone, *ir.ListValue, *ir.MapValue, *ir.NewSet, *ir.SortedKeys:
 			safe = false
 		case *ir.NewRecord:
 			safe = safe && !slices.ContainsFunc(e.Message.Fields, func(f *ir.Field) bool { return allocates(f.Type) })
@@ -163,10 +193,15 @@ func (b *body) builds(e ir.Expr) bool {
 
 func allocates(t ir.Type) bool {
 	switch t.Kind {
-	case ir.String, ir.Bytes, ir.List, ir.Record:
+	case ir.String, ir.Bytes, ir.List:
 		return true
 	}
-	return false
+	return byReference(t)
+}
+
+// byReference reports the types that no view can stand for.
+func byReference(t ir.Type) bool {
+	return t.Kind == ir.Record || t.Kind == ir.Map || t.Kind == ir.Set
 }
 
 // analyze finds which locals may borrow instead of copying.
@@ -224,6 +259,8 @@ func (b *body) borrows(e ir.Expr) bool {
 	case *ir.At:
 		return b.borrows(e.X)
 	case *ir.CheckedAt:
+		return b.borrows(e.X)
+	case *ir.Lookup:
 		return b.borrows(e.X)
 	case *ir.Cond:
 		return b.borrows(e.Then) && b.borrows(e.Else)
@@ -300,7 +337,12 @@ func (b *body) stmt(s ir.Stmt) {
 		count := b.expr(s.Count)
 		i := b.names.Unique(snake(s.Var.Name))
 		b.vars[s.Var] = i
-		b.open("for (%s %s = %d; %s < %s; ++%s)", b.owned(s.Var.Type), i, s.Start, i, count, i)
+		below := "<"
+		// An unsigned < 0 fails -Wtype-limits.
+		if c, ok := s.Count.(*ir.Const); ok && c.Value == int64(0) {
+			below = "!="
+		}
+		b.open("for (%s %s = %d; %s %s %s; ++%s)", b.owned(s.Var.Type), i, s.Start, i, below, count, i)
 		b.stmts(s.Body)
 		b.close()
 	case *ir.NewList:
@@ -330,6 +372,19 @@ func (b *body) stmt(s ir.Stmt) {
 		default:
 			b.line("%s.push_back(%s);", out, b.copied(value))
 		}
+	case *ir.Insert:
+		b.ordered(s.Key, s.Value)
+		key := b.copied(s.Key)
+		value := b.copied(s.Value)
+		b.open("if (!%s.emplace(%s, %s).second)", b.vars[s.Var], key, value)
+		b.line("%s", b.throw(ir.DuplicateKey, ir.DuplicateKey.Message()))
+		b.close()
+	case *ir.YieldAll:
+		b.yieldAll(s)
+	case *ir.Yield:
+		b.yieldItem(s.Value)
+	case *ir.Discard:
+		b.line("static_cast<void>(%s);", b.vars[s.Var])
 	case *ir.Break:
 		b.line("break;")
 	case *ir.Return:
@@ -338,7 +393,7 @@ func (b *body) stmt(s ir.Stmt) {
 		switch {
 		case s.Text != nil:
 			b.line("throw %s(%s);", b.renamed["RequirementError"], b.copied(s.Text))
-		case cutShort(s):
+		case emit.CutShort(s):
 			b.line("throw %s(std::string(%s, %d));", b.renamed["RequirementError"], quote(s.Message), len(s.Message))
 		case s.Kind == ir.RequireFailed && b.requirement:
 			b.line("throw %s(%s);", b.renamed["RequirementError"], quote(s.Message))
@@ -367,7 +422,7 @@ func (b *body) declaredRepr(v *ir.Var) repr {
 	if !allocates(v.Type) || !b.rooted[v] {
 		return byValue
 	}
-	if v.Type.Kind != ir.Record {
+	if !byReference(v.Type) {
 		return asView
 	}
 	if b.reassigned[v] {
@@ -391,7 +446,7 @@ func (b *body) let(s *ir.Let) {
 	default:
 		t = b.owned(v.Type)
 	}
-	if s.Value == nil {
+	if m, ok := s.Value.(*ir.MapValue); s.Value == nil || ok && len(m.Keys) == 0 {
 		b.line("%s %s;", t, b.name(v, snake(v.Name)))
 		return
 	}
@@ -515,6 +570,11 @@ func (b *body) ret(value ir.Expr) {
 		b.ret(c.Then)
 		b.close()
 		b.ret(c.Else)
+		return
+	}
+	if m, ok := value.(*ir.MapValue); ok {
+		entries := b.entries(m)
+		b.line("return %s;", entries)
 		return
 	}
 	t := value.Type()

@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"fmt"
 	"path"
+	"slices"
 	"strings"
 
 	"github.com/elaous/polymorph/fn/emit/golang"
@@ -22,7 +23,11 @@ func (goRunner) Language() string { return "go" }
 func (goRunner) Tools() []string { return []string{"go"} }
 
 func (goRunner) Program(f *ir.File, generated map[string]string) (Program, error) {
-	files := map[string]string{"go.mod": "module driver\n\ngo 1.21\n", "main.go": goDriver}
+	version := "1.21"
+	if slices.Contains(f.Features, ir.Streams) {
+		version = "1.26"
+	}
+	files := map[string]string{"go.mod": "module driver\n\ngo " + version + "\n", "main.go": goDriver}
 	var pkg string
 	for name, content := range generated {
 		files[name] = content
@@ -36,6 +41,12 @@ func (goRunner) Program(f *ir.File, generated map[string]string) (Program, error
 			continue
 		}
 		fmt.Fprintf(&list, "generated.%s,\n", name)
+	}
+	list.WriteString("}\n\nvar copies = []bool{\n")
+	for _, fn := range f.Functions {
+		if !fn.Private {
+			fmt.Fprintf(&list, "%t,\n", copies(fn))
+		}
 	}
 	list.WriteString("}\n")
 	files["functions.go"] = list.String()

@@ -33,7 +33,7 @@ pub struct Options {
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Group {
-    pub main: Options,
+    pub primary: Options,
     pub rest: Vec<Options>,
 }
 
@@ -107,13 +107,13 @@ pub fn same(a: &Options, b: &Options) -> bool {
 
 /// pick returns a name from a nested record.
 pub fn pick(g: &Group, i: i64) -> Result<String, Error> {
-    if g.main.name.is_none() && g.rest.is_empty() {
+    if g.primary.name.is_none() && g.rest.is_empty() {
         return Err(Error::RequirementFailed(
-            ["no name under ", &g.main.label].concat().into(),
+            ["no name under ", &g.primary.label].concat().into(),
         ));
     }
-    if g.main.name.is_some() {
-        return Ok(g.main.name.as_deref().unwrap_or_default().to_string());
+    if g.primary.name.is_some() {
+        return Ok(g.primary.name.as_deref().unwrap_or_default().to_string());
     }
     let item = item_at(&g.rest, i)?;
     Ok(item.name.as_deref().unwrap_or_default().to_string())

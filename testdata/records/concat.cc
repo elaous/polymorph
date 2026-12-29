@@ -167,8 +167,8 @@ bool Every(std::span<const std::int64_t> a, std::span<const std::int64_t> b) {
   return true;
 }
 
-std::int64_t Sum(std::span<const std::int64_t> a,
-                 std::span<const std::int64_t> b) {
+std::int64_t Summed(std::span<const std::int64_t> a,
+                    std::span<const std::int64_t> b) {
   std::vector<std::int64_t> items = Join1<std::int64_t>(a, b);
   std::int64_t acc = 0;
   for (std::int64_t v : items) {

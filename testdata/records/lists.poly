@@ -92,3 +92,9 @@ function long(p0abcdefg0: int64, p11: int64) -> list<int64> {
 function started(a: list<int64>) -> list<int64> { reduce(a, v, s, [], [v]) }
 
 function seeded(a: list<int64>) -> list<int64> { reduce(a, v, s, [size(a)], [v, v]) }
+
+function borrowed(a: list<string>, b: list<string>) -> list<string> {
+  reduce(b, x, acc, [], x == "a" ? a : acc)
+}
+
+function offset(a: list<int64>, n: int64) -> int64 { reduce(a, x, acc, 1 / n, acc + 1 % x) }

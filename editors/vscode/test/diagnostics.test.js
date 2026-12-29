@@ -59,6 +59,11 @@ test('a file name containing ".poly: " is not split', async () => {
   assert.deepStrictEqual(await run(name, 'package a.v1\nstruct S { a: int64 }\n'), []);
 });
 
+test('an upper-case extension is checked as .poly', async () => {
+  const problems = await run('U.POLY', 'package a.v1\nfunction f() -> int64 { y }\n');
+  assert.deepStrictEqual(problems.map((p) => [p.file, p.line]), [['U.POLY', 2]]);
+});
+
 test('a missing binary rejects', async () => {
   await assert.rejects(check(path.join(dir, 'none'), write('c.poly', ''), dir), { code: 'ENOENT' });
 });

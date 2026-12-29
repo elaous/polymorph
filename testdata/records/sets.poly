@@ -1,0 +1,60 @@
+package sets.v1
+
+const ROOT = "root"
+
+struct Group {
+  name: string
+  members: set<string>
+  ids: set<uint64>
+}
+
+function of(a: list<int64>) -> set<int64> { set(a) }
+
+function pair(x: int32, y: int32) -> set<int32> { set([x, y]) }
+
+function none() -> set<uint8> { set([]) }
+
+function failing(x: int64, y: int64) -> set<int64> { set([100 / x, x + y]) }
+
+function same(s: set<string>) -> set<string> { s }
+
+function holds(s: set<string>, x: string) -> bool { x in s }
+
+function guarded(g: Group, x: string) -> bool { x == ROOT || x in g.members }
+
+function counted(s: set<int64>, a: list<string>) -> int64 { size(s) + size(set(a)) }
+
+function ordered(s: set<string>) -> list<string> { list(s) }
+
+function joined(a: list<string>) -> string { reduce(list(set(a)), x, out, "", out + x) }
+
+function ratios(s: set<int64>) -> list<int64> { list(s).map(x, 100 / x) }
+
+function chosen(flag: bool, s: set<int16>) -> set<int16> { flag ? s : set([]) }
+
+function build(name: string, members: list<string>, ids: set<uint64>) -> Group {
+  Group{name: name, members: set(members), ids: ids}
+}
+
+function copied(g: Group) -> set<string> { g.members }
+
+function lazily(s: set<int8>) -> stream<int8> { list(s) }
+
+function several(a: list<string>) -> (items: set<string>, total: int64) {
+  let items = set(a)
+  (items: items, total: size(items))
+}
+
+function viewed(f: bool, s: set<string>, a: list<string>) -> int64 {
+  f ? size(reduce(a, x, acc, set([]), x in s ? s : acc))
+    : size(reduce(a, x, acc, set([]), x in s ? s : acc))
+}
+
+function rebuilt(f: bool, a: list<string>) -> int64 {
+  f ? size(reduce(a, x, acc, set([]), x == "a" ? set([x]) : acc))
+    : size(reduce(a, x, acc, set([]), x == "b" ? set([x]) : acc))
+}
+
+function replaced(s: set<string>, a: list<string>) -> set<string> {
+  reduce(a, x, acc, set([]), x in s ? s : acc)
+}

@@ -2,10 +2,12 @@ package main
 
 import (
 	"bufio"
+	"cmp"
 	"encoding/hex"
 	"math"
 	"os"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -46,6 +48,15 @@ func decode(v reflect.Value) {
 		for i := 0; i < n; i++ {
 			decode(v.Index(i))
 		}
+	case reflect.Map:
+		n := must(strconv.Atoi(next()))
+		v.Set(reflect.MakeMap(v.Type()))
+		for i := 0; i < n; i++ {
+			key, value := reflect.New(v.Type().Key()).Elem(), reflect.New(v.Type().Elem()).Elem()
+			decode(key)
+			decode(value)
+			v.SetMapIndex(key, value)
+		}
 	case reflect.Struct:
 		for i := 0; i < v.NumField(); i++ {
 			decode(v.Field(i))
@@ -81,6 +92,22 @@ func encode(out *strings.Builder, v reflect.Value) {
 		for i := 0; i < v.Len(); i++ {
 			encode(out, v.Index(i))
 		}
+	case reflect.Map:
+		keys := v.MapKeys()
+		slices.SortFunc(keys, func(a, b reflect.Value) int {
+			switch {
+			case a.CanInt():
+				return cmp.Compare(a.Int(), b.Int())
+			case a.CanUint():
+				return cmp.Compare(a.Uint(), b.Uint())
+			}
+			return strings.Compare(a.String(), b.String())
+		})
+		out.WriteString(" " + strconv.Itoa(len(keys)))
+		for _, key := range keys {
+			encode(out, key)
+			encode(out, v.MapIndex(key))
+		}
 	case reflect.Struct:
 		for i := 0; i < v.NumField(); i++ {
 			encode(out, v.Field(i))
@@ -95,9 +122,52 @@ func encode(out *strings.Builder, v reflect.Value) {
 	}
 }
 
+// empty clears the maps and sets of an argument.
+func empty(v reflect.Value) {
+	switch v.Kind() {
+	case reflect.Map:
+		v.Clear()
+	case reflect.Struct:
+		for i := 0; i < v.NumField(); i++ {
+			empty(v.Field(i))
+		}
+	case reflect.Pointer:
+		if !v.IsNil() {
+			empty(v.Elem())
+		}
+	}
+}
+
 func pad(out *strings.Builder, bits uint64, width int) {
 	s := strconv.FormatUint(bits, 16)
 	out.WriteString(" " + strings.Repeat("0", width-len(s)) + s)
+}
+
+// stream takes at most most items, or all for -1.
+func stream(seq reflect.Value, most int) string {
+	var items strings.Builder
+	count, end, ended := 0, " end", false
+	yield := func(args []reflect.Value) []reflect.Value {
+		if ended {
+			panic("the stream yielded after it ended")
+		}
+		if len(args) > 1 && !args[1].IsNil() {
+			message := args[1].Interface().(error).Error()
+			end, ended = " fail s"+hex.EncodeToString([]byte(message)), true
+			return []reflect.Value{reflect.ValueOf(true)}
+		}
+		encode(&items, args[0])
+		count++
+		if count == most {
+			end, ended = " stop", true
+		}
+		return []reflect.Value{reflect.ValueOf(!ended)}
+	}
+	if most == 0 {
+		return " 0 stop"
+	}
+	seq.Call([]reflect.Value{reflect.MakeFunc(seq.Type().In(0), yield)})
+	return " " + strconv.Itoa(count) + items.String() + end
 }
 
 func main() {
@@ -110,11 +180,17 @@ func main() {
 			return
 		}
 		tokens = strings.Fields(line)
-		f := reflect.ValueOf(functions[must(strconv.Atoi(next()))])
+		index := must(strconv.Atoi(next()))
+		f := reflect.ValueOf(functions[index])
 		args := make([]reflect.Value, f.Type().NumIn())
 		for i := range args {
 			args[i] = reflect.New(f.Type().In(i)).Elem()
 			decode(args[i])
+		}
+		most := 0
+		streams := f.Type().Out(0).Kind() == reflect.Func
+		if streams {
+			most = must(strconv.Atoi(next()))
 		}
 		results := f.Call(args)
 		last := results[len(results)-1]
@@ -124,6 +200,15 @@ func main() {
 				message := last.Interface().(error).Error()
 				out.WriteString("fail s" + hex.EncodeToString([]byte(message)) + "\n")
 				continue
+			}
+		}
+		if streams {
+			out.WriteString("stream" + stream(results[0], most) + "\n")
+			continue
+		}
+		if copies[index] {
+			for _, arg := range args {
+				empty(arg)
 			}
 		}
 		var answer strings.Builder

@@ -15,15 +15,15 @@ var predeclared = strings.Fields(`any append bool byte cap clear close comparabl
 	panic print println real recover rune string true uint uint8 uint16 uint32 uint64 uintptr
 	break case chan const continue default defer else fallthrough for func go goto if import interface
 	map package range return select struct switch type var _ init main
-	bytes errors math slices utf8 err`)
+	bytes cmp errors maps math slices utf8 err`)
 
 var helperNames = strings.Fields(`addInt subInt mulInt divInt remInt negInt absInt addUint subUint mulUint
-	divUint remUint convert toInt8 toInt16 toInt32 toInt64 toUint8 toUint16 toUint32 toUint64 decode concat join
-	at rangeLen least greatest orZero ref lowerASCII signed unsigned integer
-	errOverflow errDivisionByZero errModulusByZero errIndex errRange errConversion errNaN errUTF8`)
+	divUint remUint convert toInt8 toInt16 toInt32 toInt64 toUint8 toUint16 toUint32 toUint64 decode concat join sortedKeys toSet
+	at lookup hasKey rangeLen least greatest orZero ref lowerASCII signed unsigned integer
+	errOverflow errDivisionByZero errModulusByZero errIndex errKey errDuplicate errRange errConversion errNaN errUTF8`)
 
 // privateReserved are imports and the fixed parameters of host calls.
-var privateReserved = strings.Fields(`context ctx host regexp strings`)
+var privateReserved = strings.Fields(`context ctx host iter regexp strings`)
 
 var initialisms = map[string]string{"api": "API", "id": "ID", "url": "URL", "uri": "URI", "http": "HTTP", "json": "JSON"}
 
@@ -103,6 +103,9 @@ func (g *generator) declareNames() {
 		g.patterns[p.Source] = top.Unique(camel(p.Subject, false) + "Pattern")
 		g.packages = []string{"regexp"}
 	}
+	if slices.Contains(g.file.Features, ir.Streams) {
+		g.packages = append(g.packages, "iter")
+	}
 	if usesText(g.file) {
 		g.packages = append(g.packages, "strings")
 	}
@@ -153,7 +156,7 @@ func FunctionNames(file *ir.File) []string {
 func usesText(file *ir.File) bool {
 	found := emit.Computed(file)
 	for _, f := range file.Functions {
-		ir.Walk(f.Body, func(ir.Stmt) {}, func(e ir.Expr) {
+		ir.Walk(f.All(), func(ir.Stmt) {}, func(e ir.Expr) {
 			switch e := e.(type) {
 			case *ir.FuncCall:
 				found = true

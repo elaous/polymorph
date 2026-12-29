@@ -13,7 +13,7 @@ service Text {
     };
   }
   rpc Longest(Strings) returns (String) {
-    option (polymorph.v1.function) = { body: "reduce(list, w, best, s, size(w) > size(best) ? w : best)" };
+    option (polymorph.v1.function) = { body: "reduce(items, w, best, s, size(w) > size(best) ? w : best)" };
   }
   rpc Encode(Strings) returns (Bytes) {
     option (polymorph.v1.function) = { body: "bytes(s) + b'-' + bytes(t)" };
@@ -63,7 +63,7 @@ service Text {
 message Strings {
   string s = 1;
   string t = 2;
-  repeated string list = 3;
+  repeated string items = 3;
 }
 message Blobs {
   bytes a = 1;

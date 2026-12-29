@@ -39,13 +39,13 @@ export function name(detail: string): string {
 }
 
 /**
- * sum calls the host with arguments that can fail.
+ * tally calls the host with arguments that can fail.
  *
  * @param a int64, -(2^63) to 2^63 - 1
  * @param b int64, -(2^63) to 2^63 - 1
  * @param values int64 values, -(2^63) to 2^63 - 1
  */
-export async function sum(
+export async function tally(
   host: EventBusHost,
   a: bigint,
   b: bigint,

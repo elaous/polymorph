@@ -145,7 +145,7 @@ func Peak(narrow []int8, levels []uint8, wide []int64, values []float64, n int64
 	return greatest(largest, value)
 }
 
-func Any(narrow []int8, levels []uint8, wide []int64, values []float64, n int64, x, y float64) bool {
+func AnyOf(narrow []int8, levels []uint8, wide []int64, values []float64, n int64, x, y float64) bool {
 	if len(values) != 0 {
 		return true
 	}

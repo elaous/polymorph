@@ -251,7 +251,7 @@ export function peak(
  * @param wide int64 values, -(2^63) to 2^63 - 1
  * @param n int64, -(2^63) to 2^63 - 1
  */
-export function any(
+export function anyOf(
   narrow: ArrayLike<number>,
   levels: ArrayLike<number>,
   wide: ArrayLike<bigint>,

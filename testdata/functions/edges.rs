@@ -37,8 +37,8 @@ pub struct P {
 #[must_use]
 pub fn a(
     at: &[f64],
-    _len: &[i64],
-    _min: i64,
+    _sizes: &[i64],
+    _least: i64,
     _concat: u64,
     _f: f32,
     _ps: &[P],
@@ -61,8 +61,8 @@ pub fn a(
 #[allow(clippy::too_many_arguments)]
 pub fn bb(
     _at: &[f64],
-    len: &[i64],
-    min: i64,
+    sizes: &[i64],
+    least: i64,
     _concat: u64,
     _f: f32,
     _ps: &[P],
@@ -73,24 +73,28 @@ pub fn bb(
     _flags: &[bool],
 ) -> Result<i64, Error> {
     let result = if flag {
-        len.to_vec()
+        sizes.to_vec()
     } else {
         let mut out = Vec::new();
-        for &x in len {
+        for &x in sizes {
             if x > 0 {
                 out.push(x);
             }
         }
         out
     };
-    let result1 = if min > 0 { min } else { *item_at(len, 0)? };
+    let result1 = if least > 0 {
+        least
+    } else {
+        *item_at(sizes, 0)?
+    };
     let sum = (result.len() as i64)
         .checked_add(result1)
         .ok_or(Error::Overflow)?;
     let result2 = if flag {
-        min / 2
-    } else if min < 0 {
-        min % 3
+        least / 2
+    } else if least < 0 {
+        least % 3
     } else {
         7
     };
@@ -101,8 +105,8 @@ pub fn bb(
 #[must_use]
 pub fn c(
     at: &[f64],
-    _len: &[i64],
-    _min: i64,
+    _sizes: &[i64],
+    _least: i64,
     _concat: u64,
     _f: f32,
     _ps: &[P],
@@ -129,8 +133,8 @@ pub fn c(
 #[allow(clippy::too_many_arguments)]
 pub fn dd(
     _at: &[f64],
-    _len: &[i64],
-    _min: i64,
+    _sizes: &[i64],
+    _least: i64,
     _concat: u64,
     _f: f32,
     ps: &[P],
@@ -153,8 +157,8 @@ pub fn dd(
 #[must_use]
 pub fn e(
     _at: &[f64],
-    _len: &[i64],
-    _min: i64,
+    _sizes: &[i64],
+    _least: i64,
     _concat: u64,
     _f: f32,
     ps: &[P],
@@ -176,8 +180,8 @@ pub fn e(
 #[allow(clippy::too_many_arguments)]
 pub fn ff(
     _at: &[f64],
-    len: &[i64],
-    _min: i64,
+    sizes: &[i64],
+    _least: i64,
     _concat: u64,
     _f: f32,
     _ps: &[P],
@@ -187,13 +191,13 @@ pub fn ff(
     _flag: bool,
     _flags: &[bool],
 ) -> Result<Vec<i64>, Error> {
-    let mut r = Vec::with_capacity(len.len());
-    for i in 0..len.len() {
+    let mut r = Vec::with_capacity(sizes.len());
+    for i in 0..sizes.len() {
         r.push(i as i64);
     }
     let mut out = Vec::with_capacity(r.len());
     for &i in &r {
-        let item = *item_at(len, i)?;
+        let item = *item_at(sizes, i)?;
         out.push(item.checked_add(i).ok_or(Error::Overflow)?);
     }
     Ok(out)
@@ -202,8 +206,8 @@ pub fn ff(
 #[allow(clippy::too_many_arguments, clippy::unnecessary_min_or_max)]
 pub fn g(
     _at: &[f64],
-    _len: &[i64],
-    _min: i64,
+    _sizes: &[i64],
+    _least: i64,
     concat: u64,
     _f: f32,
     _ps: &[P],
@@ -224,8 +228,8 @@ pub fn g(
 #[allow(clippy::too_many_arguments)]
 pub fn h(
     _at: &[f64],
-    _len: &[i64],
-    _min: i64,
+    _sizes: &[i64],
+    _least: i64,
     _concat: u64,
     f: f32,
     _ps: &[P],
@@ -243,8 +247,8 @@ pub fn h(
 #[must_use]
 pub fn hh(
     _at: &[f64],
-    _len: &[i64],
-    _min: i64,
+    _sizes: &[i64],
+    _least: i64,
     _concat: u64,
     f: f32,
     _ps: &[P],
@@ -261,8 +265,8 @@ pub fn hh(
 #[allow(clippy::manual_clamp, clippy::too_many_arguments)]
 pub fn i2(
     _at: &[f64],
-    len: &[i64],
-    min: i64,
+    sizes: &[i64],
+    least: i64,
     _concat: u64,
     _f: f32,
     _ps: &[P],
@@ -272,24 +276,24 @@ pub fn i2(
     _flag: bool,
     _flags: &[bool],
 ) -> Result<i64, Error> {
-    let left = min.checked_abs().ok_or(Error::Overflow)?;
-    if len.is_empty() {
+    let left = least.checked_abs().ok_or(Error::Overflow)?;
+    if sizes.is_empty() {
         return Err(Error::EmptyList);
     }
-    let mut smallest = len[0];
-    for &x in len.iter().skip(1) {
-        smallest = smallest.min(x);
+    let mut smallest = sizes[0];
+    for &size in sizes.iter().skip(1) {
+        smallest = smallest.min(size);
     }
     let sum = left.checked_add(smallest).ok_or(Error::Overflow)?;
-    sum.checked_add(min.min(3).max(2).max(s.chars().count() as i64))
+    sum.checked_add(least.min(3).max(2).max(s.chars().count() as i64))
         .ok_or(Error::Overflow)
 }
 
 #[allow(clippy::too_many_arguments)]
 pub fn j(
     at: &[f64],
-    _len: &[i64],
-    _min: i64,
+    _sizes: &[i64],
+    _least: i64,
     _concat: u64,
     _f: f32,
     _ps: &[P],
@@ -314,8 +318,8 @@ pub fn j(
 #[must_use]
 pub fn k(
     _at: &[f64],
-    _len: &[i64],
-    _min: i64,
+    _sizes: &[i64],
+    _least: i64,
     _concat: u64,
     _f: f32,
     _ps: &[P],
@@ -335,8 +339,8 @@ pub fn k(
 #[must_use]
 pub fn ll(
     _at: &[f64],
-    _len: &[i64],
-    _min: i64,
+    _sizes: &[i64],
+    _least: i64,
     _concat: u64,
     _f: f32,
     ps: &[P],
@@ -357,8 +361,8 @@ pub fn ll(
 #[must_use]
 pub fn m(
     _at: &[f64],
-    _len: &[i64],
-    _min: i64,
+    _sizes: &[i64],
+    _least: i64,
     _concat: u64,
     _f: f32,
     ps: &[P],
@@ -380,8 +384,8 @@ pub fn m(
 #[allow(clippy::too_many_arguments)]
 pub fn n(
     at: &[f64],
-    _len: &[i64],
-    min: i64,
+    _sizes: &[i64],
+    least: i64,
     _concat: u64,
     _f: f32,
     ps: &[P],
@@ -403,14 +407,14 @@ pub fn n(
             ));
         }
     }
-    Ok(!(flag && !(min > 0)) && (s == "a" || s.chars().count() > 1 && s < "m"))
+    Ok(!(flag && !(least > 0)) && (s == "a" || s.chars().count() > 1 && s < "m"))
 }
 
 #[allow(clippy::same_item_push, clippy::too_many_arguments)]
 pub fn o(
     at: &[f64],
-    len: &[i64],
-    _min: i64,
+    sizes: &[i64],
+    _least: i64,
     _concat: u64,
     _f: f32,
     _ps: &[P],
@@ -428,8 +432,8 @@ pub fn o(
     for &y in &out {
         out1.push(y);
     }
-    let mut out2 = Vec::with_capacity(len.len());
-    for &x in len {
+    let mut out2 = Vec::with_capacity(sizes.len());
+    for &x in sizes {
         out2.push(x.checked_mul(2).ok_or(Error::Overflow)?);
     }
     let acc = 0_i64;
@@ -439,8 +443,8 @@ pub fn o(
 #[allow(clippy::too_many_arguments)]
 pub fn pp(
     _at: &[f64],
-    len: &[i64],
-    min: i64,
+    sizes: &[i64],
+    least: i64,
     _concat: u64,
     _f: f32,
     _ps: &[P],
@@ -450,9 +454,9 @@ pub fn pp(
     _flag: bool,
     _flags: &[bool],
 ) -> Result<i64, Error> {
-    let mut out = Vec::with_capacity(len.len());
-    for &x in len {
-        out.push(x.checked_add(min).ok_or(Error::Overflow)?);
+    let mut out = Vec::with_capacity(sizes.len());
+    for &x in sizes {
+        out.push(x.checked_add(least).ok_or(Error::Overflow)?);
     }
     let mut acc = 0_i64;
     for &y in &out {
@@ -464,8 +468,8 @@ pub fn pp(
 #[allow(clippy::too_many_arguments)]
 pub fn q(
     _at: &[f64],
-    len: &[i64],
-    min: i64,
+    sizes: &[i64],
+    least: i64,
     _concat: u64,
     _f: f32,
     _ps: &[P],
@@ -476,7 +480,7 @@ pub fn q(
     _flags: &[bool],
 ) -> Result<i64, Error> {
     let mut t = 0_i64;
-    for &x in len {
+    for &x in sizes {
         t = t.checked_add(x).ok_or(Error::Overflow)?;
     }
     let product = t.checked_mul(t).ok_or(Error::Overflow)?;
@@ -484,7 +488,7 @@ pub fn q(
     let sum = product
         .checked_add(i64::from(item))
         .ok_or(Error::Overflow)?;
-    let negated = min.checked_neg().ok_or(Error::Overflow)?;
+    let negated = least.checked_neg().ok_or(Error::Overflow)?;
     sum.checked_add(negated).ok_or(Error::Overflow)
 }
 
@@ -492,8 +496,8 @@ pub fn q(
 #[must_use]
 pub fn rr(
     _at: &[f64],
-    len: &[i64],
-    _min: i64,
+    sizes: &[i64],
+    _least: i64,
     _concat: u64,
     _f: f32,
     _ps: &[P],
@@ -513,8 +517,8 @@ pub fn rr(
     if !found {
         return false;
     }
-    for &x in len {
-        if x >= len.len() as i64 {
+    for &size in sizes {
+        if size >= sizes.len() as i64 {
             return false;
         }
     }

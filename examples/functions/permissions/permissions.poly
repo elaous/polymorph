@@ -1,0 +1,16 @@
+package permissions.v1
+
+// is_allowed reports whether every needed scope has been granted.
+function is_allowed(granted: set<string>, needed: set<string>) -> bool {
+  list(needed).all(scope, scope in granted)
+}
+
+// missing_scopes returns the needed scopes that have not been granted, sorted.
+function missing_scopes(granted: set<string>, needed: set<string>) -> list<string> {
+  list(needed).filter(scope, !(scope in granted))
+}
+
+// merge_scopes returns the scopes of all roles, each once.
+function merge_scopes(base: list<string>, extra: list<string>) -> set<string> {
+  set(base + extra)
+}

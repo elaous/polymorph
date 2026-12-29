@@ -198,7 +198,40 @@ func (b *body) print(e ir.Expr) (string, int) {
 			items[i] = b.expr(x)
 		}
 		return "[" + strings.Join(items, ", ") + "]", precAtom
+	case *ir.NewSet:
+		return b.newSet(e), precAtom
+	case *ir.SortedKeys:
+		t := e.X.Type()
+		kind, key := "Keys", t.Key
+		if t.Kind == ir.Set {
+			kind, key = "Items", t.Elem
+		}
+		if key.Kind == ir.String {
+			kind = "String" + kind
+		}
+		return b.apply("sorted"+kind, e.X)
+	case *ir.MapValue:
+		return b.mapValue(e), precAtom
+	case *ir.HasKey:
+		// CEL evaluates the key first.
+		if canFail(e.Key) && canFail(e.X) {
+			if e.X.Type().Kind == ir.Set {
+				return b.apply("hasItem", e.Key, e.X)
+			}
+			return b.apply("hasKey", e.Key, e.X)
+		}
+		x := b.operand(e.X, precAtom)
+		return x + ".has(" + b.expr(e.Key) + ")", precAtom
+	case *ir.Lookup:
+		if e.Checked {
+			return b.apply("valueAt", e.X, e.Key)
+		}
+		x := b.operand(e.X, precAtom)
+		return x + ".get(" + b.expr(e.Key) + ")!", precAtom
 	case *ir.Len:
+		if k := e.X.Type().Kind; k == ir.Map || k == ir.Set {
+			return b.operand(e.X, precAtom) + ".size", precAtom
+		}
 		return b.operand(e.X, precAtom) + ".length", precAtom
 	case *ir.RuneCount:
 		return b.apply("countCodePoints", e.X)
@@ -248,6 +281,10 @@ func (b *body) print(e ir.Expr) (string, int) {
 		switch {
 		case e.Type().Kind == ir.Bytes:
 			return b.apply("new Uint8Array", e.X)
+		case e.Type().Kind == ir.Map:
+			return b.apply("new Map", e.X)
+		case e.Type().Kind == ir.Set:
+			return b.apply("new Set", e.X)
 		case b.iterable(e.X):
 			return "[..." + b.expr(e.X) + "]", precAtom
 		}
@@ -255,6 +292,37 @@ func (b *body) print(e ir.Expr) (string, int) {
 	}
 	panic(fmt.Sprintf("typescript: expression %T", e))
 }
+
+func (b *body) mapValue(e *ir.MapValue) string {
+	entries := make([]string, len(e.Keys))
+	for i, k := range e.Keys {
+		key := b.expr(k)
+		entries[i] = "[" + key + ", " + b.expr(e.Values[i]) + "]"
+	}
+	if len(entries) == 0 {
+		return "new " + b.newType(e.T) + "()"
+	}
+	name := "Map"
+	// Inference from the first entry can be too narrow.
+	if k := e.T.Elem.Kind; k == ir.Record || k == ir.Bytes {
+		name = b.newType(e.T)
+	}
+	return "new " + name + "([" + strings.Join(entries, ", ") + "])"
+}
+
+func (b *body) newSet(e *ir.NewSet) string {
+	// Inference from [] would give Set<never>.
+	if list, ok := e.X.(*ir.ListValue); ok && len(list.Items) == 0 {
+		return "new " + b.newType(e.T) + "()"
+	}
+	items := b.expr(e.X)
+	if !b.iterable(e.X) {
+		items = "Array.from(" + items + ")"
+	}
+	return "new Set(" + items + ")"
+}
+
+func canFail(e ir.Expr) bool { return ir.CanFail([]ir.Stmt{&ir.Return{Value: e}}) }
 
 func (b *body) convert(e *ir.Convert) (string, int) {
 	x := e.X
@@ -374,71 +442,108 @@ func (b *body) literal(e ir.Expr) bool {
 	return false
 }
 
+// narrowing lists what tsc narrows when a condition holds or fails.
+type narrowing struct{ whenTrue, whenFalse []string }
+
 // narrow records what e narrows, until the result is called.
 func (b *body) narrow(e ir.Expr, truth bool) func() {
-	found := b.facts(e, truth)
-	for _, name := range found {
+	found := b.facts(e).whenFalse
+	if truth {
+		found = b.facts(e).whenTrue
+	}
+	return b.assume(found)
+}
+
+func (b *body) assume(names []string) func() {
+	for _, name := range names {
 		b.narrowed[name]++
 	}
 	return func() {
-		for _, name := range found {
+		for _, name := range names {
 			b.narrowed[name]--
 		}
 	}
 }
 
-// both lists what x and then y narrow.
-func (b *body) both(x ir.Expr, xTruth bool, y ir.Expr, yTruth bool) []string {
-	found := b.facts(x, xTruth)
-	defer b.narrow(x, xTruth)()
-	return append(found, b.facts(y, yTruth)...)
+// facts visits each condition once, to stay polynomial.
+func (b *body) facts(e ir.Expr) narrowing {
+	if found, ok := b.analyzed[e]; ok {
+		return found
+	}
+	found := b.infer(e)
+	b.analyzed[e] = found
+	return found
 }
 
-func common(x, y []string) []string {
-	return slices.DeleteFunc(x, func(name string) bool { return !slices.Contains(y, name) })
+// under analyzes e where names are narrowed.
+func (b *body) under(names []string, e ir.Expr) narrowing {
+	defer b.assume(names)()
+	return b.facts(e)
 }
 
-// facts lists the references tsc narrows where e is truth.
-func (b *body) facts(e ir.Expr, truth bool) []string {
+func (b *body) infer(e ir.Expr) narrowing {
 	switch e := e.(type) {
 	case *ir.Ref, *ir.Select:
 		if e.Type().Kind == ir.Bool {
-			return []string{b.expr(e)}
+			name := []string{b.expr(e)}
+			return narrowing{name, name}
 		}
 	case *ir.Unary:
 		if e.Op == ir.Not {
-			return b.facts(e.X, !truth)
+			x := b.facts(e.X)
+			return narrowing{x.whenFalse, x.whenTrue}
 		}
 	case *ir.Cond:
-		then := b.both(e.If, true, e.Then, truth)
-		other := b.both(e.If, false, e.Else, truth)
-		return common(then, other)
+		test := b.facts(e.If)
+		then, other := b.under(test.whenTrue, e.Then), b.under(test.whenFalse, e.Else)
+		return narrowing{
+			common(union(test.whenTrue, then.whenTrue), union(test.whenFalse, other.whenTrue)),
+			common(union(test.whenTrue, then.whenFalse), union(test.whenFalse, other.whenFalse)),
+		}
 	case *ir.Binary:
 		switch e.Op {
-		case ir.And, ir.Or:
-			if truth == (e.Op == ir.And) {
-				return b.both(e.X, truth, e.Y, truth)
-			}
-			// Either side may be the reason: keep what both narrow.
-			return common(b.facts(e.X, truth), b.both(e.X, !truth, e.Y, truth))
+		case ir.And:
+			x := b.facts(e.X)
+			y := b.under(x.whenTrue, e.Y)
+			// Either side may be why it fails: keep what both narrow.
+			return narrowing{union(x.whenTrue, y.whenTrue), common(x.whenFalse, union(x.whenTrue, y.whenFalse))}
+		case ir.Or:
+			x := b.facts(e.X)
+			y := b.under(x.whenFalse, e.Y)
+			return narrowing{common(x.whenTrue, union(x.whenFalse, y.whenTrue)), union(x.whenFalse, y.whenFalse)}
 		case ir.Eq, ir.Ne:
-			if truth != (e.Op == ir.Eq) {
-				return nil
-			}
 			var found []string
 			for _, side := range [][2]ir.Expr{{e.X, e.Y}, {e.Y, e.X}} {
 				switch side[0].(type) {
 				case *ir.Ref, *ir.Select:
 					if b.literal(side[1]) {
-						found = append(found, b.expr(side[0]))
+						found = union(found, []string{b.expr(side[0])})
 					}
 				}
 			}
-			return found
+			if e.Op == ir.Eq {
+				return narrowing{whenTrue: found}
+			}
+			return narrowing{whenFalse: found}
 		}
 	}
-	return nil
+	return narrowing{}
 }
+
+func union(x, y []string) []string {
+	out := slices.Clip(x)
+	for _, name := range y {
+		if !slices.Contains(out, name) {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
+func common(x, y []string) []string {
+	return slices.DeleteFunc(slices.Clone(x), func(name string) bool { return !slices.Contains(y, name) })
+}
+
 func positive(e ir.Expr) bool {
 	c, ok := e.(*ir.Const)
 	if !ok {

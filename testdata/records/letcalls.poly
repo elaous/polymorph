@@ -60,7 +60,7 @@ function chained(a: int64, b: int64, c: int64) -> int64 {
   t > 0 ? q : r
 }
 
-function arguments(a: int64, b: int64) -> int64 {
+function quotients(a: int64, b: int64) -> int64 {
   let one = quotient(a, 1)
   let q = quotient(a + STEP, one == 0 ? 1 : a % b)
   q

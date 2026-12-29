@@ -55,11 +55,11 @@ export function splitPath(path: string): Path {
   return checked(path, path.endsWith("/*") ? stripEndCodePoints(stripEndCodePoints(path, "*"), "/") : stripEndCodePoints(path, "/"), path.endsWith("/*"));
 }
 
-export function checked(path: string, prefix: string, all: boolean): Path {
+export function checked(path: string, prefix: string, whole: boolean): Path {
   if (prefix === "") {
     throw new Error("empty path: " + path);
   }
-  return { prefix, all, parts: prefix.split("/") };
+  return { prefix, all: whole, parts: prefix.split("/") };
 }
 
 /** domain lowers the ASCII letters after the first @. */
@@ -125,7 +125,7 @@ export function probe(layouts: readonly Layout[], n: bigint): string {
   return (record.seen != null ? "seen" : "unseen") + (record1.a === pair.b ? " same" : "") + (itemAt(layouts, 0n).sort == null ? " unsorted" : "");
 }
 
-export function default1(name: string): Layout {
+export function fallback(name: string): Layout {
   if (name === "") {
     return { kind: "string" };
   }

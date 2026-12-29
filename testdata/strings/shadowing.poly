@@ -20,6 +20,6 @@ function utf8(b: bytes) -> string {
   string(b)
 }
 
-function math(a: int64, b: int64) -> int64 {
+function math_f(a: int64, b: int64) -> int64 {
   a < b ? a : b
 }

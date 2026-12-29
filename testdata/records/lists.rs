@@ -288,6 +288,26 @@ pub fn seeded(a: &[i64]) -> Vec<i64> {
     s
 }
 
+#[must_use]
+pub fn borrowed(a: &[String], b: &[String]) -> Vec<String> {
+    let mut acc = Vec::<String>::new();
+    for x in b {
+        if x.as_str() == "a" {
+            acc = a.to_vec();
+        }
+    }
+    acc
+}
+
+pub fn offset(a: &[i64], n: i64) -> Result<i64, Error> {
+    let mut acc = div_i64(1, n)?;
+    for &x in a {
+        let remainder = rem_i64(1, x)?;
+        acc = acc.checked_add(remainder).ok_or(Error::Overflow)?;
+    }
+    Ok(acc)
+}
+
 fn div_i32(a: i32, b: i32) -> Result<i32, Error> {
     if b == 0 {
         return Err(Error::DivisionByZero);
@@ -310,6 +330,13 @@ fn item_at<T>(items: &[T], index: i64) -> Result<&T, Error> {
 }
 
 fn rem_i32(a: i32, b: i32) -> Result<i32, Error> {
+    if b == 0 {
+        return Err(Error::ModulusByZero);
+    }
+    a.checked_rem(b).ok_or(Error::Overflow)
+}
+
+fn rem_i64(a: i64, b: i64) -> Result<i64, Error> {
     if b == 0 {
         return Err(Error::ModulusByZero);
     }

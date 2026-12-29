@@ -99,7 +99,7 @@ func Chained(a, b, c int64) (int64, error) {
 	return r, nil
 }
 
-func Arguments(a, b int64) (int64, error) {
+func Quotients(a, b int64) (int64, error) {
 	one, err := Quotient(a, 1)
 	if err != nil {
 		return 0, err

@@ -352,17 +352,17 @@ export function choose(x: number, low: number, high: number, values: ArrayLike<n
 
 /** Keywords and predeclared names as parameters and locals. */
 export function names(
-  type: number,
-  len: number,
-  range: ArrayLike<number>,
-  math: number,
+  new1: number,
+  func: number,
+  make: ArrayLike<number>,
+  delete1: number,
   errors: number,
 ): number {
-  const err = type + len;
+  const err = new1 + func;
   let int = err;
-  for (let i = 0; i < range.length; i++) {
-    const float64 = range[i]!;
-    int = int + float64 * math + errors;
+  for (let i = 0; i < make.length; i++) {
+    const float64 = make[i]!;
+    int = int + float64 * delete1 + errors;
   }
   return int;
 }

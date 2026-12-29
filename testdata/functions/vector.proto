@@ -158,7 +158,7 @@ service Vector {
   // Keywords and predeclared names as parameters and locals.
   rpc Names(Keywords) returns (Double) {
     option (polymorph.v1.function) = {
-      body: "cel.bind(err, type + len, reduce(range, float64, int, err, int + float64 * math + errors))"
+      body: "cel.bind(err, new + func, reduce(make, float64, int, err, int + float64 * delete + errors))"
     };
   }
   rpc Shadow(Bounds) returns (Double) {
@@ -188,10 +188,10 @@ message Bounds {
   repeated double values = 4;
 }
 message Keywords {
-  double type = 1;
-  double len = 2;
-  repeated double range = 3;
-  double math = 4;
+  double new = 1;
+  double func = 2;
+  repeated double make = 3;
+  double delete = 4;
   double errors = 5;
 }
 message Double { double value = 1; }

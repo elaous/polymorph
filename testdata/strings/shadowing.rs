@@ -44,7 +44,7 @@ pub fn utf8(b: &[u8]) -> Result<String, Error> {
 }
 
 #[must_use]
-pub fn math(a: i64, b: i64) -> i64 {
+pub fn math_f(a: i64, b: i64) -> i64 {
     if a < b {
         return a;
     }

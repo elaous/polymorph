@@ -7,6 +7,7 @@ declare const process: {
 
 interface Shape {
   kind: string;
+  key?: Shape;
   elem?: Shape;
   fields?: { name: string; type: Shape; optional?: boolean }[];
 }
@@ -61,6 +62,10 @@ function decode(shape: Shape): unknown {
       }
       return Array.from({ length }, () => decode(element));
     }
+    case "set":
+      return new Set(Array.from({ length: Number(next()) }, () => decode(shape.elem!)));
+    case "map":
+      return new Map(Array.from({ length: Number(next()) }, () => [decode(shape.key!), decode(shape.elem!)]));
     case "message": {
       const record: Record<string, unknown> = {};
       for (const field of shape.fields ?? []) {
@@ -80,6 +85,17 @@ function expect(ok: boolean, value: unknown, kind: string): void {
   if (!ok) {
     throw new TypeError(`${String(value)} is not a ${kind}`);
   }
+}
+
+// UTF-8 bytes order as code points do.
+function order(a: any, b: any): number {
+  if (typeof a !== "string") {
+    return a < b ? -1 : a > b ? 1 : 0;
+  }
+  const x = utf8Encoder.encode(a);
+  const y = utf8Encoder.encode(b);
+  const at = x.findIndex((byte, i) => byte !== y[i]);
+  return at < 0 || at >= y.length ? x.length - y.length : x[at]! - y[at]!;
 }
 
 function encode(out: string[], shape: Shape, value: any): void {
@@ -118,6 +134,25 @@ function encode(out: string[], shape: Shape, value: any): void {
         encode(out, shape.elem!, value[i]);
       }
       return;
+    case "set": {
+      expect(value instanceof Set, value, kind);
+      const items = Array.from(value as Set<any>).sort(order);
+      out.push(String(items.length));
+      for (const item of items) {
+        encode(out, shape.elem!, item);
+      }
+      return;
+    }
+    case "map": {
+      expect(value instanceof Map, value, kind);
+      const keys = Array.from((value as Map<any, unknown>).keys()).sort(order);
+      out.push(String(keys.length));
+      for (const key of keys) {
+        encode(out, shape.key!, key);
+        encode(out, shape.elem!, value.get(key));
+      }
+      return;
+    }
     case "message":
       for (const field of shape.fields ?? []) {
         if (field.optional) {
@@ -135,12 +170,50 @@ function encode(out: string[], shape: Shape, value: any): void {
   }
 }
 
+// Clears the maps and sets of an argument.
+function empty(value: unknown): void {
+  if (value instanceof Map || value instanceof Set) {
+    value.clear();
+  } else if (value instanceof Object && !(value instanceof Uint8Array)) {
+    Object.values(value).forEach(empty);
+  }
+}
+
 const rangeFailures = [
   "integer overflow",
   "index out of range",
   "range size out of bounds",
   "value out of range for conversion",
 ];
+
+const known = (error: unknown): error is Error =>
+  error instanceof Error && error.constructor === (rangeFailures.includes(error.message) ? RangeError : Error);
+
+function stream(generator: Iterator<unknown>, shape: Shape, most: number): string {
+  const items: string[] = [];
+  let count = 0;
+  const answer = (...end: string[]): string => ["stream", String(count), ...items, ...end].join(" ");
+  const ended = (): void => expect(generator.next().done === true, "the next item", "end");
+  while (count !== most) {
+    let step: IteratorResult<unknown>;
+    try {
+      step = generator.next();
+    } catch (error) {
+      if (!known(error)) {
+        throw error;
+      }
+      ended();
+      return answer("fail", hex(utf8Encoder.encode(error.message)));
+    }
+    if (step.done) {
+      ended();
+      return answer("end");
+    }
+    encode(items, shape, step.value);
+    count++;
+  }
+  return answer("stop");
+}
 
 const input = process.getBuiltinModule("node:fs").readFileSync(0, "utf8");
 const answers: string[] = [];
@@ -152,19 +225,27 @@ for (const line of input.split("\n")) {
   position = 0;
   const fn = functions[Number(next())]!;
   const args = (fn.params ?? []).map(decode);
+  const most = fn.stream ? Number(next()) : 0;
   let result: unknown;
   try {
     result = fn.call(...args);
   } catch (error) {
     // Anything but the two expected classes is a driver crash.
-    if (!(error instanceof Error) || error.constructor !== (rangeFailures.includes(error.message) ? RangeError : Error)) {
+    if (!known(error)) {
       throw error;
     }
     answers.push("fail " + hex(utf8Encoder.encode(error.message)));
     continue;
   }
+  if (fn.stream) {
+    answers.push(stream(result as Iterator<unknown>, fn.result, most));
+    continue;
+  }
   if (fn.result.kind === "list") {
     expect(Array.isArray(result), result, "array");
+  }
+  if (fn.copies) {
+    args.forEach(empty);
   }
   const out = ["ok"];
   encode(out, fn.result, result);
