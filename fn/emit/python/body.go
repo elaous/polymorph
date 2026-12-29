@@ -92,11 +92,18 @@ func (g *generator) function(f *ir.Function) string {
 		params = append(params, name+": "+g.typeName(p.Type, true))
 	}
 	for _, p := range f.Params {
-		if b.refs[p] > passed[p] && b.converter(p.Type) != "" {
+		if (g.blocks[f] != "" || b.refs[p] > passed[p]) && b.converter(p.Type) != "" {
 			b.line("%s = %s", b.vars[p], b.converted(b.vars[p], p.Type))
 		}
 	}
 	b.stmts(f.Body)
+	if helper, ok := g.blocks[f]; ok {
+		var args []string
+		for _, p := range f.Params {
+			args = append(args, b.vars[p])
+		}
+		b.line("return %s(%s)", helper, strings.Join(args, ", "))
+	}
 
 	var result string
 	doc := f.Doc

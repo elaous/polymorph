@@ -60,12 +60,13 @@ func Translate(language string, f *ir.File) (map[string]string, error) {
 	if feature := Missing(language, f); feature != "" {
 		return nil, fmt.Errorf("%s: %s is not supported yet", language, feature)
 	}
-	if len(natives) > 0 && !slices.Contains(b.features, NativeBlocks) {
+	if writesNatives(f, language) && !slices.Contains(b.features, NativeBlocks) {
 		return nil, fmt.Errorf("%s: %s is not supported yet", language, NativeBlocks)
 	}
 	if err := complete(natives, language); err != nil {
 		return nil, fmt.Errorf("%s: %w", language, err)
 	}
+	defer guarded(f, language)()
 	files, err := b.emitter.Emit(f)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", language, err)

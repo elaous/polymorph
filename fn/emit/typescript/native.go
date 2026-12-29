@@ -47,6 +47,24 @@ func (g *generator) nativeSource(file *ir.File, hosts []*ir.HostService) string 
 	return out.String()
 }
 
+// blockHelper writes the helper whose body is the block of f.
+func (g *generator) blockHelper(out *strings.Builder, f *ir.Function, code ir.Code) {
+	taken := emit.NewNamer(emit.TypeScriptKeywords...)
+	var params []string
+	for _, p := range f.Params {
+		params = append(params, taken.Unique(camel(p.Name, false))+": "+g.typeName(p.Type))
+	}
+	out.WriteString("\n")
+	docComment(out, "", fmt.Sprintf("%s is the TypeScript block of %s.", g.blocks[f], g.funcs[f]), nil)
+	head := "function " + g.blocks[f] + "("
+	tail := "): " + g.newType(f.Result) + " {"
+	signature := head + strings.Join(params, ", ") + tail
+	if len(signature) > lineWidth {
+		signature = head + "\n  " + strings.Join(params, ",\n  ") + ",\n" + tail
+	}
+	fmt.Fprintf(out, "%s\n%s\n}\n", signature, emit.Indent(code.Text, "  "))
+}
+
 // moduleEnd matches the last line of an import statement.
 var moduleEnd = regexp.MustCompile(`["'][ \t]*;?[ \t]*(//.*)?$`)
 

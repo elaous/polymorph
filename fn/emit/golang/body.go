@@ -71,6 +71,17 @@ func (g *generator) function(out *strings.Builder, f *ir.Function) {
 	if f.Items != nil {
 		b.items()
 	}
+	if helper, ok := g.blocks[f]; ok {
+		var args []string
+		for _, p := range f.Params {
+			args = append(args, b.vars[p])
+		}
+		call := helper + "(" + strings.Join(args, ", ") + ")"
+		if f.Fails {
+			call += ", nil"
+		}
+		b.line("return %s", call)
+	}
 
 	out.WriteString("\n")
 	doc := emit.Doc(f.Doc, f.Name, g.funcs[f])

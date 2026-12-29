@@ -128,11 +128,6 @@ func loadPoly(dir string, names []string) (*File, error) {
 			inputs = append(inputs, f)
 		}
 	}
-	for _, f := range p.opened {
-		if at, ok := functionNative(f.tree); ok {
-			p.fail(f.name, at, "native blocks in a function are not supported yet")
-		}
-	}
 	if len(p.file.Problems) > 0 {
 		return nil, p.file.Problems
 	}
@@ -177,6 +172,7 @@ func loadPoly(dir string, names []string) (*File, error) {
 	if len(p.file.Problems) == 0 {
 		p.collisions(functions)
 	}
+	p.nativeImports()
 	written := slices.ContainsFunc(p.file.Hosts, func(h *ir.HostService) bool { return h.Natives != nil })
 	if len(functions) == 0 && len(p.file.Constants) == 0 && !written && len(p.file.Problems) == 0 {
 		p.loader.add(Problem{File: inputs[0].name, Message: "the files declare no function"})
@@ -187,21 +183,55 @@ func loadPoly(dir string, names []string) (*File, error) {
 	return p.file, nil
 }
 
-// functionNative finds the first block or import meant for functions.
-func functionNative(f *syntax.File) (syntax.Pos, bool) {
-	var all []syntax.Pos
-	for _, b := range f.NativeImports {
-		all = append(all, b.Pos)
-	}
-	for _, fn := range f.Functions {
-		for _, b := range fn.Blocks {
-			all = append(all, b.Pos)
+// nativeImports gathers the imports of function blocks.
+func (p *polyLoader) nativeImports() {
+	blocks := map[string]bool{}
+	for _, fn := range p.file.Functions {
+		for language := range fn.Natives {
+			blocks[language] = true
 		}
 	}
-	if len(all) == 0 {
-		return syntax.Pos{}, false
+	for _, f := range p.opened {
+		for _, b := range f.tree.NativeImports {
+			if !blocks[b.Lang] {
+				p.fail(f.name, b.Pos, "no function has a %s block; a host's imports go inside the host", b.Lang)
+			}
+			if p.file.NativeImports == nil {
+				p.file.NativeImports = map[string][]ir.Code{}
+			}
+			p.file.NativeImports[b.Lang] = append(p.file.NativeImports[b.Lang], nativeCode(f.name, b))
+		}
 	}
-	return slices.MinFunc(all, func(a, b syntax.Pos) int { return a.Offset - b.Offset }), true
+}
+
+// functionBlocks gathers the blocks of a function by language.
+func (p *polyLoader) functionBlocks(f *polyFile, decl *syntax.Function) map[string]ir.Code {
+	if len(decl.Blocks) == 0 {
+		return nil
+	}
+	fail := func(at syntax.Pos, what string) {
+		p.fail(f.name, at, "%s: a function with native blocks cannot %s", decl.Name, what)
+	}
+	if decl.Stream {
+		fail(decl.Pos, "return a stream")
+	}
+	if decl.Results != nil {
+		fail(decl.Pos, "name its results")
+	}
+	for _, s := range decl.Statements {
+		if s.Name != "" || s.Bindings != nil {
+			fail(s.Pos, "use let")
+		}
+	}
+	out := map[string]ir.Code{}
+	for _, b := range decl.Blocks {
+		out[b.Lang] = nativeCode(f.name, b)
+	}
+	return out
+}
+
+func nativeCode(file string, b *syntax.Block) ir.Code {
+	return ir.Code{Text: b.Code, File: file, Line: b.Start.Line, Column: b.Start.Column}
 }
 
 // natives gathers the blocks of a host by language.
@@ -216,19 +246,16 @@ func natives(file string, h *syntax.Host, methods map[*syntax.Signature]*ir.Host
 		}
 		return out[language]
 	}
-	code := func(b *syntax.Block) ir.Code {
-		return ir.Code{Text: b.Code, File: file, Line: b.Start.Line, Column: b.Start.Column}
-	}
 	for _, m := range h.Methods {
 		for _, b := range m.Blocks {
-			of(b.Lang).Bodies[methods[m]] = code(b)
+			of(b.Lang).Bodies[methods[m]] = nativeCode(file, b)
 		}
 	}
 	for _, c := range h.Clients {
 		of(c.Lang).Client = ir.Code{Text: c.Type, File: file, Line: c.Pos.Line, Column: c.Pos.Column}
 	}
 	for _, b := range h.Imports {
-		of(b.Lang).Imports = append(of(b.Lang).Imports, code(b))
+		of(b.Lang).Imports = append(of(b.Lang).Imports, nativeCode(file, b))
 	}
 	return out
 }
@@ -648,7 +675,7 @@ func (p *polyLoader) declarations(inputs []*polyFile) []*polyFunction {
 			fn := &polyFunction{decl: decl, file: f, hosts: map[*ir.HostService]bool{}}
 			fn.Function = &Function{
 				Service: service, Name: decl.Name, Doc: decl.Doc, Private: decl.Private, Params: params, Result: result, Stream: decl.Stream, Peers: peers,
-				methods: methods, owner: owner,
+				methods: methods, owner: owner, Natives: p.functionBlocks(f, decl),
 				Problem: func(at Position, message string) Problem {
 					line, column := at.Line, at.Column
 					if line == 0 {
@@ -1021,6 +1048,9 @@ func (p *polyLoader) collisions(functions []*polyFunction) {
 	}
 	for _, fn := range functions {
 		claim(fn.file.name, fn.decl.Pos, "function", fn.Name)
+		if fn.Natives != nil {
+			claim(fn.file.name, fn.decl.Pos, "native helper", fn.Name+"Native")
+		}
 	}
 	for _, fn := range functions {
 		if m := fn.Result.Message; m != nil && m.Results {

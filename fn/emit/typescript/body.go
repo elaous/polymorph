@@ -61,6 +61,13 @@ func (g *generator) function(out *strings.Builder, f *ir.Function) {
 	default:
 		b.stmts(f.Body)
 	}
+	if helper, ok := g.blocks[f]; ok {
+		var args []string
+		for _, p := range f.Params {
+			args = append(args, b.vars[p])
+		}
+		b.line("return %s(%s);", helper, strings.Join(args, ", "))
+	}
 
 	out.WriteString("\n")
 	doc := f.Doc
@@ -89,6 +96,10 @@ func (g *generator) function(out *strings.Builder, f *ir.Function) {
 		signature = head + "\n  " + strings.Join(params, ",\n  ") + ",\n" + tail
 	}
 	out.WriteString(signature + "\n" + b.out.String() + "}\n")
+	if f.Orphan {
+		// Only a block may call it, which the compiler may not see.
+		out.WriteString("void " + g.funcs[f] + ";\n")
+	}
 }
 
 func (b *body) analyze(f *ir.Function) {

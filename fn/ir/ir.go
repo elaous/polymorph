@@ -15,9 +15,11 @@ type File struct {
 	// Messages are the used records, dependencies first.
 	Messages []*Message
 	// Hosts are the services with rpcs the caller implements.
-	Hosts     []*HostService
-	Constants []*Constant
-	Functions []*Function
+	Hosts []*HostService
+	// NativeImports are the imports of function blocks, by language.
+	NativeImports map[string][]Code
+	Constants     []*Constant
+	Functions     []*Function
 	// Features are those in use that a backend may lack, sorted.
 	Features []Feature
 }
@@ -94,6 +96,13 @@ type Function struct {
 	Fails bool
 	// Stream marks a function that gives Result, a list, item by item.
 	Stream bool
+	// Natives holds the code that replaces the body, by language.
+	Natives map[string]Code
+	// Guard is what runs before that code.
+	Guard []Stmt
+	// Orphan marks, while one language is written, a private function
+	// that only a block can still call.
+	Orphan bool
 	// Items yield the stream; nil when Body always fails.
 	// Body then falls through to them instead of returning.
 	Items     []Stmt

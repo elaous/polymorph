@@ -88,7 +88,7 @@ function one() -> int64 { 1 }
 	if err != nil {
 		t.Fatal(err, out.String())
 	}
-	if want := "skipped twice: only functions that need a host call it\n"; !strings.Contains(out.String(), want) {
+	if want := "go: skipped twice: no checked function calls it\n"; !strings.Contains(out.String(), want) {
 		t.Errorf("no %q in:\n%s", want, out.String())
 	}
 }
@@ -118,5 +118,98 @@ func TestVerifyAllowsAnyFileName(t *testing.T) {
 				t.Errorf("%s in %s: %v", file, language, err)
 			}
 		}
+	}
+}
+
+func TestVerifyChecksBlocks(t *testing.T) {
+	if _, err := exec.LookPath("python3"); err != nil {
+		if os.Getenv("POLYMORPH_REQUIRE_TOOLCHAINS") == "1" {
+			t.Fatal(err)
+		}
+		t.Skip("python3 is not on the path")
+	}
+	// Floor division differs from CEL for negative numbers.
+	source := `package sums.v1
+
+function halve(n: int64) -> int64 {
+  native python {
+    return n // 2
+  }
+  n / 2
+}
+`
+	var out strings.Builder
+	err := run([]string{"verify", "--lang", "python", write(t, source)}, &out)
+	if err == nil || !strings.Contains(err.Error(), "differs from cel-go in python") {
+		t.Fatal(err, out.String())
+	}
+	for _, want := range []string{"python: halve: ", "input: n=-", " cases differ\n"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("no %q in:\n%s", want, out.String())
+		}
+	}
+}
+
+// Host implementations are not built, so their imports cannot matter.
+func TestVerifyLeavesHostBlocksOut(t *testing.T) {
+	for _, tool := range []string{"tsc", "node"} {
+		if _, err := exec.LookPath(tool); err != nil {
+			if os.Getenv("POLYMORPH_REQUIRE_TOOLCHAINS") == "1" {
+				t.Fatal(err)
+			}
+			t.Skip(err)
+		}
+	}
+	source := `package sums.v1
+
+host Shout {
+  native go imports {
+    import "example.com/missing/sdk"
+  }
+  native typescript imports {
+    import { missing } from "missing-sdk";
+  }
+
+  function shout(s: string) -> string {
+    native go {
+      return sdk.Shout(s), nil
+    }
+    native typescript {
+      return missing(s);
+    }
+  }
+}
+
+function one() -> int64 { 1 }
+`
+	var out strings.Builder
+	if err := run([]string{"verify", "--lang", "go,typescript", write(t, source)}, &out); err != nil {
+		t.Fatal(err, out.String())
+	}
+}
+
+func TestVerifyNamesPrivateBlocksItCannotRun(t *testing.T) {
+	source := `package sums.v1
+
+private function half(n: int64) -> int64 {
+  native go {
+    return 999
+  }
+  n / 2
+}
+
+function halves(n: int64) -> int64 {
+  native go {
+    return n / 2
+  }
+  half(n)
+}
+`
+	var out strings.Builder
+	if err := run([]string{"verify", "--lang", "go", write(t, source)}, &out); err != nil {
+		t.Fatal(err, out.String())
+	}
+	if want := "go: skipped half: no checked function calls it\n"; !strings.Contains(out.String(), want) {
+		t.Errorf("no %q in:\n%s", want, out.String())
 	}
 }

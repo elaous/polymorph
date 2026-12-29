@@ -126,6 +126,11 @@ func (g *generator) declareNames() {
 			g.methods[m] = methods.Unique(escape(snake(m.Name), keywords, members))
 		}
 	}
+	for _, f := range g.file.Functions {
+		if _, ok := f.Natives["python"]; ok {
+			g.blocks[f] = top.Unique("_" + snake(f.Name) + "_native")
+		}
+	}
 	for _, h := range emit.Natives(g.file, "python") {
 		g.natives[h] = top.Unique(escape(pascal(h.Service)+"Native", keywords, reserved))
 	}

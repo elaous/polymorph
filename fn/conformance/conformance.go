@@ -56,6 +56,8 @@ type Result struct {
 	// Succeeded counts each function's non-failing reference cases.
 	Succeeded  map[string]int
 	Mismatches []string
+	// Skipped names the private functions that no checked one calls.
+	Skipped []string
 }
 
 // Tested reports whether fn is run: private ones are tested through their
@@ -65,35 +67,6 @@ func Tested(fn *ir.Function) bool { return !fn.Private && fn.Host == nil }
 // Check builds once and runs every case of the files in one process.
 func Check(path string, runner Runner, seed uint64, dir string) (*Result, error) {
 	return CheckFiles(context.Background(), []string{path}, runner, seed, dir)
-}
-
-// Unreached returns the private functions that no tested function calls.
-func Unreached(f *ir.File) []*ir.Function {
-	seen := map[*ir.Function]bool{}
-	var visit func(*ir.Function)
-	visit = func(fn *ir.Function) {
-		if seen[fn] {
-			return
-		}
-		seen[fn] = true
-		ir.Walk(fn.All(), func(ir.Stmt) {}, func(e ir.Expr) {
-			if c, ok := e.(*ir.FuncCall); ok {
-				visit(c.Func)
-			}
-		})
-	}
-	for _, fn := range f.Functions {
-		if Tested(fn) {
-			visit(fn)
-		}
-	}
-	var out []*ir.Function
-	for _, fn := range f.Functions {
-		if fn.Private && !seen[fn] {
-			out = append(out, fn)
-		}
-	}
-	return out
 }
 
 // CheckFiles checks files that compile together.
@@ -106,6 +79,8 @@ func CheckFiles(ctx context.Context, paths []string, runner Runner, seed uint64,
 	if err != nil {
 		return nil, err
 	}
+	// Hosts are not run, so their implementations are not built.
+	defer emit.WithoutHostBlocks(file)()
 	generated, err := emit.Translate(runner.Language(), file)
 	if err != nil {
 		return nil, err
@@ -131,6 +106,9 @@ func CheckFiles(ctx context.Context, paths []string, runner Runner, seed uint64,
 
 	labels := labels(public.Functions)
 	result := &Result{Succeeded: map[string]int{}}
+	for _, fn := range emit.Unchecked(file, runner.Language(), Tested) {
+		result.Skipped = append(result.Skipped, fn.Name)
+	}
 	var input strings.Builder
 	var cases []Case
 	var expected []outcome
