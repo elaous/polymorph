@@ -16,6 +16,12 @@ import (
 
 const seed = 1
 
+// These fail by design, or no generated input reaches success.
+var alwaysFail = map[string][]string{
+	"edges.proto": {"H"},
+	"folded.poly": {"item_in_two_loops", "zero_divisor"},
+}
+
 func TestConformance(t *testing.T) {
 	files, err := testfiles.Glob("../../testdata/functions/*")
 	if err != nil || len(files) == 0 {
@@ -29,7 +35,6 @@ func TestConformance(t *testing.T) {
 	if err != nil || len(records) == 0 {
 		t.Fatal("no record test files", err)
 	}
-	checked := slices.Concat(strings, records)
 	for _, runner := range Runners() {
 		t.Run(runner.Language(), func(t *testing.T) {
 			files := slices.Concat(files, strings, records)
@@ -60,7 +65,7 @@ func TestConformance(t *testing.T) {
 					}
 					for name, n := range result.Succeeded {
 						t.Logf("%s: %d cases succeed", name, n)
-						if n == 0 && slices.Contains(checked, file) {
+						if n == 0 && !slices.Contains(alwaysFail[filepath.Base(file)], name) {
 							t.Errorf("%s: every case fails", name)
 						}
 					}

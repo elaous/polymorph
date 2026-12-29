@@ -170,6 +170,15 @@ function encode(out: string[], shape: Shape, value: any): void {
   }
 }
 
+// Clears the maps and sets of an argument.
+function empty(value: unknown): void {
+  if (value instanceof Map || value instanceof Set) {
+    value.clear();
+  } else if (value instanceof Object && !(value instanceof Uint8Array)) {
+    Object.values(value).forEach(empty);
+  }
+}
+
 const rangeFailures = [
   "integer overflow",
   "index out of range",
@@ -234,6 +243,9 @@ for (const line of input.split("\n")) {
   }
   if (fn.result.kind === "list") {
     expect(Array.isArray(result), result, "array");
+  }
+  if (fn.copies) {
+    args.forEach(empty);
   }
   const out = ["ok"];
   encode(out, fn.result, result);

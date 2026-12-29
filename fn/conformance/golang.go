@@ -42,6 +42,12 @@ func (goRunner) Program(f *ir.File, generated map[string]string) (Program, error
 		}
 		fmt.Fprintf(&list, "generated.%s,\n", name)
 	}
+	list.WriteString("}\n\nvar copies = []bool{\n")
+	for _, fn := range f.Functions {
+		if !fn.Private {
+			fmt.Fprintf(&list, "%t,\n", copies(fn))
+		}
+	}
 	list.WriteString("}\n")
 	files["functions.go"] = list.String()
 	return Program{

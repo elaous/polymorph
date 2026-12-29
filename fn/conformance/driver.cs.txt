@@ -38,6 +38,26 @@ internal static partial class Driver
         return items;
     }
 
+    // Clears the maps and sets of an argument, so aliases show.
+    private static void Empty(object? value)
+    {
+        var type = value?.GetType();
+        if (type?.GetMethod("Clear", System.Type.EmptyTypes) is { } clear)
+        {
+            clear.Invoke(value, null);
+        }
+        else if (type is { IsPrimitive: false, IsArray: false } && type != typeof(string))
+        {
+            foreach (var property in type.GetProperties())
+            {
+                if (property.GetIndexParameters().Length == 0)
+                {
+                    Empty(property.GetValue(value));
+                }
+            }
+        }
+    }
+
     private static HashSet<T> ReadSet<T>(Func<T> read)
     {
         var count = ReadInt32();

@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -147,6 +148,15 @@ func Check(path string, runner Runner, seed uint64, dir string) (*Result, error)
 		}
 	}
 	return result, nil
+}
+
+// copies reports a result whose maps and sets must be new ones.
+func copies(fn *ir.Function) bool {
+	container := func(t ir.Type) bool { return t.Kind == ir.Map || t.Kind == ir.Set }
+	if m := fn.Result.Message; m != nil && m.Results {
+		return slices.ContainsFunc(m.Fields, func(f *ir.Field) bool { return container(f.Type) })
+	}
+	return !fn.Stream && container(fn.Result)
 }
 
 func execute(program Program, dir, input string) (string, error) {

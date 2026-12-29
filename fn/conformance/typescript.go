@@ -83,8 +83,8 @@ func (typescriptRunner) Program(f *ir.File, generated map[string]string) (Progra
 		if err != nil {
 			return Program{}, err
 		}
-		fmt.Fprintf(&table, "  { call: generated.%s as Function, params: %s, result: %s, stream: %t },\n",
-			names[i], in, out, fn.Stream)
+		fmt.Fprintf(&table, "  { call: generated.%s as Function, params: %s, result: %s, stream: %t, copies: %t },\n",
+			names[i], in, out, fn.Stream, copies(fn))
 	}
 	table.WriteString("];\n")
 	files["functions.ts"] = table.String()

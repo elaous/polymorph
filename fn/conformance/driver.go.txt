@@ -122,6 +122,22 @@ func encode(out *strings.Builder, v reflect.Value) {
 	}
 }
 
+// empty clears the maps and sets of an argument.
+func empty(v reflect.Value) {
+	switch v.Kind() {
+	case reflect.Map:
+		v.Clear()
+	case reflect.Struct:
+		for i := 0; i < v.NumField(); i++ {
+			empty(v.Field(i))
+		}
+	case reflect.Pointer:
+		if !v.IsNil() {
+			empty(v.Elem())
+		}
+	}
+}
+
 func pad(out *strings.Builder, bits uint64, width int) {
 	s := strconv.FormatUint(bits, 16)
 	out.WriteString(" " + strings.Repeat("0", width-len(s)) + s)
@@ -164,7 +180,8 @@ func main() {
 			return
 		}
 		tokens = strings.Fields(line)
-		f := reflect.ValueOf(functions[must(strconv.Atoi(next()))])
+		index := must(strconv.Atoi(next()))
+		f := reflect.ValueOf(functions[index])
 		args := make([]reflect.Value, f.Type().NumIn())
 		for i := range args {
 			args[i] = reflect.New(f.Type().In(i)).Elem()
@@ -188,6 +205,11 @@ func main() {
 		if streams {
 			out.WriteString("stream" + stream(results[0], most) + "\n")
 			continue
+		}
+		if copies[index] {
+			for _, arg := range args {
+				empty(arg)
+			}
 		}
 		var answer strings.Builder
 		for _, result := range results {

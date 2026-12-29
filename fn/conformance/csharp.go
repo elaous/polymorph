@@ -185,6 +185,11 @@ func csharpCalls(f *ir.File) string {
 			fmt.Fprintf(&out, "                var most = ReadInt32();\n")
 		}
 		fmt.Fprintf(&out, "                var result = %s(%s);\n", names.Functions[i], strings.Join(args, ", "))
+		if copies(fn) {
+			for _, arg := range args {
+				fmt.Fprintf(&out, "                Empty(%s);\n", arg)
+			}
+		}
 		answer := write(fn.Result, "result", 0)
 		if fn.Stream {
 			answer = "WriteStream(result, most, x0 => { " + write(*fn.Result.Elem, "x0", 1) + " });"
