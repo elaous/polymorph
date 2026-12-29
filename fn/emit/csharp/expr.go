@@ -273,6 +273,9 @@ func (b *body) print(e ir.Expr) (string, int) {
 		if b.memory[e.Var] {
 			return b.vars[e.Var] + ".Span", precAtom
 		}
+		if e.Var.Type.Kind == ir.Bytes && b.builders[e.Var] != "" {
+			return b.builders[e.Var] + ".WrittenSpan", precAtom
+		}
 		return b.vars[e.Var], precAtom
 	case *ir.Select:
 		field := b.operand(e.X, precAtom) + "." + b.fields[e.Field]
@@ -310,6 +313,9 @@ func (b *body) print(e ir.Expr) (string, int) {
 	case *ir.Len:
 		return b.operand(e.X, precAtom) + "." + b.length(e.X), precAtom
 	case *ir.RuneCount:
+		if r, ok := e.X.(*ir.Ref); ok && b.counts[r.Var] != "" {
+			return b.counts[r.Var], precAtom
+		}
 		return b.use(codePointCount) + "(" + b.expr(e.X) + ")", precAtom
 	case *ir.At:
 		x := b.operand(e.X, precAtom)
@@ -437,6 +443,12 @@ func (b *body) pair(x, y ir.Expr) string {
 }
 
 func (b *body) binary(e *ir.Binary) (string, int) {
+	if v, whenTrue, ok := emptiness(e); ok && v.Type.Kind == ir.String && b.builders[v] != "" {
+		if whenTrue {
+			return b.builders[v] + ".Length == 0", precEquality
+		}
+		return b.builders[v] + ".Length != 0", precEquality
+	}
 	k := e.X.Type().Kind
 	op := operators[e.Op]
 	switch {

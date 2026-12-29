@@ -1,0 +1,53 @@
+package sample.v1
+
+import "money.poly"
+
+// One product in an order.
+struct Line {
+  name: string
+  unit_cents: int64, quantity: int32
+  note?: string
+  tags: list<string>
+}
+
+struct Point { x: float64, y: float64 }
+
+host Store {
+  function load(id: string) -> Line
+  function save(line: Line) -> bool
+}
+
+const MAX_ITEMS = 100
+private const RETRIES: int32 = 3
+const ATTEMPTS = RETRIES + RETRIES
+
+private function twice(x: int64) -> int64 { x * 2 }
+
+function div_mod(a: int64, b: int64) -> (quotient: int64, remainder: int64) {
+  require b != 0, "b is zero"
+  (quotient: a / b, remainder: a % b)
+}
+
+function total(
+  lines: list<Line>,
+) -> int64 {
+  require size(lines) <= MAX_ITEMS && !(size(lines) == 0), 'bad \n size'
+  let (quotient, remainder: rest) = div_mod(7, 2)
+  let big = 0x1Fu + 10u
+  let huge = 2.5e3
+  let raw = r"a\d" + """triple "quoted" // text"""
+  let data = b"\x00"
+  let doubled = twice(rest)
+  reduce(lines, line, acc, quotient + doubled, acc + line.unit_cents * int64(line.quantity))
+    + int64(big) + int64(huge) + size(raw) + size(data)
+}
+
+function build(n: string) -> Line {
+  let found = has(Line{name: n, unit_cents: 5, quantity: int32(1), tags: []}.note) ? true : false
+  Line{
+    name: n == "a" ? n + (math.abs(-1) > 0 ? "a" : "b") : n,
+    unit_cents: found ? 5 : 0,
+    quantity: int32(1),
+    tags: [],
+  }
+}
