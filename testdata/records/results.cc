@@ -263,6 +263,15 @@ ReboundResult Rebound(std::int64_t a) {
   return ReboundResult{.total = total, .count = count};
 }
 
+ManyResult Many(std::int64_t a, std::string_view s) {
+  return ManyResult{.b = a, .c = a, .d = a, .e = a, .f = a, .g = std::string(s),
+          .h = std::vector<std::string>{std::string(s)}, .j =
+          std::vector<std::uint8_t>{}, .k =
+          std::vector<std::vector<std::uint8_t>>{std::vector<std::uint8_t>{}},
+          .l = std::string(s), .m = std::string(s), .n =
+          std::vector<double>{1.5}, .o = a > 0};
+}
+
 namespace {
 
 ZeroOneResult ZeroOne() {

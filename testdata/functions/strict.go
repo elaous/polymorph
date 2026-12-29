@@ -8,6 +8,16 @@ import (
 	"unicode/utf8"
 )
 
+var (
+	errIndex = errors.New("index out of range")
+)
+
+type Cell struct {
+	N int64
+	F float64
+	B bool
+}
+
 // Cases whose output once failed a formatter or linter.
 func LongChain(alpha, beta, gamma, delta float64) float64 {
 	return alpha + beta - gamma + delta - alpha + beta - gamma + delta - alpha + beta - gamma + delta - alpha + beta - gamma + delta
@@ -105,6 +115,98 @@ func ConstantSizes(s string) bool {
 
 func BoundSizes() bool {
 	return utf8.RuneCountInString("abc") == 0
+}
+
+func ConstantOnTheLeft(x int64) bool {
+	return false
+}
+
+func EqualToANarrowedValue(x, y int64) bool {
+	return x == 1 && y == x && y == 2
+}
+
+func NarrowedByBothBranches(x int64, f bool) bool {
+	result := x == 2
+	if f {
+		result = x == 1
+	}
+	return result && x == 3
+}
+
+func NarrowedBranches(x int64) bool {
+	y := int64(2)
+	if x == 1 {
+		y = x
+	}
+	return y == 3
+}
+
+func DeniedTwice(p bool) bool {
+	return true
+}
+
+func ComparedWithItself(p bool) bool {
+	return true
+}
+
+func NanChecks(x float64) bool {
+	return x != x || x == x && x <= x
+}
+
+func FailingSelfComparison(xs []Cell, i int64) (bool, error) {
+	item, err := at(xs, i)
+	if err != nil {
+		return false, err
+	}
+	item1, err := at(xs, i)
+	if err != nil {
+		return false, err
+	}
+	return item.N <= item1.N, nil
+}
+
+func FailingBoolComparison(xs []Cell, i int64) (bool, error) {
+	item, err := at(xs, i)
+	if err != nil {
+		return false, err
+	}
+	item1, err := at(xs, i)
+	if err != nil {
+		return false, err
+	}
+	return item.B == item1.B, nil
+}
+
+func FailingFloatLess(xs []Cell, i int64) (bool, error) {
+	item, err := at(xs, i)
+	if err != nil {
+		return false, err
+	}
+	item1, err := at(xs, i)
+	if err != nil {
+		return false, err
+	}
+	return item.F < item1.F, nil
+}
+
+func FailingFloatGreater(xs []Cell, i int64) (bool, error) {
+	item, err := at(xs, i)
+	if err != nil {
+		return false, err
+	}
+	item1, err := at(xs, i)
+	if err != nil {
+		return false, err
+	}
+	return item.F > item1.F, nil
+}
+
+func at[T any](s []T, i int64) (T, error) {
+	if i < 0 || i >= int64(len(s)) {
+		var zero T
+		return zero, errIndex
+	}
+	return s[i], nil
 }
 
 func concat(a, b []byte) []byte {

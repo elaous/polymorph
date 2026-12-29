@@ -359,7 +359,11 @@ func (b *body) literal(e ir.Expr) bool {
 	case *ir.Const:
 		return e.T.Kind != ir.Bytes
 	case *ir.Cond:
-		return b.literal(e.Then) && b.literal(e.Else)
+		release := b.narrow(e.If, true)
+		then := b.literal(e.Then)
+		release()
+		defer b.narrow(e.If, false)()
+		return then && b.literal(e.Else)
 	case *ir.Ref:
 		return b.literals[e.Var] || b.narrowed[b.expr(e)] > 0
 	case *ir.Select:
@@ -383,6 +387,17 @@ func (b *body) narrow(e ir.Expr, truth bool) func() {
 	}
 }
 
+// both lists what x and then y narrow.
+func (b *body) both(x ir.Expr, xTruth bool, y ir.Expr, yTruth bool) []string {
+	found := b.facts(x, xTruth)
+	defer b.narrow(x, xTruth)()
+	return append(found, b.facts(y, yTruth)...)
+}
+
+func common(x, y []string) []string {
+	return slices.DeleteFunc(x, func(name string) bool { return !slices.Contains(y, name) })
+}
+
 // facts lists the references tsc narrows where e is truth.
 func (b *body) facts(e ir.Expr, truth bool) []string {
 	switch e := e.(type) {
@@ -394,22 +409,32 @@ func (b *body) facts(e ir.Expr, truth bool) []string {
 		if e.Op == ir.Not {
 			return b.facts(e.X, !truth)
 		}
+	case *ir.Cond:
+		then := b.both(e.If, true, e.Then, truth)
+		other := b.both(e.If, false, e.Else, truth)
+		return common(then, other)
 	case *ir.Binary:
 		switch e.Op {
 		case ir.And, ir.Or:
-			x, y := b.facts(e.X, truth), b.facts(e.Y, truth)
 			if truth == (e.Op == ir.And) {
-				return append(x, y...)
+				return b.both(e.X, truth, e.Y, truth)
 			}
 			// Either side may be the reason: keep what both narrow.
-			return slices.DeleteFunc(x, func(name string) bool { return !slices.Contains(y, name) })
+			return common(b.facts(e.X, truth), b.both(e.X, !truth, e.Y, truth))
 		case ir.Eq, ir.Ne:
-			if _, ok := e.Y.(*ir.Const); ok && truth == (e.Op == ir.Eq) {
-				switch e.X.(type) {
+			if truth != (e.Op == ir.Eq) {
+				return nil
+			}
+			var found []string
+			for _, side := range [][2]ir.Expr{{e.X, e.Y}, {e.Y, e.X}} {
+				switch side[0].(type) {
 				case *ir.Ref, *ir.Select:
-					return []string{b.expr(e.X)}
+					if b.literal(side[1]) {
+						found = append(found, b.expr(side[0]))
+					}
 				}
 			}
+			return found
 		}
 	}
 	return nil

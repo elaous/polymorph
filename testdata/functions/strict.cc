@@ -12,6 +12,7 @@
 #include <cstddef>
 #include <initializer_list>
 #include <stdexcept>
+#include <utility>
 
 // Fused multiply-add changes results. Clang -ffp-contract=fast overrides this.
 #if defined(__clang__)
@@ -22,6 +23,14 @@
 
 namespace strict::v1 {
 namespace {
+
+template <typename Items>
+decltype(auto) CheckedAt(const Items& items, std::int64_t index) {
+  if (index < 0 || std::cmp_greater_equal(index, items.size())) {
+    throw std::out_of_range("index out of range");
+  }
+  return items[static_cast<std::size_t>(index)];
+}
 
 std::size_t CodePointCount(std::string_view text) {
   // Every byte except a continuation byte starts a code point.
@@ -148,6 +157,51 @@ bool ConstantSizes(std::string_view s) {
 
 bool BoundSizes() noexcept {
   return CodePointCount("abc") == 0;
+}
+
+bool ConstantOnTheLeft(std::int64_t /*x*/) noexcept {
+  return false;
+}
+
+bool EqualToANarrowedValue(std::int64_t x, std::int64_t y) noexcept {
+  return x == 1 && y == x && y == 2;
+}
+
+bool NarrowedByBothBranches(std::int64_t x, bool f) noexcept {
+  return (f ? x == 1 : x == 2) && x == 3;
+}
+
+bool NarrowedBranches(std::int64_t x) noexcept {
+  const std::int64_t y = x == 1 ? x : 2;
+  return y == 3;
+}
+
+bool DeniedTwice(bool /*p*/) noexcept {
+  return true;
+}
+
+bool ComparedWithItself(bool /*p*/) noexcept {
+  return true;
+}
+
+bool NanChecks(double x) noexcept {
+  return x != x || (x == x && x <= x);
+}
+
+bool FailingSelfComparison(std::span<const Cell> xs, std::int64_t i) {
+  return CheckedAt(xs, i).n <= CheckedAt(xs, i).n;
+}
+
+bool FailingBoolComparison(std::span<const Cell> xs, std::int64_t i) {
+  return CheckedAt(xs, i).b == CheckedAt(xs, i).b;
+}
+
+bool FailingFloatLess(std::span<const Cell> xs, std::int64_t i) {
+  return CheckedAt(xs, i).f < CheckedAt(xs, i).f;
+}
+
+bool FailingFloatGreater(std::span<const Cell> xs, std::int64_t i) {
+  return CheckedAt(xs, i).f > CheckedAt(xs, i).f;
 }
 
 }  // namespace strict::v1
