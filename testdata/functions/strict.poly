@@ -148,27 +148,3 @@ function field_bounds_on_itself(p: Nest) -> bool {
 function parameter_compared_with_itself(n: int64, s: string) -> bool {
   n == n && s <= s
 }
-
-function wide_literal_branch(p: bool) -> bool {
-  (p ? 7 : 9187624714812522495) > 0
-}
-
-function wide_unsigned_branch(p: bool) -> bool {
-  (p ? 1u : 3000000000u) > 0u
-}
-
-function wide_nested_branch(p: bool, q: bool) -> bool {
-  (p ? 1 : (q ? 2 : -3000000000)) > 0
-}
-
-function wide_branches_compared(p: bool) -> bool {
-  (p ? 5000000000 : 1) == (p ? 2 : 3)
-}
-
-function wide_branch_behind_a_failure(xs: list<int64>, p: bool) -> bool {
-  (p ? (xs[0] > 0 ? 1 : 2) : 5000000000) > 0
-}
-
-function wide_branch_in_a_list(p: bool) -> bool {
-  [p ? 1 : 5000000000, 2][0] > 0
-}

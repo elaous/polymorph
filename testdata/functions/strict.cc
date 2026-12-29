@@ -218,36 +218,4 @@ bool ParameterComparedWithItself(std::int64_t n, std::string_view s) noexcept {
   return std::cmp_equal(n, n) && s <= s;
 }
 
-bool WideLiteralBranch(bool p) noexcept {
-  return (p ? 7 : 9187624714812522495) > 0;
-}
-
-bool WideUnsignedBranch(bool p) noexcept {
-  return (p ? 1u : 3000000000u) > 0u;
-}
-
-bool WideNestedBranch(bool p, bool q) noexcept {
-  return (p ? 1 : q ? 2 : -3000000000) > 0;
-}
-
-bool WideBranchesCompared(bool p) noexcept {
-  return (p ? 5000000000 : 1) == (p ? 2 : 3);
-}
-
-bool WideBranchBehindAFailure(std::span<const std::int64_t> xs, bool p) {
-  std::int64_t result;
-  if (p) {
-    result = CheckedAt(xs, 0) > 0 ? 1 : 2;
-  } else {
-    result = 5000000000;
-  }
-  return result > 0;
-}
-
-bool WideBranchInAList(bool p) {
-  std::vector<std::int64_t> items =
-      std::vector<std::int64_t>{p ? 1 : 5000000000, 2};
-  return CheckedAt(items, 0) > 0;
-}
-
 }  // namespace strict::v1

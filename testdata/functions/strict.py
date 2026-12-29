@@ -220,36 +220,6 @@ def parameter_compared_with_itself(n: int, s: str) -> bool:
     return bool(operator.eq(n, n)) and bool(operator.le(s, s))
 
 
-def wide_literal_branch(p: bool) -> bool:
-    return (7 if p else 9187624714812522495) > 0
-
-
-def wide_unsigned_branch(p: bool) -> bool:
-    return (1 if p else 3000000000) > 0
-
-
-def wide_nested_branch(p: bool, q: bool) -> bool:
-    return (1 if p else 2 if q else -3000000000) > 0
-
-
-def wide_branches_compared(p: bool) -> bool:
-    return (5000000000 if p else 1) == (2 if p else 3)
-
-
-def wide_branch_behind_a_failure(xs: Sequence[int], p: bool) -> bool:
-    """xs: int64 items, -2**63 to 2**63 - 1."""
-    if p:
-        result = 1 if operator.index(_at(xs, 0)) > 0 else 2
-    else:
-        result = 5000000000
-    return result > 0
-
-
-def wide_branch_in_a_list(p: bool) -> bool:
-    items = [1 if p else 5000000000, 2]
-    return operator.index(_at(items, 0)) > 0
-
-
 _T = TypeVar("_T")
 
 

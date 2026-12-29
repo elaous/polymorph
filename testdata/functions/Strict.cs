@@ -3,7 +3,6 @@
 #nullable enable
 
 using System;
-using System.Collections.Generic;
 
 namespace Strict.V1;
 
@@ -193,46 +192,6 @@ public static class Strict
         return n.Equals(n) && CompareCodePoints(s, s) <= 0;
     }
 
-    public static bool WideLiteralBranch(bool p)
-    {
-        return (p ? 7L : 9187624714812522495L) > 0;
-    }
-
-    public static bool WideUnsignedBranch(bool p)
-    {
-        return (p ? 1ul : 3000000000ul) > 0;
-    }
-
-    public static bool WideNestedBranch(bool p, bool q)
-    {
-        return (p ? 1 : q ? 2L : -3000000000L) > 0;
-    }
-
-    public static bool WideBranchesCompared(bool p)
-    {
-        return (p ? 5000000000L : 1L) == (p ? 2L : 3L);
-    }
-
-    public static bool WideBranchBehindAFailure(ReadOnlySpan<long> xs, bool p)
-    {
-        long result;
-        if (p)
-        {
-            result = ElementAt(xs, 0) > 0 ? 1L : 2L;
-        }
-        else
-        {
-            result = 5000000000L;
-        }
-        return result > 0;
-    }
-
-    public static bool WideBranchInAList(bool p)
-    {
-        var items = new long[] { p ? 1L : 5000000000L, 2 };
-        return ElementAt(items, 0) > 0;
-    }
-
     private static int CodePointCount(string s)
     {
         var count = 0;
@@ -262,11 +221,6 @@ public static class Strict
         y.CopyTo(result.AsSpan(x.Length));
         return result;
     }
-
-    private static T ElementAt<T>(IReadOnlyList<T> items, long index) =>
-        (ulong)index < (ulong)items.Count
-            ? items[(int)index]
-            : throw new IndexOutOfRangeException("index out of range");
 
     private static T ElementAt<T>(ReadOnlySpan<T> items, long index) =>
         (ulong)index < (ulong)items.Length

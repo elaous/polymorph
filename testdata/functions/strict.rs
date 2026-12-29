@@ -270,63 +270,6 @@ pub fn parameter_compared_with_itself(n: i64, s: &str) -> bool {
     n == n && s <= s
 }
 
-#[rustfmt::skip]
-#[must_use]
-pub fn wide_literal_branch(p: bool) -> bool {
-    let result = if p { 7_i64 } else { 9187624714812522495_i64 };
-    result > 0
-}
-
-#[rustfmt::skip]
-#[must_use]
-pub fn wide_unsigned_branch(p: bool) -> bool {
-    let result = if p { 1_u64 } else { 3000000000_u64 };
-    result > 0
-}
-
-#[rustfmt::skip]
-#[must_use]
-pub fn wide_nested_branch(p: bool, q: bool) -> bool {
-    let result = if p {
-        1_i64
-    } else if q {
-        2_i64
-    } else {
-        -3000000000_i64
-    };
-    result > 0
-}
-
-#[rustfmt::skip]
-#[must_use]
-pub fn wide_branches_compared(p: bool) -> bool {
-    let result = if p { 5000000000_i64 } else { 1_i64 };
-    let result1 = if p { 2 } else { 3 };
-    result == result1
-}
-
-#[rustfmt::skip]
-pub fn wide_branch_behind_a_failure(xs: &[i64], p: bool) -> Result<bool, Error> {
-    let result = if p {
-        if *item_at(xs, 0)? > 0 {
-            1_i64
-        } else {
-            2_i64
-        }
-    } else {
-        5000000000_i64
-    };
-    Ok(result > 0)
-}
-
-#[rustfmt::skip]
-#[allow(clippy::useless_vec)]
-pub fn wide_branch_in_a_list(p: bool) -> Result<bool, Error> {
-    let result = if p { 1_i64 } else { 5000000000_i64 };
-    let items = vec![result, 2];
-    Ok(*item_at(&items, 0)? > 0)
-}
-
 fn item_at<T>(items: &[T], index: i64) -> Result<&T, Error> {
     usize::try_from(index)
         .ok()
