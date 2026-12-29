@@ -189,7 +189,7 @@ pub fn wide_product(i: bool) -> f64 {
 #[rustfmt::skip]
 #[must_use]
 pub fn wide_unsigned(i: bool) -> u64 {
-    let result = if i { 4000000000 } else { 1 };
+    let result = if i { 4000000000_u64 } else { 1_u64 };
     result * 2_u64
 }
 

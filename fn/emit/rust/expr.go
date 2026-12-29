@@ -103,6 +103,9 @@ func (b *body) owned(e ir.Expr) *node {
 		if b.temps[e] != nil {
 			break
 		}
+		if wide(c) {
+			return b.typed(c)
+		}
 		return b.choose(b.value(c.If), b.owned(c.Then), b.owned(c.Else))
 	case *ir.Clone:
 		return b.owned(c.X)
@@ -205,6 +208,22 @@ func (b *body) typed(e ir.Expr) *node {
 		}
 	}
 	return b.value(e)
+}
+
+// wide reports a literal that i32, Rust's fallback, cannot hold.
+func wide(e ir.Expr) bool {
+	switch e := e.(type) {
+	case *ir.Const:
+		switch v := e.Value.(type) {
+		case int64:
+			return e.T.Kind != ir.Index && (v < math.MinInt32 || v > math.MaxInt32)
+		case uint64:
+			return v > math.MaxInt32
+		}
+	case *ir.Cond:
+		return wide(e.Then) || wide(e.Else)
+	}
+	return false
 }
 
 // discard evaluates a condition whose branches agree.
@@ -522,6 +541,9 @@ func (b *body) natural(e ir.Expr) (*node, form) {
 		}
 		return b.binary(e), scalar
 	case *ir.Cond:
+		if wide(e) {
+			return b.typed(e), scalar
+		}
 		if isCopy(e.Type()) {
 			return b.choose(b.value(e.If), b.value(e.Then), b.value(e.Else)), scalar
 		}
