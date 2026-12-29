@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/elaous/polymorph/fn/emit"
+	"github.com/elaous/polymorph/fn/emit/rust/format"
 	"github.com/elaous/polymorph/fn/ir"
 )
 
@@ -117,7 +118,11 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 	out.WriteString(g.patternSource())
 	out.WriteString(funcs.String())
 	out.WriteString(helpers)
-	return map[string]string{moduleName(file.Base()) + ".rs": out.String()}, nil
+	source, err := format.Source(out.String())
+	if err != nil {
+		return nil, fmt.Errorf("lay out %s: %w", file.Source, err)
+	}
+	return map[string]string{moduleName(file.Base()) + ".rs": source}, nil
 }
 
 func (g *generator) constantSource() string {

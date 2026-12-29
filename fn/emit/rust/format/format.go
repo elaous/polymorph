@@ -1,0 +1,364 @@
+// Package format lays out generated Rust as rustfmt does by default.
+//
+// It covers the constructs that the emitter writes and refuses others.
+package format
+
+import (
+	"strings"
+)
+
+// rounds bounds the passes; rustfmt itself is not always idempotent.
+const rounds = 4
+
+// Source lays out a module.
+func Source(src string) (string, error) {
+	for range rounds {
+		out, err := once(src)
+		if err != nil || out == src {
+			return out, err
+		}
+		src = out
+	}
+	return src, nil
+}
+
+func once(src string) (out string, err error) {
+	toks, err := lex(src)
+	if err != nil {
+		return "", err
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			failed, ok := r.(syntaxError)
+			if !ok {
+				panic(r)
+			}
+			err = failed.error
+		}
+	}()
+	f := &module{parser: parser{src: src, toks: toks}, printer: printer{seen: map[request]result{}}}
+	for f.peek().class != end {
+		f.item()
+	}
+	f.keep(len(src))
+	return f.out.String(), nil
+}
+
+// module copies what lies between the items that it lays out.
+type module struct {
+	parser
+	printer
+	out    strings.Builder
+	copied int
+}
+
+// keep copies the source up to an offset.
+func (m *module) keep(to int) {
+	m.out.WriteString(m.src[m.copied:to])
+	m.copied = to
+}
+
+// replace writes text for the tokens just parsed, or keeps them.
+func (m *module) replace(from int, text string, ok bool) {
+	m.keep(from)
+	if ok {
+		m.out.WriteString(text)
+		m.copied = m.toks[m.at-1].to
+	}
+	m.keep(m.toks[m.at-1].to)
+}
+
+func (m *module) item() {
+	skipped := false
+	for m.accept("#") {
+		from := m.at
+		m.group("[", "]")
+		skipped = skipped || m.toks[from+1].text == "rustfmt" && m.toks[from+3].text == "skip"
+	}
+	from := m.peek().from
+	at := m.at
+	prefix := ""
+	if m.accept("pub") {
+		prefix = "pub "
+	}
+	if m.is("async") {
+		m.at++
+		prefix += "async "
+	}
+	switch {
+	case skipped:
+		m.rest()
+	case m.accept("fn"):
+		m.function(from, prefix, 0)
+	case m.accept("struct"):
+		m.structure(from, prefix)
+	case m.accept("const"):
+		m.constant(from, prefix)
+	case m.accept("trait"):
+		m.trait(from, prefix)
+	default:
+		m.at = at
+		m.rest()
+	}
+}
+
+// group skips a balanced pair of brackets.
+func (m *module) group(open, close string) {
+	m.expect(open)
+	for depth := 1; depth > 0; m.at++ {
+		switch {
+		case m.is(open):
+			depth++
+		case m.is(close):
+			depth--
+		case m.peek().class == end:
+			m.fail(close)
+		}
+	}
+}
+
+// rest skips an item that is written in its final form.
+func (m *module) rest() {
+	for !m.is("{") {
+		if m.peek().class == end {
+			m.fail("an item")
+		}
+		if m.accept(";") {
+			return
+		}
+		m.at++
+	}
+	m.group("{", "}")
+}
+
+func (m *module) constant(from int, prefix string) {
+	name := m.name()
+	m.expect(":")
+	typed := m.parser.typed()
+	m.expect("=")
+	value := m.whole()
+	m.expect(";")
+	head := prefix + "const " + name + ": "
+	s := indented(0, 0)
+	text, ok := m.printer.typed(typed, s.left(len(head)+2))
+	if !ok {
+		text, ok = m.printer.typed(typed, s.nested())
+		head, text = strings.TrimSuffix(head, " "), s.nested().newline()+text
+	}
+	if ok {
+		text, ok = m.assigned(head+text+" =", value, m.printer.expr, s.sub(1))
+	}
+	m.replace(from, text+";", ok)
+}
+
+func (m *module) structure(from int, prefix string) {
+	head := prefix + "struct " + m.name()
+	m.replace(from, head, true)
+	if room := maxWidth - len(head); room < 2 || room == 2 && m.ahead(1).text == "}" {
+		m.out.WriteString("\n")
+		m.copied = m.peek().from
+	}
+	m.expect("{")
+	for !m.accept("}") {
+		from := m.peek().from
+		name := ""
+		if m.accept("pub") {
+			name = "pub "
+		}
+		name += m.name() + ":"
+		m.expect(":")
+		typed := m.parser.typed()
+		s := indented(tab, 0).sub(1)
+		text, ok := m.printer.typed(typed, s.left(len(name)+1))
+		if ok && single(text) {
+			text = name + " " + text
+		} else {
+			text, ok = m.assigned(name, typed, m.printer.typed, s)
+		}
+		m.replace(from, text, ok)
+		m.expect(",")
+	}
+}
+
+func (m *module) trait(from int, prefix string) {
+	head := prefix + "trait " + m.name()
+	m.replace(from, head, true)
+	if len(head)+2 > maxWidth {
+		m.out.WriteString("\n")
+		m.copied = m.peek().from
+	}
+	m.expect("{")
+	for !m.accept("}") {
+		from := m.peek().from
+		if m.accept("fn") {
+			m.function(from, "", tab)
+			continue
+		}
+		m.rest()
+	}
+}
+
+// function lays out a function, or only its signature within a trait.
+func (m *module) function(from int, prefix string, indent int) {
+	head := prefix + "fn "
+	name := m.name()
+	var generics, params []*node
+	if m.accept("<") {
+		generics, _ = m.listed(">", func() *node {
+			if m.peek().class == lifetime {
+				return m.parser.typed()
+			}
+			name := m.name()
+			if !m.accept(":") {
+				return &node{kind: mutable, text: name}
+			}
+			return m.parser.bounds(name + ": ")
+		})
+	}
+	m.expect("(")
+	params, _ = m.listed(")", m.param)
+	var returned *node
+	if m.accept("->") {
+		returned = m.parser.typed()
+	}
+	text, ok := m.signature(head, name, generics, params, returned, indent, m.is(";"))
+	if m.accept(";") {
+		m.replace(from, text+";", ok)
+		return
+	}
+	open := m.peek().from
+	body := m.parser.block()
+	block, _ := m.printer.block(body, indented(indent, 0))
+	if !ok {
+		m.keep(open)
+		m.replace(open, block, true)
+		return
+	}
+	brace := " "
+	if lastWidth(text)+2 > maxWidth-indent {
+		brace = "\n" + strings.Repeat(" ", indent)
+	}
+	m.replace(from, text+brace+block, true)
+}
+
+// param is a parameter with its source, which may stand as it is.
+func (m *module) param() *node {
+	from := m.peek().from
+	n := &node{kind: binding}
+	switch {
+	case m.is("&") && m.ahead(1).text == "self":
+		m.at += 2
+		n = &node{kind: literal, text: "&self"}
+	default:
+		n.x = m.single()
+		m.expect(":")
+		n.y = m.parser.typed()
+	}
+	n.source = m.src[from:m.toks[m.at-1].to]
+	return n
+}
+
+func (m *module) signature(head, name string, generics, params []*node, returned *node, indent int, required bool) (string, bool) {
+	s := indented(indent, 0)
+	used := indent + len(head)
+	text := head + name
+	if len(generics) > 0 {
+		reserved := 4
+		if required {
+			reserved = 2
+		}
+		at := shape{max(0, maxWidth-used-reserved), indent, 0, used}
+		list, ok := m.generics(name, generics, at)
+		if !ok {
+			return "", false
+		}
+		text = head + list
+	}
+	arrow := func(s shape) (string, bool) {
+		if returned == nil {
+			return "", true
+		}
+		out, ok := m.printer.typed(returned, s.legacy(s.width-3, 3))
+		return "-> " + out, ok
+	}
+	result, ok := arrow(s)
+	if !ok {
+		return "", false
+	}
+	size, room := 0, 0
+	if single(result) {
+		size = len(result)
+		if single(text) {
+			room = maxWidth - indent - len(text) - size - 2
+			if size > 0 {
+				room--
+			}
+			if required {
+				room--
+			} else {
+				room -= 2
+			}
+		}
+	}
+	room = max(0, room)
+	list, wrapped := m.params(params, room, s)
+	text += "("
+	apart := len(params) > 0 && (wrapped || len(list) > room)
+	switch {
+	case apart:
+		text += s.nested().newline() + list + s.newline() + ")"
+	default:
+		text += list
+		used := lastWidth(text) + firstWidth(result)
+		if single(text) {
+			used += indent
+		}
+		if len(params) == 0 && used+1 > maxWidth {
+			text += s.newline()
+		}
+		text += ")"
+	}
+	if returned == nil {
+		return text, true
+	}
+	move := false
+	if !apart && len(params) > 0 {
+		move = !single(text) || !single(result) || len(text)+indent+size+3 > maxWidth
+	}
+	at := s
+	if move {
+		at = s.nested()
+		text += at.newline()
+	} else {
+		text += " "
+		if next := s.left(lastWidth(text)); next.ok() {
+			at = next
+		}
+	}
+	if move || !single(result) {
+		if result, ok = arrow(at); !ok {
+			return "", false
+		}
+	}
+	return text + result, true
+}
+
+func (m *module) params(params []*node, room int, s shape) (string, bool) {
+	at := s.nested().sub(1)
+	var items []result
+	var texts []string
+	for _, x := range params {
+		text, ok := x.text, true
+		if x.kind == binding {
+			text, ok = m.parameter(x, at)
+		}
+		if !ok {
+			text = x.source
+		}
+		items, texts = append(items, result{text, true}), append(texts, text)
+	}
+	if arrange(items, room) == vertical {
+		return strings.Join(texts, ","+at.newline()) + ",", true
+	}
+	return strings.Join(texts, ", "), false
+}
