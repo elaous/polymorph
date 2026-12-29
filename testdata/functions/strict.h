@@ -38,6 +38,11 @@ struct Flags {
   bool c = false;
 };
 
+struct DividedFlagsResult {
+  std::int64_t quotient = 0;
+  bool ok = false;
+};
+
 // Cases whose output once failed a formatter or linter.
 [[nodiscard]] double LongChain(double alpha, double beta, double gamma,
                                double delta) noexcept;
@@ -126,6 +131,16 @@ struct Flags {
 [[nodiscard]] bool FallibleLocalReadElsewhere(std::span<const bool> xs,
                                               std::int64_t i);
 
+[[nodiscard]] bool BoundAndContradicted(std::span<const bool> xs,
+                                        std::int64_t i);
+
+[[nodiscard]] bool ExcludedValues(std::span<const std::int64_t> xs,
+                                  std::int64_t i);
+
+[[nodiscard]] DividedFlagsResult DividedFlags(std::int64_t a, std::int64_t b);
+
+[[nodiscard]] bool ResultsContradicted(std::int64_t a, std::int64_t b);
+
 [[nodiscard]] bool SameBranchesBehindAFailure(std::span<const bool> xs,
                                               std::int64_t i);
 
@@ -151,6 +166,11 @@ struct Flags {
 [[nodiscard]] bool RefusedUnlessOneOfTwo(bool a, bool b) noexcept;
 
 [[nodiscard]] bool RefusedUnlessEither(bool a, bool b) noexcept;
+
+[[nodiscard]] std::int64_t LongestText(
+    std::span<const std::string> xs) noexcept;
+
+[[nodiscard]] std::int64_t DistinctLetters();
 
 }  // namespace strict::v1
 

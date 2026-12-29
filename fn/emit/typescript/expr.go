@@ -445,6 +445,14 @@ func (b *body) literal(e ir.Expr) bool {
 // narrowing lists what tsc narrows when a condition holds or fails.
 type narrowing struct{ whenTrue, whenFalse []string }
 
+// aliasLimit is how many constant conditions tsc follows.
+const aliasLimit = 5
+
+type analysis struct {
+	e       ir.Expr
+	aliases int
+}
+
 // narrow records what e narrows, until the result is called.
 func (b *body) narrow(e ir.Expr, truth bool) func() {
 	found := b.facts(e).whenFalse
@@ -467,11 +475,12 @@ func (b *body) assume(names []string) func() {
 
 // facts visits each condition once, to stay polynomial.
 func (b *body) facts(e ir.Expr) narrowing {
-	if found, ok := b.analyzed[e]; ok {
+	key := analysis{e, b.aliases}
+	if found, ok := b.analyzed[key]; ok {
 		return found
 	}
 	found := b.infer(e)
-	b.analyzed[e] = found
+	b.analyzed[key] = found
 	return found
 }
 
@@ -488,8 +497,10 @@ func (b *body) infer(e ir.Expr) narrowing {
 			name := []string{b.expr(e)}
 			found := narrowing{name, name}
 			// tsc also narrows through a constant condition.
-			if r, ok := e.(*ir.Ref); ok && b.defined[r.Var] != nil {
+			if r, ok := e.(*ir.Ref); ok && b.defined[r.Var] != nil && b.aliases < aliasLimit {
+				b.aliases++
 				def := b.facts(b.defined[r.Var])
+				b.aliases--
 				found = narrowing{union(name, def.whenTrue), union(name, def.whenFalse)}
 			}
 			return found

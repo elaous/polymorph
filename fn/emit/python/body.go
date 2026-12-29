@@ -403,9 +403,16 @@ func (b *body) extremum(s ir.Stmt) bool {
 	return true
 }
 
+// isCall reports whether e prints as a call.
 func isCall(e ir.Expr) bool {
-	_, ok := e.(*ir.Call)
-	return ok
+	if converted, ok := e.(*ir.IndexToInt64); ok {
+		e = converted.X
+	}
+	switch e.(type) {
+	case *ir.Call, *ir.Len, *ir.RuneCount:
+		return true
+	}
+	return false
 }
 
 func (b *body) stmt(s ir.Stmt) {

@@ -23,8 +23,10 @@ type body struct {
 	literals map[*ir.Var]bool
 	// narrowed counts the conditions that narrow a reference.
 	narrowed map[string]int
-	analyzed map[ir.Expr]narrowing
-	defined  map[*ir.Var]ir.Expr
+	analyzed map[analysis]narrowing
+	// aliases counts the constants being followed.
+	aliases int
+	defined map[*ir.Var]ir.Expr
 	// host names the parameter that implements the host methods.
 	host string
 }
@@ -33,7 +35,7 @@ func (g *generator) function(out *strings.Builder, f *ir.Function) {
 	b := &body{generator: g, indent: 1, names: g.namer(), vars: map[*ir.Var]string{}, reads: emit.Reads(f.All())}
 	b.analyze(f)
 	b.literals, b.narrowed = map[*ir.Var]bool{}, map[string]int{}
-	b.analyzed, b.defined = map[ir.Expr]narrowing{}, map[*ir.Var]ir.Expr{}
+	b.analyzed, b.defined = map[analysis]narrowing{}, map[*ir.Var]ir.Expr{}
 	for _, called := range emit.Calls(f.All()) {
 		b.names.Unique(g.funcs[called])
 	}

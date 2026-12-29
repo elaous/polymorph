@@ -9,9 +9,12 @@
 
 #include <algorithm>
 #include <cmath>
+#include <concepts>
 #include <cstddef>
 #include <functional>
 #include <initializer_list>
+#include <limits>
+#include <set>
 #include <stdexcept>
 #include <utility>
 
@@ -49,6 +52,30 @@ std::vector<std::uint8_t> Concat(std::span<const std::uint8_t> a,
   return out;
 }
 
+template <std::signed_integral T>
+T CheckedDiv(T a, T b) {
+  if (b == 0) {
+    throw std::domain_error("division by zero");
+  }
+  if (b == -1 && a == std::numeric_limits<T>::min()) {
+    throw std::overflow_error("integer overflow");
+  }
+  return static_cast<T>(a / b);
+}
+
+std::vector<std::string> Split(std::string_view text,
+                               std::string_view separator) {
+  std::vector<std::string> parts;
+  std::size_t start = 0;
+  for (std::size_t end = text.find(separator); end != std::string_view::npos;
+       end = text.find(separator, start)) {
+    parts.emplace_back(text.substr(start, end - start));
+    start = end + separator.size();
+  }
+  parts.emplace_back(text.substr(start));
+  return parts;
+}
+
 std::string StrCat(std::initializer_list<std::string_view> parts) {
   std::size_t size = 0;
   for (std::string_view part : parts) {
@@ -60,6 +87,12 @@ std::string StrCat(std::initializer_list<std::string_view> parts) {
     out.append(part);
   }
   return out;
+}
+
+template <typename Items>
+auto ToSet(const Items& items) {
+  return std::set<typename Items::value_type, std::less<>>(items.begin(),
+                                                           items.end());
 }
 
 }  // namespace
@@ -226,17 +259,20 @@ bool SameBranchesAfterFolding(std::int64_t /*x*/, bool /*f*/) noexcept {
 
 bool FallibleLocalComparedWithItself(std::span<const bool> xs, std::int64_t i) {
   const bool b = CheckedAt(xs, i);
-  return std::equal_to<>{}(b, b);
+  static_cast<void>(b);
+  return true;
 }
 
 bool FallibleListWithAContradiction(std::span<const Row> xs, std::int64_t i) {
   const std::span<const std::int64_t> ys = CheckedAt(xs, i).items;
-  return !ys.empty() && ys.empty();
+  static_cast<void>(ys);
+  return false;
 }
 
 bool FallibleLocalBeforeAConstant(std::span<const bool> xs, std::int64_t i) {
   const bool b = CheckedAt(xs, i);
-  return b && false;
+  static_cast<void>(b);
+  return false;
 }
 
 bool FallibleLocalReadElsewhere(std::span<const bool> xs, std::int64_t i) {
@@ -244,15 +280,38 @@ bool FallibleLocalReadElsewhere(std::span<const bool> xs, std::int64_t i) {
   return b;
 }
 
+bool BoundAndContradicted(std::span<const bool> xs, std::int64_t i) {
+  const bool v = CheckedAt(xs, i);
+  static_cast<void>(v);
+  return false;
+}
+
+bool ExcludedValues(std::span<const std::int64_t> xs, std::int64_t i) {
+  const std::int64_t v = CheckedAt(xs, i);
+  static_cast<void>(v);
+  return false;
+}
+
+DividedFlagsResult DividedFlags(std::int64_t a, std::int64_t b) {
+  return DividedFlagsResult{.quotient = CheckedDiv(a, b), .ok = a > b};
+}
+
+bool ResultsContradicted(std::int64_t a, std::int64_t b) {
+  const auto [quotient, unused] = DividedFlags(a, b);
+  return !(quotient < 0) && quotient < 0;
+}
+
 bool SameBranchesBehindAFailure(std::span<const bool> xs, std::int64_t i) {
   const bool a = CheckedAt(xs, i);
-  const bool r = a ? true : true;
+  static_cast<void>(a);
+  const bool r = true;
   return r;
 }
 
 std::int64_t SameValuesBehindAFailure(std::span<const bool> xs, std::int64_t i) {
   const bool a = CheckedAt(xs, i);
-  const std::int64_t r = a ? 1 : 1;
+  static_cast<void>(a);
+  const std::int64_t r = 1;
   return r;
 }
 
@@ -311,6 +370,20 @@ bool RefusedUnlessOneOfTwo(bool a, bool b) noexcept {
 bool RefusedUnlessEither(bool a, bool b) noexcept {
   const bool r = !a || b ? false : true;
   return r;
+}
+
+std::int64_t LongestText(std::span<const std::string> xs) noexcept {
+  std::int64_t acc = 0;
+  for (const std::string& x : xs) {
+    if (static_cast<std::int64_t>(CodePointCount(x)) > acc) {
+      acc = static_cast<std::int64_t>(CodePointCount(x));
+    }
+  }
+  return acc;
+}
+
+std::int64_t DistinctLetters() {
+  return static_cast<std::int64_t>(ToSet(Split("a,b,a", ",")).size());
 }
 
 }  // namespace strict::v1

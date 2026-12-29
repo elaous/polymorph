@@ -5,11 +5,14 @@ package strictv1
 import (
 	"errors"
 	"math"
+	"strings"
 	"unicode/utf8"
 )
 
 var (
-	errIndex = errors.New("index out of range")
+	errDivisionByZero = errors.New("division by zero")
+	errIndex          = errors.New("index out of range")
+	errOverflow       = errors.New("integer overflow")
 )
 
 type Cell struct {
@@ -244,7 +247,8 @@ func FallibleLocalComparedWithItself(xs []bool, i int64) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	return b == b, nil
+	_ = b
+	return true, nil
 }
 
 func FallibleListWithAContradiction(xs []Row, i int64) (bool, error) {
@@ -253,7 +257,8 @@ func FallibleListWithAContradiction(xs []Row, i int64) (bool, error) {
 		return false, err
 	}
 	ys := item.Items
-	return len(ys) > 0 && len(ys) == 0, nil
+	_ = ys
+	return false, nil
 }
 
 func FallibleLocalBeforeAConstant(xs []bool, i int64) (bool, error) {
@@ -261,7 +266,8 @@ func FallibleLocalBeforeAConstant(xs []bool, i int64) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	return b && false, nil
+	_ = b
+	return false, nil
 }
 
 func FallibleLocalReadElsewhere(xs []bool, i int64) (bool, error) {
@@ -272,15 +278,47 @@ func FallibleLocalReadElsewhere(xs []bool, i int64) (bool, error) {
 	return b, nil
 }
 
+func BoundAndContradicted(xs []bool, i int64) (bool, error) {
+	v, err := at(xs, i)
+	if err != nil {
+		return false, err
+	}
+	_ = v
+	return false, nil
+}
+
+func ExcludedValues(xs []int64, i int64) (bool, error) {
+	v, err := at(xs, i)
+	if err != nil {
+		return false, err
+	}
+	_ = v
+	return false, nil
+}
+
+func DividedFlags(a, b int64) (quotient int64, ok bool, err error) {
+	quotient1, err := divInt(a, b)
+	if err != nil {
+		return 0, false, err
+	}
+	return quotient1, a > b, nil
+}
+
+func ResultsContradicted(a, b int64) (bool, error) {
+	quotient, _, err := DividedFlags(a, b)
+	if err != nil {
+		return false, err
+	}
+	return !(quotient < 0) && quotient < 0, nil
+}
+
 func SameBranchesBehindAFailure(xs []bool, i int64) (bool, error) {
 	a, err := at(xs, i)
 	if err != nil {
 		return false, err
 	}
+	_ = a
 	r := true
-	if a {
-		r = true
-	}
 	return r, nil
 }
 
@@ -289,10 +327,8 @@ func SameValuesBehindAFailure(xs []bool, i int64) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
+	_ = a
 	r := int64(1)
-	if a {
-		r = 1
-	}
 	return r, nil
 }
 
@@ -363,6 +399,24 @@ func RefusedUnlessEither(a, b bool) bool {
 	return r
 }
 
+func LongestText(xs []string) int64 {
+	acc := int64(0)
+	for _, x := range xs {
+		if int64(utf8.RuneCountInString(x)) > acc {
+			acc = int64(utf8.RuneCountInString(x))
+		}
+	}
+	return acc
+}
+
+func DistinctLetters() int64 {
+	return int64(len(toSet(strings.Split("a,b,a", ","))))
+}
+
+type signed interface {
+	~int8 | ~int16 | ~int32 | ~int64
+}
+
 func at[T any](s []T, i int64) (T, error) {
 	if i < 0 || i >= int64(len(s)) {
 		var zero T
@@ -373,4 +427,22 @@ func at[T any](s []T, i int64) (T, error) {
 
 func concat(a, b []byte) []byte {
 	return append(append(make([]byte, 0, len(a)+len(b)), a...), b...)
+}
+
+func divInt[T signed](a, b T) (T, error) {
+	if b == 0 {
+		return 0, errDivisionByZero
+	}
+	if b == -1 && a < 0 && a == -a {
+		return 0, errOverflow
+	}
+	return a / b, nil
+}
+
+func toSet[T comparable](items []T) map[T]struct{} {
+	set := make(map[T]struct{}, len(items))
+	for _, item := range items {
+		set[item] = struct{}{}
+	}
+	return set
 }

@@ -3,6 +3,7 @@ package python
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -282,6 +283,9 @@ func displayed(e ir.Expr) bool {
 		return true
 	case *ir.Binary:
 		return e.Op == ir.Add && e.Type().Kind == ir.List
+	case *ir.Call:
+		_, ok := literalSplit(e)
+		return ok
 	}
 	return false
 }
@@ -299,6 +303,13 @@ func (b *body) newSet(e *ir.NewSet) string {
 
 // setOf writes a set display where the items print as a list one.
 func setOf(e ir.Expr, items string) string {
+	if c, ok := e.(*ir.Call); ok {
+		if parts, ok := splitParts(c); ok {
+			// ruff refuses a repeated display item.
+			slices.Sort(parts)
+			return "{" + strings.Join(slices.Compact(parts), ", ") + "}"
+		}
+	}
 	// A converted list prints as map(...), not in brackets.
 	if displayed(e) && strings.HasPrefix(items, "[") && items != "[]" {
 		return "{" + items[1:len(items)-1] + "}"
@@ -431,7 +442,7 @@ func (b *body) binary(e *ir.Binary) (string, int) {
 	}
 	// ruff rejects comparing a name with itself.
 	// Rendering an operand twice doubles the work per level.
-	if e.Op.Comparison() && k.Float() && isName(e.X) && !ir.CanFail([]ir.Stmt{&ir.Return{Value: e.X}}) {
+	if e.Op.Comparison() && k.Float() && isName(e.X) && isName(e.Y) && !ir.CanFail([]ir.Stmt{&ir.Return{Value: e.X}}) {
 		if x := b.operand(e.X, precAtom); x == b.operand(e.Y, precAtom) {
 			if (e.Op == ir.Lt || e.Op == ir.Gt) && b.readsParam(e.X) {
 				return "False", precAtom
@@ -708,17 +719,23 @@ func (b *body) each(iterable string, list ir.Expr) string {
 
 // literalSplit writes the result of splitting one constant by another.
 func literalSplit(c *ir.Call) (string, bool) {
+	parts, ok := splitParts(c)
+	return "[" + strings.Join(parts, ", ") + "]", ok
+}
+
+// splitParts quotes the pieces of a constant split.
+func splitParts(c *ir.Call) ([]string, bool) {
 	if c.Func != ir.Split || len(c.Args) != 2 {
-		return "", false
+		return nil, false
 	}
 	text, first := c.Args[0].(*ir.Const)
 	sep, second := c.Args[1].(*ir.Const)
 	if !first || !second || sep.Value == "" {
-		return "", false
+		return nil, false
 	}
 	parts := strings.Split(text.Value.(string), sep.Value.(string))
 	for i, part := range parts {
 		parts[i] = strconv.Quote(part)
 	}
-	return "[" + strings.Join(parts, ", ") + "]", true
+	return parts, true
 }

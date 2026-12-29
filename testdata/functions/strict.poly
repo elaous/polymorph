@@ -178,6 +178,24 @@ function fallible_local_read_elsewhere(xs: list<bool>, i: int64) -> bool {
   b && false || b
 }
 
+function bound_and_contradicted(xs: list<bool>, i: int64) -> bool {
+  cel.bind(v, xs[i], (v == v) == (v && !v))
+}
+
+function excluded_values(xs: list<int64>, i: int64) -> bool {
+  let v = xs[i]
+  v == 1 && v == 2
+}
+
+function divided_flags(a: int64, b: int64) -> (quotient: int64, ok: bool) {
+  (quotient: a / b, ok: a > b)
+}
+
+function results_contradicted(a: int64, b: int64) -> bool {
+  let (quotient) = divided_flags(a, b)
+  !(quotient < 0) && quotient < 0
+}
+
 struct Flags {
   n: int64
   f: float64
@@ -238,4 +256,12 @@ function refused_unless_one_of_two(a: bool, b: bool) -> bool {
 function refused_unless_either(a: bool, b: bool) -> bool {
   let r = (!a || b) ? false : true
   r
+}
+
+function longest_text(xs: list<string>) -> int64 {
+  reduce(xs, x, acc, 0, size(x) > acc ? size(x) : acc)
+}
+
+function distinct_letters() -> int64 {
+  size(set("a,b,a".split(",")))
 }

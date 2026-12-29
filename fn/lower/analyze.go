@@ -83,6 +83,29 @@ func additive(e ast.Expr, acc string) bool {
 
 // strict reports whether a failed value of the variable always makes e fail in CEL.
 func strict(e ast.Expr, name string) bool {
+	return strictness{}.of(e, name)
+}
+
+// strictness remembers answers; cel.bind asks twice per level.
+type strictness map[struct {
+	e    ast.Expr
+	name string
+}]bool
+
+func (s strictness) of(e ast.Expr, name string) bool {
+	key := struct {
+		e    ast.Expr
+		name string
+	}{e, name}
+	found, ok := s[key]
+	if !ok {
+		found = s.decide(e, name)
+		s[key] = found
+	}
+	return found
+}
+
+func (s strictness) decide(e ast.Expr, name string) bool {
 	switch e.Kind() {
 	case ast.IdentKind:
 		return e.AsIdent() == name
@@ -92,25 +115,25 @@ func strict(e ast.Expr, name string) bool {
 		case operators.LogicalAnd, operators.LogicalOr:
 			return false
 		case operators.Conditional:
-			return strict(args[0], name) || strict(args[1], name) && strict(args[2], name)
+			return s.of(args[0], name) || s.of(args[1], name) && s.of(args[2], name)
 		}
 	case ast.ComprehensionKind:
 		c := e.AsComprehension()
 		acc := c.AccuVar()
 		switch {
 		case isBind(c):
-			return acc != name && strict(c.Result(), name) ||
-				strict(c.Result(), acc) && strict(c.AccuInit(), name)
-		case strict(c.IterRange(), name):
+			return acc != name && s.of(c.Result(), name) ||
+				s.of(c.Result(), acc) && s.of(c.AccuInit(), name)
+		case s.of(c.IterRange(), name):
 			return true
 		case isReduce(c):
-			return strict(c.AccuInit(), name) && strict(c.LoopStep(), acc)
+			return s.of(c.AccuInit(), name) && s.of(c.LoopStep(), acc)
 		}
 		return false
 	}
 	kids, _ := children(e)
 	for _, c := range kids {
-		if strict(c, name) {
+		if s.of(c, name) {
 			return true
 		}
 	}
