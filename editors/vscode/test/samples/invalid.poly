@@ -1,0 +1,13 @@
+package sample.v1
+
+struct Bad {
+  a: int
+  b: optional<double>
+  c: float16
+  match: string
+}
+
+function f(x: int64) -> int64 {
+  let y = yield + "\q"
+  x.match == null
+}
