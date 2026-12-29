@@ -331,6 +331,22 @@ func ConstantComparisonsCompared(n int64, p Flags) bool {
 	return (n < 1) == (n < 1) && (p.N < 1) != (p.N < 1)
 }
 
+func ChosenByABool(x bool) bool {
+	r := false
+	if x {
+		r = true
+	}
+	return r
+}
+
+func RefusedByAComparison(n int64) bool {
+	r := true
+	if n > 0 {
+		r = false
+	}
+	return r
+}
+
 func at[T any](s []T, i int64) (T, error) {
 	if i < 0 || i >= int64(len(s)) {
 		var zero T

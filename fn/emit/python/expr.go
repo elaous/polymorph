@@ -207,7 +207,23 @@ func (b *body) print(e ir.Expr) (string, int) {
 		return b.binary(e)
 	case *ir.Cond:
 		then := b.operand(e.Then, precOr)
-		cond := b.operand(e.If, precOr)
+		// Printing the condition once keeps nesting linear.
+		cond, prec := b.print(e.If)
+		if value, ok := boolArms(e); ok {
+			if value {
+				return cond, prec
+			}
+			if rest, ok := strings.CutPrefix(cond, "not "); ok {
+				return rest, precNot
+			}
+			if prec < precNot {
+				cond = "(" + cond + ")"
+			}
+			return "not " + cond, precNot
+		}
+		if prec < precOr {
+			cond = "(" + cond + ")"
+		}
 		other := b.operand(e.Else, precCond)
 		// ruff rejects equal arms; the condition still runs.
 		if other == then {
@@ -244,6 +260,18 @@ func (b *body) print(e ir.Expr) (string, int) {
 		return "list(" + b.each(b.expr(e.X), e.X) + ")", precAtom
 	}
 	panic(fmt.Sprintf("python: expression %T", e))
+}
+
+// boolArms matches "True if x else False" and its reverse.
+func boolArms(e *ir.Cond) (then, ok bool) {
+	x, first := e.Then.(*ir.Const)
+	y, second := e.Else.(*ir.Const)
+	if !first || !second {
+		return false, false
+	}
+	then, first = x.Value.(bool)
+	other, second := y.Value.(bool)
+	return then, first && second && then != other
 }
 
 // displayed reports a list that prints as one display.

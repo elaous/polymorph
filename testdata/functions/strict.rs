@@ -381,6 +381,18 @@ pub fn constant_comparisons_compared(n: i64, p: &Flags) -> bool {
     (n < 1) == (n < 1) && (p.n < 1) != (p.n < 1)
 }
 
+#[rustfmt::skip]
+#[must_use]
+pub fn chosen_by_a_bool(x: bool) -> bool {
+    x
+}
+
+#[rustfmt::skip]
+#[must_use]
+pub fn refused_by_a_comparison(n: i64) -> bool {
+    !(n > 0)
+}
+
 fn item_at<T>(items: &[T], index: i64) -> Result<&T, Error> {
     usize::try_from(index)
         .ok()

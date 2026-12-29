@@ -269,6 +269,17 @@ export function constantComparisonsCompared(n: bigint, p: Flags): boolean {
   return (n < 1n) === (n < 1n) && (p.n < 1n) !== (p.n < 1n);
 }
 
+export function chosenByABool(x: boolean): boolean {
+  const r = x ? true : false;
+  return r;
+}
+
+/** @param n int64, -(2^63) to 2^63 - 1 */
+export function refusedByAComparison(n: bigint): boolean {
+  const r = n > 0n ? false : true;
+  return r;
+}
+
 /** Orders by code point, unlike the < operator. */
 function compareStrings(a: string, b: string): number {
   const length = Math.min(a.length, b.length);

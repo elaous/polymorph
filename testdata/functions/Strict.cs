@@ -284,6 +284,18 @@ public static class Strict
         return (n < 1).Equals(n < 1) && !(p.N < 1).Equals(p.N < 1);
     }
 
+    public static bool ChosenByABool(bool x)
+    {
+        var r = x ? true : false;
+        return r;
+    }
+
+    public static bool RefusedByAComparison(long n)
+    {
+        var r = n > 0 ? false : true;
+        return r;
+    }
+
     private static int CodePointCount(string s)
     {
         var count = 0;

@@ -293,4 +293,14 @@ bool ConstantComparisonsCompared(std::int64_t n, const Flags& p) noexcept {
       std::not_equal_to<>{}(p.n < 1, p.n < 1);
 }
 
+bool ChosenByABool(bool x) noexcept {
+  const bool r = x ? true : false;
+  return r;
+}
+
+bool RefusedByAComparison(std::int64_t n) noexcept {
+  const bool r = n > 0 ? false : true;
+  return r;
+}
+
 }  // namespace strict::v1

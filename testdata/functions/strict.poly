@@ -219,3 +219,13 @@ function narrowed_through_a_constant(a: bool, p: Flags) -> int64 {
 function constant_comparisons_compared(n: int64, p: Flags) -> bool {
   (n < 1) == (n < 1) && (p.n < 1) != (p.n < 1)
 }
+
+function chosen_by_a_bool(x: bool) -> bool {
+  let r = x ? true : false
+  r
+}
+
+function refused_by_a_comparison(n: int64) -> bool {
+  let r = n > 0 ? false : true
+  r
+}

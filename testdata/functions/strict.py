@@ -320,6 +320,18 @@ def constant_comparisons_compared(n: int, p: Flags) -> bool:
     return (n < 1) == (n < 1) and (operator.index(p.n) < 1) != (operator.index(p.n) < 1)
 
 
+def chosen_by_a_bool(x: bool) -> bool:
+    r = x
+    return r
+
+
+def refused_by_a_comparison(n: int) -> bool:
+    """n: int64, -2**63 to 2**63 - 1."""
+    n = operator.index(n)
+    r = not n > 0
+    return r
+
+
 _T = TypeVar("_T")
 
 
