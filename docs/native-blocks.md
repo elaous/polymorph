@@ -3,8 +3,7 @@
 Status: the steps of [section 9](#9-order-of-work) are built: blocks in host methods and in functions compile to all
 six languages, and `polymorph verify` checks function blocks. Examples are in
 [fn/conformance/testdata/native](../fn/conformance/testdata/native/blob.poly): `blob.poly` for hosts, with its
-output, and `text.poly` for functions. The choices still open are in
-[section 10](#10-choices-still-open).
+output, and `text.poly` for functions. The choices made are in [section 10](#10-choices).
 
 A native block is code in one target language, written inside a `.poly` file. polymorph copies it into that
 language's output. polymorph does not read it, apart from the Go syntax check in [section 6](#6-errors).
@@ -291,8 +290,7 @@ ship before it.
 
 ## 9. Order of work
 
-One pull request each, after the open feature pull requests are merged, because both change the parser and the
-emitters.
+One pull request each:
 
 1. Scanner and parser: blocks, `imports` and `client`, with error positions and the fuzz test.
 2. Host blocks in Go, TypeScript and Python. Another language rejects a block written for it, with a message. The
@@ -304,13 +302,15 @@ emitters.
 
 `.proto` input gets no blocks.
 
-## 10. Choices still open
+## 10. Choices
 
-| Choice | Proposal | Other way |
+| Choice | Taken | Not taken |
 | --- | --- | --- |
 | Where blocks go | host methods and functions | hosts only: simpler, and nothing can differ from `cel-go` without saying so |
 | A host without blocks for a language | that language gets the interface only | compile error, so no language is left without an implementation by accident |
 | Function blocks | ship with `polymorph verify` | ship earlier, unchecked |
 | End of a block | `}` at the opening line's indentation | backtick fences as in Markdown: no indentation rule, but less like code |
 | First languages | Go, TypeScript and Python | all six at once |
-| `native` mappings in [catalog.md](catalog.md) | catalog entries use these blocks in `.poly` | also keep the one-line `call:` form for `.proto` |
+
+One choice is still open, and belongs to the [catalog](catalog.md) design: its entries could use these blocks in
+`.poly`, or also keep the one-line `call:` form for `.proto`.
