@@ -724,7 +724,7 @@ func (b *body) stmt(s ir.Stmt, tail bool) {
 		}
 		b.errors[s.Kind] = true
 		if b.fn.Host != nil {
-			// Converting in place defeats the rustfmt layout.
+			// Only a message makes the error worth naming.
 			if s.Kind == ir.RequireFailed {
 				name := b.names.Unique("error")
 				b.statement("let "+name+" =", variant, ";")

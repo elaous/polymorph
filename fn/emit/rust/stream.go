@@ -305,7 +305,7 @@ func (b *body) called(stmts []ir.Stmt, call *ir.FuncCall) writer {
 			b.stmts(setup, false)
 			x := invoke()
 			if callee.Fails {
-				// rustfmt lays a lone fallible call out unevenly.
+				// Naming the stream keeps ? out of the box.
 				name := b.names.Unique("called")
 				b.statement("let "+name+" =", try(x), ";")
 				x = leaf(name)
