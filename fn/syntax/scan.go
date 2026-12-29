@@ -77,11 +77,14 @@ func scan(src string) []token {
 		}
 		k, end := lexeme(src, i)
 		if k == identifier && src[i:end] == "native" && firstOnLine(src, i) {
-			switch line := src[i:lineEnd(src, i)]; {
-			case blockOpening.MatchString(line):
-				k, end = nativeBlock, readBlock(src, i).end
-			case clientLine.MatchString(line):
+			line := src[i:lineEnd(src, i)]
+			// "native in ..." is CEL.
+			switch m := nativeLine.FindStringSubmatch(line); {
+			case m == nil || m[1] == "in":
+			case m[2] == "client":
 				k, end = nativeClient, lineEnd(src, i)
+			default:
+				k, end = nativeBlock, readBlock(src, i).end
 			}
 		}
 		out = append(out, token{k, Pos{line, column, i}, end})
