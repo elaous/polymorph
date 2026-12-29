@@ -15,7 +15,6 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-#[rustfmt::skip]
 pub fn positive(n: i64) -> Result<i64, Error> {
     if n <= 0 {
         return Err(Error::RequirementFailed("x\0y"));

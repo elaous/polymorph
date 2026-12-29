@@ -16,7 +16,6 @@ impl std::fmt::Display for Error {
 impl std::error::Error for Error {}
 
 /// dot returns the dot product of a and b.
-#[rustfmt::skip]
 pub fn dot(a: &[f64], b: &[f64]) -> Result<f64, Error> {
     if a.len() != b.len() {
         return Err(Error::RequirementFailed(
@@ -31,7 +30,6 @@ pub fn dot(a: &[f64], b: &[f64]) -> Result<f64, Error> {
 }
 
 /// cosine returns the cosine similarity of a and b, or 0 if either is all zeros.
-#[rustfmt::skip]
 pub fn cosine(a: &[f64], b: &[f64]) -> Result<f64, Error> {
     if a.len() != b.len() {
         return Err(Error::RequirementFailed(

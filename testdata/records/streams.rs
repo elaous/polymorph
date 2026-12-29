@@ -24,10 +24,8 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-#[rustfmt::skip]
 pub const ITEMS: i64 = 5;
 
-#[rustfmt::skip]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Item {
     pub name: String,
@@ -35,7 +33,6 @@ pub struct Item {
 }
 
 /// shares divides total by every part that is not negative.
-#[rustfmt::skip]
 pub fn shares(
     total: i64,
     parts: &[i64],
@@ -55,7 +52,6 @@ pub fn shares(
     Ok(until_error(items))
 }
 
-#[rustfmt::skip]
 pub fn doubled(values: &[i32]) -> impl Iterator<Item = Result<i32, Error>> + '_ {
     let items = values
         .iter()
@@ -64,7 +60,6 @@ pub fn doubled(values: &[i32]) -> impl Iterator<Item = Result<i32, Error>> + '_ 
 }
 
 /// Laziness decides which of the two stages fails first.
-#[rustfmt::skip]
 pub fn staged(values: &[i64]) -> impl Iterator<Item = Result<i64, Error>> + '_ {
     let items = values.iter().map(|&x| -> Result<i64, Error> {
         let y = div_i64(100, x)?;
@@ -73,7 +68,6 @@ pub fn staged(values: &[i64]) -> impl Iterator<Item = Result<i64, Error>> + '_ {
     until_error(items)
 }
 
-#[rustfmt::skip]
 pub fn ignored(values: &[i64]) -> impl Iterator<Item = Result<String, Error>> + '_ {
     let items = values
         .iter()
@@ -88,7 +82,6 @@ pub fn ignored(values: &[i64]) -> impl Iterator<Item = Result<String, Error>> + 
     until_error(items)
 }
 
-#[rustfmt::skip]
 pub fn pair(x: i8, y: i8) -> impl Iterator<Item = Result<i8, Error>> {
     let items = (0..3).map(move |index| -> Result<i8, Error> {
         Ok(match index {
@@ -100,7 +93,6 @@ pub fn pair(x: i8, y: i8) -> impl Iterator<Item = Result<i8, Error>> {
     until_error(items)
 }
 
-#[rustfmt::skip]
 pub fn nothing(a: i64) -> Result<impl Iterator<Item = bool>, Error> {
     if a == 0 {
         return Err(Error::RequirementFailed(
@@ -110,7 +102,6 @@ pub fn nothing(a: i64) -> Result<impl Iterator<Item = bool>, Error> {
     Ok(std::iter::empty())
 }
 
-#[rustfmt::skip]
 pub fn names<'a>(
     values: &'a [String],
     suffix: &'a str,
@@ -131,13 +122,11 @@ pub fn names<'a>(
     Ok(items)
 }
 
-#[rustfmt::skip]
 pub fn pieces(text: &str) -> impl Iterator<Item = String> + '_ {
     let parts = text.split(',').map(str::to_string).collect::<Vec<_>>();
     parts.into_iter()
 }
 
-#[rustfmt::skip]
 pub fn counted(n: i64) -> impl Iterator<Item = Result<i64, Error>> {
     let items = started(move || -> Result<_, Error> {
         let count = range_len(n % 20)?;
@@ -146,12 +135,10 @@ pub fn counted(n: i64) -> impl Iterator<Item = Result<i64, Error>> {
     until_error(items)
 }
 
-#[rustfmt::skip]
 pub fn chunks<'a>(data: &'a [Vec<u8>], _extra: &'a [u8]) -> impl Iterator<Item = Vec<u8>> + 'a {
     data.iter().filter(|&d| !d.is_empty()).cloned()
 }
 
-#[rustfmt::skip]
 pub fn copied(data: &[u8]) -> impl Iterator<Item = Vec<u8>> + '_ {
     (0..2).map(move |index| match index {
         0 => data.to_vec(),
@@ -159,7 +146,6 @@ pub fn copied(data: &[u8]) -> impl Iterator<Item = Vec<u8>> + '_ {
     })
 }
 
-#[rustfmt::skip]
 pub fn wrapped(values: &[String]) -> impl Iterator<Item = Item> + '_ {
     values.iter().map(|v| Item {
         name: v.clone(),
@@ -167,7 +153,6 @@ pub fn wrapped(values: &[String]) -> impl Iterator<Item = Item> + '_ {
     })
 }
 
-#[rustfmt::skip]
 pub fn checked(values: &[u8], limit: u8) -> impl Iterator<Item = Result<bool, Error>> + '_ {
     let items = values
         .iter()
@@ -189,7 +174,6 @@ pub fn checked(values: &[u8], limit: u8) -> impl Iterator<Item = Result<bool, Er
     until_error(items)
 }
 
-#[rustfmt::skip]
 pub fn hidden(items: &[i64], errors: i64) -> impl Iterator<Item = Result<i64, Error>> + '_ {
     let err = errors / 2;
     let items1 = items
@@ -199,7 +183,6 @@ pub fn hidden(items: &[i64], errors: i64) -> impl Iterator<Item = Result<i64, Er
 }
 
 /// An ignored stage value must still fail.
-#[rustfmt::skip]
 pub fn dropped(values: &[i64]) -> impl Iterator<Item = Result<i64, Error>> + '_ {
     let items = values.iter().map(|&x| -> Result<i64, Error> {
         let _y = div_i64(100, x)?;
@@ -208,7 +191,6 @@ pub fn dropped(values: &[i64]) -> impl Iterator<Item = Result<i64, Error>> + '_ 
     until_error(items)
 }
 
-#[rustfmt::skip]
 pub fn kept(values: &[i64], k: i64) -> impl Iterator<Item = Result<i64, Error>> + '_ {
     let items = values
         .iter()
@@ -223,7 +205,6 @@ pub fn kept(values: &[i64], k: i64) -> impl Iterator<Item = Result<i64, Error>> 
     until_error(items)
 }
 
-#[rustfmt::skip]
 pub fn unseen(values: &[i64]) -> impl Iterator<Item = Result<i64, Error>> + '_ {
     let items = values.iter().map(|&x| -> Result<i64, Error> {
         let mut ok = x > 0;
@@ -237,7 +218,6 @@ pub fn unseen(values: &[i64]) -> impl Iterator<Item = Result<i64, Error>> + '_ {
     until_error(items)
 }
 
-#[rustfmt::skip]
 pub fn discarded(values: &[i64]) -> impl Iterator<Item = Result<i64, Error>> + '_ {
     let items = values.iter().map(move |_| -> Result<i64, Error> {
         let mut acc = 0_i64;
@@ -250,7 +230,6 @@ pub fn discarded(values: &[i64]) -> impl Iterator<Item = Result<i64, Error>> + '
     until_error(items)
 }
 
-#[rustfmt::skip]
 pub fn tested(values: &[i64]) -> impl Iterator<Item = Result<i64, Error>> + '_ {
     let items = values.iter().map(move |&x| -> Result<i64, Error> {
         for &v in values {
@@ -262,7 +241,6 @@ pub fn tested(values: &[i64]) -> impl Iterator<Item = Result<i64, Error>> + '_ {
     until_error(items)
 }
 
-#[rustfmt::skip]
 pub fn decided(values: &[i64]) -> impl Iterator<Item = Result<i64, Error>> + '_ {
     let items = values.iter().map(move |&x| -> Result<i64, Error> {
         let mut ok = x == 0;
@@ -286,7 +264,6 @@ pub fn decided(values: &[i64]) -> impl Iterator<Item = Result<i64, Error>> + '_ 
     until_error(items)
 }
 
-#[rustfmt::skip]
 fn iter(n: i64) -> impl Iterator<Item = Result<i64, Error>> {
     let items = started(move || -> Result<_, Error> {
         let count = range_len(n % 5)?;
@@ -295,12 +272,10 @@ fn iter(n: i64) -> impl Iterator<Item = Result<i64, Error>> {
     until_error(items)
 }
 
-#[rustfmt::skip]
 pub fn delegated(n: i64) -> impl Iterator<Item = Result<i64, Error>> {
     until_error(Box::new(iter(n)))
 }
 
-#[rustfmt::skip]
 pub fn capped(a: &[i64]) -> Result<impl Iterator<Item = Result<i64, Error>> + '_, Error> {
     if a.is_empty() {
         return Err(Error::RequirementFailed(

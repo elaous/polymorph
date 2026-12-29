@@ -23,7 +23,6 @@ impl std::fmt::Display for Error {
 impl std::error::Error for Error {}
 
 /// moving_average returns the mean of each run of width consecutive values.
-#[rustfmt::skip]
 pub fn moving_average(values: &[f64], width: i64) -> Result<Vec<f64>, Error> {
     if width <= 0 {
         return Err(Error::RequirementFailed("width must be positive"));

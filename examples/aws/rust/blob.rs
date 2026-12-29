@@ -16,7 +16,6 @@ impl std::fmt::Display for Error {
 impl std::error::Error for Error {}
 
 /// What the caller of this module implements.
-#[rustfmt::skip]
 pub trait BlobStoreHost {
     /// Why a call failed.
     type Error: From<Error>;
@@ -31,7 +30,6 @@ pub trait BlobStoreHost {
 }
 
 /// upload checks the bucket name, then stores body.
-#[rustfmt::skip]
 pub async fn upload<H: BlobStoreHost>(
     host: &H,
     bucket: &str,

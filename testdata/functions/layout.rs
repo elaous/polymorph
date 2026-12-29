@@ -19,7 +19,6 @@ impl std::fmt::Display for Error {
 impl std::error::Error for Error {}
 
 /// Each function has a shape that rustfmt lays out in its own way.
-#[rustfmt::skip]
 #[allow(
     clippy::eq_op,
     clippy::neg_cmp_op_on_partial_ord,
@@ -44,7 +43,6 @@ pub fn overflowing_disjunction(
     )
 }
 
-#[rustfmt::skip]
 #[allow(clippy::neg_cmp_op_on_partial_ord, clippy::too_many_arguments)]
 pub fn moved_comparison(
     a: f64,
@@ -65,7 +63,6 @@ pub fn moved_comparison(
     )
 }
 
-#[rustfmt::skip]
 #[allow(clippy::neg_cmp_op_on_partial_ord, clippy::too_many_arguments)]
 pub fn short_head(
     _a: f64,
@@ -88,7 +85,6 @@ pub fn short_head(
     Ok(b == x1)
 }
 
-#[rustfmt::skip]
 #[allow(clippy::too_many_arguments)]
 #[must_use]
 pub fn overflowing_call(
@@ -110,7 +106,6 @@ pub fn overflowing_call(
     acc
 }
 
-#[rustfmt::skip]
 #[allow(clippy::too_many_arguments)]
 #[must_use]
 pub fn assigned_chain(
@@ -132,7 +127,6 @@ pub fn assigned_chain(
     acc
 }
 
-#[rustfmt::skip]
 #[allow(clippy::too_many_arguments)]
 #[must_use]
 pub fn returned_prefix(
@@ -165,7 +159,6 @@ pub fn returned_prefix(
     1234567.0
 }
 
-#[rustfmt::skip]
 #[allow(clippy::eq_op, clippy::too_many_arguments)]
 pub fn overflowing_method_chain(
     _a: f64,
@@ -194,7 +187,6 @@ pub fn overflowing_method_chain(
         .sqrt())
 }
 
-#[rustfmt::skip]
 #[allow(clippy::neg_cmp_op_on_partial_ord, clippy::too_many_arguments)]
 pub fn wrapped_return(
     a: f64,

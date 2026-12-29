@@ -19,7 +19,6 @@ impl std::fmt::Display for Error {
 impl std::error::Error for Error {}
 
 /// squares gives the square of every number.
-#[rustfmt::skip]
 pub fn squares(values: &[i32]) -> Result<impl Iterator<Item = Result<i32, Error>> + '_, Error> {
     if values.len() >= 100 {
         return Err(Error::RequirementFailed("too many values"));

@@ -23,7 +23,6 @@ impl std::fmt::Display for Error {
 impl std::error::Error for Error {}
 
 /// shortages returns the products of an order that the stock cannot cover, sorted.
-#[rustfmt::skip]
 #[must_use]
 pub fn shortages(stock: &BTreeMap<String, i64>, order: &BTreeMap<String, i64>) -> Vec<String> {
     let keys = order.keys().cloned().collect::<Vec<_>>();
@@ -37,7 +36,6 @@ pub fn shortages(stock: &BTreeMap<String, i64>, order: &BTreeMap<String, i64>) -
 }
 
 /// order_value returns the price of an order in cents.
-#[rustfmt::skip]
 pub fn order_value(
     order: &BTreeMap<String, i64>,
     prices: &BTreeMap<String, i64>,
@@ -61,7 +59,6 @@ pub fn order_value(
 /// stock_report returns the number of products and of units in stock.
 ///
 /// The returned map has no guaranteed order.
-#[rustfmt::skip]
 pub fn stock_report(stock: &BTreeMap<String, i64>) -> Result<BTreeMap<String, i64>, Error> {
     let keys = stock.keys().cloned().collect::<Vec<_>>();
     let mut units = 0_i64;

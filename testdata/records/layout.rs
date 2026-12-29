@@ -23,7 +23,6 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-#[rustfmt::skip]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Entry {
     pub names: Vec<String>,
@@ -32,14 +31,12 @@ pub struct Entry {
 }
 
 /// A choice binding a local inside a list element.
-#[rustfmt::skip]
 #[must_use]
 pub fn picked(flag: bool, a: i64, b: i64) -> Vec<i64> {
     let result = if flag { a.min(b) } else { a };
     vec![b, result]
 }
 
-#[rustfmt::skip]
 pub fn picked_stream<'a>(
     flag: bool,
     text: &'a str,
@@ -54,7 +51,6 @@ pub fn picked_stream<'a>(
     })
 }
 
-#[rustfmt::skip]
 pub fn medium_stream_identifiers_for_the_values_1(
     medium_stream_identifiers_for_the_values: &[i64],
 ) -> impl Iterator<Item = Result<i64, Error>> + '_ {
@@ -64,7 +60,6 @@ pub fn medium_stream_identifiers_for_the_values_1(
     until_error(items)
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn very_long_parameter_types(
     very_long_dictionary_parameter_name_that_keeps_going_and_going: &BTreeMap<String, i64>,
@@ -74,7 +69,6 @@ pub fn very_long_parameter_types(
         .contains_key(very_long_key_parameter_name)
 }
 
-#[rustfmt::skip]
 pub fn very_long_condition(
     very_long_condition_parameter_name_that_keeps_going_and_going_and_going: bool,
     b: i64,
@@ -87,7 +81,6 @@ pub fn very_long_condition(
     Ok(vec![result])
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn very_long_contains(
     very_long_number_parameter_name_that_keeps_going_and_going_and_going_on: i64,
@@ -95,7 +88,6 @@ pub fn very_long_contains(
     (0..10).contains(&very_long_number_parameter_name_that_keeps_going_and_going_and_going_on)
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn very_long_concatenation(
     very_long_first_list_parameter_name_going_on: &[i64],
@@ -110,7 +102,6 @@ pub fn very_long_concatenation(
     joined.len() as i64
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn contains_concatenation(
     haystack_parameter_name: &str,
@@ -126,7 +117,6 @@ pub fn contains_concatenation(
     )
 }
 
-#[rustfmt::skip]
 pub fn lookup_and_clone(
     dictionary_parameter_name_long_enough: &BTreeMap<String, String>,
     key_parameter_name_long_enough_too: &str,
@@ -137,12 +127,10 @@ pub fn lookup_and_clone(
         .clone())
 }
 
-#[rustfmt::skip]
 fn suffixed_owned(words: Vec<String>) -> impl Iterator<Item = String> {
     words.into_iter().map(|w| [w.as_str(), "!"].concat())
 }
 
-#[rustfmt::skip]
 fn counted_owned(counts: BTreeMap<String, i64>) -> impl Iterator<Item = String> {
     let keys = counts.keys().cloned().collect::<Vec<_>>();
     keys.into_iter().filter(move |k| {
@@ -151,7 +139,6 @@ fn counted_owned(counts: BTreeMap<String, i64>) -> impl Iterator<Item = String> 
     })
 }
 
-#[rustfmt::skip]
 pub fn chosen_argument(flag: bool, words: &[String]) -> impl Iterator<Item = String> + '_ {
     Box::new(suffixed_owned(if flag {
         words.to_vec()
@@ -160,7 +147,6 @@ pub fn chosen_argument(flag: bool, words: &[String]) -> impl Iterator<Item = Str
     }))
 }
 
-#[rustfmt::skip]
 pub fn map_argument(words: &[String]) -> impl Iterator<Item = String> + '_ {
     let part = std::iter::once_with(|| "".to_string());
     let part1 = Box::new(counted_owned(BTreeMap::from([(
@@ -170,7 +156,6 @@ pub fn map_argument(words: &[String]) -> impl Iterator<Item = String> + '_ {
     part.chain(part1)
 }
 
-#[rustfmt::skip]
 pub fn set_part<'a>(a: &'a str, b: &'a str) -> impl Iterator<Item = String> + 'a {
     let part = std::iter::once_with(move || b.to_string());
     let items = BTreeSet::from([
@@ -185,14 +170,12 @@ pub fn set_part<'a>(a: &'a str, b: &'a str) -> impl Iterator<Item = String> + 'a
     part.chain(part1)
 }
 
-#[rustfmt::skip]
 pub fn looked_up_twice(r: &Entry, k: &str) -> Result<bool, Error> {
     let entry = r.m.get(&[k, ""].concat()).ok_or(Error::KeyNotFound)?;
     Ok(r.s.contains(entry))
 }
 
 /// The returned set has no guaranteed order.
-#[rustfmt::skip]
 #[must_use]
 pub fn returned_local(flag: bool, s: &BTreeSet<i64>, k: i64) -> BTreeSet<i64> {
     if flag {

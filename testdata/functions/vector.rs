@@ -27,7 +27,6 @@ impl std::fmt::Display for Error {
 impl std::error::Error for Error {}
 
 /// dot returns the dot product of a and b.
-#[rustfmt::skip]
 pub fn dot(a: &[f64], b: &[f64]) -> Result<f64, Error> {
     if a.len() != b.len() {
         return Err(Error::RequirementFailed(
@@ -42,7 +41,6 @@ pub fn dot(a: &[f64], b: &[f64]) -> Result<f64, Error> {
 }
 
 /// Unchecked dot product: b may be shorter than a.
-#[rustfmt::skip]
 pub fn loose_dot(a: &[f64], b: &[f64]) -> Result<f64, Error> {
     let mut acc = 0.0;
     for (i, &x) in a.iter().enumerate() {
@@ -52,7 +50,6 @@ pub fn loose_dot(a: &[f64], b: &[f64]) -> Result<f64, Error> {
 }
 
 /// mean returns the arithmetic mean of a.
-#[rustfmt::skip]
 pub fn mean(a: &[f64], _b: &[f64]) -> Result<f64, Error> {
     if a.is_empty() {
         return Err(Error::RequirementFailed("a must not be empty"));
@@ -65,7 +62,6 @@ pub fn mean(a: &[f64], _b: &[f64]) -> Result<f64, Error> {
 }
 
 /// variance returns the sample variance of a.
-#[rustfmt::skip]
 pub fn variance(a: &[f64], _b: &[f64]) -> Result<f64, Error> {
     if a.len() <= 1 {
         return Err(Error::RequirementFailed("a needs two values"));
@@ -82,7 +78,6 @@ pub fn variance(a: &[f64], _b: &[f64]) -> Result<f64, Error> {
     Ok(sum1 / (a.len() as i64 - 1) as f64)
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn norm(a: &[f64], _b: &[f64]) -> f64 {
     let mut acc = 0.0_f64;
@@ -92,7 +87,6 @@ pub fn norm(a: &[f64], _b: &[f64]) -> f64 {
     acc.sqrt()
 }
 
-#[rustfmt::skip]
 #[allow(clippy::neg_cmp_op_on_partial_ord)]
 pub fn clamp(x: f64, low: f64, high: f64, _values: &[f64]) -> Result<f64, Error> {
     if !(low <= high) {
@@ -108,7 +102,6 @@ pub fn clamp(x: f64, low: f64, high: f64, _values: &[f64]) -> Result<f64, Error>
 }
 
 /// arg_max returns the first position of the largest value, or 0.
-#[rustfmt::skip]
 pub fn arg_max(a: &[f64], _b: &[f64]) -> Result<i64, Error> {
     let mut best = 0_i64;
     for (i, &x) in a.iter().enumerate() {
@@ -119,7 +112,6 @@ pub fn arg_max(a: &[f64], _b: &[f64]) -> Result<i64, Error> {
     Ok(best)
 }
 
-#[rustfmt::skip]
 pub fn moving_sum(a: &[f64], width: i64) -> Result<Vec<f64>, Error> {
     if width <= 0 {
         return Err(Error::RequirementFailed("width must be positive"));
@@ -139,7 +131,6 @@ pub fn moving_sum(a: &[f64], width: i64) -> Result<Vec<f64>, Error> {
     Ok(out)
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn scale(x: f64, _low: f64, _high: f64, values: &[f64]) -> Vec<f64> {
     let mut out = Vec::with_capacity(values.len());
@@ -149,7 +140,6 @@ pub fn scale(x: f64, _low: f64, _high: f64, values: &[f64]) -> Vec<f64> {
     out
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn positives(a: &[f64], _b: &[f64]) -> Vec<f64> {
     let mut out = Vec::new();
@@ -161,7 +151,6 @@ pub fn positives(a: &[f64], _b: &[f64]) -> Vec<f64> {
     out
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn scaled_positives(a: &[f64], _b: &[f64]) -> Vec<f64> {
     let mut out = Vec::new();
@@ -176,7 +165,6 @@ pub fn scaled_positives(a: &[f64], _b: &[f64]) -> Vec<f64> {
     out
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn sum_of_squares(a: &[f64], _b: &[f64]) -> f64 {
     let mut acc = 0.0;
@@ -189,7 +177,6 @@ pub fn sum_of_squares(a: &[f64], _b: &[f64]) -> f64 {
     acc
 }
 
-#[rustfmt::skip]
 #[allow(clippy::neg_cmp_op_on_partial_ord)]
 pub fn differences(a: &[f64], b: &[f64]) -> Result<Vec<f64>, Error> {
     if a.len() != b.len() {
@@ -207,7 +194,6 @@ pub fn differences(a: &[f64], b: &[f64]) -> Result<Vec<f64>, Error> {
     Ok(out)
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn elementwise(a: &[f64], _b: &[f64]) -> Vec<f64> {
     let mut doubled = Vec::with_capacity(a.len());
@@ -221,7 +207,6 @@ pub fn elementwise(a: &[f64], _b: &[f64]) -> Vec<f64> {
     out
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn doubled(a: &[f64], _b: &[f64]) -> Vec<f64> {
     let n = a.len();
@@ -232,13 +217,11 @@ pub fn doubled(a: &[f64], _b: &[f64]) -> Vec<f64> {
     out
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn trivially(_a: &[f64], _b: &[f64]) -> bool {
     true
 }
 
-#[rustfmt::skip]
 #[allow(clippy::neg_cmp_op_on_partial_ord)]
 #[must_use]
 pub fn all_positive(a: &[f64], _b: &[f64]) -> bool {
@@ -250,7 +233,6 @@ pub fn all_positive(a: &[f64], _b: &[f64]) -> bool {
     true
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn any_negative(a: &[f64], _b: &[f64]) -> bool {
     if a.is_empty() {
@@ -264,7 +246,6 @@ pub fn any_negative(a: &[f64], _b: &[f64]) -> bool {
     false
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn none_negative(a: &[f64], _b: &[f64]) -> bool {
     if a.is_empty() {
@@ -280,7 +261,6 @@ pub fn none_negative(a: &[f64], _b: &[f64]) -> bool {
     !found
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn verdict(a: &[f64], _b: &[f64]) -> i64 {
     let mut found = false;
@@ -306,7 +286,6 @@ pub fn verdict(a: &[f64], _b: &[f64]) -> i64 {
     -2
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn contains(a: &[f64], b: &[f64]) -> bool {
     let mut found = false;
@@ -326,7 +305,6 @@ pub fn contains(a: &[f64], b: &[f64]) -> bool {
     found
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn pair_sum(a: &[f64], b: &[f64]) -> f64 {
     let mut acc = 0.0;
@@ -340,7 +318,6 @@ pub fn pair_sum(a: &[f64], b: &[f64]) -> f64 {
     acc
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn positive_sum(a: &[f64], _b: &[f64]) -> f64 {
     let mut acc = 0.0;
@@ -352,7 +329,6 @@ pub fn positive_sum(a: &[f64], _b: &[f64]) -> f64 {
     acc
 }
 
-#[rustfmt::skip]
 #[allow(clippy::neg_cmp_op_on_partial_ord)]
 #[must_use]
 pub fn last_negative(a: &[f64], _b: &[f64]) -> f64 {
@@ -365,7 +341,6 @@ pub fn last_negative(a: &[f64], _b: &[f64]) -> f64 {
     last
 }
 
-#[rustfmt::skip]
 pub fn smallest(a: &[f64], _b: &[f64]) -> Result<f64, Error> {
     let mut out = Vec::with_capacity(a.len());
     for &v in a {
@@ -381,7 +356,6 @@ pub fn smallest(a: &[f64], _b: &[f64]) -> Result<f64, Error> {
     Ok(smallest)
 }
 
-#[rustfmt::skip]
 pub fn extremes(x: f64, low: f64, high: f64, _values: &[f64]) -> Result<f64, Error> {
     let largest = checked_max(x, low)?;
     let largest1 = checked_max(largest, high)?;
@@ -390,7 +364,6 @@ pub fn extremes(x: f64, low: f64, high: f64, _values: &[f64]) -> Result<f64, Err
     Ok(largest1 - smallest1)
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn infinite(x: f64, _low: f64, _high: f64, values: &[f64]) -> Vec<f64> {
     let mut out = Vec::with_capacity(values.len());
@@ -401,7 +374,6 @@ pub fn infinite(x: f64, _low: f64, _high: f64, values: &[f64]) -> Vec<f64> {
     out
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn choose(x: f64, low: f64, high: f64, _values: &[f64]) -> f64 {
     let result = if x < low {
@@ -416,7 +388,6 @@ pub fn choose(x: f64, low: f64, high: f64, _values: &[f64]) -> f64 {
 }
 
 /// Keywords and predeclared names as parameters and locals.
-#[rustfmt::skip]
 #[must_use]
 pub fn names(new: f64, func: f64, make: &[f64], delete: f64, errors: f64) -> f64 {
     let err = new + func;
@@ -427,7 +398,6 @@ pub fn names(new: f64, func: f64, make: &[f64], delete: f64, errors: f64) -> f64
     int
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn shadow(x: f64, _low: f64, _high: f64, values: &[f64]) -> f64 {
     let x1 = x + 1.0;
@@ -439,7 +409,6 @@ pub fn shadow(x: f64, _low: f64, _high: f64, values: &[f64]) -> f64 {
     low + x1
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn constant(_x: f64, _low: f64, _high: f64, _values: &[f64]) -> f64 {
     0.6000000000000001

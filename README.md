@@ -400,7 +400,6 @@ Inside a full vector search the ratio is about 1.00. The other languages are not
 - A public name that any target would have to rename is [rejected](docs/syntax.md#6-names).
 - A `.poly` file and a constant string are each at most 1 MiB.
 - A file with a stream needs `go 1.26` or newer in the `go.mod` that builds the Go output.
-- Generated Rust items carry [`#[rustfmt::skip]`](docs/functions.md#output).
 - Only part of CEL: see [expressions](docs/functions.md#expressions).
 - A package name that C++ or Python cannot use is [rejected](docs/functions.md#names-that-clash).
 - Python and TypeScript output does not check that an argument is within its declared integer range.

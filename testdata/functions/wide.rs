@@ -14,21 +14,18 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-#[rustfmt::skip]
 #[must_use]
 pub fn wide_literal_branch(p: bool) -> bool {
     let result = if p { 7_i64 } else { 9187624714812522495_i64 };
     result > 0
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn wide_unsigned_branch(p: bool) -> bool {
     let result = if p { 1_u64 } else { 3000000000_u64 };
     result > 0
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn wide_nested_branch(p: bool, q: bool) -> bool {
     let result = if p {
@@ -41,7 +38,6 @@ pub fn wide_nested_branch(p: bool, q: bool) -> bool {
     result > 0
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn wide_branches_compared(p: bool) -> bool {
     let result = if p { 5000000000_i64 } else { 1_i64 };
@@ -49,7 +45,6 @@ pub fn wide_branches_compared(p: bool) -> bool {
     result == result1
 }
 
-#[rustfmt::skip]
 pub fn wide_branch_behind_a_failure(xs: &[i64], p: bool) -> Result<bool, Error> {
     let result = if p {
         if *item_at(xs, 0)? > 0 {
@@ -63,7 +58,6 @@ pub fn wide_branch_behind_a_failure(xs: &[i64], p: bool) -> Result<bool, Error> 
     Ok(result > 0)
 }
 
-#[rustfmt::skip]
 #[allow(clippy::useless_vec)]
 pub fn wide_branch_in_a_list(p: bool) -> Result<bool, Error> {
     let result = if p { 1_i64 } else { 5000000000_i64 };

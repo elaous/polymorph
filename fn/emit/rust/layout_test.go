@@ -160,7 +160,7 @@ func TestLayoutAtEveryLength(t *testing.T) {
 								t.Fatal(err)
 							}
 							for _, text := range generated {
-								out.WriteString(unskip(text) + "\n")
+								out.WriteString(text + "\n")
 							}
 						}
 					}
@@ -201,7 +201,7 @@ func TestLayoutIgnoresLineBreaks(t *testing.T) {
 		if strings.Contains(string(data), "_native") || strings.HasSuffix(golden, "_native.rs") {
 			continue
 		}
-		want := unskip(string(data))
+		want := string(data)
 		got, err := format.Source(join(want))
 		if err != nil {
 			t.Errorf("%s: %v", golden, err)

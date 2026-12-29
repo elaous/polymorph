@@ -25,7 +25,6 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-#[rustfmt::skip]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Item {
     pub flags: Vec<bool>,
@@ -33,17 +32,14 @@ pub struct Item {
     pub tags: BTreeSet<String>,
 }
 
-#[rustfmt::skip]
 fn negated(flags: &[bool], flip: bool) -> impl Iterator<Item = bool> + '_ {
     flags.iter().map(move |&f| f != flip)
 }
 
-#[rustfmt::skip]
 fn negated_owned(flags: Vec<bool>, flip: bool) -> impl Iterator<Item = bool> {
     flags.into_iter().map(move |f| f != flip)
 }
 
-#[rustfmt::skip]
 fn doubled<'a>(data: &'a [u8], tail: &'a [u8]) -> impl Iterator<Item = Vec<u8>> + 'a {
     (0..2).map(move |index| match index {
         0 => data.to_vec(),
@@ -51,12 +47,10 @@ fn doubled<'a>(data: &'a [u8], tail: &'a [u8]) -> impl Iterator<Item = Vec<u8>> 
     })
 }
 
-#[rustfmt::skip]
 pub fn shouted<'a>(words: &'a [String], mark: &'a str) -> impl Iterator<Item = String> + 'a {
     words.iter().map(move |w| [w.as_str(), mark].concat())
 }
 
-#[rustfmt::skip]
 fn shouted_owned(words: Vec<String>, mark: String) -> impl Iterator<Item = String> {
     words.into_iter().map(move |w| {
         let mark = &mark;
@@ -64,7 +58,6 @@ fn shouted_owned(words: Vec<String>, mark: String) -> impl Iterator<Item = Strin
     })
 }
 
-#[rustfmt::skip]
 pub fn negated_local(values: &[bool]) -> impl Iterator<Item = bool> + '_ {
     let mut flipped = Vec::with_capacity(values.len());
     for &v in values {
@@ -73,12 +66,10 @@ pub fn negated_local(values: &[bool]) -> impl Iterator<Item = bool> + '_ {
     Box::new(negated_owned(flipped.clone(), true))
 }
 
-#[rustfmt::skip]
 pub fn negated_field(item: &Item) -> impl Iterator<Item = bool> + '_ {
     Box::new(negated(&item.flags, true))
 }
 
-#[rustfmt::skip]
 pub fn negated_either(first: bool, values: &[bool]) -> impl Iterator<Item = bool> + '_ {
     Box::new(negated_owned(
         if first {
@@ -90,7 +81,6 @@ pub fn negated_either(first: bool, values: &[bool]) -> impl Iterator<Item = bool
     ))
 }
 
-#[rustfmt::skip]
 pub fn chosen_bytes(given: bool, data: &[u8]) -> impl Iterator<Item = Vec<u8>> + '_ {
     Box::new(doubled(
         if given {
@@ -102,7 +92,6 @@ pub fn chosen_bytes(given: bool, data: &[u8]) -> impl Iterator<Item = Vec<u8>> +
     ))
 }
 
-#[rustfmt::skip]
 pub fn chosen_words(given: bool, words: &[String]) -> impl Iterator<Item = String> + '_ {
     Box::new(shouted_owned(
         if given {
@@ -114,7 +103,6 @@ pub fn chosen_words(given: bool, words: &[String]) -> impl Iterator<Item = Strin
     ))
 }
 
-#[rustfmt::skip]
 pub fn built_words(word: &str) -> impl Iterator<Item = String> + '_ {
     let record = Item {
         flags: Vec::<bool>::new(),
@@ -124,7 +112,6 @@ pub fn built_words(word: &str) -> impl Iterator<Item = String> + '_ {
     Box::new(shouted_owned(record.names.clone(), "!".to_string()))
 }
 
-#[rustfmt::skip]
 pub fn member(word: &str) -> impl Iterator<Item = bool> + '_ {
     (0..2).map(move |index| match index {
         0 => BTreeSet::from([word.to_string()]).contains(word),
@@ -132,7 +119,6 @@ pub fn member(word: &str) -> impl Iterator<Item = bool> + '_ {
     })
 }
 
-#[rustfmt::skip]
 pub fn looked(word: &str, number: i64) -> impl Iterator<Item = Result<i64, Error>> + '_ {
     let items = (0..2).map(move |index| -> Result<i64, Error> {
         Ok(match index {
@@ -153,7 +139,6 @@ pub fn looked(word: &str, number: i64) -> impl Iterator<Item = Result<i64, Error
     until_error(items)
 }
 
-#[rustfmt::skip]
 pub fn items(word: &str) -> impl Iterator<Item = Item> + '_ {
     std::iter::once_with(move || Item {
         flags: vec![true],

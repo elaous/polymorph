@@ -22,7 +22,6 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-#[rustfmt::skip]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Item {
     pub price: i64,
@@ -31,13 +30,11 @@ pub struct Item {
     pub label: String,
 }
 
-#[rustfmt::skip]
 fn sum_of(a: i64, b: i64) -> Result<i64, Error> {
     a.checked_add(b).ok_or(Error::Overflow)
 }
 
 /// total passes two arguments that can fail.
-#[rustfmt::skip]
 pub fn total(a: i64, b: i64, c: i64) -> Result<i64, Error> {
     if b == 7 {
         return Err(Error::RequirementFailed("b is seven"));
@@ -48,7 +45,6 @@ pub fn total(a: i64, b: i64, c: i64) -> Result<i64, Error> {
 }
 
 /// chain calls a function that calls another.
-#[rustfmt::skip]
 pub fn chain(a: i64, b: i64) -> Result<i64, Error> {
     if a == 0 {
         return Ok(b);
@@ -56,37 +52,31 @@ pub fn chain(a: i64, b: i64) -> Result<i64, Error> {
     total(a, b, a)
 }
 
-#[rustfmt::skip]
 fn twice(x: i32) -> Result<i32, Error> {
     x.checked_mul(2).ok_or(Error::Overflow)
 }
 
-#[rustfmt::skip]
 pub fn quadruple(x: i32) -> Result<i32, Error> {
     let doubled = x.checked_add(x).ok_or(Error::Overflow)?;
     twice(doubled)
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn is_even(x: i32) -> bool {
     x % 2 == 0
 }
 
 /// both_even calls what cannot fail as the last operand.
-#[rustfmt::skip]
 #[must_use]
 pub fn both_even(x: i32, y: i32) -> bool {
     x % 2 == 0 && is_even(y)
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn either_even(x: i32, y: i32) -> bool {
     x > 0 || is_even(y)
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn count_true(flags: &[bool]) -> i64 {
     let mut acc = 0_i64;
@@ -98,19 +88,16 @@ pub fn count_true(flags: &[bool]) -> i64 {
     acc
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn flags_of(item: &Item) -> i64 {
     count_true(&item.flags)
 }
 
-#[rustfmt::skip]
 pub fn first_flags(items: &[Item]) -> Result<i64, Error> {
     let item = item_at(items, 0)?;
     Ok(flags_of(item))
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn inverted(flags: &[bool]) -> i64 {
     let mut out = Vec::with_capacity(flags.len());
@@ -120,14 +107,12 @@ pub fn inverted(flags: &[bool]) -> i64 {
     count_true(&out)
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn pick(flags: &[bool], other: &[bool], first: bool) -> i64 {
     let result = if first { flags } else { other };
     count_true(result)
 }
 
-#[rustfmt::skip]
 fn scale(xs: &[f32], by: f32) -> Vec<f32> {
     let mut out = Vec::with_capacity(xs.len());
     for &x in xs {
@@ -136,13 +121,11 @@ fn scale(xs: &[f32], by: f32) -> Vec<f32> {
     out
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn scaled(xs: &[f32]) -> Vec<f32> {
     scale(xs, 2.0)
 }
 
-#[rustfmt::skip]
 pub fn scaled_let(xs: &[f32], n: i64) -> Result<Vec<f32>, Error> {
     let mut doubled = Vec::with_capacity(xs.len());
     for &x in xs {
@@ -154,56 +137,46 @@ pub fn scaled_let(xs: &[f32], n: i64) -> Result<Vec<f32>, Error> {
     Ok(scale(&doubled, n as f32))
 }
 
-#[rustfmt::skip]
 fn sum_bytes(data: &[u8], start: i64) -> Result<i64, Error> {
     start.checked_add(data.len() as i64).ok_or(Error::Overflow)
 }
 
-#[rustfmt::skip]
 pub fn stored(item: &Item, start: i64) -> Result<i64, Error> {
     sum_bytes(&item.data, start / 2)
 }
 
-#[rustfmt::skip]
 pub fn literal(start: i64) -> Result<i64, Error> {
     sum_bytes(b"ab", start)
 }
 
-#[rustfmt::skip]
 fn item_at1(items: &[Item], i: i64) -> Result<Item, Error> {
     Ok(item_at(items, i)?.clone())
 }
 
-#[rustfmt::skip]
 pub fn second(items: &[Item]) -> Result<Item, Error> {
     item_at1(items, 1)
 }
 
-#[rustfmt::skip]
 fn same(a: &str, b: &str) -> bool {
     a == b
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn chosen(a: &str, b: &str, first: bool) -> bool {
     let result = if first { a } else { "x" };
     same(result, b)
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn labelled(item: &Item, a: &str) -> bool {
     same(&item.label, a)
 }
 
-#[rustfmt::skip]
 fn halve(n: i64, d: i64) -> Result<i64, Error> {
     div_i64(n, d)
 }
 
 /// shadowed has parameters named like the callee.
-#[rustfmt::skip]
 pub fn shadowed(sum_of: i64, halve1: i64) -> Result<i64, Error> {
     if sum_of == 0 {
         return Ok(halve1);
@@ -211,7 +184,6 @@ pub fn shadowed(sum_of: i64, halve1: i64) -> Result<i64, Error> {
     halve(sum_of, halve1)
 }
 
-#[rustfmt::skip]
 fn narrow(x: i8, y: u16, z: u64) -> u64 {
     if x < 0 {
         return z;
@@ -219,7 +191,6 @@ fn narrow(x: i8, y: u16, z: u64) -> u64 {
     u64::from(y)
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn narrowed(z: u64) -> u64 {
     narrow(-3, 65535, z)

@@ -20,7 +20,6 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-#[rustfmt::skip]
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Options {
     pub name: Option<String>,
@@ -32,7 +31,6 @@ pub struct Options {
     pub label: String,
 }
 
-#[rustfmt::skip]
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Group {
     pub primary: Options,
@@ -40,7 +38,6 @@ pub struct Group {
 }
 
 /// set_fields names the fields that are set.
-#[rustfmt::skip]
 #[must_use]
 pub fn set_fields(o: &Options) -> String {
     let result = if o.name.is_some() { "name " } else { "" };
@@ -57,13 +54,11 @@ pub fn set_fields(o: &Options) -> String {
 }
 
 /// read_name reads an unset name as empty.
-#[rustfmt::skip]
 #[must_use]
 pub fn read_name(o: &Options) -> String {
     o.name.as_deref().unwrap_or_default().to_string()
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn name_size(o: &Options) -> i64 {
     o.name.as_deref().unwrap_or_default().chars().count() as i64
@@ -73,7 +68,6 @@ pub fn name_size(o: &Options) -> i64 {
             .count() as i64
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn count_or(o: &Options, fallback: i64) -> i64 {
     if o.count.is_some() {
@@ -82,7 +76,6 @@ pub fn count_or(o: &Options, fallback: i64) -> i64 {
     fallback
 }
 
-#[rustfmt::skip]
 pub fn total(o: &Options) -> Result<i64, Error> {
     o.count
         .unwrap_or_default()
@@ -90,25 +83,21 @@ pub fn total(o: &Options) -> Result<i64, Error> {
         .ok_or(Error::Overflow)
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn ratio(o: &Options) -> f64 {
     o.ratio.unwrap_or_default()
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn weight(o: &Options) -> f32 {
     o.weight.unwrap_or_default()
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn flag(o: &Options) -> bool {
     o.strict.is_some() && !o.strict.unwrap_or_default()
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn same(a: &Options, b: &Options) -> bool {
     a.name.as_deref().unwrap_or_default() == b.name.as_deref().unwrap_or_default()
@@ -117,7 +106,6 @@ pub fn same(a: &Options, b: &Options) -> bool {
 }
 
 /// pick returns a name from a nested record.
-#[rustfmt::skip]
 pub fn pick(g: &Group, i: i64) -> Result<String, Error> {
     if g.primary.name.is_none() && g.rest.is_empty() {
         return Err(Error::RequirementFailed(
@@ -132,7 +120,6 @@ pub fn pick(g: &Group, i: i64) -> Result<String, Error> {
 }
 
 /// names collects the set names.
-#[rustfmt::skip]
 #[must_use]
 pub fn names(items: &[Options]) -> Vec<String> {
     let mut out = Vec::new();
@@ -144,7 +131,6 @@ pub fn names(items: &[Options]) -> Vec<String> {
     out
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn longest(items: &[Options]) -> String {
     let mut acc = "";

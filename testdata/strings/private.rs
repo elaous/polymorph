@@ -19,7 +19,6 @@ impl std::fmt::Display for Error {
 impl std::error::Error for Error {}
 
 /// label returns a checked label.
-#[rustfmt::skip]
 pub fn label(region: &str, name: &str) -> Result<String, Error> {
     if name.is_empty() {
         return Ok(region.to_string());
@@ -28,7 +27,6 @@ pub fn label(region: &str, name: &str) -> Result<String, Error> {
 }
 
 /// join_parts picks the form of a checked name.
-#[rustfmt::skip]
 fn join_parts(region: &str, name: &str) -> Result<String, Error> {
     if name.chars().count() > 8 {
         return Err(Error::RequirementFailed(
@@ -41,18 +39,15 @@ fn join_parts(region: &str, name: &str) -> Result<String, Error> {
     Ok(divide(name))
 }
 
-#[rustfmt::skip]
 fn add_int(region: &str, name: &str) -> String {
     [region, ":", name].concat()
 }
 
-#[rustfmt::skip]
 fn divide(name: &str) -> String {
     ["?", name].concat()
 }
 
 /// host names its parameters as generated code does.
-#[rustfmt::skip]
 #[must_use]
 pub fn host(errors: &str, ctx: &str) -> String {
     if ctx.is_empty() {
@@ -61,39 +56,32 @@ pub fn host(errors: &str, ctx: &str) -> String {
     math(ctx)
 }
 
-#[rustfmt::skip]
 fn len(text: &str) -> String {
     [text, "."].concat()
 }
 
-#[rustfmt::skip]
 fn math(text: &str) -> String {
     [text, "!"].concat()
 }
 
 /// narrowed calls a function that a generated helper is named like.
-#[rustfmt::skip]
 pub fn narrowed(value: f64) -> Result<i32, Error> {
     to_int32(value)
 }
 
-#[rustfmt::skip]
 fn to_int32(value: f64) -> Result<i32, Error> {
     truncate(value)
 }
 
-#[rustfmt::skip]
 fn truncate(value: f64) -> Result<i32, Error> {
     to_i32(value)
 }
 
-#[rustfmt::skip]
 fn delete(text: &str) -> String {
     text.to_string()
 }
 
 /// delete1 keeps its name beside a reserved one.
-#[rustfmt::skip]
 #[must_use]
 pub fn delete1(text: &str) -> String {
     delete(text)

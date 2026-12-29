@@ -25,7 +25,6 @@ impl std::fmt::Display for Error {
 impl std::error::Error for Error {}
 
 /// An early let fails even when the result does not need it.
-#[rustfmt::skip]
 pub fn guarded_quotient(a: i64, b: i64) -> Result<i64, Error> {
     let q = div_i64(a, b)?;
     if b == 0 {
@@ -34,14 +33,12 @@ pub fn guarded_quotient(a: i64, b: i64) -> Result<i64, Error> {
     Ok(q)
 }
 
-#[rustfmt::skip]
 #[allow(clippy::identity_op)]
 pub fn safe_quotient(a: i64, b: i64) -> Result<i64, Error> {
     let q = if b == 0 { 0_i64 } else { div_i64(a, b)? };
     Ok(q + 0)
 }
 
-#[rustfmt::skip]
 pub fn ordered(a: i64, b: i64) -> Result<i64, Error> {
     if b == 0 {
         return Err(Error::RequirementFailed("b is zero"));
@@ -54,7 +51,6 @@ pub fn ordered(a: i64, b: i64) -> Result<i64, Error> {
     q.checked_add(r).ok_or(Error::Overflow)
 }
 
-#[rustfmt::skip]
 pub fn product_then_divide(a: i64, b: i64, c: i64) -> Result<i64, Error> {
     let product = a.checked_mul(b).ok_or(Error::Overflow)?;
     let quotient = div_i64(a, c)?;
@@ -64,7 +60,6 @@ pub fn product_then_divide(a: i64, b: i64, c: i64) -> Result<i64, Error> {
     Ok(quotient)
 }
 
-#[rustfmt::skip]
 pub fn doubled(a: &[i32], i: i64) -> Result<Vec<i32>, Error> {
     let mut twice = Vec::with_capacity(a.len());
     for &x in a {
@@ -83,7 +78,6 @@ pub fn doubled(a: &[i32], i: i64) -> Result<Vec<i32>, Error> {
     Ok(out)
 }
 
-#[rustfmt::skip]
 pub fn count_above(a: &[i64], floor: i64) -> Result<i64, Error> {
     let n = a.len();
     let mut above = Vec::new();
@@ -100,14 +94,12 @@ pub fn count_above(a: &[i64], floor: i64) -> Result<i64, Error> {
     Ok(above.len() as i64)
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn copy_of(a: &[u8]) -> Vec<u8> {
     a.to_vec()
 }
 
 /// A let holds temporaries that run and fail where it stands.
-#[rustfmt::skip]
 pub fn nested(l: &[i64], a: i64, b: i64) -> Result<i64, Error> {
     let t = div_i64(a, b)?;
     let p = if t > 0 { 1_i64 } else { 2_i64 };
@@ -124,14 +116,12 @@ pub fn nested(l: &[i64], a: i64, b: i64) -> Result<i64, Error> {
     Ok(s as i64)
 }
 
-#[rustfmt::skip]
 #[allow(clippy::manual_range_contains)]
 #[must_use]
 pub fn outside(x: f64) -> bool {
     x < 1.0 || x >= 5.0
 }
 
-#[rustfmt::skip]
 #[allow(clippy::manual_range_contains)]
 #[must_use]
 pub fn outside_nothing(x: f32) -> bool {
