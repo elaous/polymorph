@@ -2,6 +2,7 @@
 
 #[allow(unused_imports)]
 use super::blob::{BlobStoreHost, Item, LabelHost};
+#[rustfmt::skip]
 use std::collections::HashMap;
 
 /// BlobStoreNative implements BlobStoreHost with the Rust blocks of blob.poly.

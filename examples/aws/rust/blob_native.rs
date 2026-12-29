@@ -2,6 +2,7 @@
 
 #[allow(unused_imports)]
 use super::blob::BlobStoreHost;
+#[rustfmt::skip]
 use aws_sdk_s3::primitives::ByteStream;
 
 /// BlobStoreNative implements BlobStoreHost with the Rust blocks of blob.poly.

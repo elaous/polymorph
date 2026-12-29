@@ -77,6 +77,34 @@ host Store {
 `)["naming_native.rs"])
 }
 
+func TestNativeModuleKeepsUserImports(t *testing.T) {
+	for _, imports := range []string{
+		"use aws::A;",
+		"use zed::Z;\nuse aws::A;",
+		"use std::collections::HashMap as Map;\nuse aws::{b, a as c};",
+		"use  zed::{ Z };",
+		"#[cfg(unix)] use zed::Z;\n#[cfg(not(unix))]\nuse aws::Z;",
+		"// why\n   /* a\n   b */\nuse zed::Z;    // trailing\n/// doc\nuse aws::A; use bbb::B;",
+		"use zed::{\n    b,\n  // c\n    a,\n};\n#[cfg(feature = \"};\")]\nuse aws::A;\n   // end",
+		"extern crate zed;\nmacro_rules! m {\n    () => {};\n}\nuse aws::A;",
+	} {
+		module := emitted(t, `package p.v1
+host Store {
+  native rust imports {
+    `+strings.ReplaceAll(imports, "\n", "\n    ")+`
+  }
+
+  function keys(m: map<string, int64>, s: set<int64>) -> int64 {
+    native rust {
+      Ok((m.len() + s.len()) as i64)
+    }
+  }
+}
+`)["naming_native.rs"]
+		passRustfmt(t, module)
+	}
+}
+
 func TestUseNamesAtEveryLength(t *testing.T) {
 	for length := range maxWidth {
 		long := "A" + strings.Repeat("b", length)

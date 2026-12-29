@@ -67,9 +67,8 @@ func (g *generator) nativeSource(hosts []*ir.HostService) string {
 	for _, line := range collections {
 		out.WriteString(line + "\n")
 	}
-	for _, line := range emit.ImportLines(imports, collections, importStatements, importKey) {
-		out.WriteString(line + "\n")
-	}
+	user := emit.ImportLines(imports, collections, importStatements, importKey)
+	out.WriteString(keptImports(strings.Join(user, "\n")))
 	out.WriteString(classes.String())
 	return out.String()
 }

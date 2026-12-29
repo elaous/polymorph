@@ -687,7 +687,8 @@ Generated code is meant to be read and reviewed like handwritten code. It MUST:
   has effects through a host, and enable nullable analysis in C#.
 
 The compiler lays out Rust itself, as `rustfmt` does for edition 2021. `#[rustfmt::skip]` marks only pattern
-tables, which keep one atom per line, and items that hold text from the source: native blocks and client types.
+tables, which keep one atom per line, and items that hold text from the source: native blocks, their imports and
+client types.
 
 Index values stay `number` in TypeScript.
 Python writes one package directory, `vector_v1` for `vector.v1`: nested ones can be shadowed by the standard
