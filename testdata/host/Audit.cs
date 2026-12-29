@@ -17,6 +17,8 @@ public interface IAuditLogHost
     /// Writes one entry and returns its id.
     /// </summary>
     Task<string> WriteAsync(string entry, CancellationToken cancellationToken);
+
+    Task<string> AppendAsync(string entry, CancellationToken cancellationToken);
 }
 
 public static class Audit
@@ -46,5 +48,24 @@ public static class Audit
         CancellationToken cancellationToken)
     {
         return await host.WriteAsync(entry, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// A name long enough to wrap the host bound.
+    /// </summary>
+    public static async Task<string> RecordTheActionOfAUserUnderANameLongEnoughToWrapTheBoundAsync(
+        IAuditLogHost host,
+        string user,
+        CancellationToken cancellationToken = default)
+    {
+        return await RecordAsync(host, user, "seen", cancellationToken).ConfigureAwait(false);
+    }
+
+    public static async Task<string> RecordTwiceAsync(
+        IAuditLogHost host,
+        string user,
+        CancellationToken cancellationToken = default)
+    {
+        return await host.AppendAsync(user, cancellationToken).ConfigureAwait(false);
     }
 }

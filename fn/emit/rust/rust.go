@@ -447,6 +447,9 @@ func (g *generator) host(out *strings.Builder, h *ir.HostService) {
 				line += pad(2*tab) + p + ",\n"
 			}
 			line += pad(tab) + ") -> " + result + ";"
+		} else if width(line) == maxWidth {
+			// rustfmt moves only the result at exactly the limit.
+			line = head + strings.Join(params, ", ") + ")\n" + pad(2*tab) + "-> " + result + ";"
 		}
 		out.WriteString(line + "\n")
 	}

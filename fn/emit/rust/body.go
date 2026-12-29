@@ -152,9 +152,12 @@ func (g *generator) function(out *strings.Builder, f *ir.Function, owning bool) 
 	}
 	line := head + strings.Join(params, ", ") + ") -> " + result + " {"
 	if (wide || width(line) > maxWidth) && len(params) > 0 {
+		if i := strings.IndexByte(head, '<'); f.Host != nil && width(head) >= maxWidth {
+			head = head[:i+1] + "\n" + pad(tab) + strings.TrimSuffix(head[i+1:], ">(") + ",\n>("
+		}
 		line = head + "\n"
 		for _, p := range params {
-			line += pad(tab) + p + ",\n"
+			line += pad(tab) + splitType(p) + ",\n"
 		}
 		if f.Stream && f.Fails && width(") -> "+result+" {") > maxWidth {
 			result = "Result<\n    " + strings.TrimSuffix(strings.TrimPrefix(result, "Result<"), ", Error>") + ",\n    Error,\n>"
@@ -164,6 +167,28 @@ func (g *generator) function(out *strings.Builder, f *ir.Function, owning bool) 
 	out.WriteString(line + "\n")
 	out.WriteString(b.out.String())
 	out.WriteString("}\n")
+}
+
+// splitType puts each generic argument of an overlong parameter on a line.
+func splitType(p string) string {
+	open := strings.IndexByte(p, '<')
+	if width(p)+tab+1 <= maxWidth || open < 0 || !strings.HasSuffix(p, ">") {
+		return p
+	}
+	out, depth, from := p[:open+1], 0, open+1
+	for i := from; i < len(p); i++ {
+		switch p[i] {
+		case '<', '(', '[':
+			depth++
+		case '>', ')', ']':
+			depth--
+		}
+		if i == len(p)-1 || depth == 0 && p[i] == ',' {
+			out += "\n" + pad(2*tab) + strings.TrimSpace(p[from:i]) + ","
+			from = i + 1
+		}
+	}
+	return out + "\n" + pad(tab) + ">"
 }
 
 func complexResults(m *ir.Message) bool {
@@ -442,6 +467,7 @@ func assignedAfter(body []ir.Stmt, v *ir.Var, s *ir.If) bool {
 }
 
 func (b *body) branch(v *ir.Var, stmts []ir.Stmt) (string, *node) {
+	stmts = unnamed(stmts)
 	outer := b.out
 	b.out = strings.Builder{}
 	b.open()
@@ -477,21 +503,131 @@ func (b *body) branch(v *ir.Var, stmts []ir.Stmt) (string, *node) {
 	return lines, tail
 }
 
+// unnamed drops a local that only carries the block's value.
+func unnamed(stmts []ir.Stmt) []ir.Stmt {
+	n := len(stmts)
+	if n < 2 {
+		return stmts
+	}
+	last, ok := stmts[n-1].(*ir.Assign)
+	if !ok {
+		return stmts
+	}
+	ref, ok := uncloned(last.Value).(*ir.Ref)
+	if !ok {
+		return stmts
+	}
+	switch s := stmts[n-2].(type) {
+	case *ir.Let:
+		if s.Var == ref.Var && s.Value != nil {
+			return append(slices.Clone(stmts[:n-2]), &ir.Assign{Var: last.Var, Value: s.Value})
+		}
+	case *ir.If:
+		if n > 2 && declares(stmts[n-3], ref.Var) && lateInit(ref.Var, s) {
+			assign := func(value ir.Expr) ir.Expr { return value }
+			return append(slices.Clone(stmts[:n-3]), assigning(s, last.Var, assign))
+		}
+	}
+	return stmts
+}
+
+// assigning makes every path of s assign to v instead.
+func assigning(s ir.Stmt, v *ir.Var, value func(ir.Expr) ir.Expr) ir.Stmt {
+	switch s := s.(type) {
+	case *ir.Assign:
+		return &ir.Assign{Var: v, Value: value(s.Value)}
+	case *ir.If:
+		last := func(stmts []ir.Stmt) []ir.Stmt {
+			out := slices.Clone(stmts)
+			out[len(out)-1] = assigning(out[len(out)-1], v, value)
+			return out
+		}
+		return &ir.If{Cond: s.Cond, Then: last(s.Then), Else: last(s.Else)}
+	}
+	return s
+}
+
+func declares(s ir.Stmt, v *ir.Var) bool {
+	let, ok := s.(*ir.Let)
+	return ok && let.Var == v && let.Value == nil
+}
+
+func uncloned(e ir.Expr) ir.Expr {
+	if c, ok := e.(*ir.Clone); ok {
+		return c.X
+	}
+	return e
+}
+
+// conditional is an if whose paths only yield values.
+func conditional(s *ir.If) (ir.Expr, bool) {
+	arm := func(stmts []ir.Stmt) (ir.Expr, bool) {
+		if stmts = unnamed(stmts); len(stmts) != 1 {
+			return nil, false
+		}
+		switch s := stmts[0].(type) {
+		case *ir.Assign:
+			return s.Value, true
+		case *ir.If:
+			return conditional(s)
+		}
+		return nil, false
+	}
+	then, ok := arm(s.Then)
+	other, otherOK := arm(s.Else)
+	return &ir.Cond{If: s.Cond, Then: then, Else: other}, ok && otherOK
+}
+
+// ending writes a block that yields value.
+func (b *body) ending(stmts []ir.Stmt, value ir.Expr, fails bool, write func(ir.Expr)) {
+	ref, ok := uncloned(value).(*ir.Ref)
+	if n := len(stmts); ok && !fails && n > 0 {
+		switch s := stmts[n-1].(type) {
+		case *ir.Let:
+			if s.Var == ref.Var && s.Value != nil {
+				b.ending(stmts[:n-1], s.Value, fails, write)
+				return
+			}
+		case *ir.If:
+			if n > 1 && declares(stmts[n-2], ref.Var) && lateInit(ref.Var, s) {
+				if value, ok := conditional(s); ok {
+					b.ending(stmts[:n-2], value, fails, write)
+					return
+				}
+				b.stmts(stmts[:n-2], false)
+				b.hoist(s.Cond)
+				b.valueIf("", b.value(s.Cond), ref.Var, s, "")
+				return
+			}
+		}
+	}
+	b.stmts(stmts, false)
+	write(value)
+}
+
 func (b *body) valueIf(lhs string, cond *node, v *ir.Var, s *ir.If, end string) {
+	if lhs != "" && !cond.fits(b.indent*tab+width(lhs+" if "), 0) {
+		b.line("%s", lhs)
+		b.indent++
+		b.valueIf("", cond, v, s, end)
+		b.indent--
+		return
+	}
 	thenLines, then := b.branch(v, s.Then)
 	next, chained := elseIf(s.Else)
 	var otherLines string
 	var other *node
 	if !chained {
 		otherLines, other = b.branch(v, s.Else)
-		if thenLines+otherLines == "" && then != nil && other != nil {
+		if lhs != "" && thenLines+otherLines == "" && then != nil && other != nil {
 			b.statement(lhs, choose(cond, then, other), end)
 			return
 		}
 	}
-	keyword := "if "
 	if lhs != "" {
-		keyword = lhs + " if "
+		b.header(lhs+" if ", cond)
+	} else {
+		b.header("if ", cond)
 	}
 	finish := func(lines string, tail *node) {
 		b.out.WriteString(lines)
@@ -501,7 +637,6 @@ func (b *body) valueIf(lhs string, cond *node, v *ir.Var, s *ir.If, end string) 
 			b.indent--
 		}
 	}
-	b.header(keyword, cond)
 	finish(thenLines, then)
 	for chained {
 		b.header("} else if ", b.value(next.Cond))
@@ -778,6 +913,11 @@ func boolValue(e ir.Expr) (bool, bool) {
 }
 
 func (b *body) ret(value ir.Expr, tail bool) {
+	if copied, ok := value.(*ir.Clone); ok {
+		if c, ok := copied.X.(*ir.Cond); ok {
+			value = &ir.Cond{If: c.If, Then: &ir.Clone{X: c.Then}, Else: &ir.Clone{X: c.Else}}
+		}
+	}
 	if c, ok := value.(*ir.Cond); ok {
 		x, xok := boolValue(c.Then)
 		y, yok := boolValue(c.Else)

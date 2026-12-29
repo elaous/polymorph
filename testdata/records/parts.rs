@@ -244,14 +244,12 @@ pub fn records<'a>(
     }
     let all1 = all.clone();
     let part = started(move || -> Result<_, Error> {
-        let all1 = &all1;
         let called = tagged_owned(item.clone(), all1.clone())?;
         Ok(Box::new(called).map(Ok))
     });
     let all2 = all.clone();
     let part1 = all2.into_iter().map(Ok);
     let part2 = started(move || -> Result<_, Error> {
-        let all = &all;
         let called = tagged_owned(
             Item {
                 name: [item.name.as_str(), "!"].concat(),
