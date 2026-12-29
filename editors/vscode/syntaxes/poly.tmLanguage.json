@@ -9,6 +9,9 @@
       "include": "#string"
     },
     {
+      "include": "#native"
+    },
+    {
       "include": "#package"
     },
     {
@@ -43,6 +46,43 @@
     }
   ],
   "repository": {
+    "native": {
+      "patterns": [
+        {
+          "begin": "^([ \\t]*)(native)[ \\t]+(go|python|typescript|rust|cpp|csharp)(?:[ \\t]+(imports))?[ \\t]*(\\{)[ \\t]*$",
+          "end": "^\\1\\}",
+          "contentName": "meta.embedded.block.poly",
+          "beginCaptures": {
+            "2": {
+              "name": "keyword.other.native.poly"
+            },
+            "3": {
+              "name": "entity.name.namespace.poly"
+            },
+            "4": {
+              "name": "keyword.other.native.poly"
+            }
+          }
+        },
+        {
+          "match": "^\\s*(native)\\s+(go|python|typescript|rust|cpp|csharp)\\s+(client)\\s+(.*)$",
+          "captures": {
+            "1": {
+              "name": "keyword.other.native.poly"
+            },
+            "2": {
+              "name": "entity.name.namespace.poly"
+            },
+            "3": {
+              "name": "keyword.other.native.poly"
+            },
+            "4": {
+              "name": "meta.embedded.line.poly"
+            }
+          }
+        }
+      ]
+    },
     "comment": {
       "name": "comment.line.double-slash.poly",
       "begin": "//",
@@ -411,6 +451,21 @@
                 },
                 {
                   "include": "#signature"
+                },
+                {
+                  "include": "#native"
+                },
+                {
+                  "begin": "\\{",
+                  "end": "\\}",
+                  "patterns": [
+                    {
+                      "include": "#comment"
+                    },
+                    {
+                      "include": "#native"
+                    }
+                  ]
                 }
               ],
               "beginCaptures": {}

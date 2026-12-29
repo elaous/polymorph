@@ -1,0 +1,84 @@
+package blob.v1
+
+struct Item {
+  key: string
+  size: int64
+}
+
+host BlobStore {
+  native go client map[string][]byte
+  native typescript client Map<string, Uint8Array>
+  native python client dict[str, bytes]
+
+  native go imports {
+    import "errors"
+    import "slices"
+  }
+
+  // put stores body and returns what it stored.
+  function put(key: string, body: bytes) -> Item {
+    native go {
+      h.client[key] = slices.Clone(body)
+      return Item{Key: key, Size: int64(len(body))}, nil
+    }
+    native typescript {
+      this.client.set(key, body.slice());
+      return { key, size: BigInt(body.length) };
+    }
+    native python {
+      self.client[key] = bytes(body)
+      return Item(key, len(body))
+    }
+  }
+
+  function get(key: string) -> bytes {
+    native go {
+      body, ok := h.client[key]
+      if !ok {
+        return nil, errors.New("no object " + key)
+      }
+      return slices.Clone(body), nil
+    }
+    native typescript {
+      const body = this.client.get(key);
+      if (body === undefined) {
+        throw new Error("no object " + key);
+      }
+      return body.slice();
+    }
+    native python {
+      if key not in self.client:
+          raise LookupError("no object " + key)
+      return self.client[key]
+    }
+  }
+}
+
+// A host with no client, whose parameters are reserved in a target.
+host Label {
+  function join(type: string, default: list<string>) -> list<string> {
+    native go {
+      return append([]string{type1}, default1...), nil
+    }
+    native typescript {
+      return [type, ...default1];
+    }
+    native python {
+      return [type, *default]
+    }
+  }
+}
+
+// upload rejects an empty key, then stores body.
+function upload(key: string, body: bytes) -> Item {
+  require key != "", "a key is required"
+  put(key, body)
+}
+
+function read(key: string) -> bytes {
+  get(key)
+}
+
+function label(kind: string, rest: list<string>) -> list<string> {
+  join(kind, rest)
+}

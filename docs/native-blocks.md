@@ -1,7 +1,9 @@
 # Native blocks
 
-Status: step 1 of [section 9](#9-order-of-work) is built: the parser reads blocks, and the compiler still rejects a
-file that has one. The choices still open are in [section 10](#10-choices-still-open).
+Status: steps 1 and 2 of [section 9](#9-order-of-work) are built: host blocks compile to Go, TypeScript and Python.
+Blocks in functions, `polymorph verify` and the other languages are not built. An example with its output is in
+[fn/conformance/testdata/native](../fn/conformance/testdata/native/blob.poly). The choices still open are in
+[section 10](#10-choices-still-open).
 
 A native block is code in one target language, written inside a `.poly` file. polymorph copies it into that
 language's output. polymorph does not read it, apart from the Go syntax check in [section 6](#6-errors).
@@ -62,7 +64,7 @@ etag, err := blobv1.Upload(ctx, store, "reports", "a.txt", data)
 ```
 
 `upload` is written once and checked the same way in every language. Only the SDK call is written per language.
-The host and `upload` without the blocks compile today; the SDK code is not compiled or run yet.
+This example compiles; polymorph's tests do not compile or run its SDK code.
 
 ## 1. `native` and `host`
 

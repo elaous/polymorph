@@ -12,7 +12,7 @@ import (
 	"github.com/elaous/polymorph/fn/ir"
 )
 
-func init() { emit.Register("go", Emitter{}, ir.Streams, ir.Maps, ir.Sets) }
+func init() { emit.Register("go", Emitter{}, ir.Streams, ir.Maps, ir.Sets, emit.NativeBlocks) }
 
 type Emitter struct{}
 
@@ -26,6 +26,7 @@ type generator struct {
 	funcs   map[*ir.Function]string
 	hosts   map[*ir.HostService]string
 	methods map[*ir.HostMethod]string
+	natives map[*ir.HostService]string
 	// patterns names the variable of each regular expression.
 	patterns map[string]string
 	consts   map[*ir.Constant]string
@@ -84,7 +85,15 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf("formatting generated Go: %w\n%s", err, out.String())
 	}
-	return map[string]string{pkg + "/" + base + ".go": string(source)}, nil
+	files := map[string]string{pkg + "/" + base + ".go": string(source)}
+	if hosts := emit.Natives(file, "go"); len(hosts) > 0 {
+		native, err := g.nativeSource(pkg, hosts)
+		if err != nil {
+			return nil, err
+		}
+		files[pkg+"/"+base+"_native.go"] = native
+	}
+	return files, nil
 }
 
 func newGenerator(file *ir.File) *generator {
@@ -92,6 +101,7 @@ func newGenerator(file *ir.File) *generator {
 		file: file, imports: map[string]bool{}, helpers: map[string]bool{}, errors: map[ir.FailKind]bool{},
 		types: map[*ir.Message]string{}, fields: map[*ir.Field]string{}, funcs: map[*ir.Function]string{},
 		hosts: map[*ir.HostService]string{}, methods: map[*ir.HostMethod]string{},
+		natives:  map[*ir.HostService]string{},
 		patterns: map[string]string{},
 		consts:   map[*ir.Constant]string{}, named: map[*ir.Constant]bool{},
 	}

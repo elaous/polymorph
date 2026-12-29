@@ -554,7 +554,7 @@ func TestPolyRejectsNativeBlocks(t *testing.T) {
   true
 }
 `)
-	if err == nil || !strings.Contains(err.Error(), "t.poly:3:3: native blocks are not supported yet") {
+	if err == nil || !strings.Contains(err.Error(), "t.poly:3:3: native blocks in a function are not supported yet") {
 		t.Errorf("got %v", err)
 	}
 }

@@ -71,7 +71,7 @@ func packageName(pkg, base string) string {
 
 func (g *generator) declareNames() {
 	// Private functions are unexported, so they share the lower-case names.
-	top := emit.NewNamer(slices.Concat(helperNames, predeclared, privateReserved)...)
+	top := emit.NewNamer(slices.Concat(helperNames, predeclared, privateReserved, nativePackages(g.file))...)
 	for _, m := range g.file.Messages {
 		if m.Results {
 			continue
@@ -115,6 +115,9 @@ func (g *generator) declareNames() {
 		for _, m := range h.Methods {
 			g.methods[m] = methods.Unique(camel(m.Name, true))
 		}
+	}
+	for _, h := range emit.Natives(g.file, "go") {
+		g.natives[h] = top.Unique(camel(h.Service, true) + "Native")
 	}
 }
 
