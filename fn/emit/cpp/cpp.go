@@ -54,6 +54,13 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 		dirs = strings.Split(file.Package, ".")
 	}
 	name := path.Join(append(dirs, base)...)
+	if shadows(name) {
+		remedy := "rename the file or the package"
+		if file.Package == "" {
+			remedy = "rename the file or declare a package"
+		}
+		return nil, fmt.Errorf("file %s: %s.h would shadow a system header; %s", file.Source, name, remedy)
+	}
 
 	g.includes = map[string]bool{}
 	var decls strings.Builder

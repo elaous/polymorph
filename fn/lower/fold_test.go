@@ -34,3 +34,34 @@ func TestContradictionsFoldInEitherOrder(t *testing.T) {
 		}
 	}
 }
+
+func TestFoldsKeepTheOnlyReadOfAFallibleValue(t *testing.T) {
+	for name, source := range map[string]string{
+		"contradiction": `function f(xs: list<string>, i: int64) -> bool { let s = xs[i]
+			size(s) > 0 && size(s) == 0 }`,
+		"reversed": `function f(xs: list<string>, i: int64) -> bool { let s = xs[i]
+			size(s) == 0 && size(s) > 0 }`,
+		"mapped": `function f(xs: list<int64>) -> bool { let ys = xs.map(v, 100 / v)
+			let r = size(ys) > 0 ? true : true
+			r }`,
+		"temporary": `function f(x: int64) -> bool { let v = x > 0 ? (x > 1 ? 100 / x : 0) : 0
+			let r = v == 1 ? true : true
+			r }`,
+		"derived": `function f(xs: list<bool>, i: int64, c: bool) -> bool { let a = xs[i]
+			let t = c ? a : false
+			let r = t ? true : true
+			r }`,
+	} {
+		path := filepath.Join(t.TempDir(), "p.poly")
+		if err := os.WriteFile(path, []byte("package p.v1\n"+source+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		loaded, err := load.Load(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := lower.File(loaded); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}

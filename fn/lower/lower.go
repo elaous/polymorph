@@ -238,10 +238,11 @@ type lowerer struct {
 	// result is the result type of the function.
 	result ir.Type
 	// results types the expressions that are the result itself.
-	results map[int64]ir.Type
-	// borrowed holds locals that may alias an input buffer.
+	results      map[int64]ir.Type
 	unsafeLocals map[*ir.Var]bool
-	borrowed     map[*ir.Var]bool
+	reads        map[*ir.Var]int
+	// borrowed holds locals that may alias an input buffer.
+	borrowed map[*ir.Var]bool
 }
 
 func newLowerer(p *program) *lowerer {

@@ -158,3 +158,22 @@ function fallible_local_compared_with_itself(xs: list<bool>, i: int64) -> bool {
   let b = xs[i]
   b == b
 }
+
+struct Row {
+  items: list<int64>
+}
+
+function fallible_list_with_a_contradiction(xs: list<Row>, i: int64) -> bool {
+  let ys = xs[i].items
+  size(ys) > 0 && size(ys) == 0
+}
+
+function fallible_local_before_a_constant(xs: list<bool>, i: int64) -> bool {
+  let b = xs[i]
+  b && false
+}
+
+function fallible_local_read_elsewhere(xs: list<bool>, i: int64) -> bool {
+  let b = xs[i]
+  b && false || b
+}

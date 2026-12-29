@@ -28,6 +28,10 @@ type Nest struct {
 	Inner Pair
 }
 
+type Row struct {
+	Items []int64
+}
+
 // Cases whose output once failed a formatter or linter.
 func LongChain(alpha, beta, gamma, delta float64) float64 {
 	return alpha + beta - gamma + delta - alpha + beta - gamma + delta - alpha + beta - gamma + delta - alpha + beta - gamma + delta
@@ -234,6 +238,31 @@ func FallibleLocalComparedWithItself(xs []bool, i int64) (bool, error) {
 		return false, err
 	}
 	return b == b, nil
+}
+
+func FallibleListWithAContradiction(xs []Row, i int64) (bool, error) {
+	item, err := at(xs, i)
+	if err != nil {
+		return false, err
+	}
+	ys := item.Items
+	return len(ys) > 0 && len(ys) == 0, nil
+}
+
+func FallibleLocalBeforeAConstant(xs []bool, i int64) (bool, error) {
+	b, err := at(xs, i)
+	if err != nil {
+		return false, err
+	}
+	return b && false, nil
+}
+
+func FallibleLocalReadElsewhere(xs []bool, i int64) (bool, error) {
+	b, err := at(xs, i)
+	if err != nil {
+		return false, err
+	}
+	return b, nil
 }
 
 func at[T any](s []T, i int64) (T, error) {

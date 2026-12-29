@@ -19,6 +19,11 @@ export interface Nest {
   readonly inner: Pair;
 }
 
+export interface Row {
+  /** int64 values, -(2^63) to 2^63 - 1. */
+  readonly items: ArrayLike<bigint>;
+}
+
 /** Cases whose output once failed a formatter or linter. */
 export function longChain(alpha: number, beta: number, gamma: number, delta: number): number {
   return alpha + beta - gamma + delta - alpha + beta - gamma + delta - alpha + beta - gamma + delta - alpha + beta - gamma + delta;
@@ -186,6 +191,24 @@ export function sameBranchesAfterFolding(x: bigint, f: boolean): boolean {
 export function fallibleLocalComparedWithItself(xs: readonly boolean[], i: bigint): boolean {
   const b = itemAt(xs, i);
   return b === b;
+}
+
+/** @param i int64, -(2^63) to 2^63 - 1 */
+export function fallibleListWithAContradiction(xs: readonly Row[], i: bigint): boolean {
+  const ys = itemAt(xs, i).items;
+  return ys.length > 0 && ys.length === 0;
+}
+
+/** @param i int64, -(2^63) to 2^63 - 1 */
+export function fallibleLocalBeforeAConstant(xs: readonly boolean[], i: bigint): boolean {
+  const b = itemAt(xs, i);
+  return b && false;
+}
+
+/** @param i int64, -(2^63) to 2^63 - 1 */
+export function fallibleLocalReadElsewhere(xs: readonly boolean[], i: bigint): boolean {
+  const b = itemAt(xs, i);
+  return b;
 }
 
 /** Orders by code point, unlike the < operator. */

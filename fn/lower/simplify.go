@@ -2,6 +2,7 @@ package lower
 
 import (
 	"fmt"
+	"maps"
 	"math"
 	"reflect"
 	"slices"
@@ -18,6 +19,7 @@ import (
 func (l *lowerer) simplify(body []ir.Stmt) []ir.Stmt {
 	l.unsafeLocals = map[*ir.Var]bool{}
 	for {
+		l.reads = countReads(body)
 		body = l.prune(body)
 		dead := unread(body)
 		if len(dead) == 0 {
@@ -100,6 +102,7 @@ func (l *lowerer) prune(stmts []ir.Stmt) []ir.Stmt {
 			}
 		case *ir.Append:
 			s.Value = l.fold(s.Value)
+			l.record(s.Value, s.Var)
 		case *ir.Return:
 			s.Value = l.fold(s.Value)
 		case *ir.Fail:
@@ -250,23 +253,42 @@ func unwrapped(e *ir.Binary) (ir.Expr, bool) {
 	return (*lowerer)(nil).not(x), true
 }
 
+// record marks locals holding a value that can fail, or derived.
 func (l *lowerer) record(value ir.Expr, vars ...*ir.Var) {
-	if canFail(nil, value) {
+	if canFail(nil, value) || len(l.unsafeReads(value)) > 0 {
 		for _, v := range vars {
 			l.unsafeLocals[v] = true
 		}
 	}
 }
 
-// keeps reports a read that stops an unused local failing compilation.
-func (l *lowerer) keeps(e ir.Expr) bool {
-	found := false
-	ir.Walk([]ir.Stmt{&ir.Return{Value: e}}, func(ir.Stmt) {}, func(e ir.Expr) {
-		if r, ok := e.(*ir.Ref); ok && l.unsafeLocals[r.Var] {
-			found = true
+func (l *lowerer) unsafeReads(e ir.Expr) map[*ir.Var]int {
+	if len(l.unsafeLocals) == 0 {
+		return nil
+	}
+	found := countReads([]ir.Stmt{&ir.Return{Value: e}})
+	maps.DeleteFunc(found, func(v *ir.Var, _ int) bool { return !l.unsafeLocals[v] })
+	return found
+}
+
+func countReads(body []ir.Stmt) map[*ir.Var]int {
+	out := map[*ir.Var]int{}
+	ir.Walk(body, func(ir.Stmt) {}, func(e ir.Expr) {
+		if r, ok := e.(*ir.Ref); ok {
+			out[r.Var]++
 		}
 	})
-	return found
+	return out
+}
+
+// keeps reports that e holds every read of an unsafe local.
+func (l *lowerer) keeps(e ir.Expr) bool {
+	for v, n := range l.unsafeReads(e) {
+		if n >= l.reads[v] {
+			return true
+		}
+	}
+	return false
 }
 
 // itself decides a bool compared with itself.
@@ -276,7 +298,7 @@ func (l *lowerer) itself(e *ir.Binary) (ir.Expr, bool) {
 	default:
 		return nil, false
 	}
-	if !e.Op.Comparison() || e.X.Type().Kind != ir.Bool || canFail(nil, e.X) || l.keeps(e.X) || !identical(e.X, e.Y) {
+	if !e.Op.Comparison() || e.X.Type().Kind != ir.Bool || canFail(nil, e.X) || l.keeps(e) || !identical(e.X, e.Y) {
 		return nil, false
 	}
 	return boolConst(e.Op == ir.Eq || e.Op == ir.Le || e.Op == ir.Ge), true
@@ -345,13 +367,13 @@ func (l *lowerer) reduced(e *ir.Binary) ir.Expr {
 	}
 	seen, negated, compared := operands{}, operands{}, operands{}
 	var kept []ir.Expr
-	fails := false
+	fails, keeps := false, l.keeps(e)
 	for _, x := range all {
 		if c, ok := x.(*ir.Const); ok {
 			if c.Value == neutral {
 				continue
 			}
-			if !fails {
+			if !fails && !keeps {
 				return x
 			}
 		}
@@ -370,7 +392,7 @@ func (l *lowerer) reduced(e *ir.Binary) ir.Expr {
 			})
 			compared.add(side, x)
 		}
-		if decided && !fails && !unsafe {
+		if decided && !fails && !unsafe && !keeps {
 			return boolConst(e.Op == ir.Or)
 		}
 		fails = fails || unsafe

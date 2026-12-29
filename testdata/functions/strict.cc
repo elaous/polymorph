@@ -229,4 +229,19 @@ bool FallibleLocalComparedWithItself(std::span<const bool> xs, std::int64_t i) {
   return std::equal_to<>{}(b, b);
 }
 
+bool FallibleListWithAContradiction(std::span<const Row> xs, std::int64_t i) {
+  const std::span<const std::int64_t> ys = CheckedAt(xs, i).items;
+  return !ys.empty() && ys.empty();
+}
+
+bool FallibleLocalBeforeAConstant(std::span<const bool> xs, std::int64_t i) {
+  const bool b = CheckedAt(xs, i);
+  return b && false;
+}
+
+bool FallibleLocalReadElsewhere(std::span<const bool> xs, std::int64_t i) {
+  const bool b = CheckedAt(xs, i);
+  return b;
+}
+
 }  // namespace strict::v1

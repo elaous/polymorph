@@ -37,6 +37,11 @@ pub struct Nest {
     pub inner: Pair,
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Row {
+    pub items: Vec<i64>,
+}
+
 /// Cases whose output once failed a formatter or linter.
 #[must_use]
 pub fn long_chain(alpha: f64, beta: f64, gamma: f64, delta: f64) -> f64 {
@@ -244,6 +249,21 @@ pub fn same_branches_after_folding(_x: i64, _f: bool) -> bool {
 pub fn fallible_local_compared_with_itself(xs: &[bool], i: i64) -> Result<bool, Error> {
     let b = *item_at(xs, i)?;
     Ok(b == b)
+}
+
+pub fn fallible_list_with_a_contradiction(xs: &[Row], i: i64) -> Result<bool, Error> {
+    let item = item_at(xs, i)?;
+    let ys = item.items.as_slice();
+    Ok(!ys.is_empty() && ys.is_empty())
+}
+
+pub fn fallible_local_before_a_constant(xs: &[bool], i: i64) -> Result<bool, Error> {
+    let b = *item_at(xs, i)?;
+    Ok(b && false)
+}
+
+pub fn fallible_local_read_elsewhere(xs: &[bool], i: i64) -> Result<bool, Error> {
+    Ok(*item_at(xs, i)?)
 }
 
 fn item_at<T>(items: &[T], index: i64) -> Result<&T, Error> {
