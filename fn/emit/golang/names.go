@@ -42,14 +42,11 @@ func camel(name string, exported bool) string {
 		r[0] = unicode.ToUpper(r[0])
 		out.WriteString(string(r))
 	}
-	s := out.String()
-	if s == "" || unicode.IsDigit([]rune(s)[0]) {
-		if exported {
-			return "X" + s
-		}
-		return "x" + s
+	prefix := "x"
+	if exported {
+		prefix = "X"
 	}
-	return s
+	return emit.Identifier(out.String(), prefix)
 }
 
 func packageName(pkg, base string) string {

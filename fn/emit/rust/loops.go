@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/elaous/polymorph/fn/emit"
 	"github.com/elaous/polymorph/fn/ir"
 )
 
@@ -112,9 +113,9 @@ func itemHint(list ir.Expr, position int) string {
 	name := ""
 	switch e := list.(type) {
 	case *ir.Ref:
-		name = snake(e.Var.Name)
+		name = emit.Snake(e.Var.Name)
 	case *ir.Select:
-		name = snake(e.Field.Name)
+		name = emit.Snake(e.Field.Name)
 	}
 	if len(name) > 2 && len(name) <= 20 && strings.HasSuffix(name, "s") && !strings.HasSuffix(name, "ss") {
 		return strings.TrimSuffix(name, "s")
@@ -138,7 +139,7 @@ func (b *body) forEach(s *ir.ForEach) {
 	b.open()
 	pattern := "_"
 	if s.Item != nil && b.reads[s.Item] {
-		v := &binding{name: b.names.Unique(ident(snake(s.Item.Name))), form: itemForm(s.Item.Type)}
+		v := &binding{name: b.names.Unique(ident(emit.Snake(s.Item.Name))), form: itemForm(s.Item.Type)}
 		b.vars[s.Item] = v
 		pattern = v.name
 		if isCopy(s.Item.Type) {
@@ -161,7 +162,7 @@ func (b *body) forRange(s *ir.ForRange) {
 		b.open()
 		name := "_"
 		if b.reads[s.Var] {
-			v := &binding{name: b.names.Unique(ident(snake(s.Var.Name)))}
+			v := &binding{name: b.names.Unique(ident(emit.Snake(s.Var.Name)))}
 			b.vars[s.Var] = v
 			name = v.name
 		}
@@ -189,7 +190,7 @@ func (b *body) forRange(s *ir.ForRange) {
 	b.open()
 	counter := ""
 	if p.counter {
-		v := &binding{name: b.names.Unique(ident(snake(s.Var.Name)))}
+		v := &binding{name: b.names.Unique(ident(emit.Snake(s.Var.Name)))}
 		b.vars[s.Var] = v
 		counter = v.name
 	}

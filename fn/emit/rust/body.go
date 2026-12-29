@@ -65,7 +65,7 @@ func (g *generator) function(out *strings.Builder, f *ir.Function, owning bool) 
 	b.analyze()
 	var params []string
 	for _, p := range f.Params {
-		hint := snake(p.Name)
+		hint := emit.Snake(p.Name)
 		if !b.reads[p] {
 			hint = "_" + hint
 		}
@@ -369,7 +369,7 @@ func lateInit(v *ir.Var, s *ir.If) bool {
 }
 
 func (b *body) declare(v *ir.Var) string {
-	hint := snake(v.Name)
+	hint := emit.Snake(v.Name)
 	if !b.reads[v] {
 		hint = "_" + hint
 	}
@@ -407,7 +407,7 @@ func (b *body) letIf(v *ir.Var, s *ir.If) {
 	b.hoist(s.Cond)
 	cond := b.value(s.Cond)
 	form := b.formOf(v)
-	hint := snake(v.Name)
+	hint := emit.Snake(v.Name)
 	if !b.reads[v] {
 		hint = "_" + hint
 	}

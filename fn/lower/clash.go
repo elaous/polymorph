@@ -26,73 +26,73 @@ type taken struct {
 // Public names that a backend would otherwise rename or fail to compile.
 var (
 	csharpTypes = []taken{
-		{"C#", pascalName, nil, emit.CSharpFramework},
-		{"C#", pascalName, with(ir.Sets), []string{"IReadOnlySet", "SortedSet"}},
+		{"C#", emit.Pascal, nil, emit.CSharpFramework},
+		{"C#", emit.Pascal, with(ir.Sets), []string{"IReadOnlySet", "SortedSet"}},
 	}
 	takenTypes = slices.Concat(csharpTypes, []taken{
 		// A record struct declares members of these names.
-		{"C#", pascalName, nil, words("Deconstruct Equals GetHashCode PrintMembers ToString")},
-		{"C++", pascalName, with(ir.Streams), []string{"Stream"}},
-		{"C++", pascalName, requirementError, []string{"RequirementError"}},
-		{"Python", pascalName, nil, words(`ArithmeticError Exception False Final IndexError Iterator LookupError Mapping
+		{"C#", emit.Pascal, nil, words("Deconstruct Equals GetHashCode PrintMembers ToString")},
+		{"C++", emit.Pascal, with(ir.Streams), []string{"Stream"}},
+		{"C++", emit.Pascal, requirementError, []string{"RequirementError"}},
+		{"Python", emit.Pascal, nil, words(`ArithmeticError Exception False Final IndexError Iterator LookupError Mapping
 			NamedTuple None OverflowError Protocol Sequence True TypeVar UnicodeDecodeError ValueError
 			ZeroDivisionError`)},
-		{"Python", pascalName, with(ir.Sets), []string{"AbstractSet"}},
-		{"Rust", pascalName, nil, emit.RustPrelude},
-		{"Rust", pascalName, with(ir.Sets), []string{"BTreeSet"}},
-		{"Rust", pascalName, with(ir.Maps), []string{"BTreeMap"}},
-		{"Rust", pascalName, with(ir.Streams), []string{"FnOnce", "Iterator"}},
-		{"Rust", pascalName, patterned, []string{"Atom"}},
-		{"Rust", pascalName, hostFails, []string{"From"}},
-		{"Rust", pascalName, extremes, []string{"PartialOrd"}},
-		{"TypeScript", pascalName, nil, emit.TypeScriptGlobals},
-		{"TypeScript", pascalName, with(ir.Sets), []string{"ReadonlySet", "Set"}},
+		{"Python", emit.Pascal, with(ir.Sets), []string{"AbstractSet"}},
+		{"Rust", emit.Pascal, nil, emit.RustPrelude},
+		{"Rust", emit.Pascal, with(ir.Sets), []string{"BTreeSet"}},
+		{"Rust", emit.Pascal, with(ir.Maps), []string{"BTreeMap"}},
+		{"Rust", emit.Pascal, with(ir.Streams), []string{"FnOnce", "Iterator"}},
+		{"Rust", emit.Pascal, patterned, []string{"Atom"}},
+		{"Rust", emit.Pascal, hostFails, []string{"From"}},
+		{"Rust", emit.Pascal, extremes, []string{"PartialOrd"}},
+		{"TypeScript", emit.Pascal, nil, emit.TypeScriptGlobals},
+		{"TypeScript", emit.Pascal, with(ir.Sets), []string{"ReadonlySet", "Set"}},
 	})
 
 	pythonMembers = words("bool bytes dataclass dict float int list str")
 	takenFields   = []taken{
-		{"C#", pascalName, nil, words("Deconstruct Equals GetHashCode PrintMembers ToString")},
-		{"C++", snakeName, nil, emit.CppKeywords},
-		{"Python", snakeName, nil, slices.Concat(emit.PythonKeywords, pythonMembers)},
-		{"Python", snakeName, with(ir.Sets), []string{"set"}},
-		{"Rust", snakeName, nil, emit.RustUnraw},
+		{"C#", emit.Pascal, nil, words("Deconstruct Equals GetHashCode PrintMembers ToString")},
+		{"C++", emit.Snake, nil, emit.CppKeywords},
+		{"Python", emit.Snake, nil, slices.Concat(emit.PythonKeywords, pythonMembers)},
+		{"Python", emit.Snake, with(ir.Sets), []string{"set"}},
+		{"Rust", emit.Snake, nil, emit.RustUnraw},
 	}
 	takenResults = []taken{
-		{"C#", pascalName, nil, words("CompareTo Deconstruct Equals GetHashCode Rest ToString")},
-		{"C++", snakeName, nil, emit.CppKeywords},
-		{"Python", snakeName, nil, slices.Concat(emit.PythonKeywords, pythonMembers, []string{"count", "index"})},
-		{"Python", snakeName, with(ir.Sets), []string{"set"}},
+		{"C#", emit.Pascal, nil, words("CompareTo Deconstruct Equals GetHashCode Rest ToString")},
+		{"C++", emit.Snake, nil, emit.CppKeywords},
+		{"Python", emit.Snake, nil, slices.Concat(emit.PythonKeywords, pythonMembers, []string{"count", "index"})},
+		{"Python", emit.Snake, with(ir.Sets), []string{"set"}},
 	}
 	takenFunctions = []taken{
-		{"C++", pascalName, with(ir.Streams), []string{"Stream"}},
-		{"C++", pascalName, requirementError, []string{"RequirementError"}},
-		{"Python", snakeName, nil, slices.Concat(emit.PythonKeywords, emit.PythonReserved)},
-		{"Rust", snakeName, nil, slices.Concat(emit.RustUnraw, slices.DeleteFunc(emit.RustHelpers(), streamHelper))},
-		{"Rust", snakeName, with(ir.Streams), []string{"started", "until_error"}},
+		{"C++", emit.Pascal, with(ir.Streams), []string{"Stream"}},
+		{"C++", emit.Pascal, requirementError, []string{"RequirementError"}},
+		{"Python", emit.Snake, nil, slices.Concat(emit.PythonKeywords, emit.PythonReserved)},
+		{"Rust", emit.Snake, nil, slices.Concat(emit.RustUnraw, slices.DeleteFunc(emit.RustHelpers(), streamHelper))},
+		{"Rust", emit.Snake, with(ir.Streams), []string{"started", "until_error"}},
 		{"TypeScript", camelName, nil, emit.TypeScriptKeywords},
 	}
 	// Callers name arguments in C# and Python only.
 	takenParams = []taken{
 		{"C#", camelName, nil, words("await dynamic nameof nint nuint out var")},
-		{"Python", snakeName, nil, slices.Concat(emit.PythonKeywords, emit.PythonReserved)},
+		{"Python", emit.Snake, nil, slices.Concat(emit.PythonKeywords, emit.PythonReserved)},
 	}
 	// A function with a host also declares these parameters.
 	takenHosted = []taken{
 		{"C#", camelName, nil, []string{"cancellationToken", "host"}},
-		{"Python", snakeName, nil, []string{"host"}},
+		{"Python", emit.Snake, nil, []string{"host"}},
 	}
 	takenMethods = []taken{
-		{"Python", snakeName, nil, slices.Concat(emit.PythonKeywords, pythonMembers)},
-		{"Python", snakeName, with(ir.Sets), []string{"set"}},
-		{"Rust", snakeName, nil, emit.RustUnraw},
+		{"Python", emit.Snake, nil, slices.Concat(emit.PythonKeywords, pythonMembers)},
+		{"Python", emit.Snake, with(ir.Sets), []string{"set"}},
+		{"Rust", emit.Snake, nil, emit.RustUnraw},
 		{"TypeScript", camelName, nil, []string{"constructor"}},
 	}
 	takenMethodParams = []taken{
 		{"C#", camelName, nil, []string{"cancellationToken"}},
-		{"Python", snakeName, nil, slices.Concat(emit.PythonKeywords, []string{"self"})},
+		{"Python", emit.Snake, nil, slices.Concat(emit.PythonKeywords, []string{"self"})},
 	}
 	// C# constants take the PascalCase of their name.
-	takenConstants = []taken{{"C#", pascalName, nil, slices.Concat(emit.CSharpFramework,
+	takenConstants = []taken{{"C#", emit.Pascal, nil, slices.Concat(emit.CSharpFramework,
 		words("Equals Finalize GetHashCode GetType MemberwiseClone ReferenceEquals ToString"))}}
 	tupleItem = regexp.MustCompile(`^Item[0-9]+$`)
 )
@@ -136,25 +136,13 @@ func requirementError(f *ir.File) bool {
 	return found
 }
 
-func pascalName(name string) string {
-	var out strings.Builder
-	for _, w := range emit.Words(name) {
-		r := []rune(w)
-		r[0] = unicode.ToUpper(r[0])
-		out.WriteString(string(r))
-	}
-	return out.String()
-}
-
 func camelName(name string) string {
 	parts := emit.Words(name)
 	if len(parts) == 0 {
 		return ""
 	}
-	return parts[0] + pascalName(strings.Join(parts[1:], "_"))
+	return parts[0] + emit.Pascal(strings.Join(parts[1:], "_"))
 }
-
-func snakeName(name string) string { return strings.Join(emit.Words(name), "_") }
 
 // languages lists the targets whose rules take name.
 func languages(out *ir.File, rules []taken, name string) []string {
@@ -197,16 +185,16 @@ func clashes(f *load.File, out *ir.File) load.Problems {
 		if m.Results {
 			continue
 		}
-		name := pascalName(m.Name)
+		name := emit.Pascal(m.Name)
 		file("", clash(out, takenTypes, "type", m.Name))
 		for _, h := range out.Hosts {
-			if name == "I"+pascalName(h.Service)+"Host" {
+			if name == "I"+emit.Pascal(h.Service)+"Host" {
 				file("", fmt.Sprintf("type %s clashes with the C# interface of host %s; rename it", m.Name, h.Service))
 			}
 		}
 		for _, field := range m.Fields {
 			file(m.Name+": ", clash(out, takenFields, "field", field.Name))
-			if pascalName(field.Name) == name {
+			if emit.Pascal(field.Name) == name {
 				file(m.Name+": ", fmt.Sprintf("field %s clashes with its struct's name in C#; rename it", field.Name))
 			}
 		}
@@ -247,7 +235,7 @@ func clashes(f *load.File, out *ir.File) load.Problems {
 		}
 		for _, called := range emit.Calls(fn.All()) {
 			for _, p := range fn.Params {
-				if !called.Private && snakeName(called.Name) == snakeName(p.Name) {
+				if !called.Private && emit.Snake(called.Name) == emit.Snake(p.Name) {
 					at(fmt.Sprintf("parameter %s clashes with a function it calls in Python; rename it", p.Name))
 				}
 			}
@@ -255,7 +243,7 @@ func clashes(f *load.File, out *ir.File) load.Problems {
 		if m := fn.Result.Message; m != nil && m.Results {
 			for _, field := range m.Fields {
 				found := languages(out, takenResults, field.Name)
-				if tupleItem.MatchString(pascalName(field.Name)) {
+				if tupleItem.MatchString(emit.Pascal(field.Name)) {
 					found = append([]string{"C#"}, found...)
 				}
 				at(message("result", field.Name, found))
@@ -279,9 +267,9 @@ func hostClashes(out *ir.File, file func(owner, message string)) {
 			owner := h.Service + "." + m.Name + ": "
 			file(h.Service+": ", clash(out, takenMethods, "host method", m.Name))
 			// C++ members hide the types of the namespace.
-			name := pascalName(m.Name)
-			if name == pascalName(h.Service)+"Host" || slices.ContainsFunc(out.Messages, func(t *ir.Message) bool {
-				return !t.Results && pascalName(t.Name) == name
+			name := emit.Pascal(m.Name)
+			if name == emit.Pascal(h.Service)+"Host" || slices.ContainsFunc(out.Messages, func(t *ir.Message) bool {
+				return !t.Results && emit.Pascal(t.Name) == name
 			}) {
 				file(h.Service+": ", fmt.Sprintf("host method %s clashes with a type name in C++; rename it", m.Name))
 			}

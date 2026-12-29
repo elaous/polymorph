@@ -35,6 +35,28 @@ func Words(name string) []string {
 	return words
 }
 
+// Snake spells name as snake_case.
+func Snake(name string) string { return strings.Join(Words(name), "_") }
+
+// Pascal spells name as PascalCase.
+func Pascal(name string) string {
+	var out strings.Builder
+	for _, w := range Words(name) {
+		r, n := utf8.DecodeRuneInString(w)
+		out.WriteRune(unicode.ToUpper(r))
+		out.WriteString(w[n:])
+	}
+	return out.String()
+}
+
+// Identifier prefixes a name that is empty or starts with a digit.
+func Identifier(name, prefix string) string {
+	if r, _ := utf8.DecodeRuneInString(name); name == "" || unicode.IsDigit(r) {
+		return prefix + name
+	}
+	return name
+}
+
 // Namer hands out names that are unique among the enclosing scopes.
 type Namer struct {
 	scopes []map[string]bool

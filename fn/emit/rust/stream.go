@@ -698,7 +698,7 @@ func (b *body) walk(s ir.Stmt, space slot) {
 			if !b.reads[s.Var] {
 				return "_"
 			}
-			v := &binding{name: b.names.Unique(ident(snake(s.Var.Name)))}
+			v := &binding{name: b.names.Unique(ident(emit.Snake(s.Var.Name)))}
 			b.vars[s.Var] = v
 			return v.name
 		}
@@ -728,7 +728,7 @@ func (b *body) walk(s ir.Stmt, space slot) {
 			if s.Item == nil || !b.reads[s.Item] {
 				return "_"
 			}
-			v := &binding{name: b.names.Unique(ident(snake(s.Item.Name)))}
+			v := &binding{name: b.names.Unique(ident(emit.Snake(s.Item.Name)))}
 			b.vars[s.Item] = v
 			t := s.Item.Type
 			pattern := v.name

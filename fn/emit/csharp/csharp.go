@@ -377,15 +377,7 @@ func escape(name string) string {
 	return name
 }
 
-func pascal(name string) string {
-	var out strings.Builder
-	for _, w := range emit.Words(name) {
-		r := []rune(w)
-		r[0] = unicode.ToUpper(r[0])
-		out.WriteString(string(r))
-	}
-	return identifier(out.String(), "X")
-}
+func pascal(name string) string { return emit.Identifier(emit.Pascal(name), "X") }
 
 func camel(name string) string {
 	s := []rune(pascal(name))
@@ -398,13 +390,6 @@ func camel(name string) string {
 		n++
 	}
 	return strings.ToLower(string(s[:n])) + string(s[n:])
-}
-
-func identifier(s, prefix string) string {
-	if s == "" || unicode.IsDigit([]rune(s)[0]) {
-		return prefix + s
-	}
-	return s
 }
 
 func newGenerator(file *ir.File) *generator {

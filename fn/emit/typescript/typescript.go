@@ -130,11 +130,7 @@ func camel(name string, exported bool) string {
 		}
 		out.WriteString(string(r))
 	}
-	s := out.String()
-	if s == "" || unicode.IsDigit([]rune(s)[0]) {
-		return "x" + s
-	}
-	return s
+	return emit.Identifier(out.String(), "x")
 }
 
 func newGenerator(file *ir.File, taken map[string]bool) *generator {

@@ -148,7 +148,7 @@ func (g *generator) constantSource() string {
 }
 
 func moduleName(source string) string {
-	name := snake(strings.Map(func(r rune) rune {
+	name := emit.Snake(strings.Map(func(r rune) rune {
 		if r == '_' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' {
 			return r
 		}
@@ -164,26 +164,14 @@ var keywords = strings.Fields(`as async await break const continue dyn else enum
 	match mod move mut pub ref return static struct trait true type unsafe use where while abstract become box do final
 	gen macro override priv try typeof unsized virtual yield union`)
 
-func snake(name string) string { return strings.Join(emit.Words(name), "_") }
-
-func camel(name string) string {
-	var out strings.Builder
-	for _, w := range emit.Words(name) {
-		out.WriteString(strings.ToUpper(w[:1]) + w[1:])
-	}
-	return out.String()
-}
-
 func ident(name string) string {
 	switch {
 	case slices.Contains(emit.RustUnraw, name):
 		return name + "_"
 	case slices.Contains(keywords, name) && name != "union":
 		return "r#" + name
-	case name == "" || name[0] >= '0' && name[0] <= '9':
-		return "v" + name
 	}
-	return name
+	return emit.Identifier(name, "v")
 }
 
 func newGenerator(file *ir.File) *generator {
@@ -217,24 +205,24 @@ func (g *generator) declareNames() {
 	}
 	for _, m := range g.file.Messages {
 		if !m.Results {
-			g.types[m] = types.Unique(camel(m.Name))
+			g.types[m] = types.Unique(emit.Pascal(m.Name))
 		}
 		fields := emit.NewNamer()
 		for _, f := range m.Fields {
-			g.fields[f] = fields.Unique(ident(snake(f.Name)))
+			g.fields[f] = fields.Unique(ident(emit.Snake(f.Name)))
 		}
 	}
 	for _, h := range g.file.Hosts {
-		g.hosts[h] = types.Unique(camel(h.Service) + "Host")
+		g.hosts[h] = types.Unique(emit.Pascal(h.Service) + "Host")
 		methods := emit.NewNamer()
 		for _, m := range h.Methods {
-			g.methods[m] = methods.Unique(ident(snake(m.Name)))
+			g.methods[m] = methods.Unique(ident(emit.Snake(m.Name)))
 		}
 	}
 	g.generic = types.Unique("H")
 	count := map[string]int{}
 	for _, f := range g.file.Functions {
-		count[snake(f.Name)]++
+		count[emit.Snake(f.Name)]++
 	}
 	helpers := helperNames()
 	if !slices.Contains(g.file.Features, ir.Streams) {
@@ -243,9 +231,9 @@ func (g *generator) declareNames() {
 	}
 	funcs := emit.NewNamer(helpers...)
 	for _, f := range g.file.Functions {
-		name := snake(f.Name)
+		name := emit.Snake(f.Name)
 		if count[name] > 1 {
-			name = snake(f.Service) + "_" + name
+			name = emit.Snake(f.Service) + "_" + name
 		}
 		g.funcs[f] = funcs.Unique(ident(name))
 	}
@@ -436,7 +424,7 @@ func (g *generator) host(out *strings.Builder, h *ir.HostService) {
 		names := emit.NewNamer()
 		params := []string{"&self"}
 		for _, p := range m.Params {
-			params = append(params, names.Unique(ident(snake(p.Name)))+": "+g.borrowedType(p.Type))
+			params = append(params, names.Unique(ident(emit.Snake(p.Name)))+": "+g.borrowedType(p.Type))
 		}
 		result := "impl std::future::Future<Output = Result<" + g.typeName(m.Result) + ", Self::Error>>"
 		head := pad(tab) + "fn " + g.methods[m] + "("

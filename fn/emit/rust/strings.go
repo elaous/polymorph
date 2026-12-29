@@ -43,7 +43,7 @@ func (g *generator) declarePatterns() {
 		names.Unique(c)
 	}
 	for _, p := range emit.Patterns(g.file) {
-		name := strings.ToUpper(snake(p.Subject))
+		name := strings.ToUpper(emit.Snake(p.Subject))
 		if name == "" || name[0] >= '0' && name[0] <= '9' {
 			name = "TEXT"
 		}

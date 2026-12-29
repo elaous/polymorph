@@ -387,10 +387,7 @@ var helperNames = strings.Fields(`AppendBytes OrEmpty CheckedAdd CheckedSub Chec
 	PatternAtom RequirementError SortedKeys ToSet`)
 
 func snake(name string) string {
-	s := strings.Join(emit.Words(name), "_")
-	if s == "" || unicode.IsDigit([]rune(s)[0]) {
-		return "x" + s
-	}
+	s := emit.Identifier(emit.Snake(name), "x")
 	if slices.Contains(keywords, s) {
 		return s + "_"
 	}
@@ -398,16 +395,7 @@ func snake(name string) string {
 }
 
 func pascal(name string) string {
-	var out strings.Builder
-	for _, w := range emit.Words(name) {
-		r := []rune(w)
-		r[0] = unicode.ToUpper(r[0])
-		out.WriteString(string(r))
-	}
-	s := out.String()
-	if s == "" || unicode.IsDigit([]rune(s)[0]) {
-		return "X" + s
-	}
+	s := emit.Identifier(emit.Pascal(name), "X")
 	if slices.Contains(keywords, s) {
 		return s + "_"
 	}

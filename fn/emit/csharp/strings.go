@@ -128,7 +128,7 @@ func (c *class) declarePatterns(taken *emit.Namer) {
 			source := emit.PatternOf(call)
 			for _, p := range emit.Patterns(c.file) {
 				if p.Source == source {
-					name := taken.Unique(identifier(pascal(p.Subject), "X") + "Pattern")
+					name := taken.Unique(pascal(p.Subject) + "Pattern")
 					c.patterns[source] = name
 					c.members[name] = true
 					c.used = append(c.used, source)

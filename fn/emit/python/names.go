@@ -27,23 +27,7 @@ func set(words string) map[string]bool {
 	return out
 }
 
-func snake(name string) string {
-	s := strings.Join(emit.Words(name), "_")
-	if s == "" || unicode.IsDigit([]rune(s)[0]) {
-		return "x" + s
-	}
-	return s
-}
-
-func pascal(name string) string {
-	var out strings.Builder
-	for _, w := range emit.Words(name) {
-		r := []rune(w)
-		r[0] = unicode.ToUpper(r[0])
-		out.WriteString(string(r))
-	}
-	return out.String()
-}
+func snake(name string) string { return emit.Identifier(emit.Snake(name), "x") }
 
 // escape adds the trailing underscore of PEP 8 to a taken name.
 func escape(name string, taken ...map[string]bool) string {
@@ -79,7 +63,7 @@ func (g *generator) declareNames() {
 	}
 	top := emit.NewNamer()
 	for _, m := range g.file.Messages {
-		g.types[m] = top.Unique(escape(pascal(m.Name), keywords, classes))
+		g.types[m] = top.Unique(escape(emit.Pascal(m.Name), keywords, classes))
 		fields := emit.NewNamer()
 		for _, f := range m.Fields {
 			reserved := members
@@ -119,7 +103,7 @@ func (g *generator) declareNames() {
 		g.patterns[p.Source] = top.Unique("_" + strings.ToUpper(snake(p.Subject)) + "_PATTERN")
 	}
 	for _, h := range g.file.Hosts {
-		g.hosts[h] = top.Unique(escape(pascal(h.Service)+"Host", keywords, reserved))
+		g.hosts[h] = top.Unique(escape(emit.Pascal(h.Service)+"Host", keywords, reserved))
 		methods := emit.NewNamer()
 		for _, m := range h.Methods {
 			g.methods[m] = methods.Unique(escape(snake(m.Name), keywords, members))
