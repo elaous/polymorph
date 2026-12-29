@@ -185,8 +185,17 @@ func loadPoly(dir string, names []string) (*File, error) {
 
 // nativeImports gathers the imports of function blocks.
 func (p *polyLoader) nativeImports() {
+	blocks := map[string]bool{}
+	for _, fn := range p.file.Functions {
+		for language := range fn.Natives {
+			blocks[language] = true
+		}
+	}
 	for _, f := range p.opened {
 		for _, b := range f.tree.NativeImports {
+			if !blocks[b.Lang] {
+				p.fail(f.name, b.Pos, "no function has a %s block; a host's imports go inside the host", b.Lang)
+			}
 			if p.file.NativeImports == nil {
 				p.file.NativeImports = map[string][]ir.Code{}
 			}

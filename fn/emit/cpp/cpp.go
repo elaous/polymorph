@@ -115,6 +115,10 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 		if f.Private {
 			b := g.newBody(f)
 			comment(&private, "", emit.Doc(f.Doc, f.Name, g.funcs[f]))
+			if f.Orphan {
+				// Only a block may call it, which the compiler may not see.
+				private.WriteString("[[maybe_unused]] ")
+			}
 			private.WriteString(b.signature(false) + ";\n")
 			if f.Stream {
 				bodies = append(bodies, g.split(f)...)
@@ -177,7 +181,7 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 	if computesFloats(file) {
 		source.WriteString(fastMathGuard)
 	}
-	fmt.Fprintf(&source, "\n#include \"%s.h\"\n%s%s", base, includes(defined), userIncludes(file))
+	fmt.Fprintf(&source, "\n#include \"%s.h\"\n%s%s", base, includes(defined), userIncludes(file, includeSet(declared, defined)))
 	if floatProduct {
 		source.WriteString(contractionGuard)
 	}

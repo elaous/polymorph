@@ -31,6 +31,8 @@ func TestNativeProblems(t *testing.T) {
 			`"a b" is not a Go type`},
 		{method + "struct HNative { a: int8 }\n", "go", "the same name as"},
 		{method + "function new_h_native() -> bool { true }\n", "go", "the same name as"},
+		{"package t.v1\nnative go imports {\n  import \"os\"\n}\nfunction f() -> bool { true }\n", "go",
+			"t.poly:2:1: no function has a go block"},
 		{function("a: int64", "int64", "a + 1"), "go", "a function with native blocks cannot fail outside require"},
 		{function("s: list<int64>", "int64", "s[0]"), "go", "a function with native blocks cannot fail outside require"},
 		{function("a: int64", "int64", "let b = a / 2\n  b"), "go", "let comes before the native blocks"},
@@ -283,5 +285,40 @@ function outer(s: string, n: uint8) -> string {
 	}
 	if strings.Contains(sources["python/t_v1/t.py"], "_native") {
 		t.Errorf("Python has a helper:\n%s", sources["python/t_v1/t.py"])
+	}
+}
+
+func TestNativeKeepsNamesAndReferences(t *testing.T) {
+	const source = `package t.v1
+
+host H {
+  native cpp client std::string&
+  native csharp client string
+
+  function f(client: string) -> string {
+    native cpp {
+      return std::string(client) + client_;
+    }
+    native csharp {
+      return client + this.client;
+    }
+  }
+}
+`
+	path := filepath.Join(t.TempDir(), "t.poly")
+	if err := os.WriteFile(path, []byte(source), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	sources, err := compile.Files([]string{path}, "cpp", "csharp")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]string{
+		"cpp/t/v1/t_native.h": "client_(client) {}",
+		"csharp/TNative.cs":   "FAsync(string client, CancellationToken cancellationToken)",
+	} {
+		if !strings.Contains(sources[name], want) {
+			t.Errorf("no %q in %s:\n%s", want, name, sources[name])
+		}
 	}
 }

@@ -100,6 +100,9 @@ type Function struct {
 	Natives map[string]Code
 	// Guard is what runs before that code.
 	Guard []Stmt
+	// Orphan marks, while one language is written, a private function
+	// that only a block can still call.
+	Orphan bool
 	// Items yield the stream; nil when Body always fails.
 	// Body then falls through to them instead of returning.
 	Items     []Stmt

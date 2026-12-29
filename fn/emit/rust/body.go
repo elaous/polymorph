@@ -134,6 +134,10 @@ func (g *generator) function(out *strings.Builder, f *ir.Function, owning bool) 
 	if complexResults(f.Result.Message) {
 		b.allow("clippy::type_complexity")
 	}
+	if f.Orphan {
+		// Only a block may call it, which the compiler may not see.
+		b.allow("dead_code")
+	}
 
 	out.WriteString("\n")
 	doc := emit.Doc(f.Doc, f.Name, g.funcs[f])

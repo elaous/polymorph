@@ -96,6 +96,10 @@ func (g *generator) function(out *strings.Builder, f *ir.Function) {
 		signature = head + "\n  " + strings.Join(params, ",\n  ") + ",\n" + tail
 	}
 	out.WriteString(signature + "\n" + b.out.String() + "}\n")
+	if f.Orphan {
+		// Only a block may call it, which the compiler may not see.
+		out.WriteString("void " + g.funcs[f] + ";\n")
+	}
 }
 
 func (b *body) analyze(f *ir.Function) {

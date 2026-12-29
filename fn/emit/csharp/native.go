@@ -11,8 +11,8 @@ import (
 )
 
 // blockParameters names the parameters as a block reads them.
-func (g *generator) blockParameters(params []*ir.Var, passing rep) []string {
-	taken := emit.NewNamer("cancellationToken", "client")
+func (g *generator) blockParameters(params []*ir.Var, passing rep, reserved ...string) []string {
+	taken := emit.NewNamer(reserved...)
 	var out []string
 	for _, p := range params {
 		out = append(out, g.typeName(p.Type, passing)+" "+escape(taken.Unique(camel(p.Name))))
@@ -88,7 +88,7 @@ func (g *generator) implementation(out *strings.Builder, h *ir.HostService, nati
 		if i > 0 {
 			out.WriteString("\n")
 		}
-		params := append(g.blockParameters(m.Params, repArray), g.framework("CancellationToken")+" cancellationToken")
+		params := append(g.blockParameters(m.Params, repArray, "cancellationToken"), g.framework("CancellationToken")+" cancellationToken")
 		summary(out, "    ", emit.Doc(m.Doc, m.Name, g.hostMethods[m]))
 		head := "public async Task<" + g.resultName(m.Result) + "> " + g.hostMethods[m]
 		signature(out, "    ", head, params, "")

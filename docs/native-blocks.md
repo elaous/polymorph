@@ -127,7 +127,11 @@ function has_prefix(s: string, prefix: string) -> bool {
 - The generated function calls the helper after the `require` checks. The helper is `<name>Native` in Go and
   TypeScript, `<Name>Native` in C++ and C#, `<name>_native` in Rust and `_<name>_native` in Python.
 - `polymorph verify` builds the helper with that language's standard library only. A block that imports anything
-  else cannot be verified.
+  else cannot be verified. Host implementations are left out of that build.
+- A block can name public constants. A private constant is written only where CEL reads it.
+- A private function that only a replaced CEL body called is still written, and marked as used, so that a block can
+  call it. `verify` names it as skipped, because nothing compares it with `cel-go`.
+- A top-level `native <language> imports` needs at least one function block in that language.
 
 ## 3. A language without a block
 
@@ -229,9 +233,9 @@ A host block is the body of a generated method. A function block is the body of 
 [section 2](#in-a-function).
 
 - Parameters have the casing of [syntax.md, section 6](syntax.md#6-names): `min_cents` is `minCents` in Go and
-  TypeScript. A block's signature escapes a name only when the language cannot use it, a keyword or Go's `h` and
-  `ctx`, with the escape of that section: `type` is `type1` in Go. Built-in names such as `id` in Python stay, and
-  the imports of a file rename nothing there.
+  TypeScript. A block's signature escapes a name only when the language cannot use it: a keyword, Go's `h` and
+  `ctx`, or `cancellationToken` in a C# host method, with the escape of that section: `type` is `type1` in Go.
+  Built-in names such as `id` in Python stay, and the imports of a file rename nothing there.
 - `<Name>Native`, and `New<Name>Native` in Go, join the collision check of that section, whatever `--lang` says.
 - Types are those of the generated signature. A block builds structs with the generated types.
 - A host block returns as its language does:

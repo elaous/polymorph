@@ -57,9 +57,6 @@ func verify(args []string, stdout io.Writer) error {
 	if tested == 0 {
 		return errors.New("no function to verify")
 	}
-	for _, fn := range conformance.Unreached(file) {
-		fmt.Fprintf(stdout, "skipped %s: only functions that need a host call it\n", fn.Name)
-	}
 	// An interrupt stops the compilers and removes their directory.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -114,6 +111,9 @@ func verifyIn(ctx context.Context, runner conformance.Runner, paths []string, se
 		return false, err
 	}
 	language := runner.Language()
+	for _, name := range result.Skipped {
+		fmt.Fprintf(stdout, "%s: skipped %s: no checked function calls it\n", language, name)
+	}
 	for _, name := range slices.Sorted(maps.Keys(result.Succeeded)) {
 		if result.Succeeded[name] == 0 {
 			fmt.Fprintf(stdout, "%s: no input of %s succeeded, so only its failures were checked\n", language, name)

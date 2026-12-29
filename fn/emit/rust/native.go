@@ -125,6 +125,6 @@ func (g *generator) blockHelper(out *strings.Builder, f *ir.Function, code ir.Co
 	}
 	out.WriteString("\n")
 	docComment(out, fmt.Sprintf("%s is the Rust block of %s.", g.blocks[f], g.funcs[f]), "")
-	fmt.Fprintf(out, "#[allow(unused_variables)]\nfn %s(%s) -> %s {\n%s\n}\n",
+	fmt.Fprintf(out, "#[rustfmt::skip]\n#[allow(unused_variables)]\nfn %s(%s) -> %s {\n%s\n}\n",
 		g.blocks[f], strings.Join(params, ", "), g.typeName(f.Result), emit.Indent(code.Text, pad(tab)))
 }

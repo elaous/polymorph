@@ -52,7 +52,8 @@ func (g *generator) nativeSource(base, namespace, guard string, hosts []*ir.Host
 	var header, source strings.Builder
 	fmt.Fprintf(&header, "%s\n#ifndef %s\n#define %s\n%s", marker, guard, guard, includes(g.includes))
 	fmt.Fprintf(&header, "\n#include \"%s.h\"\n", base)
-	if lines := emit.ImportLines(imports, nil, includeLines, includeKey); len(lines) > 0 {
+	written := append(includeSet(g.includes), "#include \""+base+".h\"")
+	if lines := emit.ImportLines(imports, written, includeLines, includeKey); len(lines) > 0 {
 		header.WriteString(strings.Join(lines, "\n") + "\n")
 	}
 	fmt.Fprintf(&source, "%s\n#include \"%s_native.h\"\n", marker, base)
@@ -88,6 +89,9 @@ func (g *generator) implementation(classes, methods *strings.Builder, h *ir.Host
 	if client != "" {
 		g.include("utility")
 		head, tail := fmt.Sprintf("  explicit %s(%s client)", name, client), "client_(std::move(client)) {}"
+		if strings.HasSuffix(client, "&") && !strings.HasSuffix(client, "&&") {
+			tail = "client_(client) {}"
+		}
 		separator := " : "
 		if len(head+separator+tail) > 80 {
 			separator = "\n      : "
@@ -113,9 +117,20 @@ func (g *generator) implementation(classes, methods *strings.Builder, h *ir.Host
 	classes.WriteString("};\n")
 }
 
+// includeSet lists the include lines that the headers of sets already have.
+func includeSet(sets ...map[string]bool) []string {
+	var out []string
+	for _, set := range sets {
+		for name := range set {
+			out = append(out, "#include <"+name+">")
+		}
+	}
+	return out
+}
+
 // userIncludes are the include lines of function blocks.
-func userIncludes(file *ir.File) string {
-	lines := emit.ImportLines(file.NativeImports["cpp"], nil, includeLines, includeKey)
+func userIncludes(file *ir.File, written []string) string {
+	lines := emit.ImportLines(file.NativeImports["cpp"], written, includeLines, includeKey)
 	if len(lines) == 0 {
 		return ""
 	}
