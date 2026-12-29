@@ -103,6 +103,10 @@ func Repeats(x, y ir.Expr) bool {
 	if !aok || !bok || a.Op != b.Op || !a.Op.Comparison() {
 		return false
 	}
-	same := func(x, y ir.Expr) bool { return SameRead(x, y) || Repeats(x, y) }
+	same := func(x, y ir.Expr) bool {
+		c, cok := x.(*ir.Const)
+		d, dok := y.(*ir.Const)
+		return cok && dok && c.Value == d.Value || SameRead(x, y) || Repeats(x, y)
+	}
 	return same(a.X, b.X) && same(a.Y, b.Y)
 }

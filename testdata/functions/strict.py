@@ -314,6 +314,12 @@ def narrowed_through_a_constant(a: bool, p: Flags) -> int:
     return 4
 
 
+def constant_comparisons_compared(n: int, p: Flags) -> bool:
+    """n: int64, -2**63 to 2**63 - 1."""
+    n = operator.index(n)
+    return (n < 1) == (n < 1) and (operator.index(p.n) < 1) != (operator.index(p.n) < 1)
+
+
 _T = TypeVar("_T")
 
 

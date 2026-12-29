@@ -374,6 +374,13 @@ pub fn narrowed_through_a_constant(a: bool, p: &Flags) -> i64 {
     4
 }
 
+#[rustfmt::skip]
+#[allow(clippy::eq_op)]
+#[must_use]
+pub fn constant_comparisons_compared(n: i64, p: &Flags) -> bool {
+    (n < 1) == (n < 1) && (p.n < 1) != (p.n < 1)
+}
+
 fn item_at<T>(items: &[T], index: i64) -> Result<&T, Error> {
     usize::try_from(index)
         .ok()

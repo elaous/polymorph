@@ -215,3 +215,7 @@ function narrowed_through_a_constant(a: bool, p: Flags) -> int64 {
   let both = p.a
   both ? (either ? 1 : (both != a ? 2 : 3)) : 4
 }
+
+function constant_comparisons_compared(n: int64, p: Flags) -> bool {
+  (n < 1) == (n < 1) && (p.n < 1) != (p.n < 1)
+}
