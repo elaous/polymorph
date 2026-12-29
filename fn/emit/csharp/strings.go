@@ -22,6 +22,30 @@ var lowerASCII = helper{name: "LowerAscii", source: `private static string $Lowe
         }
     });`}
 
+func builderAffix(name, offset string) helper {
+	return helper{name: name, source: `private static bool $` + name + `(
+    global::System.Text.StringBuilder text, string part)
+{
+    if (part.Length > text.Length)
+    {
+        return false;
+    }
+    for (var i = 0; i < part.Length; i++)
+    {
+        if (text[` + offset + `i] != part[i])
+        {
+            return false;
+        }
+    }
+    return true;
+}`}
+}
+
+var (
+	builderStarts = builderAffix("BuilderStartsWith", "")
+	builderEnds   = builderAffix("BuilderEndsWith", "text.Length - part.Length + ")
+)
+
 // String.Trim works on UTF-16 units, so it splits surrogate pairs.
 var stripRunes = helper{name: "StripRunes", usings: []string{"System", "System.Text"},
 	source: `private static string $StripRunes(string text, string cutset, bool leading)
@@ -214,8 +238,14 @@ func (b *body) stringCall(c *ir.Call) (string, int) {
 	}
 	switch c.Func {
 	case ir.StartsWith:
+		if text, ok := b.built(c.Args[0]); ok {
+			return b.use(builderStarts) + "(" + text + ", " + b.expr(c.Args[1]) + ")", precAtom
+		}
 		return ordinal("StartsWith")
 	case ir.EndsWith:
+		if text, ok := b.built(c.Args[0]); ok {
+			return b.use(builderEnds) + "(" + text + ", " + b.expr(c.Args[1]) + ")", precAtom
+		}
 		return ordinal("EndsWith")
 	case ir.Contains:
 		x := receiver()
