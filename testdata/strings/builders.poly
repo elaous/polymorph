@@ -317,3 +317,59 @@ function lower_twice(items: list<string>) -> string {
 function bound_needle(items: list<string>) -> string {
   reduce(items, x, acc, '', cel.bind(n, x + 'a', acc.contains(n) || acc == n ? acc + 'b' : acc + n))
 }
+
+function tried_equal(items: list<string>) -> string {
+  reduce(items, x, acc, '', cel.bind(a, acc + x, a == x || x + x == a || a != x + 'a' + x && size(a) > 6 ? acc : a))
+}
+
+function tried_order(items: list<string>) -> string {
+  reduce(items, x, acc, '', cel.bind(a, acc + x, a < x + 'b' || x + 'é' >= a && a <= 'c' || 'b' < a ? a : acc + 'z'))
+}
+
+function acc_order(items: list<string>) -> string {
+  reduce(items, x, acc, '', acc < x || x + '😀' > acc && acc.lowerAscii() <= x ? acc + x : acc + 'q')
+}
+
+function tried_contains(items: list<string>) -> string {
+  reduce(items, x, acc, '', cel.bind(a, acc + x + '.', a.contains('a.') || a.contains('😀,') || acc.contains('aa') ? acc : a))
+}
+
+function tried_search(items: list<string>) -> string {
+  reduce(items, x, acc, 'ab', cel.bind(a, acc + x, a.contains(x + x) || acc.contains(x + 'a') || a.contains('') && x == '' ? acc + ';' : a))
+}
+
+function tried_affixes(items: list<string>) -> string {
+  reduce(items, x, acc, '', cel.bind(a, acc + x, a.startsWith(x + x) || a.endsWith('a' + x) || a.startsWith('') && size(a) > 5 ? acc : a))
+}
+
+function tried_match(items: list<string>) -> string {
+  reduce(items, x, acc, '', cel.bind(a, acc + x, a.matches('^[a-c]*,?[^,]{0,3}$') && !acc.matches('^a+$') ? a : acc + 'a'))
+}
+
+function tried_split(items: list<string>) -> string {
+  reduce(items, x, acc, '', cel.bind(a, acc + ',' + x, size(a.split(',')) > 3 || size(acc.split(',')) > 2 && x == '' ? acc : a))
+}
+
+function tried_replace(items: list<string>) -> string {
+  reduce(items, x, acc, '', cel.bind(a, acc + x + 'a', size(a.replace('aa', 'é')) > 6 || size(a.replace('a', '😀b')) < 3 ? a : acc + x))
+}
+
+function tried_strip(items: list<string>) -> string {
+  reduce(items, x, acc, ' ', cel.bind(a, acc + x, size(a.strip(' a')) > 3 || size(a.rstrip('😀 ')) < 2 ? acc + 'b' : a + ' '))
+}
+
+function tried_lower(items: list<string>) -> string {
+  reduce(items, x, acc, 'A', cel.bind(a, acc + x + 'B', a.lowerAscii() == x || a.lowerAscii().contains(x + 'b') || a.lowerAscii().endsWith(x) && size(a.lowerAscii()) > 4 || a.lowerAscii().startsWith(x + 'a') || a.lowerAscii() < x ? acc + 'Q' : a))
+}
+
+function tried_suffix(items: list<string>) -> string {
+  reduce(items, x, acc, '', cel.bind(t, reduce(items, y, inner, acc, inner + y), t.contains(x + x) || t == x ? acc + x : t))
+}
+
+function tried_bytes(parts: list<bytes>) -> bytes {
+  reduce(parts, p, acc, b'', cel.bind(a, acc + p, a == p || a != p + p && a < p + b'b' || p + b'a' >= a ? a : acc + b'z'))
+}
+
+function failing_needle_part(parts: list<bytes>) -> string {
+  reduce(parts, p, acc, '', (acc + string(p)).contains('a') ? acc + 'a' : acc + 'b')
+}

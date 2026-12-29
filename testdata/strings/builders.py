@@ -9,6 +9,8 @@ from typing import TypeVar
 
 _ACC_PATTERN = re.compile(r"[a-c]*,?[^,]{0,3}x?")
 _ACC_PATTERN1 = re.compile(r"[^,]+a{2,}[😀é]?")
+_A_PATTERN = re.compile(r"[a-c]*,?[^,]{0,3}")
+_ACC_PATTERN2 = re.compile(r"a+")
 
 
 def listed(items: Sequence[str]) -> str:
@@ -775,6 +777,138 @@ def bound_needle(items: Sequence[str]) -> str:
     for x in items:
         n = x + "a"
         acc = acc + "b" if n in acc or acc == n else acc + n
+    return acc
+
+
+def tried_equal(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        a = acc + x
+        if not (a == x or x + x == a or a != x + "a" + x and len(a) > 6):
+            acc = a
+    return acc
+
+
+def tried_order(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        a = acc + x
+        acc = a if a < x + "b" or x + "é" >= a and a <= "c" or "b" < a else acc + "z"
+    return acc
+
+
+def acc_order(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        if acc < x or x + "😀" > acc and _ascii_lower(acc) <= x:
+            acc += x
+        else:
+            acc += "q"
+    return acc
+
+
+def tried_contains(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        a = acc + x + "."
+        if not ("a." in a or "😀," in a or "aa" in acc):
+            acc = a
+    return acc
+
+
+def tried_search(items: Sequence[str]) -> str:
+    acc = "ab"
+    for x in items:
+        a = acc + x
+        acc = acc + ";" if x + x in a or x + "a" in acc or "" in a and x == "" else a
+    return acc
+
+
+def tried_affixes(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        a = acc + x
+        if not (a.startswith(x + x) or a.endswith("a" + x) or a.startswith("") and len(a) > 5):
+            acc = a
+    return acc
+
+
+def tried_match(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        a = acc + x
+        acc = (
+            a if _A_PATTERN.fullmatch(a) is not None and _ACC_PATTERN2.fullmatch(acc) is None else acc + "a"
+        )
+    return acc
+
+
+def tried_split(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        a = acc + "," + x
+        if not (len(a.split(",")) > 3 or len(acc.split(",")) > 2 and x == ""):
+            acc = a
+    return acc
+
+
+def tried_replace(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        a = acc + x + "a"
+        acc = (
+            a if len(a.replace("aa", "é")) > 6 or len(a.replace("a", "😀b")) < 3 else acc + x
+        )
+    return acc
+
+
+def tried_strip(items: Sequence[str]) -> str:
+    acc = " "
+    for x in items:
+        a = acc + x
+        acc = (
+            acc + "b" if len(a.strip(" a")) > 3 or len(a.rstrip("😀 ")) < 2 else a + " "
+        )
+    return acc
+
+
+def tried_lower(items: Sequence[str]) -> str:
+    acc = "A"
+    for x in items:
+        a = acc + x + "B"
+        acc = (
+            acc + "Q" if _ascii_lower(a) == x or x + "b" in _ascii_lower(a) or _ascii_lower(a).endswith(x) and len(_ascii_lower(a)) > 4 or _ascii_lower(a).startswith(x + "a") or _ascii_lower(a) < x else a
+        )
+    return acc
+
+
+def tried_suffix(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        t = acc
+        for y in items:
+            t += y
+        acc = acc + x if x + x in t or t == x else t
+    return acc
+
+
+def tried_bytes(parts: Sequence[bytes]) -> bytes:
+    acc = b""
+    for p in map(_bytes, parts):
+        a = acc + p
+        acc = (
+            a if a == p or a != p + p and a < p + b"b" or p + b"a" >= a else acc + b"z"
+        )
+    return acc
+
+
+def failing_needle_part(parts: Sequence[bytes]) -> str:
+    acc = ""
+    for p in map(_bytes, parts):
+        if "a" in acc + _decode(p):
+            acc += "a"
+        else:
+            acc += "b"
     return acc
 
 

@@ -3,7 +3,6 @@ package rust
 import (
 	"fmt"
 	"maps"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -69,96 +68,45 @@ func (b *body) streamItems() {
 		b.helpers["until_error"] = true
 	}
 	if !b.fn.Fails && !b.fn.ItemsFail && annotation == "" {
-		write(slot{})
+		write()
 		return
 	}
-	expression := b.final(b.indent, write, slot{})
-	switch {
-	case annotation == "" && !strings.Contains(expression, "\n") && len(expression) < 40:
-		expression = b.final(b.indent, write, slot{})
-		if b.fn.ItemsFail {
-			expression = "until_error(" + expression + ")"
-		}
-		b.wrap(expression)
-	default:
-		name := expression
-		if !plainName(expression) {
-			name = b.bind("items", annotation, write)
-		}
-		if b.fn.ItemsFail {
-			name = "until_error(" + name + ")"
-		}
-		b.wrap(name)
+	expression := b.final(write)
+	if !brief(expression, annotation) && !plainName(expression) {
+		expression = b.bind("items", annotation, write)
 	}
+	if b.fn.ItemsFail {
+		expression = "until_error(" + expression + ")"
+	}
+	if b.fn.Fails {
+		expression = "Ok(" + expression + ")"
+	}
+	b.line("%s", expression)
+}
+
+// brief reports an iterator that reads well without a name.
+func brief(s, annotation string) bool {
+	return annotation == "" && !strings.Contains(s, "\n") && len(s) < 40
 }
 
 func plainName(s string) bool {
 	return s != "" && !strings.ContainsAny(s, "(.: \n{")
 }
 
-// wrap returns an expression that needs no local.
-func (b *body) wrap(x string) {
-	if b.fn.Fails {
-		x = "Ok(" + x + ")"
-	}
-	b.line("%s", x)
+// writer prints an expression.
+type writer func()
+
+// final returns what write prints.
+func (b *body) final(write writer) string {
+	return strings.TrimSuffix(b.printed(write), "\n")
 }
 
-// slot is the space taken beside an expression.
-type slot struct {
-	lead, trail int
-	// apart puts a closure below its call.
-	apart bool
-}
-
-// writer prints an expression at the current indent.
-type writer func(slot)
-
-// final returns what write prints, without its first indent.
-func (b *body) final(indent int, write writer, s slot) string {
-	at := b.indent
-	b.indent = indent
-	text := strings.TrimSuffix(b.printed(func() { write(s) }), "\n")
-	b.indent = at
-	return strings.TrimPrefix(text, pad(indent*tab))
-}
-
-// bind declares a local, breaking after = as rustfmt does.
+// bind declares a local.
 func (b *body) bind(hint, annotation string, write writer) string {
-	b.names.Push()
+	text := b.final(write)
 	name := b.names.Unique(hint)
-	b.names.Pop()
-	lhs := "let " + name + annotation + " ="
-	indent, s := b.indent, slot{lead: width(lhs) + 1, trail: 1}
-	same := b.final(indent, write, s)
-	first, rest, several := strings.Cut(same, "\n")
-	// A brace moved down lets the header fill the line.
-	braced := strings.HasPrefix(strings.TrimSpace(rest), "{\n")
-	over := indent*tab+s.lead+width(first) > maxWidth ||
-		indent*tab+s.lead+width(first) == maxWidth && !braced && !(several && strings.ContainsAny(first[len(first)-1:], "([{"))
-	moved := false
-	if over || several {
-		moved = over || preferNext(same, b.final(indent+1, write, slot{trail: 1}))
-	}
-	if moved {
-		expression := b.final(indent+1, write, slot{trail: 1})
-		b.line("%s\n%s%s;", lhs, pad((indent+1)*tab), expression)
-	} else {
-		b.line("%s %s;", lhs, b.final(indent, write, s))
-	}
-	return b.names.Unique(hint)
-}
-
-// preferNext is rustfmt's prefer_next_line.
-func preferNext(same, next string) bool {
-	if !strings.Contains(next, "\n") || strings.Count(same, "\n") > strings.Count(next, "\n")+1 {
-		return true
-	}
-	a, _, _ := strings.Cut(same, "\n")
-	b, _, _ := strings.Cut(next, "\n")
-	return slices.ContainsFunc([]string{"(", "{", "["}, func(end string) bool {
-		return strings.HasSuffix(a, end) && !strings.HasSuffix(b, end)
-	})
+	b.line("let %s%s = %s;", name, annotation, text)
+	return name
 }
 
 // parts splits after each statement that yields; adjacent elements stay together.
@@ -191,7 +139,7 @@ func (b *body) sequence(stmts []ir.Stmt, later captures, hint string) (writer, s
 	all := parts(stmts)
 	switch len(all) {
 	case 0:
-		return func(slot) { b.line("std::iter::empty()") }, ""
+		return func() { b.line("std::iter::empty()") }, ""
 	case 1:
 		return b.part(all[0], later, hint)
 	}
@@ -207,11 +155,11 @@ func (b *body) sequence(stmts []ir.Stmt, later captures, hint string) (writer, s
 		names[i] = b.bind("part", annotation, write)
 		restore()
 	}
-	links := make([]adapter, len(names)-1)
+	links := make([]string, len(names)-1)
 	for i, name := range names[1:] {
-		links[i] = adapter{plain: "chain(" + name + ")"}
+		links[i] = ".chain(" + name + ")"
 	}
-	return func(s slot) { b.chain(leaf(names[0]), links, s) }, ""
+	return func() { b.chain(leaf(names[0]), links) }, ""
 }
 
 // keep copies the locals that a later part reads before a closure takes them.
@@ -236,7 +184,7 @@ func (b *body) part(stmts []ir.Stmt, later captures, hint string) (writer, strin
 	}
 	switch x := last.(type) {
 	case *ir.Yield:
-		return func(s slot) { b.elements(stmts, s) }, ""
+		return func() { b.elements(stmts) }, ""
 	case *ir.YieldAll:
 		return b.called(stmts, x.Value), ""
 	case *ir.If:
@@ -248,14 +196,14 @@ func (b *body) part(stmts []ir.Stmt, later captures, hint string) (writer, strin
 		if !ir.CanFail(setup) {
 			b.stmts(setup, false)
 			b.source(last)
-			return func(s slot) { b.walk(last, s) }, ""
+			return func() { b.walk(last) }, ""
 		}
 	}
 	// A failure before the first item arrives as that item.
 	b.helpers["started"] = true
 	captured := b.capture(stmts)
-	return func(s slot) {
-		b.closure("started("+captured.move()+"|| -> Result<_, Error> ", ")", captured, s, func() {
+	return func() {
+		b.started(captured, func() {
 			b.stmts(setup, false)
 			var write writer
 			var annotation string
@@ -263,25 +211,31 @@ func (b *body) part(stmts []ir.Stmt, later captures, hint string) (writer, strin
 				write, annotation = b.choice(x, later, "items")
 			} else {
 				b.source(last)
-				write = func(s slot) { b.walk(last, s) }
+				write = func() { b.walk(last) }
 			}
-			expression := b.final(b.indent, write, slot{})
-			switch {
-			case plainName(expression), annotation == "" && !strings.Contains(expression, "\n") && len("Ok()"+expression) <= chainWidth:
-				b.line("Ok(%s)", b.final(b.indent, write, slot{}))
-			default:
-				b.line("Ok(%s)", b.bind("items", annotation, write))
+			expression := b.final(write)
+			if !plainName(expression) && (annotation != "" || strings.Contains(expression, "\n") || len(expression) > longestResult) {
+				expression = b.bind("items", annotation, write)
 			}
+			b.line("Ok(%s)", expression)
 		})
 	}, ""
+}
+
+// longestResult keeps an unnamed iterator within rustfmt's chain_width.
+const longestResult = 56
+
+// started writes an iterator whose first item may be the failure of body.
+func (b *body) started(captured captures, body func()) {
+	b.line("%s", b.closure("started("+captured.move()+"|| -> Result<_, Error> ", captured, body))
 }
 
 // failing gives no item, only the failure of the statements.
 func (b *body) failing(stmts []ir.Stmt) writer {
 	b.helpers["started"] = true
 	captured := b.capture(stmts)
-	return func(s slot) {
-		b.closure("started("+captured.move()+"|| -> Result<_, Error> ", ")", captured, s, func() {
+	return func() {
+		b.started(captured, func() {
 			b.stmts(stmts, false)
 			b.line("Ok(std::iter::empty())")
 		})
@@ -342,16 +296,16 @@ func (b *body) called(stmts []ir.Stmt, call *ir.FuncCall) writer {
 	if !callee.Fails && !ir.CanFail(setup) && !slices.ContainsFunc(call.Args, fallible) {
 		b.stmts(setup, false)
 		x := boxed(invoke())
-		return func(s slot) { b.expression(x, s) }
+		return func() { b.statement("", x, "") }
 	}
 	b.helpers["started"] = true
 	captured := b.capture(stmts)
-	return func(s slot) {
-		b.closure("started("+captured.move()+"|| -> Result<_, Error> ", ")", captured, s, func() {
+	return func() {
+		b.started(captured, func() {
 			b.stmts(setup, false)
 			x := invoke()
 			if callee.Fails {
-				// rustfmt lays a lone fallible call out unevenly.
+				// Naming the stream keeps ? out of the box.
 				name := b.names.Unique("called")
 				b.statement("let "+name+" =", try(x), ";")
 				x = leaf(name)
@@ -359,11 +313,6 @@ func (b *body) called(stmts []ir.Stmt, call *ir.FuncCall) writer {
 			b.statement("", callOf("Ok", boxed(x)), "")
 		})
 	}
-}
-
-func (b *body) expression(x *node, s slot) {
-	ind := b.indent * tab
-	b.line("%s", x.render(ind, ind+s.lead, s.trail))
 }
 
 func fallible(e ir.Expr) bool { return ir.CanFail([]ir.Stmt{&ir.Return{Value: e}}) }
@@ -381,50 +330,27 @@ func (b *body) choice(x *ir.If, later captures, hint string) (writer, string) {
 		b.open()
 		write, annotation := b.sequence(stmts, later, "items")
 		if annotation != "" {
-			write(slot{})
-		} else if expression := b.final(b.indent, write, slot{}); !strings.Contains(expression, "\n") && len(expression) < 40 {
-			b.line("Box::new(%s)", b.final(b.indent, write, slot{}))
+			write()
+		} else if expression := b.final(write); brief(expression, "") {
+			b.line("Box::new(%s)", expression)
 		} else {
 			b.line("Box::new(%s)", b.bind("items", "", write))
 		}
 		b.close()
 	}
-	at := b.indent
 	then := b.printed(func() { arm(x.Then) })
 	other := b.printed(func() { arm(x.Else) })
 	if then == other {
 		b.discard(cond)
 		return b.sequence(x.Then, later, hint)
 	}
-	// Reprinting nested choices would take exponential time.
-	reuse := func(text string, stmts []ir.Stmt) {
-		if b.indent == at {
-			b.out.WriteString(text)
-			return
-		}
-		arm(stmts)
-	}
-	return func(s slot) {
-		b.condition(cond, s)
-		reuse(then, x.Then)
+	return func() {
+		b.header("if ", cond)
+		b.out.WriteString(then)
 		b.line("} else {")
-		reuse(other, x.Else)
+		b.out.WriteString(other)
 		b.line("}")
 	}, ": " + kind + ">"
-}
-
-// condition opens an if, moving the brace down when needed.
-func (b *body) condition(cond *node, s slot) {
-	ind := b.indent * tab
-	col := ind + s.lead + len("if ")
-	switch {
-	case cond.fits(col, len(" {")):
-		b.line("if %s {", cond.flat())
-	case cond.fits(col, 0):
-		b.line("if %s\n%s{", cond.flat(), pad(ind))
-	default:
-		b.line("%s", cond.header("if ", ind, ind+s.lead))
-	}
 }
 
 // captures are the outer variables that a closure reads.
@@ -491,127 +417,29 @@ func (b *body) restore() func() {
 	return func() { b.vars, b.temps = vars, temps }
 }
 
-// closure writes a closure that ends with what body prints.
-func (b *body) closure(open, end string, captured captures, s slot, body func()) {
-	if call := strings.Index(open, "("); strings.HasPrefix(open, ".") && (s.apart || width(b.headerOf(open, body)[call+1:]+"{") > argsWidth) {
-		b.apart(open, end, captured, body)
-		return
-	}
-	text := b.printed(func() {
-		b.open()
+// closure returns a call of open with a closure that ends with what body prints.
+func (b *body) closure(open string, captured captures, body func()) string {
+	text := b.final(func() {
 		// A returned iterator cannot borrow what FnOnce owns.
 		if !strings.HasPrefix(open, "started(") {
 			b.rebind(captured)
 		}
 		body()
-		b.close()
 	})
-	// rustfmt drops the braces around a lone expression.
-	expression, ok := alone(text, (b.indent+1)*tab, false)
-	if ok && strings.HasPrefix(expression, "match ") && !strings.Contains(open, "-> ") {
-		// Arms are laid out one level out.
-		expression = b.unbraced(captured, body)
+	head, _, typed := strings.Cut(open, "-> ")
+	switch {
+	case !alone(text):
+		return open + "{\n" + text + "\n})"
+	case typed && strings.Contains(text, "?"):
+		return open + "{ " + text + " })"
 	}
-	typed := strings.Contains(open, "-> ") && strings.HasPrefix(expression, "Ok(match ")
-	call := strings.Index(open, "(")
-	if first, _, _ := strings.Cut(expression, "\n"); ok && structHead.MatchString(expression) && strings.HasPrefix(open, ".") && width(open[call+1:]+first) > argsWidth {
-		b.apart(open, end, captured, body)
-		return
-	}
-	if ok && (!strings.Contains(expression, "\n") || blockLike(expression) || typed) {
-		bare := open
-		if i := strings.Index(open, "-> "); i >= 0 && !strings.Contains(expression, "?") {
-			bare = open[:i]
-		}
-		if bare != open && strings.HasPrefix(expression, "Ok(match ") {
-			b.line("%s{", bare)
-			b.out.WriteString(text)
-			b.line("}%s", end)
-			return
-		}
-		first, _, several := strings.Cut(expression, "\n")
-		if typed := open + "{ " + expression + " }"; strings.Contains(bare, "->") && !several &&
-			b.indent*tab+s.lead+width(typed+end)+s.trail <= maxWidth {
-			b.line("%s%s", typed, end)
-			return
-		}
-		last := expression[strings.LastIndex(expression, "\n")+1:]
-		if !strings.Contains(bare, "->") &&
-			b.indent*tab+s.lead+width(bare+first) <= maxWidth && (several || b.indent*tab+s.lead+width(bare+last+end)+s.trail <= maxWidth) {
-			b.line("%s%s%s", bare, expression, end)
-			return
-		}
-	}
-	b.line("%s{", open)
-	b.out.WriteString(text)
-	b.line("}%s", end)
+	return head + text + ")"
 }
 
-var structHead = regexp.MustCompile(`^[A-Z]\w* \{\n`)
-
-// Other expressions need braces once they span lines.
-func blockLike(x string) bool {
-	x = strings.TrimLeft(x, "&!*-")
-	return strings.HasPrefix(x, "match ") || structHead.MatchString(x)
-}
-
-// unbraced prints a closure body without its braces.
-func (b *body) unbraced(captured captures, body func()) string {
-	text := b.printed(func() {
-		b.rebind(captured)
-		body()
-	})
-	return strings.TrimSuffix(strings.TrimPrefix(text, pad(b.indent*tab)), "\n")
-}
-
-// apart writes the closure below its call.
-func (b *body) apart(open, end string, captured captures, body func()) {
-	call := strings.Index(open, "(")
-	b.line("%s", open[:call+1])
-	b.indent++
-	b.closure(open[call+1:], ",", captured, slot{trail: 1}, body)
-	b.indent--
-	b.line("%s", end)
-}
-
-// headerOf is open without the return type a lone expression drops.
-func (b *body) headerOf(open string, body func()) string {
-	i := strings.Index(open, "-> ")
-	if i < 0 {
-		return open
-	}
-	text := b.final(b.indent+1, func(slot) { body() }, slot{})
-	if expression, ok := alone(pad((b.indent+1)*tab)+text+"\n", (b.indent+1)*tab, false); ok && !strings.ContainsAny(expression, "?\n") &&
-		(b.indent+1)*tab+width(open[strings.Index(open, "(")+1:i]+expression+",") <= maxWidth {
-		return open[:i]
-	}
-	return open
-}
-
-// alone returns a block that is one expression, moved out of its braces.
-func alone(text string, ind int, arm bool) (string, bool) {
-	lines := strings.Split(strings.TrimSuffix(text, "\n"), "\n")
-	first := strings.TrimPrefix(lines[0], pad(ind))
-	if first == "" || strings.HasPrefix(first, "let ") || strings.HasPrefix(first, "if ") && len(lines) > 1 || strings.HasPrefix(first, "return") {
-		return "", false
-	}
-	out := []string{first}
-	// Links inside the braces of a match are its own.
-	block := arm || strings.HasSuffix(first, "{")
-	for i, line := range lines[1:] {
-		rest := strings.TrimPrefix(line, pad(ind))
-		closing := i == len(lines)-2 || i+2 < len(lines) && strings.HasPrefix(lines[i+2], pad(ind)+".")
-		// A broken method chain keeps its braces.
-		// A chain on a bracketed root closes at its indent.
-		after := i > 0 && strings.HasPrefix(rest, ".")
-		operator := strings.HasPrefix(rest, pad(tab)+"&& ") || strings.HasPrefix(rest, pad(tab)+"|| ")
-		if rest == "" || !strings.HasSuffix(first, "{") && operator || !block && strings.HasPrefix(rest, pad(tab)+".") || !after && !strings.HasPrefix(rest, " ") && !(closing && strings.ContainsRune("})]", rune(rest[0]))) {
-			return "", false
-		}
-		out = append(out, strings.TrimPrefix(line, pad(tab)))
-	}
-	joined := strings.Join(out, "\n")
-	return joined, !strings.HasSuffix(joined, ";")
+// alone reports a block that is one expression.
+func alone(text string) bool {
+	return strings.HasPrefix(text, "match ") || strings.HasPrefix(text, "Ok(match ") ||
+		!strings.Contains(text, "\n") && !strings.HasSuffix(text, ";")
 }
 
 // given prints the value of an item and how it succeeds.
@@ -634,7 +462,7 @@ func (b *body) given(value ir.Expr, fails bool, wrap string) *node {
 }
 
 // elements writes a list value, one arm for each element.
-func (b *body) elements(stmts []ir.Stmt, s slot) {
+func (b *body) elements(stmts []ir.Stmt) {
 	var parts [][]ir.Stmt
 	start := 0
 	for i, s := range stmts {
@@ -650,126 +478,46 @@ func (b *body) elements(stmts []ir.Stmt, s slot) {
 	}
 	segment := func(part []ir.Stmt, fails bool) {
 		b.ending(part[:len(part)-1], part[len(part)-1].(*ir.Yield).Value, fails, func(value ir.Expr) {
-			b.tail(b.given(value, fails, ""))
+			b.statement("", b.given(value, fails, ""), "")
 		})
 	}
 	if len(parts) == 1 {
-		b.closure("std::iter::once_with("+captured.move()+"|| "+result, ")", captured, s, func() {
+		b.line("%s", b.closure("std::iter::once_with("+captured.move()+"|| "+result, captured, func() {
 			segment(parts[0], b.fn.ItemsFail)
-		})
+		}))
 		return
 	}
 	index := b.names.Unique("index")
 	open := fmt.Sprintf("(0..%d).map(%s|%s| %s", len(parts), captured.move(), index, result)
-	arms := func() {
-		b.open()
+	b.line("%s", b.closure(open, captured, func() {
+		head, end := "match "+index+" {", "}"
+		if b.fn.ItemsFail {
+			head, end = "Ok("+head, "})"
+		}
+		b.line("%s", head)
 		for i, part := range parts {
 			label := strconv.Itoa(i)
 			if i == len(parts)-1 {
 				label = "_"
 			}
-			b.arm(label, func() {
+			b.line("%s => {", label)
+			b.out.WriteString(b.printed(func() {
 				value := part[len(part)-1].(*ir.Yield).Value
 				b.ending(part[:len(part)-1], value, b.fn.ItemsFail, func(value ir.Expr) {
 					b.hoist(value)
-					x := b.result(value)
-					// An if in an arm never stays one line.
-					if x.shape == choice {
-						ind := b.indent * tab
-						b.line("%s", x.renderChoice(ind, ind))
-						return
-					}
-					b.tail(x)
+					b.statement("", b.result(value), "")
 				})
-			})
-		}
-		b.close()
-	}
-	b.closure(open, ")", captured, s, func() {
-		head := "match " + index + " {"
-		if b.fn.ItemsFail {
-			head = "Ok(" + head
-		}
-		b.line("%s", head)
-		arms()
-		if b.fn.ItemsFail {
-			b.line("})")
-		} else {
+			}))
 			b.line("}")
 		}
-	})
-}
-
-func (b *body) arm(label string, body func()) {
-	print := func(indent int) string {
-		at := b.indent
-		b.indent = indent
-		text := b.printed(body)
-		b.indent = at
-		return text
-	}
-	braced := print(b.indent + 1)
-	// A lone expression sits at the arm's own indent.
-	if !strings.Contains(braced, ";\n") {
-		x := strings.TrimSuffix(strings.TrimPrefix(print(b.indent), pad(b.indent*tab)), "\n")
-		first, _, several := strings.Cut(x, "\n")
-		trail := 1
-		if several {
-			trail = 0
-		}
-		better := several && strings.Count(braced, "\n") == 1
-		if !better && !(several && strings.HasPrefix(x, "if ")) && b.indent*tab+width(label+" => "+first)+trail <= maxWidth {
-			b.line("%s => %s,", label, x)
-			return
-		}
-	}
-	b.line("%s => {", label)
-	b.out.WriteString(braced)
-	b.line("}")
-}
-
-// tail ends a block, where only a sole if stays one line.
-func (b *body) tail(x *node) {
-	if x.shape == choice && b.out.Len() > 0 {
-		ind := b.indent * tab
-		b.line("%s", x.renderChoice(ind, ind))
-		return
-	}
-	b.statement("", x, "")
-}
-
-// oneLine reports a link that fits where a broken chain puts it.
-func (b *body) oneLine(trail int, link func() string) bool {
-	b.indent++
-	defer func() { b.indent-- }()
-	text := link()
-	return !strings.Contains(text, "\n") && b.indent*tab+width(text)+trail <= maxWidth
-}
-
-type adapter struct {
-	// plain is a link without a closure.
-	plain string
-	open  string
-	body  func()
-	// captured are read by the closure.
-	captured captures
-}
-
-// heading is the first line a closure has below the chain.
-func (b *body) heading(a adapter, render func(adapter, slot) string) string {
-	b.indent++
-	below, _, _ := strings.Cut(render(a, slot{}), "\n")
-	b.indent--
-	if strings.Contains(below, "-> ") {
-		return "." + a.open + "{"
-	}
-	return "." + b.headerOf(a.open, a.body) + "{"
+		b.line("%s", end)
+	}))
 }
 
 // walk writes the loop of a stream as adapters over its source.
-func (b *body) walk(s ir.Stmt, space slot) {
+func (b *body) walk(s ir.Stmt) {
 	var source *node
-	var adapters []adapter
+	var adapters []string
 	var stmts []ir.Stmt
 	var bind func(filtering bool) string
 	var item *ir.Var
@@ -806,9 +554,9 @@ func (b *body) walk(s ir.Stmt, space slot) {
 			source = method(source, "clone")
 		}
 		if owned {
-			adapters = append(adapters, adapter{plain: "into_iter()"})
+			adapters = append(adapters, ".into_iter()")
 		} else {
-			adapters = append(adapters, adapter{plain: "iter()"})
+			adapters = append(adapters, ".iter()")
 		}
 		bind = func(filtering bool) string {
 			if s.Item == nil || !b.reads[s.Item] {
@@ -857,9 +605,9 @@ func (b *body) walk(s ir.Stmt, space slot) {
 	passed := func() {
 		if each, ok := s.(*ir.ForEach); ok && !owned {
 			if isCopy(*each.List.Type().Elem) {
-				adapters = append(adapters, adapter{plain: "copied()"})
+				adapters = append(adapters, ".copied()")
 			} else {
-				adapters = append(adapters, adapter{plain: "cloned()"})
+				adapters = append(adapters, ".cloned()")
 			}
 		}
 	}
@@ -877,14 +625,11 @@ func (b *body) walk(s ir.Stmt, space slot) {
 		if !tested(x)[item] {
 			pattern = "_"
 		}
-		adapters = append(adapters, adapter{
-			open: "filter(" + captured.move() + "|" + pattern + "| ", captured: captured,
-			body: func() {
-				b.vars[item] = bound
-				cond, _ := b.conjunction(x)
-				b.statement("", cond, "")
-			},
-		})
+		adapters = append(adapters, b.closure(".filter("+captured.move()+"|"+pattern+"| ", captured, func() {
+			b.vars[item] = bound
+			cond, _ := b.conjunction(x)
+			b.statement("", cond, "")
+		}))
 		passed()
 	default:
 		restore := b.restore()
@@ -903,38 +648,35 @@ func (b *body) walk(s ir.Stmt, space slot) {
 		case filtering:
 			name = "filter_map"
 		}
-		adapters = append(adapters, adapter{
-			open: name + "(" + captured.move() + "|" + pattern + "| " + result, captured: captured,
-			body: func() {
-				if bound != nil {
-					b.vars[item] = bound
-					b.names.Unique(bound.name)
-				}
-				if !filtering {
-					b.ending(stmts[:len(stmts)-1], whole.Value, fails, func(value ir.Expr) {
-						b.tail(b.given(value, fails, ""))
-					})
-					return
-				}
-				b.some = "Some"
-				b.fallible = fails
-				b.stmts(stmts, false)
-				b.some = ""
-				if fails {
-					b.line("Ok(None)")
-				} else {
-					b.line("None")
-				}
-			},
-		})
+		adapters = append(adapters, b.closure("."+name+"("+captured.move()+"|"+pattern+"| "+result, captured, func() {
+			if bound != nil {
+				b.vars[item] = bound
+				b.names.Unique(bound.name)
+			}
+			if !filtering {
+				b.ending(stmts[:len(stmts)-1], whole.Value, fails, func(value ir.Expr) {
+					b.statement("", b.given(value, fails, ""), "")
+				})
+				return
+			}
+			b.some = "Some"
+			b.fallible = fails
+			b.stmts(stmts, false)
+			b.some = ""
+			if fails {
+				b.line("Ok(None)")
+			} else {
+				b.line("None")
+			}
+		}))
 		if fails && filtering {
-			adapters = append(adapters, adapter{plain: "filter_map(Result::transpose)"})
+			adapters = append(adapters, ".filter_map(Result::transpose)")
 		}
 	}
 	if b.fn.ItemsFail && !fails {
-		adapters = append(adapters, adapter{plain: "map(Ok)"})
+		adapters = append(adapters, ".map(Ok)")
 	}
-	b.chain(source, adapters, space)
+	b.chain(source, adapters)
 }
 
 // onlyFilters reports a condition that keeps or drops the item itself.
@@ -949,87 +691,8 @@ func onlyFilters(s ir.Stmt, isItem func(ir.Expr) bool) bool {
 	return onlyFilters(x.Then[0], isItem)
 }
 
-// chain lays the adapters out as rustfmt does.
-func (b *body) chain(source *node, adapters []adapter, s slot) {
-	ind := b.indent * tab
-	root, links := source, []link(nil)
-	if source.shape == chain {
-		root, links = source.kids[0], source.links
-	}
-	render := func(a adapter, s slot) string {
-		if a.plain != "" {
-			return "." + a.plain
-		}
-		return b.final(b.indent, func(s slot) {
-			b.closure("."+a.open, ")", a.captured, s, a.body)
-		}, s)
-	}
-	head := root.flat()
-	for _, l := range links {
-		head += l.flat()
-	}
-	short := func(line string) bool {
-		return len(links)+len(adapters) == 1 || width(line) <= chainWidth
-	}
-	last := len(adapters) - 1
-	broken := false
-	if last >= 0 {
-		for _, a := range adapters[:last] {
-			text := render(a, slot{})
-			broken = broken || strings.Contains(text, "\n")
-			head += text
-		}
-	}
-	// A closure that ends a short chain hangs from its first line.
-	if !broken && last >= 0 {
-		end := render(adapters[last], slot{lead: s.lead + width(head), trail: s.trail})
-		first, _, several := strings.Cut(end, "\n")
-		if several && strings.HasSuffix(first, "{") && short(head) && ind+s.lead+width(head+b.heading(adapters[last], render)+")")+s.trail > maxWidth {
-			end = render(adapters[last], slot{apart: true})
-			first, _, _ = strings.Cut(end, "\n")
-		}
-		line := head + first
-		// rustfmt breaks the chain before adding braces.
-		if (strings.HasSuffix(first, "(") || strings.HasSuffix(first, "{") && strings.Count(end, "\n") == 2 && !strings.Contains(end, ";\n")) &&
-			b.oneLine(s.trail, func() string { return render(adapters[last], slot{trail: s.trail}) }) {
-			first = ""
-		}
-		// A long closure header drops below its call.
-		if first != "" && short(line) && ind+s.lead+width(line) <= maxWidth && (several || ind+s.lead+width(line)+s.trail <= maxWidth) {
-			b.line("%s", line+strings.TrimPrefix(end, first))
-			return
-		}
-	} else if !broken && short(head) && ind+s.lead+width(head)+s.trail <= maxWidth {
-		b.line("%s", head)
-		return
-	}
-	out := root.render(ind, ind+s.lead, 0)
-	b.open()
-	at := b.indent * tab
-	sep := "\n" + pad(at)
-	if strings.Contains(out, "\n") {
-		at, sep = ind, "\n"+pad(ind)
-	}
-	var rest []string
-	for _, l := range links {
-		rest = append(rest, l.render(at, at, 0))
-	}
-	for i, a := range adapters {
-		trail := slot{}
-		if i == last {
-			trail.trail = s.trail
-		}
-		rest = append(rest, render(a, trail))
-	}
-	b.close()
-	// A link on the root's line indents from the statement.
-	if s.lead+width(out) <= tab && len(rest) > 0 {
-		out, rest = out+rest[0], rest[1:]
-	}
-	for _, l := range rest {
-		out += sep + l
-	}
-	b.line("%s", out)
+func (b *body) chain(source *node, adapters []string) {
+	b.line("%s", source.flat()+strings.Join(adapters, ""))
 }
 
 // inlined drops a local that only names the item given next.

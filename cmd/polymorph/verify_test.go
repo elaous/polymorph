@@ -213,3 +213,110 @@ function halves(n: int64) -> int64 {
 		t.Errorf("no %q in:\n%s", want, out.String())
 	}
 }
+
+func TestVerifyGivesPythonBlocksNumPyInputs(t *testing.T) {
+	if _, err := exec.LookPath("python3"); err != nil {
+		if os.Getenv("POLYMORPH_REQUIRE_TOOLCHAINS") == "1" {
+			t.Fatal(err)
+		}
+		t.Skip("python3 is not on the path")
+	}
+	installed := exec.Command("python3", "-c", `import sys, numpy; sys.exit(int(numpy.__version__.split(".")[0]) < 2)`).Run() == nil
+	// Each block is right for Python integers and wrong for NumPy ones.
+	for _, c := range []struct{ source, want string }{
+		{`
+function doubled(a: list<int32>) -> list<int64> {
+  native python {
+    return [int(x * 2) for x in a]
+  }
+  a.map(x, int64(x) * 2)
+}
+`, "doubled: with NumPy inputs: gives"},
+		{`
+struct Raw {
+  data: bytes
+}
+
+function hex_length(r: Raw) -> int64 {
+  native python {
+    return len(r.data.hex()) // 2
+  }
+  int64(size(r.data))
+}
+`, `hex_length: with NumPy inputs: failed with "AttributeError`},
+		{`
+function last_of(a: list<int32>) -> int32 {
+  native python {
+    return a[-1] if len(a) else 0
+  }
+  reduce(a, x, acc, int32(0), x)
+}
+`, `last_of: with NumPy inputs: failed with "TypeError`},
+	} {
+		var out strings.Builder
+		err := run([]string{"verify", "--lang", "python", write(t, "package sums.v1\n"+c.source)}, &out)
+		if !installed {
+			if err != nil || !strings.Contains(out.String(), "NumPy 2 is not installed") {
+				t.Error(err, out.String())
+			}
+		} else if err == nil || !strings.Contains(out.String(), c.want) {
+			t.Errorf("no %q in:\n%s\n%v", c.want, out.String(), err)
+		}
+	}
+}
+
+func TestVerifyAllowsNamesOfCELOverloads(t *testing.T) {
+	if _, err := exec.LookPath("python3"); err != nil {
+		if os.Getenv("POLYMORPH_REQUIRE_TOOLCHAINS") == "1" {
+			t.Fatal(err)
+		}
+		t.Skip("python3 is not on the path")
+	}
+	// cel-go has overloads of these names for + and uint().
+	source := `package sums.v1
+
+function add_int64(a: int64, b: int64) -> int64 { a + b }
+
+function int64_to_uint64(a: int64) -> uint64 { uint64(a) }
+
+function twice(a: int64) -> uint64 {
+  let sum = add_int64(a, a)
+  int64_to_uint64(sum + a)
+}
+
+function counted(a: int64) -> stream<int64> { [a + 1, a + 2] }
+`
+	var out strings.Builder
+	if err := run([]string{"verify", "--lang", "python", write(t, source)}, &out); err != nil {
+		t.Fatal(err, out.String())
+	}
+}
+
+func TestVerifyPlansWhatItDoesNotRun(t *testing.T) {
+	if _, err := exec.LookPath("python3"); err != nil {
+		if os.Getenv("POLYMORPH_REQUIRE_TOOLCHAINS") == "1" {
+			t.Fatal(err)
+		}
+		t.Skip("python3 is not on the path")
+	}
+	// Each name is also one cel-go or verify uses.
+	source := `package sums.v1
+
+host Clock {
+  function now() -> int64
+  function int64_to_uint64(a: int64, b: int64) -> uint64
+}
+
+function stamp() -> int64 { now() }
+
+function converted(a: int64) -> uint64 { int64_to_uint64(a, a) }
+
+function polymorph_keys(a: map<string, int64>) -> list<string> { ["x"] }
+
+function names(a: map<string, int64>) -> list<string> { a.map(k, k) }
+`
+	var out strings.Builder
+	if err := run([]string{"verify", "--lang", "python", write(t, source)}, &out); err != nil {
+		t.Fatal(err, out.String())
+	}
+}

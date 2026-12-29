@@ -15,10 +15,10 @@ import (
 
 // cel-go cannot look up the added key widths, and words failures itself.
 const (
-	lookupName = "polymorph_lookup"
-	hasName    = "polymorph_has"
-	putName    = "polymorph_put"
-	keysName   = "polymorph_keys"
+	lookupName = "@polymorph_lookup"
+	hasName    = "@polymorph_has"
+	putName    = "@polymorph_put"
+	keysName   = "@polymorph_keys"
 )
 
 func mapFunctions() []cel.EnvOption {

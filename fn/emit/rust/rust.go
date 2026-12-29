@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/elaous/polymorph/fn/emit"
+	"github.com/elaous/polymorph/fn/emit/rust/format"
 	"github.com/elaous/polymorph/fn/ir"
 )
 
@@ -60,6 +61,8 @@ type generator struct {
 	computed bool
 	// mapped and setted say a map or set type was written.
 	mapped, setted bool
+	// failed is the first item that could not be laid out.
+	failed error
 }
 
 // Emit writes one module, <source>.rs.
@@ -72,13 +75,13 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 		}
 		var out strings.Builder
 		g.message(&out, m)
-		types.WriteString(skipped(out.String()))
+		types.WriteString(g.item(out.String()))
 	}
 	printed := map[variant]string{}
 	print := func(v variant) {
 		var out strings.Builder
 		g.function(&out, v.f, v.owned)
-		printed[v] = out.String()
+		printed[v] = g.item(out.String())
 		if code, ok := v.f.Natives["rust"]; ok {
 			var helper strings.Builder
 			g.blockHelper(&helper, v.f, code)
@@ -95,15 +98,15 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 		print(g.wanted[i])
 	}
 	for _, f := range file.Functions {
-		funcs.WriteString(skipped(printed[variant{f, false}]))
-		funcs.WriteString(skipped(printed[variant{f, true}]))
+		funcs.WriteString(printed[variant{f, false}])
+		funcs.WriteString(printed[variant{f, true}])
 	}
 	helpers := g.helperSource()
 	var hosts strings.Builder
 	for _, h := range file.Hosts {
 		var out strings.Builder
 		g.host(&out, h)
-		hosts.WriteString(skipped(out.String()))
+		hosts.WriteString(g.item(out.String()))
 	}
 
 	var out strings.Builder
@@ -138,7 +141,16 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 	if natives := emit.Natives(file, "rust"); len(natives) > 0 {
 		files[moduleName(file.Base())+"_native.rs"] = g.nativeSource(natives)
 	}
-	return files, nil
+	return files, g.failed
+}
+
+// item lays out an item and exempts it from rustfmt.
+func (g *generator) item(text string) string {
+	out, err := format.Source(text)
+	if err != nil && g.failed == nil {
+		g.failed = fmt.Errorf("lay out %s: %w", g.file.Source, err)
+	}
+	return skipped(out)
 }
 
 func (g *generator) constantSource() string {
@@ -165,7 +177,7 @@ func (g *generator) constantSource() string {
 			value = b.constant(emit.Literally(c), false).flat()
 		}
 		fmt.Fprintf(&item, "%sconst %s: %s = %s;\n", visibility, g.consts[c], kind, value)
-		out.WriteString(skipped(item.String()))
+		out.WriteString(g.item(item.String()))
 	}
 	return out.String()
 }
@@ -471,19 +483,7 @@ func (g *generator) host(out *strings.Builder, h *ir.HostService) {
 			params = append(params, names.Unique(ident(snake(p.Name)))+": "+g.borrowedType(p.Type))
 		}
 		result := "impl std::future::Future<Output = Result<" + g.typeName(m.Result) + ", Self::Error>>"
-		head := pad(tab) + "fn " + g.methods[m] + "("
-		line := head + strings.Join(params, ", ") + ") -> " + result + ";"
-		if width(line) > maxWidth {
-			line = head + "\n"
-			for _, p := range params {
-				line += pad(2*tab) + p + ",\n"
-			}
-			line += pad(tab) + ") -> " + result + ";"
-		} else if width(line) == maxWidth {
-			// rustfmt moves only the result at exactly the limit.
-			line = head + strings.Join(params, ", ") + ")\n" + pad(2*tab) + "-> " + result + ";"
-		}
-		out.WriteString(line + "\n")
+		fmt.Fprintf(out, "    fn %s(%s) -> %s;\n", g.methods[m], strings.Join(params, ", "), result)
 	}
 	out.WriteString("}\n")
 }
