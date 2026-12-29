@@ -71,7 +71,7 @@ func packageName(pkg, base string) string {
 
 func (g *generator) declareNames() {
 	// Private functions are unexported, so they share the lower-case names.
-	top := emit.NewNamer(slices.Concat(helperNames, predeclared, privateReserved)...)
+	top := emit.NewNamer(slices.Concat(helperNames, predeclared, privateReserved, nativePackages(g.file))...)
 	for _, m := range g.file.Messages {
 		if m.Results {
 			continue

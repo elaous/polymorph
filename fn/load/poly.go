@@ -599,6 +599,11 @@ func (p *polyLoader) declarations(inputs []*polyFile) []*polyFunction {
 				loaded[m] = method
 			}
 			host.Natives = natives(f.name, h, loaded)
+			for _, m := range h.Methods {
+				if len(h.Clients) > 0 && plain(m.Name) == "client" {
+					p.fail(f.name, m.Pos, "%s: a host with a native client cannot have a method with its name", m.Name)
+				}
+			}
 			p.file.Hosts = append(p.file.Hosts, host)
 		}
 		peers := map[string]*Function{}

@@ -102,3 +102,102 @@ host I {
 		t.Errorf("imports:\n%s", got)
 	}
 }
+
+func TestNativeOutputDetails(t *testing.T) {
+	const source = `package t.v1
+
+struct Inner { n: int64 }
+struct Outer { inner: Inner, all: list<Inner> }
+
+private function sort(a: int64) -> int64 { a }
+function use(a: int64) -> int64 { sort(a) }
+
+host H {
+  native python client Any  # note
+  native go imports {
+    import "sort"
+    import s3 "example.com/s3"
+    import "example.com/s3"
+  }
+  native python imports {
+    if True:
+        from decimal import Decimal
+  }
+  native typescript imports {
+    import {
+      join,
+    } from "node:path";
+  }
+  function f(error: string) -> Outer {
+    native go {
+      return Outer{}, nil
+    }
+    native python {
+      return Outer(Inner(1), [])
+    }
+    native typescript {
+      return { inner: { n: 1n }, all: [] };
+    }
+  }
+}
+
+host I {
+  native python imports {
+    if True:
+        from fractions import Fraction
+  }
+  native typescript imports {
+    import { join } from "node:url"
+  }
+  native typescript imports {
+    import {
+      join,
+    } from "node:path" // again
+  }
+  function g() -> int64 {
+    native go {
+      return 1, nil
+    }
+    native python {
+      return 1
+    }
+    native typescript {
+      return 1n;
+    }
+  }
+}
+`
+	path := filepath.Join(t.TempDir(), "t.poly")
+	if err := os.WriteFile(path, []byte(source), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	sources, err := compile.File(path, "go", "python", "typescript")
+	if err != nil {
+		t.Fatal(err)
+	}
+	python := sources["python/t_v1/t_native.py"]
+	for _, want := range []string{"from .t import Inner, Outer", "if True:\n    from decimal import Decimal",
+		"if True:\n    from fractions import Fraction", "client: Any) -> None"} {
+		if !strings.Contains(python, want) {
+			t.Errorf("python has no %q:\n%s", want, python)
+		}
+	}
+	golang := sources["go/tv1/t_native.go"]
+	if strings.Count(golang, `"example.com/s3"`) != 1 || !strings.Contains(golang, "error string") {
+		t.Errorf("go:\n%s", golang)
+	}
+	if main := sources["go/tv1/t.go"]; !strings.Contains(main, "func sort1(") {
+		t.Errorf("go:\n%s", main)
+	}
+	if ts := sources["typescript/t_native.ts"]; strings.Count(ts, "node:path") != 1 || !strings.Contains(ts, "node:url") {
+		t.Errorf("typescript:\n%s", ts)
+	}
+
+	clash := "package t.v1\nhost H {\n  native go client int\n  function client() -> int64 {\n    native go {\n      return 1, nil\n    }\n  }\n}\n"
+	if err := os.WriteFile(path, []byte(clash), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := compile.File(path, "go"); err == nil || !strings.Contains(err.Error(), "cannot have a method with its name") {
+		t.Errorf("got %v", err)
+	}
+}

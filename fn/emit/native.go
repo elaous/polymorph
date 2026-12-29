@@ -2,7 +2,6 @@ package emit
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/elaous/polymorph/fn/ir"
@@ -45,18 +44,31 @@ func Indent(code, prefix string) string {
 	return strings.Join(lines, "\n")
 }
 
-// ImportLines joins import blocks, writing a one-line import once.
-func ImportLines(blocks []ir.Code, written []string, whole func(line string) bool) []string {
-	seen := slices.Clone(written)
+// ImportLines joins import blocks without repeating one. statements splits
+// a block, and key is empty for text that must stay where it is.
+func ImportLines(blocks []ir.Code, written []string, statements func(string) []string, key func(string) string) []string {
+	seen := map[string]bool{}
+	for _, line := range written {
+		seen[key(line)] = true
+	}
+	whole := map[string]bool{}
 	var out []string
 	for _, b := range blocks {
-		for _, line := range strings.Split(b.Text, "\n") {
-			trimmed := strings.TrimSpace(line)
-			if trimmed == "" || whole(trimmed) && slices.Contains(seen, trimmed) {
+		if whole[b.Text] {
+			continue
+		}
+		whole[b.Text] = true
+		for _, statement := range statements(b.Text) {
+			if strings.TrimSpace(statement) == "" {
 				continue
 			}
-			seen = append(seen, trimmed)
-			out = append(out, line)
+			if k := key(statement); k != "" {
+				if seen[k] {
+					continue
+				}
+				seen[k] = true
+			}
+			out = append(out, statement)
 		}
 	}
 	return out

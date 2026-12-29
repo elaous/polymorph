@@ -506,7 +506,11 @@ func (p *parser) language(t token, name string) {
 func (p *parser) client(h *Host, t token) {
 	lang := nativeLine.FindStringSubmatch(p.lit(t))[1]
 	p.language(t, lang)
-	name, _, _ := strings.Cut(clientLine.FindStringSubmatch(p.lit(t))[1], "//")
+	comment := "//"
+	if lang == "python" {
+		comment = "#"
+	}
+	name, _, _ := strings.Cut(clientLine.FindStringSubmatch(p.lit(t))[1], comment)
 	if name = strings.TrimSpace(name); name == "" {
 		p.fail(t, "write the client type after \"client\"")
 	}
