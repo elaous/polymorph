@@ -12,6 +12,8 @@ public readonly record struct Pair(long N, uint U, string S);
 
 public readonly record struct Nest(Pair Inner);
 
+public readonly record struct Row(long[] Items);
+
 public static class Strict
 {
     /// <summary>
@@ -190,6 +192,36 @@ public static class Strict
     public static bool ParameterComparedWithItself(long n, string s)
     {
         return n.Equals(n) && CompareCodePoints(s, s) <= 0;
+    }
+
+    public static bool SameBranchesAfterFolding(long x, bool f)
+    {
+        var r = false;
+        return r;
+    }
+
+    public static bool FallibleLocalComparedWithItself(ReadOnlySpan<bool> xs, long i)
+    {
+        var b = ElementAt(xs, i);
+        return b.Equals(b);
+    }
+
+    public static bool FallibleListWithAContradiction(ReadOnlySpan<Row> xs, long i)
+    {
+        var ys = ElementAt(xs, i).Items;
+        return ys.Length > 0 && ys.Length == 0;
+    }
+
+    public static bool FallibleLocalBeforeAConstant(ReadOnlySpan<bool> xs, long i)
+    {
+        var b = ElementAt(xs, i);
+        return b && false;
+    }
+
+    public static bool FallibleLocalReadElsewhere(ReadOnlySpan<bool> xs, long i)
+    {
+        var b = ElementAt(xs, i);
+        return b;
     }
 
     private static int CodePointCount(string s)

@@ -38,7 +38,7 @@ public static class Branches
 
     public static byte[] Joined(ReadOnlySpan<byte> a, long n)
     {
-        return Concat(n > 0 ? a : a, a);
+        return Concat(a, a);
     }
 
     /// <summary>
@@ -62,7 +62,7 @@ public static class Branches
 
     public static Item Fields(Item i, long n)
     {
-        return new Item(Data: (n > 0 ? i.Data : i.Data).AsSpan().ToArray(), Name: n > 0 ? i.Name : i.Name, Tags: (n > 0 ? i.Tags : i.Tags).AsSpan().ToArray());
+        return new Item(Data: (n > 0 ? i.Data : i.Data).AsSpan().ToArray(), Name: i.Name, Tags: (n > 0 ? i.Tags : i.Tags).AsSpan().ToArray());
     }
 
     public static bool Chained(string a, long n)
@@ -132,7 +132,7 @@ public static class Branches
         var results = new List<long>();
         foreach (var v in a)
         {
-            if (n > v ? v > 0 : v > 0)
+            if (v > 0)
             {
                 results.Add(v);
             }

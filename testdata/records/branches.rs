@@ -55,10 +55,8 @@ pub fn text(a: &str, n: i64) -> Result<String, Error> {
 
 #[rustfmt::skip]
 #[must_use]
-pub fn joined(a: &[u8], n: i64) -> Vec<u8> {
-    let _ = n > 0;
-    let result = a;
-    [result, a].concat()
+pub fn joined(a: &[u8], _n: i64) -> Vec<u8> {
+    [a, a].concat()
 }
 
 /// The returned map has no guaranteed order.
@@ -85,13 +83,11 @@ pub fn fields(i: &Item, n: i64) -> Item {
     let _ = n > 0;
     let result = i.data.as_slice();
     let _ = n > 0;
-    let result1 = i.name.as_str();
-    let _ = n > 0;
-    let result2 = i.tags.as_slice();
+    let result1 = i.tags.as_slice();
     Item {
         data: result.to_vec(),
-        name: result1.to_string(),
-        tags: result2.to_vec(),
+        name: i.name.clone(),
+        tags: result1.to_vec(),
     }
 }
 
@@ -142,10 +138,9 @@ pub fn each(a: &[i64], n: i64) -> Result<Vec<i64>, Error> {
 
 #[rustfmt::skip]
 #[must_use]
-pub fn kept(a: &[i64], n: i64) -> Vec<i64> {
+pub fn kept(a: &[i64], _n: i64) -> Vec<i64> {
     let mut out = Vec::new();
     for &v in a {
-        let _ = n > v;
         if v > 0 {
             out.push(v);
         }

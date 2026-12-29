@@ -28,7 +28,7 @@ export function text(a: string, n: bigint): string {
 
 /** @param n int64, -(2^63) to 2^63 - 1 */
 export function joined(a: Uint8Array, n: bigint): Uint8Array {
-  return concatBytes(n > 0n ? a : a, a);
+  return concatBytes(a, a);
 }
 
 /**
@@ -54,7 +54,7 @@ export function members(a: ReadonlySet<bigint>, n: bigint): boolean {
 
 /** @param n int64, -(2^63) to 2^63 - 1 */
 export function fields(i: Item, n: bigint): Item {
-  return { data: new Uint8Array(n > 0n ? i.data : i.data), name: n > 0n ? i.name : i.name, tags: [...n > 0n ? i.tags : i.tags] };
+  return { data: new Uint8Array(n > 0n ? i.data : i.data), name: i.name, tags: [...n > 0n ? i.tags : i.tags] };
 }
 
 /** @param n int64, -(2^63) to 2^63 - 1 */
@@ -123,7 +123,7 @@ export function kept(a: ArrayLike<bigint>, n: bigint): bigint[] {
   const out: bigint[] = [];
   for (let i = 0; i < a.length; i++) {
     const v = a[i]!;
-    if (n > v ? v > 0n : v > 0n) {
+    if (v > 0n) {
       out.push(v);
     }
   }

@@ -27,6 +27,10 @@ struct Nest {
   Pair inner;
 };
 
+struct Row {
+  std::vector<std::int64_t> items;
+};
+
 // Cases whose output once failed a formatter or linter.
 [[nodiscard]] double LongChain(double alpha, double beta, double gamma,
                                double delta) noexcept;
@@ -100,6 +104,20 @@ struct Nest {
 
 [[nodiscard]] bool ParameterComparedWithItself(std::int64_t n,
                                                std::string_view s) noexcept;
+
+[[nodiscard]] bool SameBranchesAfterFolding(std::int64_t x, bool f) noexcept;
+
+[[nodiscard]] bool FallibleLocalComparedWithItself(std::span<const bool> xs,
+                                                   std::int64_t i);
+
+[[nodiscard]] bool FallibleListWithAContradiction(std::span<const Row> xs,
+                                                  std::int64_t i);
+
+[[nodiscard]] bool FallibleLocalBeforeAConstant(std::span<const bool> xs,
+                                                std::int64_t i);
+
+[[nodiscard]] bool FallibleLocalReadElsewhere(std::span<const bool> xs,
+                                              std::int64_t i);
 
 }  // namespace strict::v1
 

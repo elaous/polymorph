@@ -34,6 +34,13 @@ class Nest:
     inner: Pair
 
 
+@dataclass(frozen=True)
+class Row:
+    """items: int64 items, -2**63 to 2**63 - 1."""
+
+    items: Sequence[int]
+
+
 def long_chain(alpha: float, beta: float, gamma: float, delta: float) -> float:
     """Cases whose output once failed a formatter or linter."""
     alpha = float(alpha)
@@ -218,6 +225,40 @@ def parameter_compared_with_itself(n: int, s: str) -> bool:
     """n: int64, -2**63 to 2**63 - 1."""
     n = operator.index(n)
     return bool(operator.eq(n, n)) and bool(operator.le(s, s))
+
+
+def same_branches_after_folding(x: int, f: bool) -> bool:
+    """x: int64, -2**63 to 2**63 - 1."""
+    r = False
+    return r
+
+
+def fallible_local_compared_with_itself(xs: Sequence[bool], i: int) -> bool:
+    """i: int64, -2**63 to 2**63 - 1."""
+    i = operator.index(i)
+    b = _at(xs, i)
+    return bool(operator.eq(b, b))
+
+
+def fallible_list_with_a_contradiction(xs: Sequence[Row], i: int) -> bool:
+    """i: int64, -2**63 to 2**63 - 1."""
+    i = operator.index(i)
+    ys = _at(xs, i).items
+    return len(ys) > 0 and len(ys) == 0
+
+
+def fallible_local_before_a_constant(xs: Sequence[bool], i: int) -> bool:
+    """i: int64, -2**63 to 2**63 - 1."""
+    i = operator.index(i)
+    b = _at(xs, i)
+    return b and False
+
+
+def fallible_local_read_elsewhere(xs: Sequence[bool], i: int) -> bool:
+    """i: int64, -2**63 to 2**63 - 1."""
+    i = operator.index(i)
+    b = _at(xs, i)
+    return b
 
 
 _T = TypeVar("_T")

@@ -37,8 +37,7 @@ def text(a: str, n: int) -> str:
 def joined(a: bytes, n: int) -> bytes:
     """n: int64, -2**63 to 2**63 - 1."""
     a = _bytes(a)
-    n = operator.index(n)
-    return (a if n > 0 else a) + a
+    return a + a
 
 
 def entries(a: Mapping[str, int], n: int) -> dict[str, int]:
@@ -65,7 +64,7 @@ def fields(i: Item, n: int) -> Item:
     """n: int64, -2**63 to 2**63 - 1."""
     n = operator.index(n)
     return (
-        Item(data=bytes(_bytes(i.data) if n > 0 else _bytes(i.data)), name=i.name if n > 0 else i.name, tags=list(i.tags if n > 0 else i.tags))
+        Item(data=bytes(_bytes(i.data) if n > 0 else _bytes(i.data)), name=i.name, tags=list(i.tags if n > 0 else i.tags))
     )
 
 
@@ -122,8 +121,7 @@ def kept(a: Sequence[int], n: int) -> list[int]:
     """a: int64 items, -2**63 to 2**63 - 1.
     n: int64, -2**63 to 2**63 - 1.
     """
-    n = operator.index(n)
-    return [v for v in map(operator.index, a) if (v > 0 if n > v else v > 0)]
+    return [v for v in map(operator.index, a) if v > 0]
 
 
 def copied(a: Sequence[int], flag: bool) -> Iterator[int]:

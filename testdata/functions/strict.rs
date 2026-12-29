@@ -40,6 +40,12 @@ pub struct Nest {
     pub inner: Pair,
 }
 
+#[rustfmt::skip]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Row {
+    pub items: Vec<i64>,
+}
+
 /// Cases whose output once failed a formatter or linter.
 #[rustfmt::skip]
 #[must_use]
@@ -268,6 +274,37 @@ pub fn field_bounds_on_itself(p: &Nest) -> bool {
 #[must_use]
 pub fn parameter_compared_with_itself(n: i64, s: &str) -> bool {
     n == n && s <= s
+}
+
+#[rustfmt::skip]
+#[must_use]
+pub fn same_branches_after_folding(_x: i64, _f: bool) -> bool {
+    false
+}
+
+#[rustfmt::skip]
+#[allow(clippy::eq_op)]
+pub fn fallible_local_compared_with_itself(xs: &[bool], i: i64) -> Result<bool, Error> {
+    let b = *item_at(xs, i)?;
+    Ok(b == b)
+}
+
+#[rustfmt::skip]
+pub fn fallible_list_with_a_contradiction(xs: &[Row], i: i64) -> Result<bool, Error> {
+    let item = item_at(xs, i)?;
+    let ys = item.items.as_slice();
+    Ok(!ys.is_empty() && ys.is_empty())
+}
+
+#[rustfmt::skip]
+pub fn fallible_local_before_a_constant(xs: &[bool], i: i64) -> Result<bool, Error> {
+    let b = *item_at(xs, i)?;
+    Ok(b && false)
+}
+
+#[rustfmt::skip]
+pub fn fallible_local_read_elsewhere(xs: &[bool], i: i64) -> Result<bool, Error> {
+    Ok(*item_at(xs, i)?)
 }
 
 fn item_at<T>(items: &[T], index: i64) -> Result<&T, Error> {
