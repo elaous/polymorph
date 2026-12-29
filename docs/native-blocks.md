@@ -65,7 +65,8 @@ etag, err := blobv1.Upload(ctx, store, "reports", "a.txt", data)
 ```
 
 `upload` is written once and checked the same way in every language. Only the SDK call is written per language.
-This example compiles; polymorph's tests do not compile or run its SDK code.
+[examples/aws](../examples/aws/README.md) holds this file with Rust and C# blocks too, and CI runs its SDK code
+against a local stand-in for S3.
 
 ## 1. `native` and `host`
 
