@@ -471,6 +471,216 @@ pub fn read_choice(items: &[String]) -> String {
     acc
 }
 
+#[must_use]
+pub fn joined(items: &[String]) -> String {
+    let mut acc = "".to_string();
+    for x in items {
+        if acc.is_empty() {
+            acc = x.clone();
+        } else {
+            acc.push(',');
+            acc.push_str(x);
+        }
+    }
+    acc
+}
+
+#[must_use]
+pub fn rejoined(items: &[String]) -> String {
+    let mut acc = "".to_string();
+    for x in items {
+        if !acc.is_empty() {
+            acc.push(',');
+            acc.push_str(x);
+        } else {
+            acc = [x.as_str(), "."].concat();
+        }
+    }
+    acc
+}
+
+#[must_use]
+pub fn restarted(items: &[String]) -> String {
+    let mut acc = "".to_string();
+    for x in items {
+        if acc.chars().count() > 1 {
+            acc.push_str(x);
+        } else {
+            acc = x.clone();
+        }
+    }
+    acc
+}
+
+#[must_use]
+pub fn wrapping(items: &[String]) -> String {
+    let mut acc = "".to_string();
+    for x in items {
+        let result = if !acc.is_empty() { " " } else { "" };
+        let result1 = if acc.chars().count() > 6 { "\n" } else { "" };
+        acc = [acc.as_str(), result, x, result1].concat();
+    }
+    acc
+}
+
+#[must_use]
+pub fn twice_read(items: &[String]) -> i64 {
+    let mut acc = "😀".to_string();
+    for x in items {
+        let result = if acc.chars().count() > 2 { "é" } else { "b" };
+        acc = [acc.as_str(), x, result].concat();
+    }
+    acc.chars().count() as i64
+}
+
+#[must_use]
+pub fn affixed(items: &[String]) -> String {
+    let mut acc = "".to_string();
+    for x in items {
+        if acc.ends_with(x) || acc.starts_with(&[x.as_str(), "a"].concat()) {
+            acc.push(';');
+        } else {
+            acc.push_str(x);
+        }
+    }
+    acc
+}
+
+#[must_use]
+pub fn alone(items: &[String]) -> String {
+    let mut acc = "".to_string();
+    for x in items {
+        let a = [acc.as_str(), x, "!"].concat();
+        acc = if x.is_empty() {
+            [acc.as_str(), "q"].concat()
+        } else {
+            [a.as_str(), ";"].concat()
+        };
+    }
+    acc
+}
+
+#[must_use]
+pub fn chosen(items: &[String]) -> String {
+    let mut acc = "".to_string();
+    for x in items {
+        let y = [x.as_str(), x].concat();
+        acc = if acc.is_empty() {
+            y.clone()
+        } else {
+            [acc.as_str(), ",", &y].concat()
+        };
+    }
+    acc
+}
+
+#[must_use]
+pub fn capped_bytes(parts: &[Vec<u8>]) -> Vec<u8> {
+    let mut acc = b"".to_vec();
+    for p in parts {
+        if acc.len() > 3 && acc.len() < 40 && acc.as_slice() != p.as_slice() {
+            acc = [acc.as_slice(), &acc, p].concat();
+        } else {
+            acc.extend_from_slice(p);
+        }
+    }
+    acc
+}
+
+#[must_use]
+pub fn listed_bytes(head: &[u8], parts: &[Vec<u8>]) -> Vec<u8> {
+    let mut acc = head.to_vec();
+    for p in parts {
+        if acc.is_empty() {
+            acc = p.clone();
+        } else {
+            let result = if acc.as_slice() < p.as_slice() {
+                b"<".as_slice()
+            } else {
+                b"".as_slice()
+            };
+            acc = [acc.as_slice(), b",", p, result].concat();
+        }
+    }
+    acc
+}
+
+#[must_use]
+pub fn held(parts: &[Vec<u8>]) -> Vec<u8> {
+    let mut acc = b"".to_vec();
+    for p in parts {
+        let n = acc.len();
+        let result = if n > 2 { acc.clone() } else { b"".to_vec() };
+        acc = [acc.as_slice(), p, &result].concat();
+    }
+    acc
+}
+
+#[must_use]
+pub fn guarded_alias(items: &[String]) -> String {
+    let mut acc = "".to_string();
+    for x in items {
+        let t = [acc.as_str(), x].concat();
+        let result = if acc.is_empty() {
+            t.clone()
+        } else {
+            let u = [t.as_str(), x].concat();
+            [u.as_str(), ";"].concat()
+        };
+        acc = result.clone();
+    }
+    acc
+}
+
+#[must_use]
+pub fn sized_alias(items: &[String]) -> String {
+    let mut acc = "".to_string();
+    for x in items {
+        let t = [acc.as_str(), x].concat();
+        let result = if acc.chars().count() > 3 {
+            let v = [x.as_str(), x].concat();
+            [t.as_str(), &v].concat()
+        } else {
+            t.clone()
+        };
+        acc = result.clone();
+    }
+    acc
+}
+
+#[must_use]
+pub fn sized_alias_loop(parts: &[Vec<u8>]) -> Vec<u8> {
+    let mut acc = b"".to_vec();
+    for x in parts {
+        let t = [acc.as_slice(), x].concat();
+        let result = if acc.len() > 3 {
+            let mut inner = t.clone();
+            for y in parts {
+                inner.extend_from_slice(y);
+            }
+            inner
+        } else {
+            [t.as_slice(), b";"].concat()
+        };
+        acc = result.clone();
+    }
+    acc
+}
+
+#[allow(clippy::useless_vec)]
+pub fn listed_self(items: &[String]) -> Result<String, Error> {
+    let mut acc = "".to_string();
+    for _ in items {
+        let mut inner = acc.clone();
+        for y in items {
+            let items1 = vec![inner.clone(), y.clone()];
+            inner.push_str(item_at(&items1, 1)?);
+        }
+        acc = inner.clone();
+    }
+    Ok(acc)
+}
+
 fn item_at<T>(items: &[T], index: i64) -> Result<&T, Error> {
     usize::try_from(index)
         .ok()
