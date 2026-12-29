@@ -3,6 +3,7 @@
 #nullable enable
 
 using System;
+using System.Numerics;
 using System.Text;
 
 namespace Branches.V1;
@@ -59,5 +60,37 @@ public static class Branches
         }
         acc = accBuilder.ToString();
         return acc;
+    }
+
+    public static bool SameSum(ReadOnlySpan<string> items)
+    {
+        return ((long)items.Length + 1).CompareTo((long)items.Length + 1) < 0;
+    }
+
+    public static bool SameNegation(ReadOnlySpan<string> items)
+    {
+        return (-items.Length).Equals(-items.Length);
+    }
+
+    public static bool SameProduct(long n, double f)
+    {
+        if ((f + 1.0).CompareTo(f + 1.0) > 0)
+        {
+            return true;
+        }
+        return !Multiply(n, 2).Equals(Multiply(n, 2));
+    }
+
+    private static T Multiply<T>(T x, T y)
+        where T : IBinaryInteger<T>
+    {
+        try
+        {
+            return checked(x * y);
+        }
+        catch (OverflowException)
+        {
+            throw new OverflowException("integer overflow");
+        }
     }
 }

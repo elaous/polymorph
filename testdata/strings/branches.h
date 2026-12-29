@@ -3,6 +3,7 @@
 #ifndef BRANCHES_V1_BRANCHES_H_
 #define BRANCHES_V1_BRANCHES_H_
 
+#include <cstdint>
 #include <span>
 #include <string>
 
@@ -13,6 +14,12 @@ namespace branches::v1 {
 [[nodiscard]] std::string KeptLast(std::span<const std::string> items);
 
 [[nodiscard]] std::string KeptChained(std::span<const std::string> items);
+
+[[nodiscard]] bool SameSum(std::span<const std::string> items) noexcept;
+
+[[nodiscard]] bool SameNegation(std::span<const std::string> items) noexcept;
+
+[[nodiscard]] bool SameProduct(std::int64_t n, double f);
 
 }  // namespace branches::v1
 
