@@ -261,6 +261,8 @@ Stream<std::int64_t> BranchInList(std::vector<std::int64_t>&& a,
 Stream<std::int64_t> Ignored(std::vector<std::int64_t>&& a,
                              std::int64_t k) = delete;
 
+[[nodiscard]] Stream<std::int64_t> Shifted(std::int64_t n);
+
 }  // namespace stream::parts::v1
 
 #endif  // STREAM_PARTS_V1_PARTS_H_

@@ -226,6 +226,33 @@ public static class Maps
         return ValueAt(ElementAt(tallies, i).Labels, Add(x, 1));
     }
 
+    public static long Swapped(bool f, long x, IReadOnlyDictionary<string, long> m)
+    {
+        IReadOnlyDictionary<string, long> result;
+        if (f)
+        {
+            result = new SortedDictionary<string, long>(CodePointOrder.Instance) { { "a", Divide(100, x) } };
+        }
+        else
+        {
+            result = m;
+        }
+        return result.Count;
+    }
+
+    public static long Adopted(IReadOnlyDictionary<string, string> m, ReadOnlySpan<string> a)
+    {
+        IReadOnlyDictionary<string, string> acc = new SortedDictionary<string, string>(CodePointOrder.Instance);
+        foreach (var x in a)
+        {
+            if (RequireOrdinal(m).ContainsKey(x))
+            {
+                acc = m;
+            }
+        }
+        return acc.Count;
+    }
+
     private static T Add<T>(T x, T y)
         where T : IBinaryInteger<T>
     {
@@ -264,6 +291,20 @@ public static class Maps
         x.CopyTo(result);
         y.CopyTo(result.AsSpan(x.Length));
         return result;
+    }
+
+    private static T Divide<T>(T x, T y)
+        where T : IBinaryInteger<T>, IMinMaxValue<T>
+    {
+        if (T.IsZero(y))
+        {
+            throw new DivideByZeroException("division by zero");
+        }
+        if (T.IsNegative(y) && y == -T.One && x == T.MinValue)
+        {
+            throw new OverflowException("integer overflow");
+        }
+        return x / y;
     }
 
     private static T ElementAt<T>(ReadOnlySpan<T> items, long index) =>

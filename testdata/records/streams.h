@@ -197,6 +197,45 @@ Stream<bool> Checked(std::vector<std::uint8_t>&& values,
 Stream<std::int64_t> Hidden(std::vector<std::int64_t>&& items,
                             std::int64_t errors) = delete;
 
+// An ignored stage value must still fail.
+//
+// The stream reads its list arguments while it is read.
+[[nodiscard]] Stream<std::int64_t> Dropped(
+    std::span<const std::int64_t> values);
+
+Stream<std::int64_t> Dropped(std::vector<std::int64_t>&& values) = delete;
+
+// The stream reads its list arguments while it is read.
+[[nodiscard]] Stream<std::int64_t> Kept(std::span<const std::int64_t> values,
+                                        std::int64_t k);
+
+Stream<std::int64_t> Kept(std::vector<std::int64_t>&& values,
+                          std::int64_t k) = delete;
+
+// The stream reads its list arguments while it is read.
+[[nodiscard]] Stream<std::int64_t> Unseen(std::span<const std::int64_t> values);
+
+Stream<std::int64_t> Unseen(std::vector<std::int64_t>&& values) = delete;
+
+// The stream reads its list arguments while it is read.
+[[nodiscard]] Stream<std::int64_t> Discarded(
+    std::span<const std::int64_t> values);
+
+Stream<std::int64_t> Discarded(std::vector<std::int64_t>&& values) = delete;
+
+// The stream reads its list arguments while it is read.
+[[nodiscard]] Stream<std::int64_t> Tested(std::span<const std::int64_t> values);
+
+Stream<std::int64_t> Tested(std::vector<std::int64_t>&& values) = delete;
+
+// The stream reads its list arguments while it is read.
+[[nodiscard]] Stream<std::int64_t> Decided(
+    std::span<const std::int64_t> values);
+
+Stream<std::int64_t> Decided(std::vector<std::int64_t>&& values) = delete;
+
+[[nodiscard]] Stream<std::int64_t> Delegated(std::int64_t n);
+
 }  // namespace stream::v1
 
 #endif  // STREAM_V1_STREAMS_H_

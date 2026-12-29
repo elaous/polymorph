@@ -321,4 +321,15 @@ std::vector<std::int64_t> Seeded(std::span<const std::int64_t> a) {
   return s;
 }
 
+std::vector<std::string> Borrowed(std::span<const std::string> a,
+                                  std::span<const std::string> b) {
+  std::vector<std::string> acc = std::vector<std::string>{};
+  for (const std::string& x : b) {
+    if (x == "a") {
+      acc.assign(a.begin(), a.end());
+    }
+  }
+  return acc;
+}
+
 }  // namespace lists::v1

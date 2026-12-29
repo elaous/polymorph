@@ -18,6 +18,8 @@ var (
 	errRange          = errors.New("range size out of bounds")
 )
 
+const iter1 int64 = 1
+
 type Item struct {
 	Name string
 	Tags []string
@@ -641,6 +643,23 @@ func Ignored(a []int64, k int64) iter.Seq[int64] {
 				if !yield(x) {
 					return
 				}
+			}
+		}
+	}
+}
+
+// The sequence is meant to be iterated once.
+func Shifted(n int64) iter.Seq2[int64, error] {
+	return func(yield func(int64, error) bool) {
+		count, err := rangeLen(n % 5)
+		if err != nil {
+			yield(0, err)
+			return
+		}
+		for i := 0; i < count; i++ {
+			i1 := int64(i) + iter1
+			if !yield(i1, nil) {
+				return
 			}
 		}
 	}

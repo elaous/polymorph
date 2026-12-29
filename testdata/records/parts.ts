@@ -5,6 +5,8 @@ export interface Item {
   readonly tags: readonly string[];
 }
 
+const ITER = 1n;
+
 /**
  * The generator can be read once.
  *
@@ -449,6 +451,19 @@ export function* ignored(a: ArrayLike<bigint>, k: bigint): Generator<bigint, voi
     if (k > 0n) {
       yield x;
     }
+  }
+}
+
+/**
+ * The generator can be read once.
+ *
+ * @param n int64, -(2^63) to 2^63 - 1
+ */
+export function* shifted(n: bigint): Generator<bigint, void, undefined> {
+  const count = checkRange(n % 5n);
+  for (let i = 0; i < count; i++) {
+    const i1 = BigInt(i) + ITER;
+    yield i1;
   }
 }
 

@@ -147,6 +147,72 @@ public static class Sets
         return (items, items.Count);
     }
 
+    public static long Viewed(bool f, IReadOnlySet<string> s, ReadOnlySpan<string> a)
+    {
+        if (f)
+        {
+            IReadOnlySet<string> acc = new SortedSet<string>(CodePointOrder.Instance);
+            foreach (var x in a)
+            {
+                if (RequireOrdinal(s).Contains(x))
+                {
+                    acc = s;
+                }
+            }
+            return acc.Count;
+        }
+        IReadOnlySet<string> acc1 = new SortedSet<string>(CodePointOrder.Instance);
+        foreach (var x in a)
+        {
+            if (RequireOrdinal(s).Contains(x))
+            {
+                acc1 = s;
+            }
+        }
+        return acc1.Count;
+    }
+
+    public static long Rebuilt(bool f, ReadOnlySpan<string> a)
+    {
+        if (f)
+        {
+            var acc = new SortedSet<string>(CodePointOrder.Instance);
+            foreach (var x in a)
+            {
+                if (x == "a")
+                {
+                    acc = new SortedSet<string>(CodePointOrder.Instance) { x };
+                }
+            }
+            return acc.Count;
+        }
+        var acc1 = new SortedSet<string>(CodePointOrder.Instance);
+        foreach (var x in a)
+        {
+            if (x == "b")
+            {
+                acc1 = new SortedSet<string>(CodePointOrder.Instance) { x };
+            }
+        }
+        return acc1.Count;
+    }
+
+    /// <summary>
+    /// The returned set has no guaranteed order.
+    /// </summary>
+    public static SortedSet<string> Replaced(IReadOnlySet<string> s, ReadOnlySpan<string> a)
+    {
+        IReadOnlySet<string> acc = new SortedSet<string>(CodePointOrder.Instance);
+        foreach (var x in a)
+        {
+            if (RequireOrdinal(s).Contains(x))
+            {
+                acc = s;
+            }
+        }
+        return new SortedSet<string>(acc, CodePointOrder.Instance);
+    }
+
     private static T Add<T>(T x, T y)
         where T : IBinaryInteger<T>
     {

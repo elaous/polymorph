@@ -24,6 +24,8 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
+const ITER: i64 = 1;
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Item {
     pub name: String,
@@ -437,6 +439,14 @@ pub fn branch_in_list(a: &[i64], x: i64) -> impl Iterator<Item = Result<i64, Err
 
 pub fn ignored(a: &[i64], k: i64) -> impl Iterator<Item = i64> + '_ {
     a.iter().filter(move |_| k > 0).copied()
+}
+
+pub fn shifted(n: i64) -> impl Iterator<Item = Result<i64, Error>> {
+    let items = started(move || -> Result<_, Error> {
+        let count = range_len(n % 5)?;
+        Ok((0..count).map(|i| i as i64 + ITER).map(Ok))
+    });
+    until_error(items)
 }
 
 fn div_i64(a: i64, b: i64) -> Result<i64, Error> {

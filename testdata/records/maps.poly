@@ -127,3 +127,11 @@ function ordered(tallies: list<Tally>, i: int64, x: int64) -> bool {
 function looked(tallies: list<Tally>, i: int64, x: int64) -> string {
   tallies[i].labels[x + 1]
 }
+
+function swapped(f: bool, x: int64, m: map<string, int64>) -> int64 {
+  size(f ? {"a": 100 / x} : m)
+}
+
+function adopted(m: map<string, string>, a: list<string>) -> int64 {
+  size(reduce(a, x, acc, {}, x in m ? m : acc))
+}

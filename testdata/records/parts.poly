@@ -125,3 +125,7 @@ function branch_in_list(a: list<int64>, x: int64) -> stream<int64> {
 }
 
 function ignored(a: list<int64>, k: int64) -> stream<int64> { a.filter(x, k > 0) }
+
+private const ITER = 1
+
+function shifted(n: int64) -> stream<int64> { lists.range(n % 5).map(i, i + ITER) }

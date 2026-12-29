@@ -37,6 +37,17 @@ std::vector<std::uint8_t> Concat(std::span<const std::uint8_t> a,
   return out;
 }
 
+template <std::signed_integral T>
+T CheckedDiv(T a, T b) {
+  if (b == 0) {
+    throw std::domain_error("division by zero");
+  }
+  if (b == -1 && a == std::numeric_limits<T>::min()) {
+    throw std::overflow_error("integer overflow");
+  }
+  return static_cast<T>(a / b);
+}
+
 template <typename K, typename V>
 const V& CheckedFind(
     const std::map<K, V, std::less<>>& items,
@@ -236,6 +247,29 @@ std::string Looked(std::span<const Tally> tallies, std::int64_t i,
                    std::int64_t x) {
   const auto value = CheckedAt(tallies, i).labels;
   return CheckedFind(value, CheckedAdd(x, std::int64_t{1}));
+}
+
+std::int64_t Swapped(bool f, std::int64_t x,
+                     const std::map<std::string, std::int64_t, std::less<>>& m) {
+  std::map<std::string, std::int64_t, std::less<>> result;
+  if (f) {
+    result = std::map<std::string, std::int64_t,
+        std::less<>>{{"a", CheckedDiv(std::int64_t{100}, x)}};
+  } else {
+    result = m;
+  }
+  return static_cast<std::int64_t>(result.size());
+}
+
+std::int64_t Adopted(const std::map<std::string, std::string, std::less<>>& m,
+                     std::span<const std::string> a) {
+  std::map<std::string, std::string, std::less<>> acc;
+  for (const std::string& x : a) {
+    if (m.contains(x)) {
+      acc = m;
+    }
+  }
+  return static_cast<std::int64_t>(acc.size());
 }
 
 namespace {

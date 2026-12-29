@@ -560,6 +560,11 @@ func (b *body) stmt(s ir.Stmt, tail bool) {
 		b.statement("return", b.given(s.Value, b.fallible, b.some), ";")
 	case *ir.Insert:
 		b.insert(s)
+	case *ir.Discard:
+		// An unread local already has an underscore.
+		if b.reads[s.Var] {
+			b.line("let _ = &%s;", b.vars[s.Var].name)
+		}
 	case *ir.Break:
 		b.line("break;")
 	case *ir.Return:

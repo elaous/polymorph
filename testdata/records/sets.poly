@@ -44,3 +44,17 @@ function several(a: list<string>) -> (items: set<string>, total: int64) {
   let items = set(a)
   (items: items, total: size(items))
 }
+
+function viewed(f: bool, s: set<string>, a: list<string>) -> int64 {
+  f ? size(reduce(a, x, acc, set([]), x in s ? s : acc))
+    : size(reduce(a, x, acc, set([]), x in s ? s : acc))
+}
+
+function rebuilt(f: bool, a: list<string>) -> int64 {
+  f ? size(reduce(a, x, acc, set([]), x == "a" ? set([x]) : acc))
+    : size(reduce(a, x, acc, set([]), x == "b" ? set([x]) : acc))
+}
+
+function replaced(s: set<string>, a: list<string>) -> set<string> {
+  reduce(a, x, acc, set([]), x in s ? s : acc)
+}

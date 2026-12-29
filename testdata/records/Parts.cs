@@ -12,6 +12,8 @@ public readonly record struct Item(string Name, string[] Tags);
 
 public static class Parts
 {
+    private const long Iter = 1;
+
     /// <summary>
     /// The sequence is meant to be read once.
     /// </summary>
@@ -560,6 +562,19 @@ public static class Parts
             {
                 yield return x;
             }
+        }
+    }
+
+    /// <summary>
+    /// The sequence is meant to be read once.
+    /// </summary>
+    public static IEnumerable<long> Shifted(long n)
+    {
+        var count = RangeSize(n % 5);
+        for (var i = 0; i < count; i++)
+        {
+            var i1 = i + Iter;
+            yield return i1;
         }
     }
 

@@ -279,6 +279,8 @@ func (b *body) stmt(s ir.Stmt) {
 		b.failure("errDuplicate")
 		b.line("}")
 		b.line("%s[%s] = %s", out, key, value)
+	case *ir.Discard:
+		b.line("_ = %s", b.vars[s.Var])
 	case *ir.Break:
 		b.line("break")
 	case *ir.Return:

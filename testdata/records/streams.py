@@ -214,6 +214,141 @@ def hidden(items: Sequence[int], errors: int) -> Iterator[int]:
     return items1()
 
 
+def dropped(values: Sequence[int]) -> Iterator[int]:
+    """An ignored stage value must still fail.
+
+    The iterator can be read once.
+
+    values: int64 items, -2**63 to 2**63 - 1.
+    """
+
+    def items() -> Iterator[int]:
+        for x in map(operator.index, values):
+            y = _int64(_quotient(100, x))
+            _ = y
+            yield 7
+
+    return items()
+
+
+def kept(values: Sequence[int], k: int) -> Iterator[int]:
+    """The iterator can be read once.
+
+    values: int64 items, -2**63 to 2**63 - 1.
+    k: int64, -2**63 to 2**63 - 1.
+    """
+    k = operator.index(k)
+
+    def items() -> Iterator[int]:
+        for x in map(operator.index, values):
+            y = _int64(_quotient(x, k))
+            _ = y
+            if k > 0:
+                yield k
+
+    return items()
+
+
+def unseen(values: Sequence[int]) -> Iterator[int]:
+    """The iterator can be read once.
+
+    values: int64 items, -2**63 to 2**63 - 1.
+    """
+
+    def items() -> Iterator[int]:
+        for x in map(operator.index, values):
+            ok = x > 0
+            if ok:
+                ok = _int64(_quotient(100, x)) > 1
+            _ = ok
+            yield 7
+
+    return items()
+
+
+def discarded(values: Sequence[int]) -> Iterator[int]:
+    """The iterator can be read once.
+
+    values: int64 items, -2**63 to 2**63 - 1.
+    """
+
+    def items() -> Iterator[int]:
+        for _ in values:
+            acc = 0
+            for v in map(operator.index, values):
+                acc = _int64(acc + v)
+            _ = acc
+            yield 7
+
+    return items()
+
+
+def tested(values: Sequence[int]) -> Iterator[int]:
+    """The iterator can be read once.
+
+    values: int64 items, -2**63 to 2**63 - 1.
+    """
+
+    def items() -> Iterator[int]:
+        for x in map(operator.index, values):
+            for v in map(operator.index, values):
+                ok = _int64(_quotient(100, v)) > x
+                _ = ok
+            yield 7
+
+    return items()
+
+
+def decided(values: Sequence[int]) -> Iterator[int]:
+    """The iterator can be read once.
+
+    values: int64 items, -2**63 to 2**63 - 1.
+    """
+
+    def items() -> Iterator[int]:
+        for x in map(operator.index, values):
+            ok = x == 0
+            if not ok:
+                found = False
+                out = [_int64(_quotient(100, v)) for v in map(operator.index, values)]
+                for w in out:
+                    if w > x:
+                        found = True
+                        break
+                ok = found
+            _ = ok
+            yield 7
+
+    return items()
+
+
+def _iter(n: int) -> Iterator[int]:
+    """The iterator can be read once.
+
+    n: int64, -2**63 to 2**63 - 1.
+    """
+    n = operator.index(n)
+
+    def items() -> Iterator[int]:
+        count = _range_size(_remainder(n, 5))
+        for i in range(count):
+            yield i
+
+    return items()
+
+
+def delegated(n: int) -> Iterator[int]:
+    """The iterator can be read once.
+
+    n: int64, -2**63 to 2**63 - 1.
+    """
+
+    def items() -> Iterator[int]:
+        yield from _iter(n)
+
+    return items()
+
+
 def _bytes(data: bytes) -> bytes:
     """Copy anything but bytes, so that its items are int."""
     return data if type(data) is bytes else bytes(map(operator.index, data))

@@ -288,6 +288,17 @@ pub fn seeded(a: &[i64]) -> Vec<i64> {
     s
 }
 
+#[must_use]
+pub fn borrowed(a: &[String], b: &[String]) -> Vec<String> {
+    let mut acc = Vec::<String>::new();
+    for x in b {
+        if x.as_str() == "a" {
+            acc = a.to_vec();
+        }
+    }
+    acc
+}
+
 fn div_i32(a: i32, b: i32) -> Result<i32, Error> {
     if b == 0 {
         return Err(Error::DivisionByZero);

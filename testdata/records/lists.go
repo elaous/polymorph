@@ -255,6 +255,16 @@ func Seeded(a []int64) []int64 {
 	return s
 }
 
+func Borrowed(a, b []string) []string {
+	acc := []string{}
+	for _, x := range b {
+		if x == "a" {
+			acc = a
+		}
+	}
+	return slices.Clone(acc)
+}
+
 type integer interface{ signed | unsigned }
 
 type signed interface {

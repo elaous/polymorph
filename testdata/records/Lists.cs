@@ -241,6 +241,19 @@ public static class Lists
         return s;
     }
 
+    public static string[] Borrowed(ReadOnlySpan<string> a, ReadOnlySpan<string> b)
+    {
+        ReadOnlySpan<string> acc = new string[] {  };
+        foreach (var x in b)
+        {
+            if (x == "a")
+            {
+                acc = a;
+            }
+        }
+        return acc.ToArray();
+    }
+
     private static T Add<T>(T x, T y)
         where T : IBinaryInteger<T>
     {

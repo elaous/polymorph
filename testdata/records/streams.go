@@ -268,6 +268,165 @@ func Hidden(items []int64, errors1 int64) iter.Seq2[int64, error] {
 	}
 }
 
+// An ignored stage value must still fail.
+//
+// The sequence is meant to be iterated once.
+func Dropped(values []int64) iter.Seq2[int64, error] {
+	return func(yield func(int64, error) bool) {
+		for _, x := range values {
+			y, err := divInt(100, x)
+			if err != nil {
+				yield(0, err)
+				return
+			}
+			_ = y
+			if !yield(7, nil) {
+				return
+			}
+		}
+	}
+}
+
+// The sequence is meant to be iterated once.
+func Kept(values []int64, k int64) iter.Seq2[int64, error] {
+	return func(yield func(int64, error) bool) {
+		for _, x := range values {
+			y, err := divInt(x, k)
+			if err != nil {
+				yield(0, err)
+				return
+			}
+			_ = y
+			if k > 0 {
+				if !yield(k, nil) {
+					return
+				}
+			}
+		}
+	}
+}
+
+// The sequence is meant to be iterated once.
+func Unseen(values []int64) iter.Seq2[int64, error] {
+	return func(yield func(int64, error) bool) {
+		for _, x := range values {
+			ok := x > 0
+			if ok {
+				quotient, err := divInt(100, x)
+				if err != nil {
+					yield(0, err)
+					return
+				}
+				ok = quotient > 1
+			}
+			_ = ok
+			if !yield(7, nil) {
+				return
+			}
+		}
+	}
+}
+
+// The sequence is meant to be iterated once.
+func Discarded(values []int64) iter.Seq2[int64, error] {
+	return func(yield func(int64, error) bool) {
+		var err error
+		for range values {
+			acc := int64(0)
+			for _, v := range values {
+				acc, err = addInt(acc, v)
+				if err != nil {
+					yield(0, err)
+					return
+				}
+			}
+			_ = acc
+			if !yield(7, nil) {
+				return
+			}
+		}
+	}
+}
+
+// The sequence is meant to be iterated once.
+func Tested(values []int64) iter.Seq2[int64, error] {
+	return func(yield func(int64, error) bool) {
+		for _, x := range values {
+			for _, v := range values {
+				quotient, err := divInt(100, v)
+				if err != nil {
+					yield(0, err)
+					return
+				}
+				ok := quotient > x
+				_ = ok
+			}
+			if !yield(7, nil) {
+				return
+			}
+		}
+	}
+}
+
+// The sequence is meant to be iterated once.
+func Decided(values []int64) iter.Seq2[int64, error] {
+	return func(yield func(int64, error) bool) {
+		for _, x := range values {
+			ok := x == 0
+			if !ok {
+				found := false
+				out := make([]int64, len(values))
+				for i, v := range values {
+					quotient, err := divInt(100, v)
+					if err != nil {
+						yield(0, err)
+						return
+					}
+					out[i] = quotient
+				}
+				for _, w := range out {
+					if w > x {
+						found = true
+						break
+					}
+				}
+				ok = found
+			}
+			_ = ok
+			if !yield(7, nil) {
+				return
+			}
+		}
+	}
+}
+
+// The sequence is meant to be iterated once.
+func iter1(n int64) iter.Seq2[int64, error] {
+	return func(yield func(int64, error) bool) {
+		count, err := rangeLen(n % 5)
+		if err != nil {
+			yield(0, err)
+			return
+		}
+		for i := 0; i < count; i++ {
+			if !yield(int64(i), nil) {
+				return
+			}
+		}
+	}
+}
+
+// The sequence is meant to be iterated once.
+func Delegated(n int64) iter.Seq2[int64, error] {
+	return func(yield func(int64, error) bool) {
+		for item, err := range iter1(n) {
+			if !yield(item, err) || err != nil {
+				return
+			}
+		}
+	}
+}
+
 type signed interface {
 	~int8 | ~int16 | ~int32 | ~int64
 }

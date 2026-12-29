@@ -126,6 +126,55 @@ export function several(
   return { items, total: BigInt(items.size) };
 }
 
+export function viewed(f: boolean, s: ReadonlySet<string>, a: readonly string[]): bigint {
+  if (f) {
+    let acc: ReadonlySet<string> = new Set<string>();
+    for (const x of a) {
+      if (s.has(x)) {
+        acc = s;
+      }
+    }
+    return BigInt(acc.size);
+  }
+  let acc: ReadonlySet<string> = new Set<string>();
+  for (const x of a) {
+    if (s.has(x)) {
+      acc = s;
+    }
+  }
+  return BigInt(acc.size);
+}
+
+export function rebuilt(f: boolean, a: readonly string[]): bigint {
+  if (f) {
+    let acc: Set<string> = new Set<string>();
+    for (const x of a) {
+      if (x === "a") {
+        acc = new Set([x]);
+      }
+    }
+    return BigInt(acc.size);
+  }
+  let acc: Set<string> = new Set<string>();
+  for (const x of a) {
+    if (x === "b") {
+      acc = new Set([x]);
+    }
+  }
+  return BigInt(acc.size);
+}
+
+/** The returned set has no guaranteed order. */
+export function replaced(s: ReadonlySet<string>, a: readonly string[]): Set<string> {
+  let acc: ReadonlySet<string> = new Set<string>();
+  for (const x of a) {
+    if (s.has(x)) {
+      acc = s;
+    }
+  }
+  return new Set(acc);
+}
+
 function checkInt64(value: bigint): bigint {
   if (value < -(1n << 63n) || value > (1n << 63n) - 1n) {
     throw new RangeError("integer overflow");

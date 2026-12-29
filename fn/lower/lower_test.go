@@ -860,6 +860,8 @@ func TestOlderRenamesClash(t *testing.T) {
 		{"struct S { self: int64 }\nfunction f(a: S) -> int64 { a.self }", "field self clashes with a built-in name in Rust"},
 		{"struct Price { price: int64 }\nfunction f(a: Price) -> int64 { a.price }", "field price clashes with its struct's name in C#"},
 		{"struct S { type: int64 }\nfunction f(a: S) -> int64 { a.type }", ""},
+		{"struct S { set: int64 }\nfunction f(a: S) -> int64 { a.set }", ""},
+		{"struct S { set: int64 }\nfunction f(a: S) -> int64 { a.set + size(set([a.set])) }", "field set clashes with a built-in name in Python"},
 
 		{"function len(a: int64) -> int64 { a }", "function len clashes with a built-in name in Python"},
 		{"function delete(a: int64) -> int64 { a }", "function delete clashes with a built-in name in TypeScript"},

@@ -214,6 +214,140 @@ export function hidden(
   })();
 }
 
+/**
+ * An ignored stage value must still fail.
+ *
+ * The generator can be read once.
+ *
+ * @param values int64 values, -(2^63) to 2^63 - 1
+ */
+export function* dropped(values: ArrayLike<bigint>): Generator<bigint, void, undefined> {
+  for (let i = 0; i < values.length; i++) {
+    const x = values[i]!;
+    const y = divideInt64(100n, x);
+    void y;
+    yield 7n;
+  }
+}
+
+/**
+ * The generator can be read once.
+ *
+ * @param values int64 values, -(2^63) to 2^63 - 1
+ * @param k int64, -(2^63) to 2^63 - 1
+ */
+export function* kept(values: ArrayLike<bigint>, k: bigint): Generator<bigint, void, undefined> {
+  for (let i = 0; i < values.length; i++) {
+    const x = values[i]!;
+    const y = divideInt64(x, k);
+    void y;
+    if (k > 0n) {
+      yield k;
+    }
+  }
+}
+
+/**
+ * The generator can be read once.
+ *
+ * @param values int64 values, -(2^63) to 2^63 - 1
+ */
+export function* unseen(values: ArrayLike<bigint>): Generator<bigint, void, undefined> {
+  for (let i = 0; i < values.length; i++) {
+    const x = values[i]!;
+    let ok = x > 0n;
+    if (ok) {
+      ok = divideInt64(100n, x) > 1n;
+    }
+    void ok;
+    yield 7n;
+  }
+}
+
+/**
+ * The generator can be read once.
+ *
+ * @param values int64 values, -(2^63) to 2^63 - 1
+ */
+export function* discarded(values: ArrayLike<bigint>): Generator<bigint, void, undefined> {
+  for (let i = 0; i < values.length; i++) {
+    let acc = 0n;
+    for (let j = 0; j < values.length; j++) {
+      const v = values[j]!;
+      acc = checkInt64(acc + v);
+    }
+    void acc;
+    yield 7n;
+  }
+}
+
+/**
+ * The generator can be read once.
+ *
+ * @param values int64 values, -(2^63) to 2^63 - 1
+ */
+export function* tested(values: ArrayLike<bigint>): Generator<bigint, void, undefined> {
+  for (let i = 0; i < values.length; i++) {
+    const x = values[i]!;
+    for (let j = 0; j < values.length; j++) {
+      const v = values[j]!;
+      const ok = divideInt64(100n, v) > x;
+      void ok;
+    }
+    yield 7n;
+  }
+}
+
+/**
+ * The generator can be read once.
+ *
+ * @param values int64 values, -(2^63) to 2^63 - 1
+ */
+export function* decided(values: ArrayLike<bigint>): Generator<bigint, void, undefined> {
+  for (let i = 0; i < values.length; i++) {
+    const x = values[i]!;
+    let ok = x === 0n;
+    if (!ok) {
+      let found = false;
+      const out: bigint[] = [];
+      for (let j = 0; j < values.length; j++) {
+        const v = values[j]!;
+        out.push(divideInt64(100n, v));
+      }
+      for (const w of out) {
+        if (w > x) {
+          found = true;
+          break;
+        }
+      }
+      ok = found;
+    }
+    void ok;
+    yield 7n;
+  }
+}
+
+/**
+ * The generator can be read once.
+ *
+ * @param n int64, -(2^63) to 2^63 - 1
+ */
+function* iter(n: bigint): Generator<bigint, void, undefined> {
+  const count = checkRange(n % 5n);
+  for (let i = 0; i < count; i++) {
+    yield BigInt(i);
+  }
+}
+
+/**
+ * The generator can be read once.
+ *
+ * @param n int64, -(2^63) to 2^63 - 1
+ */
+export function* delegated(n: bigint): Generator<bigint, void, undefined> {
+  yield* iter(n);
+}
+
 const utf8Encoder = new TextEncoder();
 
 function checkInt32(value: number): number {

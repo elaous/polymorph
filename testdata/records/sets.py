@@ -137,6 +137,43 @@ def several(a: Sequence[str]) -> SeveralResult:
     return SeveralResult(items=items, total=len(items))
 
 
+def viewed(f: bool, s: AbstractSet[str], a: Sequence[str]) -> int:
+    if f:
+        acc: AbstractSet[str] = set()
+        for x in a:
+            if x in s:
+                acc = s
+        return len(acc)
+    acc = set()
+    for x in a:
+        if x in s:
+            acc = s
+    return len(acc)
+
+
+def rebuilt(f: bool, a: Sequence[str]) -> int:
+    if f:
+        acc: set[str] = set()
+        for x in a:
+            if x == "a":
+                acc = {x}
+        return len(acc)
+    acc = set()
+    for x in a:
+        if x == "b":
+            acc = {x}
+    return len(acc)
+
+
+def replaced(s: AbstractSet[str], a: Sequence[str]) -> set[str]:
+    """The returned set has no guaranteed order."""
+    acc: AbstractSet[str] = set()
+    for x in a:
+        if x in s:
+            acc = s
+    return set(acc)
+
+
 def _int64(value: int) -> int:
     if not -(2**63) <= value < 2**63:
         raise OverflowError("integer overflow")

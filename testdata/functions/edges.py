@@ -61,6 +61,7 @@ def bb(
     f: float32.
     """
     least = operator.index(least)
+    result: Sequence[int]
     if flag:
         result = sizes
     else:

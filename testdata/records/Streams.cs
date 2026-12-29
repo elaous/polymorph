@@ -241,6 +241,149 @@ public static class Streams
         }
     }
 
+    /// <summary>
+    /// An ignored stage value must still fail.
+    ///
+    /// The sequence is meant to be read once.
+    /// </summary>
+    public static IEnumerable<long> Dropped(ReadOnlyMemory<long> values)
+    {
+        for (var i = 0; i < values.Span.Length; i++)
+        {
+            var x = values.Span[i];
+            var y = Divide(100, x);
+            _ = y;
+            yield return 7;
+        }
+    }
+
+    /// <summary>
+    /// The sequence is meant to be read once.
+    /// </summary>
+    public static IEnumerable<long> Kept(ReadOnlyMemory<long> values, long k)
+    {
+        for (var i = 0; i < values.Span.Length; i++)
+        {
+            var x = values.Span[i];
+            var y = Divide(x, k);
+            _ = y;
+            if (k > 0)
+            {
+                yield return k;
+            }
+        }
+    }
+
+    /// <summary>
+    /// The sequence is meant to be read once.
+    /// </summary>
+    public static IEnumerable<long> Unseen(ReadOnlyMemory<long> values)
+    {
+        for (var i = 0; i < values.Span.Length; i++)
+        {
+            var x = values.Span[i];
+            var ok = x > 0;
+            if (ok)
+            {
+                ok = Divide(100, x) > 1;
+            }
+            _ = ok;
+            yield return 7;
+        }
+    }
+
+    /// <summary>
+    /// The sequence is meant to be read once.
+    /// </summary>
+    public static IEnumerable<long> Discarded(ReadOnlyMemory<long> values)
+    {
+        for (var i = 0; i < values.Span.Length; i++)
+        {
+            var acc = 0L;
+            for (var i1 = 0; i1 < values.Span.Length; i1++)
+            {
+                var v = values.Span[i1];
+                acc = Add(acc, v);
+            }
+            _ = acc;
+            yield return 7;
+        }
+    }
+
+    /// <summary>
+    /// The sequence is meant to be read once.
+    /// </summary>
+    public static IEnumerable<long> Tested(ReadOnlyMemory<long> values)
+    {
+        for (var i = 0; i < values.Span.Length; i++)
+        {
+            var x = values.Span[i];
+            for (var i1 = 0; i1 < values.Span.Length; i1++)
+            {
+                var v = values.Span[i1];
+                var ok = Divide(100, v) > x;
+                _ = ok;
+            }
+            yield return 7;
+        }
+    }
+
+    /// <summary>
+    /// The sequence is meant to be read once.
+    /// </summary>
+    public static IEnumerable<long> Decided(ReadOnlyMemory<long> values)
+    {
+        for (var i = 0; i < values.Span.Length; i++)
+        {
+            var x = values.Span[i];
+            var ok = x == 0;
+            if (!ok)
+            {
+                var found = false;
+                var results = new long[values.Span.Length];
+                for (var i1 = 0; i1 < values.Span.Length; i1++)
+                {
+                    var v = values.Span[i1];
+                    results[i1] = Divide(100, v);
+                }
+                foreach (var w in results)
+                {
+                    if (w > x)
+                    {
+                        found = true;
+                        break;
+                    }
+                }
+                ok = found;
+            }
+            _ = ok;
+            yield return 7;
+        }
+    }
+
+    /// <summary>
+    /// The sequence is meant to be read once.
+    /// </summary>
+    private static IEnumerable<long> Iter(long n)
+    {
+        var count = RangeSize(n % 5);
+        for (var i = 0; i < count; i++)
+        {
+            yield return i;
+        }
+    }
+
+    /// <summary>
+    /// The sequence is meant to be read once.
+    /// </summary>
+    public static IEnumerable<long> Delegated(long n)
+    {
+        foreach (var item in Iter(n))
+        {
+            yield return item;
+        }
+    }
+
     private static T Add<T>(T x, T y)
         where T : IBinaryInteger<T>
     {

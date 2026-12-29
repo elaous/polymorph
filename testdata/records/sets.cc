@@ -133,4 +133,57 @@ SeveralResult Several(std::span<const std::string> a) {
           static_cast<std::int64_t>(items.size())};
 }
 
+std::int64_t Viewed(bool f, const std::set<std::string, std::less<>>& s,
+                    std::span<const std::string> a) {
+  if (f) {
+    std::set<std::string, std::less<>> acc = std::set<std::string,
+        std::less<>>{};
+    for (const std::string& x : a) {
+      if (s.contains(x)) {
+        acc = s;
+      }
+    }
+    return static_cast<std::int64_t>(acc.size());
+  }
+  std::set<std::string, std::less<>> acc = std::set<std::string, std::less<>>{};
+  for (const std::string& x : a) {
+    if (s.contains(x)) {
+      acc = s;
+    }
+  }
+  return static_cast<std::int64_t>(acc.size());
+}
+
+std::int64_t Rebuilt(bool f, std::span<const std::string> a) {
+  if (f) {
+    std::set<std::string, std::less<>> acc = std::set<std::string,
+        std::less<>>{};
+    for (const std::string& x : a) {
+      if (x == "a") {
+        acc = std::set<std::string, std::less<>>{x};
+      }
+    }
+    return static_cast<std::int64_t>(acc.size());
+  }
+  std::set<std::string, std::less<>> acc = std::set<std::string, std::less<>>{};
+  for (const std::string& x : a) {
+    if (x == "b") {
+      acc = std::set<std::string, std::less<>>{x};
+    }
+  }
+  return static_cast<std::int64_t>(acc.size());
+}
+
+std::set<std::string, std::less<>> Replaced(
+    const std::set<std::string, std::less<>>& s,
+    std::span<const std::string> a) {
+  std::set<std::string, std::less<>> acc = std::set<std::string, std::less<>>{};
+  for (const std::string& x : a) {
+    if (s.contains(x)) {
+      acc = s;
+    }
+  }
+  return acc;
+}
+
 }  // namespace sets::v1

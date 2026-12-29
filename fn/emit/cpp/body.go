@@ -376,6 +376,8 @@ func (b *body) stmt(s ir.Stmt) {
 		b.yieldAll(s)
 	case *ir.Yield:
 		b.line("co_yield %s;", b.element(*b.fn.Result.Elem, s.Value))
+	case *ir.Discard:
+		b.line("static_cast<void>(%s);", b.vars[s.Var])
 	case *ir.Break:
 		b.line("break;")
 	case *ir.Return:

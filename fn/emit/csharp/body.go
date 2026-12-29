@@ -382,6 +382,8 @@ func (b *body) stmt(s ir.Stmt) {
 		b.open()
 		b.line("throw %s;", b.exception(ir.DuplicateKey, ir.DuplicateKey.Message()))
 		b.close()
+	case *ir.Discard:
+		b.line("_ = %s;", b.vars[s.Var])
 	case *ir.Break:
 		b.line("break;")
 	case *ir.YieldAll:

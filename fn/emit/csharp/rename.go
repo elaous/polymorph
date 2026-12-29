@@ -63,6 +63,8 @@ func replaced(stmts []ir.Stmt, u, v *ir.Var, with ir.Expr) []ir.Stmt {
 			c := *s
 			c.Text = expr(s.Text)
 			out = append(out, &c)
+		case *ir.Discard:
+			out = append(out, &ir.Discard{Var: swap(s.Var)})
 		case *ir.Break:
 			out = append(out, s)
 		default:

@@ -128,6 +128,55 @@ func Several(a []string) (items map[string]struct{}, total int64) {
 	return items, int64(len(items))
 }
 
+func Viewed(f bool, s map[string]struct{}, a []string) int64 {
+	if f {
+		acc := toSet([]string{})
+		for _, x := range a {
+			if hasKey(s, x) {
+				acc = s
+			}
+		}
+		return int64(len(acc))
+	}
+	acc := toSet([]string{})
+	for _, x := range a {
+		if hasKey(s, x) {
+			acc = s
+		}
+	}
+	return int64(len(acc))
+}
+
+func Rebuilt(f bool, a []string) int64 {
+	if f {
+		acc := toSet([]string{})
+		for _, x := range a {
+			if x == "a" {
+				acc = toSet([]string{x})
+			}
+		}
+		return int64(len(acc))
+	}
+	acc := toSet([]string{})
+	for _, x := range a {
+		if x == "b" {
+			acc = toSet([]string{x})
+		}
+	}
+	return int64(len(acc))
+}
+
+// The returned set has no guaranteed order.
+func Replaced(s map[string]struct{}, a []string) map[string]struct{} {
+	acc := toSet([]string{})
+	for _, x := range a {
+		if hasKey(s, x) {
+			acc = s
+		}
+	}
+	return maps.Clone(acc)
+}
+
 type signed interface {
 	~int8 | ~int16 | ~int32 | ~int64
 }

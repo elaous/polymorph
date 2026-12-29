@@ -6,7 +6,9 @@ import operator
 from collections.abc import Iterator
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import TypeVar
+from typing import Final, TypeVar
+
+_ITER: Final[int] = 1
 
 
 @dataclass(frozen=True)
@@ -442,6 +444,22 @@ def ignored(a: Sequence[int], k: int) -> Iterator[int]:
     """
     k = operator.index(k)
     return (x for x in map(operator.index, a) if k > 0)
+
+
+def shifted(n: int) -> Iterator[int]:
+    """The iterator can be read once.
+
+    n: int64, -2**63 to 2**63 - 1.
+    """
+    n = operator.index(n)
+
+    def items() -> Iterator[int]:
+        count = _range_size(_remainder(n, 5))
+        for i in range(count):
+            i1 = i + _ITER
+            yield i1
+
+    return items()
 
 
 _T = TypeVar("_T")

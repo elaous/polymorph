@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 pub enum Error {
     RequirementFailed(&'static str),
     Overflow,
+    DivisionByZero,
     IndexOutOfRange,
     KeyNotFound,
 }
@@ -16,6 +17,7 @@ impl std::fmt::Display for Error {
         f.write_str(match self {
             Error::RequirementFailed(message) => message,
             Error::Overflow => "integer overflow",
+            Error::DivisionByZero => "division by zero",
             Error::IndexOutOfRange => "index out of range",
             Error::KeyNotFound => "key not found",
         })
@@ -223,6 +225,34 @@ pub fn looked(tallies: &[Tally], i: i64, x: i64) -> Result<String, Error> {
     let item = item_at(tallies, i)?;
     let sum = x.checked_add(1).ok_or(Error::Overflow)?;
     Ok(item.labels.get(&sum).ok_or(Error::KeyNotFound)?.clone())
+}
+
+pub fn swapped(f: bool, x: i64, m: &BTreeMap<String, i64>) -> Result<i64, Error> {
+    let result = if f {
+        let quotient = div_i64(100, x)?;
+        BTreeMap::from([("a".to_string(), quotient)])
+    } else {
+        m.clone()
+    };
+    Ok(result.len() as i64)
+}
+
+#[must_use]
+pub fn adopted(m: &BTreeMap<String, String>, a: &[String]) -> i64 {
+    let mut acc = BTreeMap::<String, String>::new();
+    for x in a {
+        if m.contains_key(x) {
+            acc = m.clone();
+        }
+    }
+    acc.len() as i64
+}
+
+fn div_i64(a: i64, b: i64) -> Result<i64, Error> {
+    if b == 0 {
+        return Err(Error::DivisionByZero);
+    }
+    a.checked_div(b).ok_or(Error::Overflow)
 }
 
 fn item_at<T>(items: &[T], index: i64) -> Result<&T, Error> {

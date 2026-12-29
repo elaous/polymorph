@@ -94,6 +94,9 @@ inline constexpr std::int64_t kLim = 123456789;
 
 [[nodiscard]] std::vector<std::int64_t> Seeded(std::span<const std::int64_t> a);
 
+[[nodiscard]] std::vector<std::string> Borrowed(std::span<const std::string> a,
+                                                std::span<const std::string> b);
+
 }  // namespace lists::v1
 
 #endif  // LISTS_V1_LISTS_H_

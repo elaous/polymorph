@@ -140,6 +140,58 @@ pub fn several(a: &[String]) -> (BTreeSet<String>, i64) {
     (items.clone(), items.len() as i64)
 }
 
+#[must_use]
+pub fn viewed(f: bool, s: &BTreeSet<String>, a: &[String]) -> i64 {
+    if f {
+        let mut acc = BTreeSet::<String>::new();
+        for x in a {
+            if s.contains(x) {
+                acc = s.clone();
+            }
+        }
+        return acc.len() as i64;
+    }
+    let mut acc = BTreeSet::<String>::new();
+    for x in a {
+        if s.contains(x) {
+            acc = s.clone();
+        }
+    }
+    acc.len() as i64
+}
+
+#[must_use]
+pub fn rebuilt(f: bool, a: &[String]) -> i64 {
+    if f {
+        let mut acc = BTreeSet::<String>::new();
+        for x in a {
+            if x.as_str() == "a" {
+                acc = BTreeSet::from([x.clone()]);
+            }
+        }
+        return acc.len() as i64;
+    }
+    let mut acc = BTreeSet::<String>::new();
+    for x in a {
+        if x.as_str() == "b" {
+            acc = BTreeSet::from([x.clone()]);
+        }
+    }
+    acc.len() as i64
+}
+
+/// The returned set has no guaranteed order.
+#[must_use]
+pub fn replaced(s: &BTreeSet<String>, a: &[String]) -> BTreeSet<String> {
+    let mut acc = BTreeSet::<String>::new();
+    for x in a {
+        if s.contains(x) {
+            acc = s.clone();
+        }
+    }
+    acc
+}
+
 fn div_i64(a: i64, b: i64) -> Result<i64, Error> {
     if b == 0 {
         return Err(Error::DivisionByZero);

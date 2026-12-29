@@ -67,3 +67,32 @@ function hidden(items: list<int64>, errors: int64) -> stream<int64> {
   let err = errors / 2
   items.map(seq, seq * err)
 }
+
+// An ignored stage value must still fail.
+function dropped(values: list<int64>) -> stream<int64> {
+  values.map(x, 100 / x).map(y, 7)
+}
+
+function kept(values: list<int64>, k: int64) -> stream<int64> {
+  values.map(x, x / k).filter(y, k > 0).map(z, k)
+}
+
+function unseen(values: list<int64>) -> stream<int64> {
+  values.map(x, x > 0 && 100 / x > 1).map(y, 7)
+}
+
+function discarded(values: list<int64>) -> stream<int64> {
+  values.map(x, reduce(values, v, acc, 0, acc + v)).map(y, 7)
+}
+
+function tested(values: list<int64>) -> stream<int64> {
+  values.map(x, values.filter(v, 100 / v > x)).map(y, 7)
+}
+
+function decided(values: list<int64>) -> stream<int64> {
+  values.map(x, x == 0 || values.map(v, 100 / v).exists(w, w > x)).map(y, 7)
+}
+
+private function iter(n: int64) -> stream<int64> { lists.range(n % 5).map(i, i) }
+
+function delegated(n: int64) -> stream<int64> { iter(n) }

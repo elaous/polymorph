@@ -224,6 +224,14 @@ def seeded(a: Sequence[int]) -> list[int]:
     return s
 
 
+def borrowed(a: Sequence[str], b: Sequence[str]) -> list[str]:
+    acc: Sequence[str] = []
+    for x in b:
+        if x == "a":
+            acc = a
+    return list(acc)
+
+
 _T = TypeVar("_T")
 
 

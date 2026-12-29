@@ -223,6 +223,14 @@ Stream<std::int32_t> Spread(Item item,
 [[nodiscard]] std::string Looked(std::span<const Tally> tallies, std::int64_t i,
                                  std::int64_t x);
 
+[[nodiscard]] std::int64_t Swapped(
+    bool f, std::int64_t x,
+    const std::map<std::string, std::int64_t, std::less<>>& m);
+
+[[nodiscard]] std::int64_t Adopted(
+    const std::map<std::string, std::string, std::less<>>& m,
+    std::span<const std::string> a);
+
 }  // namespace maps::v1
 
 #endif  // MAPS_V1_MAPS_H_

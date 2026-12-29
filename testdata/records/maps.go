@@ -10,9 +10,10 @@ import (
 )
 
 var (
-	errIndex    = errors.New("index out of range")
-	errKey      = errors.New("key not found")
-	errOverflow = errors.New("integer overflow")
+	errDivisionByZero = errors.New("division by zero")
+	errIndex          = errors.New("index out of range")
+	errKey            = errors.New("key not found")
+	errOverflow       = errors.New("integer overflow")
 )
 
 type Money struct {
@@ -236,6 +237,30 @@ func Looked(tallies []Tally, i, x int64) (string, error) {
 	return lookup(item.Labels, sum)
 }
 
+func Swapped(f bool, x int64, m map[string]int64) (int64, error) {
+	var result map[string]int64
+	if f {
+		quotient, err := divInt(100, x)
+		if err != nil {
+			return 0, err
+		}
+		result = map[string]int64{"a": quotient}
+	} else {
+		result = m
+	}
+	return int64(len(result)), nil
+}
+
+func Adopted(m map[string]string, a []string) int64 {
+	acc := map[string]string{}
+	for _, x := range a {
+		if hasKey(m, x) {
+			acc = m
+		}
+	}
+	return int64(len(acc))
+}
+
 type signed interface {
 	~int8 | ~int16 | ~int32 | ~int64
 }
@@ -258,6 +283,16 @@ func at[T any](s []T, i int64) (T, error) {
 
 func concat(a, b []byte) []byte {
 	return append(append(make([]byte, 0, len(a)+len(b)), a...), b...)
+}
+
+func divInt[T signed](a, b T) (T, error) {
+	if b == 0 {
+		return 0, errDivisionByZero
+	}
+	if b == -1 && a < 0 && a == -a {
+		return 0, errOverflow
+	}
+	return a / b, nil
 }
 
 func hasKey[K comparable, V any](m map[K]V, key K) bool {

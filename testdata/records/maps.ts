@@ -231,6 +231,30 @@ export function looked(tallies: readonly Tally[], i: bigint, x: bigint): string 
   return valueAt(itemAt(tallies, i).labels, checkInt64(x + 1n));
 }
 
+/**
+ * @param x int64, -(2^63) to 2^63 - 1
+ * @param m int64 values, -(2^63) to 2^63 - 1
+ */
+export function swapped(f: boolean, x: bigint, m: ReadonlyMap<string, bigint>): bigint {
+  let result: ReadonlyMap<string, bigint>;
+  if (f) {
+    result = new Map([["a", divideInt64(100n, x)]]);
+  } else {
+    result = m;
+  }
+  return BigInt(result.size);
+}
+
+export function adopted(m: ReadonlyMap<string, string>, a: readonly string[]): bigint {
+  let acc: ReadonlyMap<string, string> = new Map<string, string>();
+  for (const x of a) {
+    if (m.has(x)) {
+      acc = m;
+    }
+  }
+  return BigInt(acc.size);
+}
+
 function checkInt64(value: bigint): bigint {
   if (value < -(1n << 63n) || value > (1n << 63n) - 1n) {
     throw new RangeError("integer overflow");
@@ -243,6 +267,13 @@ function concatBytes(a: Uint8Array, b: Uint8Array): Uint8Array {
   out.set(a);
   out.set(b, a.length);
   return out;
+}
+
+function divideInt64(a: bigint, b: bigint): bigint {
+  if (b === 0n) {
+    throw new Error("division by zero");
+  }
+  return checkInt64(a / b);
 }
 
 function hasKey<K>(key: K, entries: ReadonlyMap<K, unknown>): boolean {

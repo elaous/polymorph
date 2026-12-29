@@ -164,6 +164,17 @@ inline constexpr std::string_view kRoot = "root";
 
 [[nodiscard]] SeveralResult Several(std::span<const std::string> a);
 
+[[nodiscard]] std::int64_t Viewed(bool f,
+                                  const std::set<std::string, std::less<>>& s,
+                                  std::span<const std::string> a);
+
+[[nodiscard]] std::int64_t Rebuilt(bool f, std::span<const std::string> a);
+
+// The returned set has no guaranteed order.
+[[nodiscard]] std::set<std::string, std::less<>> Replaced(
+    const std::set<std::string, std::less<>>& s,
+    std::span<const std::string> a);
+
 }  // namespace sets::v1
 
 #endif  // SETS_V1_SETS_H_

@@ -241,6 +241,27 @@ def looked(tallies: Sequence[Tally], i: int, x: int) -> str:
     return _lookup(_at(tallies, i).labels, _int64(x + 1))
 
 
+def swapped(f: bool, x: int, m: Mapping[str, int]) -> int:
+    """x: int64, -2**63 to 2**63 - 1.
+    m: int64 values, -2**63 to 2**63 - 1.
+    """
+    x = operator.index(x)
+    result: Mapping[str, int]
+    if f:
+        result = {"a": _int64(_quotient(100, x))}
+    else:
+        result = m
+    return len(result)
+
+
+def adopted(m: Mapping[str, str], a: Sequence[str]) -> int:
+    acc: Mapping[str, str] = {}
+    for x in a:
+        if x in m:
+            acc = m
+    return len(acc)
+
+
 _T = TypeVar("_T")
 
 
@@ -269,3 +290,11 @@ def _lookup(entries: Mapping[_K, _V], key: _K) -> _V:
     if key not in entries:
         raise LookupError("key not found")
     return entries[key]
+
+
+def _quotient(x: int, y: int) -> int:
+    """Divide, truncating toward zero."""
+    if y == 0:
+        raise ZeroDivisionError("division by zero")
+    quotient = abs(x) // abs(y)
+    return quotient if (x < 0) == (y < 0) else -quotient

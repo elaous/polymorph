@@ -180,6 +180,100 @@ pub fn hidden(items: &[i64], errors: i64) -> impl Iterator<Item = Result<i64, Er
     until_error(items1)
 }
 
+/// An ignored stage value must still fail.
+pub fn dropped(values: &[i64]) -> impl Iterator<Item = Result<i64, Error>> + '_ {
+    let items = values.iter().map(|&x| -> Result<i64, Error> {
+        let _y = div_i64(100, x)?;
+        Ok(7)
+    });
+    until_error(items)
+}
+
+pub fn kept(values: &[i64], k: i64) -> impl Iterator<Item = Result<i64, Error>> + '_ {
+    let items = values
+        .iter()
+        .map(move |&x| -> Result<Option<i64>, Error> {
+            let _y = div_i64(x, k)?;
+            if k > 0 {
+                return Ok(Some(k));
+            }
+            Ok(None)
+        })
+        .filter_map(Result::transpose);
+    until_error(items)
+}
+
+pub fn unseen(values: &[i64]) -> impl Iterator<Item = Result<i64, Error>> + '_ {
+    let items = values.iter().map(|&x| -> Result<i64, Error> {
+        let mut ok = x > 0;
+        if ok {
+            let quotient = div_i64(100, x)?;
+            ok = quotient > 1;
+        }
+        let _ = &ok;
+        Ok(7)
+    });
+    until_error(items)
+}
+
+pub fn discarded(values: &[i64]) -> impl Iterator<Item = Result<i64, Error>> + '_ {
+    let items = values.iter().map(move |_| -> Result<i64, Error> {
+        let mut acc = 0_i64;
+        for &v in values {
+            acc = acc.checked_add(v).ok_or(Error::Overflow)?;
+        }
+        let _ = &acc;
+        Ok(7)
+    });
+    until_error(items)
+}
+
+pub fn tested(values: &[i64]) -> impl Iterator<Item = Result<i64, Error>> + '_ {
+    let items = values.iter().map(move |&x| -> Result<i64, Error> {
+        for &v in values {
+            let quotient = div_i64(100, v)?;
+            let _ok = quotient > x;
+        }
+        Ok(7)
+    });
+    until_error(items)
+}
+
+pub fn decided(values: &[i64]) -> impl Iterator<Item = Result<i64, Error>> + '_ {
+    let items = values.iter().map(move |&x| -> Result<i64, Error> {
+        let mut ok = x == 0;
+        if !ok {
+            let mut found = false;
+            let mut out = Vec::with_capacity(values.len());
+            for &v in values {
+                out.push(div_i64(100, v)?);
+            }
+            for &w in &out {
+                if w > x {
+                    found = true;
+                    break;
+                }
+            }
+            ok = found;
+        }
+        let _ = &ok;
+        Ok(7)
+    });
+    until_error(items)
+}
+
+fn iter(n: i64) -> impl Iterator<Item = Result<i64, Error>> {
+    let items = started(move || -> Result<_, Error> {
+        let count = range_len(n % 5)?;
+        Ok((0..count).map(|i| i as i64).map(Ok))
+    });
+    until_error(items)
+}
+
+pub fn delegated(n: i64) -> impl Iterator<Item = Result<i64, Error>> {
+    until_error(Box::new(iter(n)))
+}
+
 fn div_i64(a: i64, b: i64) -> Result<i64, Error> {
     if b == 0 {
         return Err(Error::DivisionByZero);

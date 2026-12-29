@@ -10,6 +10,8 @@
 namespace stream::parts::v1 {
 namespace {
 
+constexpr std::int64_t kIter = 1;
+
 template <std::signed_integral T>
 T CheckedAdd(T a, T b) {
   using Limits = std::numeric_limits<T>;
@@ -471,6 +473,14 @@ Stream<std::int64_t> Ignored(std::span<const std::int64_t> a, std::int64_t k) {
     if (k > 0) {
       co_yield x;
     }
+  }
+}
+
+Stream<std::int64_t> Shifted(std::int64_t n) {
+  const std::size_t count = CheckedRangeSize(n % 5);
+  for (std::size_t i = 0; i < count; ++i) {
+    const std::int64_t i1 = static_cast<std::int64_t>(i) + kIter;
+    co_yield i1;
   }
 }
 

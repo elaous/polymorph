@@ -206,6 +206,8 @@ func (b *body) stmt(s ir.Stmt) {
 		// A call computes key and value before checking.
 		call, _ := b.call("insertUnique", b.vars[s.Var], b.expr(s.Key), b.expr(s.Value))
 		b.line("%s;", call)
+	case *ir.Discard:
+		b.line("void %s;", b.vars[s.Var])
 	case *ir.Break:
 		b.line("break;")
 	case *ir.Return:

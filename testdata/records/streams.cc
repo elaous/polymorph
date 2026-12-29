@@ -110,6 +110,8 @@ T CheckedSub(T a, T b) {
   return static_cast<T>(a - b);
 }
 
+[[nodiscard]] Stream<std::int64_t> Iter(std::int64_t n);
+
 }  // namespace
 
 namespace {
@@ -273,5 +275,95 @@ Stream<std::int64_t> Hidden(std::span<const std::int64_t> items,
   const std::int64_t err = errors / 2;
   return HiddenItems(items, err);
 }
+
+Stream<std::int64_t> Dropped(std::span<const std::int64_t> values) {
+  for (std::int64_t x : values) {
+    const std::int64_t y = CheckedDiv(std::int64_t{100}, x);
+    static_cast<void>(y);
+    co_yield 7;
+  }
+}
+
+Stream<std::int64_t> Kept(std::span<const std::int64_t> values, std::int64_t k) {
+  for (std::int64_t x : values) {
+    const std::int64_t y = CheckedDiv(x, k);
+    static_cast<void>(y);
+    if (k > 0) {
+      co_yield k;
+    }
+  }
+}
+
+Stream<std::int64_t> Unseen(std::span<const std::int64_t> values) {
+  for (std::int64_t x : values) {
+    bool ok = x > 0;
+    if (ok) {
+      ok = CheckedDiv(std::int64_t{100}, x) > 1;
+    }
+    static_cast<void>(ok);
+    co_yield 7;
+  }
+}
+
+Stream<std::int64_t> Discarded(std::span<const std::int64_t> values) {
+  for ([[maybe_unused]] const auto& item : values) {
+    std::int64_t acc = 0;
+    for (std::int64_t v : values) {
+      acc = CheckedAdd(acc, v);
+    }
+    static_cast<void>(acc);
+    co_yield 7;
+  }
+}
+
+Stream<std::int64_t> Tested(std::span<const std::int64_t> values) {
+  for (std::int64_t x : values) {
+    for (std::int64_t v : values) {
+      const bool ok = CheckedDiv(std::int64_t{100}, v) > x;
+      static_cast<void>(ok);
+    }
+    co_yield 7;
+  }
+}
+
+Stream<std::int64_t> Decided(std::span<const std::int64_t> values) {
+  for (std::int64_t x : values) {
+    bool ok = x == 0;
+    if (!ok) {
+      bool found = false;
+      std::vector<std::int64_t> out;
+      out.reserve(values.size());
+      for (std::int64_t v : values) {
+        out.push_back(CheckedDiv(std::int64_t{100}, v));
+      }
+      for (std::int64_t w : out) {
+        if (w > x) {
+          found = true;
+          break;
+        }
+      }
+      ok = found;
+    }
+    static_cast<void>(ok);
+    co_yield 7;
+  }
+}
+
+Stream<std::int64_t> Delegated(std::int64_t n) {
+  for (const auto& item : Iter(n)) {
+    co_yield item;
+  }
+}
+
+namespace {
+
+Stream<std::int64_t> Iter(std::int64_t n) {
+  const std::size_t count = CheckedRangeSize(n % 5);
+  for (std::size_t i = 0; i < count; ++i) {
+    co_yield static_cast<std::int64_t>(i);
+  }
+}
+
+}  // namespace
 
 }  // namespace stream::v1

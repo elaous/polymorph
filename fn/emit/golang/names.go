@@ -23,7 +23,7 @@ var helperNames = strings.Fields(`addInt subInt mulInt divInt remInt negInt absI
 	errOverflow errDivisionByZero errModulusByZero errIndex errKey errDuplicate errRange errConversion errNaN errUTF8`)
 
 // privateReserved are imports and the fixed parameters of host calls.
-var privateReserved = strings.Fields(`context ctx host regexp strings`)
+var privateReserved = strings.Fields(`context ctx host iter regexp strings`)
 
 var initialisms = map[string]string{"api": "API", "id": "ID", "url": "URL", "uri": "URI", "http": "HTTP", "json": "JSON"}
 

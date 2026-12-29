@@ -233,6 +233,16 @@ export function seeded(a: ArrayLike<bigint>): bigint[] {
   return s;
 }
 
+export function borrowed(a: readonly string[], b: readonly string[]): string[] {
+  let acc: readonly string[] = [];
+  for (const x of b) {
+    if (x === "a") {
+      acc = a;
+    }
+  }
+  return [...acc];
+}
+
 const utf8Encoder = new TextEncoder();
 
 function checkInt32(value: number): number {
