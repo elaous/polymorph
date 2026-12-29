@@ -17,7 +17,7 @@ def number(kind, value):
     return value if numpy is None else getattr(numpy, kind)(value)
 
 
-# A NumPy value a block passes through counts as its Python value.
+# A struct may hand on the NumPy values it was given.
 def plain(value):
     if numpy is not None:
         if isinstance(value, numpy.generic):
@@ -65,21 +65,22 @@ def expect(value, cls):
         raise TypeError(f"{value!r} is not a {cls.__name__}")
 
 
-def encode(kind, value, out):
-    value = plain(value)
+def encode(kind, value, out, inside=False):
+    if inside:
+        value = plain(value)
     if isinstance(kind, list):
         # Records hold the decoded tuples.
         if type(value) is not tuple:
             expect(value, list)
         out.append(str(len(value)))
         for item in value:
-            encode(kind[0], item, out)
+            encode(kind[0], item, out, inside)
     elif isinstance(kind, tuple):
         cls, fields = kind
         expect(value, cls)
         names = getattr(cls, "_fields", None) or [f.name for f in dataclasses.fields(value)]
         for field, name in zip(fields, names):
-            encode(field, getattr(value, name), out)
+            encode(field, getattr(value, name), out, True)
     elif isinstance(kind, dict) and "map" in kind:
         # Records hold the decoded proxies.
         if type(value) is not types.MappingProxyType:
@@ -87,19 +88,19 @@ def encode(kind, value, out):
         key, item = kind["map"]
         out.append(str(len(value)))
         for name in sorted(value):
-            encode(key, name, out)
-            encode(item, value[name], out)
+            encode(key, name, out, inside)
+            encode(item, value[name], out, inside)
     elif isinstance(kind, dict) and "set" in kind:
         # Records hold the decoded frozensets.
         if type(value) is not frozenset:
             expect(value, set)
         out.append(str(len(value)))
         for item in sorted(value):
-            encode(kind["set"], item, out)
+            encode(kind["set"], item, out, inside)
     elif isinstance(kind, dict):
         out.append("0" if value is None else "1")
         if value is not None:
-            encode(kind["optional"], value, out)
+            encode(kind["optional"], value, out, inside)
     elif kind == "bool":
         expect(value, bool)
         out.append("1" if value else "0")
@@ -147,6 +148,30 @@ def stream(value, kind, most):
     return ["stream", str(count), *items, "stop"]
 
 
+def answer(line):
+    tokens = iter(line.split())
+    function, params, result, streams = functions[int(next(tokens))]
+    args = [decode(kind, tokens) for kind in params]
+    most = int(next(tokens)) if streams else 0
+    try:
+        value = function(*args)
+    except FAILURES as error:
+        if type(error) not in FAILURES:
+            raise
+        return "fail s" + str(error).encode().hex()
+    if streams:
+        return " ".join(stream(value, result, most))
+    out = ["ok"]
+    if isinstance(result, list):
+        expect(value, list)
+    elif isinstance(result, dict) and "map" in result:
+        expect(value, dict)
+    elif isinstance(result, dict) and "set" in result:
+        expect(value, set)
+    encode(result, value, out)
+    return " ".join(out)
+
+
 def main():
     global numpy
     if sys.argv[1:] == ["numpy"]:
@@ -154,29 +179,13 @@ def main():
 
         numpy = module
     for line in sys.stdin:
-        tokens = iter(line.split())
-        function, params, result, streams = functions[int(next(tokens))]
-        args = [decode(kind, tokens) for kind in params]
-        most = int(next(tokens)) if streams else 0
         try:
-            value = function(*args)
-        except FAILURES as error:
-            if type(error) not in FAILURES:
+            print(answer(line))
+        except Exception as error:
+            if numpy is None:
                 raise
-            print("fail s" + str(error).encode().hex())
-            continue
-        if streams:
-            print(" ".join(stream(value, result, most)))
-            continue
-        out = ["ok"]
-        if isinstance(result, list):
-            expect(value, list)
-        elif isinstance(result, dict) and "map" in result:
-            expect(value, dict)
-        elif isinstance(result, dict) and "set" in result:
-            expect(value, set)
-        encode(result, value, out)
-        print(" ".join(out))
+            # A mismatch for this case, so the others still run.
+            print("fail s" + f"{type(error).__name__}: {error}".encode().hex())
 
 
 main()

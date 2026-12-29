@@ -112,7 +112,7 @@ function positive(a: list<int64>) -> list<int64> {
     return Array.from(a).filter((x) => x > 0n);
   }
   native python {
-    return list(itertools.compress(a, [x > 0 for x in a]))
+    return list(map(int, itertools.compress(a, [x > 0 for x in a])))
   }
   native rust {
     a.iter().copied().filter(|x| *x > 0).collect()

@@ -18,6 +18,9 @@ var pythonDriver string
 
 type pythonRunner struct{}
 
+// NumPy 1 widens where NumPy 2 wraps.
+const numpy2 = `import sys, numpy; sys.exit(int(numpy.__version__.split(".")[0]) < 2)`
+
 func (pythonRunner) Language() string { return "python" }
 
 func (pythonRunner) Tools() []string { return []string{"python3"} }
@@ -77,10 +80,10 @@ func (pythonRunner) Program(f *ir.File, generated map[string]string) (Program, e
 	program := Program{Files: files, Build: [][]string{compile}, Run: []string{"python3", "polymorph_driver.py"}}
 	// A block gets list items and fields as the caller passed them.
 	if slices.ContainsFunc(f.Functions, func(fn *ir.Function) bool { _, ok := fn.Natives["python"]; return ok }) {
-		if exec.Command("python3", "-c", "import numpy").Run() == nil {
+		if exec.Command("python3", "-c", numpy2).Run() == nil {
 			program.Also = map[string][]string{"with NumPy inputs": {"python3", "polymorph_driver.py", "numpy"}}
 		} else {
-			program.Note = "NumPy is not installed, so no block was given NumPy inputs"
+			program.Note = "NumPy 2 is not installed, so no block was given NumPy inputs"
 		}
 	}
 	return program, nil
