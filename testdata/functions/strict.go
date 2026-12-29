@@ -131,6 +131,18 @@ func NarrowedBranches(x int64) bool {
 	return y == 3
 }
 
+func DeniedTwice(p bool) bool {
+	return true
+}
+
+func ComparedWithItself(p bool, n int64) bool {
+	return true
+}
+
+func NanChecks(x float64) bool {
+	return x != x || x == x && x <= x
+}
+
 func concat(a, b []byte) []byte {
 	return append(append(make([]byte, 0, len(a)+len(b)), a...), b...)
 }

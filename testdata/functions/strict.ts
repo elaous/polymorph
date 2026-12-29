@@ -112,6 +112,19 @@ export function narrowedBranches(x: bigint): boolean {
   return y as bigint === 3n;
 }
 
+export function deniedTwice(p: boolean): boolean {
+  return true;
+}
+
+/** @param n int64, -(2^63) to 2^63 - 1 */
+export function comparedWithItself(p: boolean, n: bigint): boolean {
+  return true;
+}
+
+export function nanChecks(x: number): boolean {
+  return x !== x || x === x && x <= x;
+}
+
 function concatBytes(a: Uint8Array, b: Uint8Array): Uint8Array {
   const out = new Uint8Array(a.length + b.length);
   out.set(a);

@@ -92,3 +92,15 @@ function narrowed_branches(x: int64) -> bool {
   let y = x == 1 ? x : 2
   y == 3
 }
+
+function denied_twice(p: bool) -> bool {
+  !(p == false) || !p
+}
+
+function compared_with_itself(p: bool, n: int64) -> bool {
+  (p == true) == p && n == n
+}
+
+function nan_checks(x: float64) -> bool {
+  x != x || x == x && x <= x
+}

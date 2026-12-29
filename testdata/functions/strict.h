@@ -61,6 +61,12 @@ namespace strict::v1 {
 
 [[nodiscard]] bool NarrowedBranches(std::int64_t x) noexcept;
 
+[[nodiscard]] bool DeniedTwice(bool p) noexcept;
+
+[[nodiscard]] bool ComparedWithItself(bool p, std::int64_t n) noexcept;
+
+[[nodiscard]] bool NanChecks(double x) noexcept;
+
 }  // namespace strict::v1
 
 #endif  // STRICT_V1_STRICT_H_

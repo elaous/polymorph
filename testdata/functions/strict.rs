@@ -154,3 +154,19 @@ pub fn narrowed_branches(x: i64) -> bool {
     let y = if x == 1 { x } else { 2_i64 };
     y == 3
 }
+
+#[must_use]
+pub fn denied_twice(_p: bool) -> bool {
+    true
+}
+
+#[must_use]
+pub fn compared_with_itself(_p: bool, _n: i64) -> bool {
+    true
+}
+
+#[allow(clippy::double_comparisons, clippy::eq_op)]
+#[must_use]
+pub fn nan_checks(x: f64) -> bool {
+    x.is_nan() || !x.is_nan() && x <= x
+}

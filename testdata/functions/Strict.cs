@@ -136,6 +136,21 @@ public static class Strict
         return y == 3;
     }
 
+    public static bool DeniedTwice(bool p)
+    {
+        return true;
+    }
+
+    public static bool ComparedWithItself(bool p, long n)
+    {
+        return true;
+    }
+
+    public static bool NanChecks(double x)
+    {
+        return double.IsNaN(x) || !double.IsNaN(x) && !double.IsNaN(x);
+    }
+
     private static int CodePointCount(string s)
     {
         var count = 0;

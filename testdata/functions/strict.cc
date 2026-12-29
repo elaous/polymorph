@@ -167,4 +167,16 @@ bool NarrowedBranches(std::int64_t x) noexcept {
   return y == 3;
 }
 
+bool DeniedTwice(bool /*p*/) noexcept {
+  return true;
+}
+
+bool ComparedWithItself(bool /*p*/, std::int64_t /*n*/) noexcept {
+  return true;
+}
+
+bool NanChecks(double x) noexcept {
+  return x != x || (x == x && x <= x);
+}
+
 }  // namespace strict::v1

@@ -137,6 +137,20 @@ def narrowed_branches(x: int) -> bool:
     return y == 3
 
 
+def denied_twice(p: bool) -> bool:
+    return True
+
+
+def compared_with_itself(p: bool, n: int) -> bool:
+    """n: int64, -2**63 to 2**63 - 1."""
+    return True
+
+
+def nan_checks(x: float) -> bool:
+    x = float(x)
+    return math.isnan(x) or not math.isnan(x) and not math.isnan(x)
+
+
 def _bytes(data: bytes) -> bytes:
     """Copy anything but bytes, so that its items are int."""
     return data if type(data) is bytes else bytes(map(operator.index, data))

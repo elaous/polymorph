@@ -23,7 +23,7 @@ def overflowing_disjunction(
     if not b <= 1.0:
         raise ValueError("bad")
     return (
-        not b <= b or 2.5 <= a and 1.234567e+06 <= alpha and 2.5 != b and very_long_parameter_name <= alpha
+        not not math.isnan(b) or 2.5 <= a and 1.234567e+06 <= alpha and 2.5 != b and very_long_parameter_name <= alpha
     )
 
 
@@ -153,7 +153,7 @@ def overflowing_method_chain(
     very_long_parameter_name = float(very_long_parameter_name)
     x1 = float(x1)
     y = float(y)
-    if (-beta if b > b else alpha - y * y * x1) > _greatest(b, 1.234567e+06) - 1.0 - 1.234567e+06 - x1:
+    if (-beta if False else alpha - y * y * x1) > _greatest(b, 1.234567e+06) - 1.0 - 1.234567e+06 - x1:
         return 2.5
     return (
         _sqrt(very_long_parameter_name - _divide(_divide(_divide(_divide(1.0 * b, alpha) / 1.0 * very_long_parameter_name, x1), beta) * c / 2.5, beta) - _sqrt(b) - beta - beta - c - 1.0 - x1 - y)
