@@ -910,6 +910,129 @@ export function boundNeedle(items: readonly string[]): string {
   return acc;
 }
 
+export function triedEqual(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    const a = acc + x;
+    acc = a === x || x + x === a || a !== x + "a" + x && countCodePoints(a) > 6 ? acc : a;
+  }
+  return acc;
+}
+
+export function triedOrder(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    const a = acc + x;
+    acc = compareStrings(a, x + "b") < 0 || compareStrings(x + "é", a) >= 0 && compareStrings(a, "c") <= 0 || compareStrings("b", a) < 0 ? a : acc + "z";
+  }
+  return acc;
+}
+
+export function accOrder(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    if (compareStrings(acc, x) < 0 || compareStrings(x + "😀", acc) > 0 && compareStrings(lowerAscii(acc), x) <= 0) {
+      acc += x;
+    } else {
+      acc += "q";
+    }
+  }
+  return acc;
+}
+
+export function triedContains(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    const a = acc + x + ".";
+    acc = a.includes("a.") || a.includes("😀,") || acc.includes("aa") ? acc : a;
+  }
+  return acc;
+}
+
+export function triedSearch(items: readonly string[]): string {
+  let acc = "ab";
+  for (const x of items) {
+    const a = acc + x;
+    acc = a.includes(x + x) || acc.includes(x + "a") || a.includes("") && x === "" ? acc + ";" : a;
+  }
+  return acc;
+}
+
+export function triedAffixes(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    const a = acc + x;
+    acc = a.startsWith(x + x) || a.endsWith("a" + x) || a.startsWith("") && countCodePoints(a) > 5 ? acc : a;
+  }
+  return acc;
+}
+
+export function triedMatch(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    const a = acc + x;
+    acc = /^[a-c]*,?[^,]{0,3}$/u.test(a) && !/^a+$/u.test(acc) ? a : acc + "a";
+  }
+  return acc;
+}
+
+export function triedSplit(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    const a = acc + "," + x;
+    acc = a.split(",").length > 3 || acc.split(",").length > 2 && x === "" ? acc : a;
+  }
+  return acc;
+}
+
+export function triedReplace(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    const a = acc + x + "a";
+    acc = countCodePoints(a.replaceAll("aa", "é")) > 6 || countCodePoints(a.replaceAll("a", "😀b")) < 3 ? a : acc + x;
+  }
+  return acc;
+}
+
+export function triedStrip(items: readonly string[]): string {
+  let acc = " ";
+  for (const x of items) {
+    const a = acc + x;
+    acc = countCodePoints(stripCodePoints(a, " a")) > 3 || countCodePoints(stripEndCodePoints(a, "😀 ")) < 2 ? acc + "b" : a + " ";
+  }
+  return acc;
+}
+
+export function triedLower(items: readonly string[]): string {
+  let acc = "A";
+  for (const x of items) {
+    const a = acc + x + "B";
+    acc = lowerAscii(a) === x || lowerAscii(a).includes(x + "b") || lowerAscii(a).endsWith(x) && countCodePoints(lowerAscii(a)) > 4 || lowerAscii(a).startsWith(x + "a") || compareStrings(lowerAscii(a), x) < 0 ? acc + "Q" : a;
+  }
+  return acc;
+}
+
+export function triedSuffix(items: readonly string[]): string {
+  let acc = "";
+  for (const x of items) {
+    let t = acc;
+    for (const y of items) {
+      t += y;
+    }
+    acc = t.includes(x + x) || t === x ? acc + x : t;
+  }
+  return acc;
+}
+
+export function triedBytes(parts: readonly Uint8Array[]): Uint8Array {
+  let acc: Uint8Array = new Uint8Array(0);
+  for (const p of parts) {
+    const a = concatBytes(acc, p);
+    acc = equalBytes(a, p) || !equalBytes(a, concatBytes(p, p)) && compareBytes(a, concatBytes(p, utf8Encoder.encode("b"))) < 0 || compareBytes(concatBytes(p, utf8Encoder.encode("a")), a) >= 0 ? a : concatBytes(acc, utf8Encoder.encode("z"));
+  }
+  return acc;
+}
+
 const utf8Decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 const utf8Encoder = new TextEncoder();
@@ -919,6 +1042,19 @@ function compareBytes(a: Uint8Array, b: Uint8Array): number {
   for (let i = 0; i < length; i++) {
     if (a[i] !== b[i]) {
       return a[i]! - b[i]!;
+    }
+  }
+  return a.length - b.length;
+}
+
+/** Orders by code point, unlike the < operator. */
+function compareStrings(a: string, b: string): number {
+  const length = Math.min(a.length, b.length);
+  for (let i = 0; i < length; i++) {
+    const x = a.codePointAt(i)!;
+    const y = b.codePointAt(i)!;
+    if (x !== y) {
+      return x - y;
     }
   }
   return a.length - b.length;

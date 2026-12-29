@@ -202,3 +202,35 @@ func TestNeedleBoundInTheLoopIsSearched(t *testing.T) {
 		t.Errorf("accumulator is copied:\n%s", code)
 	}
 }
+
+func TestCandidateContentIsReadWithoutJoining(t *testing.T) {
+	for name, c := range map[string]struct{ result, test string }{
+		"equal":       {"string", `a == x`},
+		"unequal":     {"string", `x != a`},
+		"ordered":     {"string", `a < x`},
+		"contains":    {"string", `a.contains('#')`},
+		"containsAny": {"string", `a.contains(x)`},
+		"starts":      {"string", `a.startsWith(x)`},
+		"ends":        {"string", `a.endsWith(x)`},
+		"matches":     {"string", `a.matches('^[a-z]*$')`},
+		"split":       {"string", `size(a.split(',')) > 3`},
+		"replace":     {"string", `size(a.replace('a', 'bb')) > 3`},
+		"strip":       {"string", `size(a.strip(' ')) > 3`},
+		"lowered":     {"string", `a.lowerAscii() == x || a.lowerAscii().contains(x) || size(a.lowerAscii()) > 80`},
+		"both":        {"string", `acc.contains(x) || a.contains(x)`},
+		"bytes":       {"bytes", `a == x || a < x || x != a`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			list, empty := "xs", "''"
+			if c.result == "bytes" {
+				list, empty = "bs", "b''"
+			}
+			body := "reduce(" + list + ", x, acc, " + empty + ", cel.bind(a, acc + x, " + c.test + " ? acc : a))"
+			code := emitted(t, c.result, body)
+			copies := strings.Contains(code, "acc + ") || strings.Contains(code, "acc += ") || strings.Contains(code, "Concat(acc")
+			if !strings.Contains(code, "Builder.Append(") && !strings.Contains(code, "Buffer.Write(") || copies {
+				t.Errorf("accumulator is copied:\n%s", code)
+			}
+		})
+	}
+}

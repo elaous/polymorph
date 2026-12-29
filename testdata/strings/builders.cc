@@ -208,6 +208,16 @@ constexpr PatternAtom kAccPattern1[] = {
     {[](char32_t c) { return c == U'\xE9' || c == U'\x1F600'; }, 0, 1},
 };
 
+constexpr PatternAtom kAPattern[] = {
+    {[](char32_t c) { return c >= U'a' && c <= U'c'; }, 0, static_cast<std::size_t>(-1)},
+    {[](char32_t c) { return c == U','; }, 0, 1},
+    {[](char32_t c) { return !(c == U','); }, 0, 3},
+};
+
+constexpr PatternAtom kAccPattern2[] = {
+    {[](char32_t c) { return c == U'a'; }, 1, static_cast<std::size_t>(-1)},
+};
+
 }  // namespace
 
 std::string Listed(std::span<const std::string> items) {
@@ -1171,6 +1181,154 @@ std::string BoundNeedle(std::span<const std::string> items) {
     std::string n = StrCat({x, "a"});
     acc = acc.find(n) != std::string_view::npos || acc == n ?
         StrCat({acc, "b"}) : StrCat({acc, n});
+  }
+  return acc;
+}
+
+std::string TriedEqual(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    std::string a = StrCat({acc, x});
+    acc = a == x || StrCat({x, x}) == a ||
+        (a != StrCat({x, "a", x}) && CodePointCount(a) > 6) ? acc : a;
+  }
+  return acc;
+}
+
+std::string TriedOrder(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    std::string a = StrCat({acc, x});
+    acc = a < StrCat({x, "b"}) || (StrCat({x, "é"}) >= a && a <= "c") ||
+        "b" < a ? a : StrCat({acc, "z"});
+  }
+  return acc;
+}
+
+std::string AccOrder(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    if (acc < x || (StrCat({x, "😀"}) > acc && LowerAscii(acc) <= x)) {
+      acc += x;
+    } else {
+      acc += "q";
+    }
+  }
+  return acc;
+}
+
+std::string TriedContains(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    std::string a = StrCat({acc, x, "."});
+    acc = a.find("a.") != std::string_view::npos || a.find("😀,") !=
+        std::string_view::npos || acc.find("aa") != std::string_view::npos ?
+        acc : a;
+  }
+  return acc;
+}
+
+std::string TriedSearch(std::span<const std::string> items) {
+  std::string acc = "ab";
+  for (const std::string& x : items) {
+    std::string a = StrCat({acc, x});
+    acc = a.find(StrCat({x, x})) != std::string_view::npos ||
+        acc.find(StrCat({x, "a"})) != std::string_view::npos ||
+        (a.find("") != std::string_view::npos && x == "") ? StrCat({acc, ";"}) :
+        a;
+  }
+  return acc;
+}
+
+std::string TriedAffixes(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    std::string a = StrCat({acc, x});
+    acc = a.starts_with(StrCat({x, x})) || a.ends_with(StrCat({"a", x})) ||
+        (a.starts_with("") && CodePointCount(a) > 5) ? acc : a;
+  }
+  return acc;
+}
+
+std::string TriedMatch(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    std::string a = StrCat({acc, x});
+    acc = MatchesPattern(a, kAPattern) && !MatchesPattern(acc, kAccPattern2) ?
+        a : StrCat({acc, "a"});
+  }
+  return acc;
+}
+
+std::string TriedSplit(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    std::string a = StrCat({acc, ",", x});
+    acc = Split(a, ",").size() > 3 || (Split(acc, ",").size() > 2 && x == "") ?
+        acc : a;
+  }
+  return acc;
+}
+
+std::string TriedReplace(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    std::string a = StrCat({acc, x, "a"});
+    acc = CodePointCount(ReplaceAll(a, "aa", "é")) > 6 ||
+        CodePointCount(ReplaceAll(a, "a", "😀b")) < 3 ? a : StrCat({acc, x});
+  }
+  return acc;
+}
+
+std::string TriedStrip(std::span<const std::string> items) {
+  std::string acc = " ";
+  for (const std::string& x : items) {
+    std::string a = StrCat({acc, x});
+    acc = CodePointCount(Strip(a, " a")) > 3 ||
+        CodePointCount(StripEnd(a, "😀 ")) < 2 ? StrCat({acc, "b"}) :
+        StrCat({a, " "});
+  }
+  return acc;
+}
+
+std::string TriedLower(std::span<const std::string> items) {
+  std::string acc = "A";
+  for (const std::string& x : items) {
+    std::string a = StrCat({acc, x, "B"});
+    acc = LowerAscii(a) == x || LowerAscii(a).find(StrCat({x, "b"})) !=
+        std::string_view::npos ||
+        (LowerAscii(a).ends_with(x) && CodePointCount(LowerAscii(a)) > 4) ||
+        LowerAscii(a).starts_with(StrCat({x, "a"})) || LowerAscii(a) < x ?
+        StrCat({acc, "Q"}) : a;
+  }
+  return acc;
+}
+
+std::string TriedSuffix(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    std::string t = acc;
+    for (const std::string& y : items) {
+      t += y;
+    }
+    acc = t.find(StrCat({x, x})) != std::string_view::npos || t == x ?
+        StrCat({acc, x}) : t;
+  }
+  return acc;
+}
+
+std::vector<std::uint8_t> TriedBytes(
+    std::span<const std::vector<std::uint8_t>> parts) {
+  std::vector<std::uint8_t> acc = std::vector<std::uint8_t>{};
+  for (const std::vector<std::uint8_t>& p : parts) {
+    std::vector<std::uint8_t> a = Concat(acc, p);
+    acc = std::ranges::equal(a, p) ||
+        (!std::ranges::equal(a, Concat(p, p)) &&
+            std::ranges::lexicographical_compare(a,
+                Concat(p, std::vector<std::uint8_t>{0x62}))) ||
+        !std::ranges::lexicographical_compare(
+            Concat(p, std::vector<std::uint8_t>{0x61}), a) ? a :
+        Concat(acc, std::vector<std::uint8_t>{0x7a});
   }
   return acc;
 }

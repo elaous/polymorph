@@ -107,10 +107,12 @@ func answers(e ir.Expr, v *ir.Var, changing map[*ir.Var]bool) bool {
 		return true
 	}
 	if r, ok := readOf(e, v); ok {
+		served := func(o ir.Expr) bool { return answers(o, v, changing) }
 		return !slices.ContainsFunc(r.operands, func(o ir.Expr) bool {
-			return slices.ContainsFunc(mentioned(o), func(u *ir.Var) bool { return changing[u] }) ||
-				!answers(o, v, changing)
-		})
+			// Another builder's variable is stale.
+			stale := r.state != nil || r.text
+			return stale && slices.ContainsFunc(mentioned(o), func(u *ir.Var) bool { return changing[u] }) || !served(o)
+		}) && !slices.ContainsFunc(r.parts, func(p ir.Expr) bool { return !served(p) })
 	}
 	operands := ir.Operands(e)
 	switch e := e.(type) {
@@ -285,11 +287,7 @@ func (b *body) append(v *ir.Var, parts []ir.Expr) {
 
 // size is the size of a built value plus what follows it.
 func (b *body) size(e ir.Expr) (string, bool) {
-	if x := unlowered(e); x != e {
-		if r, ok := x.(*ir.Ref); ok && b.counts[r.Var] != "" {
-			return b.counts[r.Var], true
-		}
-	}
+	e = unlowered(e)
 	head, parts := chain(e)
 	r, ok := head.(*ir.Ref)
 	if !ok || b.builders[r.Var] == "" {
@@ -328,7 +326,7 @@ func (b *body) size(e ir.Expr) (string, bool) {
 // built is the builder holding the string that e reads.
 func (b *body) built(e ir.Expr) (string, bool) {
 	for v, states := range b.watched {
-		if lowered, ok := viewOf(e, v); ok && lowered {
+		if parts, lowered, ok := viewOf(e, v); ok && lowered && len(parts) == 0 {
 			name, ok := states[watch{kind: watchLower, lowered: true}]
 			return name, ok
 		}

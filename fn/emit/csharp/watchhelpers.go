@@ -26,6 +26,16 @@ var occurrences = helper{name: "Occurrences", source: `private sealed class $Occ
         }
     }
 
+    public $Occurrences With(params string[] texts)
+    {
+        var copy = ($Occurrences)MemberwiseClone();
+        foreach (var text in texts)
+        {
+            copy.Append(text);
+        }
+        return copy;
+    }
+
     public void Append(string text)
     {
         foreach (var c in text)
@@ -140,6 +150,16 @@ var margins = helper{name: "Margins", source: `private sealed class $Margins
 
     public int StrippedEnd => total - trailing;
 
+    public $Margins With(params string[] texts)
+    {
+        var copy = ($Margins)MemberwiseClone();
+        foreach (var text in texts)
+        {
+            copy.Append(text);
+        }
+        return copy;
+    }
+
     public void Append(string text)
     {
         foreach (var rune in text.EnumerateRunes())
@@ -192,6 +212,18 @@ var patternRun = helper{name: "PatternRun", source: `private sealed class $Patte
         return at[atoms.Count];
     }
 
+    public $PatternRun With(params string[] texts)
+    {
+        var copy = ($PatternRun)MemberwiseClone();
+        copy.at = (bool[])at.Clone();
+        copy.next = new bool[next.Length];
+        foreach (var text in texts)
+        {
+            copy.Append(text);
+        }
+        return copy;
+    }
+
     public void Append(string text)
     {
         foreach (var rune in text.EnumerateRunes())
@@ -232,3 +264,74 @@ var patternRun = helper{name: "PatternRun", source: `private sealed class $Patte
         }
     }
 }`}
+
+// Only as much is joined as the other side can tell apart.
+var partsPrefix = helper{name: "JoinedStart", source: `private static string $JoinedStart(
+    global::System.Text.StringBuilder text, string[] parts, int length)
+{
+    return text.Length >= length ? text.ToString(0, length) : text.ToString() + string.Concat(parts);
+}`}
+
+var partsSuffix = helper{name: "JoinedEnd", source: `private static string $JoinedEnd(
+    global::System.Text.StringBuilder text, string[] parts, int length)
+{
+    var kept = length < 0 ? 0 : length < text.Length ? length : text.Length;
+    return text.ToString(text.Length - kept, kept) + string.Concat(parts);
+}`}
+
+func joinedText(name, result, expression string, needs ...helper) helper {
+	return helper{name: name, usings: []string{"System"}, needs: needs, source: `private static ` + result + ` $` + name + `(
+    global::System.Text.StringBuilder text, string[] parts, string other)
+{
+    return ` + expression + `;
+}`}
+}
+
+var (
+	partsEqual = joinedText("JoinedEquals", "bool",
+		"$JoinedStart(text, parts, other.Length + 1) == other", partsPrefix)
+	partsStart = joinedText("JoinedStartsWith", "bool",
+		"$JoinedStart(text, parts, other.Length).StartsWith(other, StringComparison.Ordinal)", partsPrefix)
+	partsEnd = joinedText("JoinedEndsWith", "bool",
+		"$JoinedEnd(text, parts, other.Length).EndsWith(other, StringComparison.Ordinal)", partsSuffix)
+	partsCompare = joinedText("JoinedCompare", "int",
+		"$CompareCodePoints($JoinedStart(text, parts, other.Length + 1), other)", partsPrefix, compareCodePoints)
+)
+
+var partsContain = helper{name: "JoinedContains", usings: []string{"System"}, needs: []helper{partsSuffix, textSearch},
+	source: `private static bool $JoinedContains(
+    $TextSearch search, global::System.Text.StringBuilder text, string[] parts, string other)
+{
+    return search.Contains(other)
+        || $JoinedEnd(text, parts, other.Length - 1).Contains(other, StringComparison.Ordinal);
+}`}
+
+var bytesPrefix = helper{name: "JoinedBytes", usings: []string{"System"}, source: `private static byte[] $JoinedBytes(
+    ReadOnlySpan<byte> text, byte[][] parts, int length)
+{
+    var joined = new byte[length];
+    var size = Math.Min(text.Length, length);
+    text.Slice(0, size).CopyTo(joined);
+    foreach (var part in parts)
+    {
+        var kept = Math.Min(part.Length, length - size);
+        Array.Copy(part, 0, joined, size, kept);
+        size += kept;
+    }
+    Array.Resize(ref joined, size);
+    return joined;
+}`}
+
+func joinedData(name, result, method string) helper {
+	return helper{name: name, usings: []string{"System"}, needs: []helper{bytesPrefix},
+		source: `private static ` + result + ` $` + name + `(
+    ReadOnlySpan<byte> text, byte[][] parts, ReadOnlySpan<byte> other)
+{
+    return ((ReadOnlySpan<byte>)$JoinedBytes(text, parts, other.Length + 1)).` + method + `(other);
+}`}
+}
+
+var (
+	bytesEqual   = joinedData("JoinedBytesEquals", "bool", "SequenceEqual")
+	bytesCompare = joinedData("JoinedBytesCompare", "int", "SequenceCompareTo")
+)

@@ -18,6 +18,8 @@ var (
 var (
 	accPattern  = regexp.MustCompile(`^[a-c]*,?[^,]{0,3}x?$`)
 	accPattern1 = regexp.MustCompile(`^[^,]+a{2,}[😀é]?$`)
+	aPattern    = regexp.MustCompile(`^[a-c]*,?[^,]{0,3}$`)
+	accPattern2 = regexp.MustCompile(`^a+$`)
 )
 
 func Listed(items []string) string {
@@ -1054,6 +1056,169 @@ func BoundNeedle(items []string) string {
 			acc += "b"
 		} else {
 			acc += n
+		}
+	}
+	return acc
+}
+
+func TriedEqual(items []string) string {
+	acc := ""
+	for _, x := range items {
+		a := acc + x
+		if !(a == x || x+x == a || a != x+"a"+x && utf8.RuneCountInString(a) > 6) {
+			acc = a
+		}
+	}
+	return acc
+}
+
+func TriedOrder(items []string) string {
+	acc := ""
+	for _, x := range items {
+		a := acc + x
+		if a < x+"b" || x+"é" >= a && a <= "c" || "b" < a {
+			acc = a
+		} else {
+			acc += "z"
+		}
+	}
+	return acc
+}
+
+func AccOrder(items []string) string {
+	acc := ""
+	for _, x := range items {
+		if acc < x || x+"😀" > acc && lowerASCII(acc) <= x {
+			acc += x
+		} else {
+			acc += "q"
+		}
+	}
+	return acc
+}
+
+func TriedContains(items []string) string {
+	acc := ""
+	for _, x := range items {
+		a := acc + x + "."
+		if !(strings.Contains(a, "a.") || strings.Contains(a, "😀,") || strings.Contains(acc, "aa")) {
+			acc = a
+		}
+	}
+	return acc
+}
+
+func TriedSearch(items []string) string {
+	acc := "ab"
+	for _, x := range items {
+		a := acc + x
+		if strings.Contains(a, x+x) || strings.Contains(acc, x+"a") || strings.Contains(a, "") && x == "" {
+			acc += ";"
+		} else {
+			acc = a
+		}
+	}
+	return acc
+}
+
+func TriedAffixes(items []string) string {
+	acc := ""
+	for _, x := range items {
+		a := acc + x
+		if !(strings.HasPrefix(a, x+x) || strings.HasSuffix(a, "a"+x) || strings.HasPrefix(a, "") && utf8.RuneCountInString(a) > 5) {
+			acc = a
+		}
+	}
+	return acc
+}
+
+func TriedMatch(items []string) string {
+	acc := ""
+	for _, x := range items {
+		a := acc + x
+		if aPattern.MatchString(a) && !accPattern2.MatchString(acc) {
+			acc = a
+		} else {
+			acc += "a"
+		}
+	}
+	return acc
+}
+
+func TriedSplit(items []string) string {
+	acc := ""
+	for _, x := range items {
+		a := acc + "," + x
+		if !(len(strings.Split(a, ",")) > 3 || len(strings.Split(acc, ",")) > 2 && x == "") {
+			acc = a
+		}
+	}
+	return acc
+}
+
+func TriedReplace(items []string) string {
+	acc := ""
+	for _, x := range items {
+		a := acc + x + "a"
+		if utf8.RuneCountInString(strings.ReplaceAll(a, "aa", "é")) > 6 || utf8.RuneCountInString(strings.ReplaceAll(a, "a", "😀b")) < 3 {
+			acc = a
+		} else {
+			acc += x
+		}
+	}
+	return acc
+}
+
+func TriedStrip(items []string) string {
+	acc := " "
+	for _, x := range items {
+		a := acc + x
+		if utf8.RuneCountInString(strings.Trim(a, " a")) > 3 || utf8.RuneCountInString(strings.TrimRight(a, "😀 ")) < 2 {
+			acc += "b"
+		} else {
+			acc = a + " "
+		}
+	}
+	return acc
+}
+
+func TriedLower(items []string) string {
+	acc := "A"
+	for _, x := range items {
+		a := acc + x + "B"
+		if lowerASCII(a) == x || strings.Contains(lowerASCII(a), x+"b") || strings.HasSuffix(lowerASCII(a), x) && utf8.RuneCountInString(lowerASCII(a)) > 4 || strings.HasPrefix(lowerASCII(a), x+"a") || lowerASCII(a) < x {
+			acc += "Q"
+		} else {
+			acc = a
+		}
+	}
+	return acc
+}
+
+func TriedSuffix(items []string) string {
+	acc := ""
+	for _, x := range items {
+		t := acc
+		for _, y := range items {
+			t += y
+		}
+		if strings.Contains(t, x+x) || t == x {
+			acc += x
+		} else {
+			acc = t
+		}
+	}
+	return acc
+}
+
+func TriedBytes(parts [][]byte) []byte {
+	acc := []byte("")
+	for _, p := range parts {
+		a := concat(acc, p)
+		if bytes.Equal(a, p) || !bytes.Equal(a, concat(p, p)) && bytes.Compare(a, concat(p, []byte("b"))) < 0 || bytes.Compare(concat(p, []byte("a")), a) >= 0 {
+			acc = a
+		} else {
+			acc = concat(acc, []byte("z"))
 		}
 	}
 	return acc

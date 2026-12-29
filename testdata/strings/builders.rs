@@ -33,6 +33,18 @@ const ACC_PATTERN1: &[Atom] = &[
     (|c| matches!(c, '\u{e9}' | '\u{1f600}'), 0, 1),
 ];
 
+#[rustfmt::skip]
+const A_PATTERN: &[Atom] = &[
+    (|c| matches!(c, 'a'..='c'), 0, usize::MAX),
+    (|c| c == ',', 0, 1),
+    (|c| c != ',', 0, 3),
+];
+
+#[rustfmt::skip]
+const ACC_PATTERN2: &[Atom] = &[
+    (|c| c == 'a', 1, usize::MAX),
+];
+
 #[must_use]
 pub fn listed(items: &[String]) -> String {
     let mut acc = "<".to_string();
@@ -1117,6 +1129,221 @@ pub fn bound_needle(items: &[String]) -> String {
             [acc.as_str(), "b"].concat()
         } else {
             [acc.as_str(), &n].concat()
+        };
+    }
+    acc
+}
+
+#[must_use]
+pub fn tried_equal(items: &[String]) -> String {
+    let mut acc = "".to_string();
+    for x in items {
+        let a = [acc.as_str(), x].concat();
+        acc = if a.as_str() == x.as_str()
+            || [x.as_str(), x].concat().as_str() == a.as_str()
+            || a.as_str() != [x.as_str(), "a", x].concat().as_str() && a.chars().count() > 6
+        {
+            acc.clone()
+        } else {
+            a.clone()
+        };
+    }
+    acc
+}
+
+#[must_use]
+pub fn tried_order(items: &[String]) -> String {
+    let mut acc = "".to_string();
+    for x in items {
+        let a = [acc.as_str(), x].concat();
+        acc = if a.as_str() < [x.as_str(), "b"].concat().as_str()
+            || [x.as_str(), "é"].concat().as_str() >= a.as_str() && a.as_str() <= "c"
+            || "b" < a.as_str()
+        {
+            a.clone()
+        } else {
+            [acc.as_str(), "z"].concat()
+        };
+    }
+    acc
+}
+
+#[must_use]
+pub fn acc_order(items: &[String]) -> String {
+    let mut acc = "".to_string();
+    for x in items {
+        if acc.as_str() < x.as_str()
+            || [x.as_str(), "😀"].concat().as_str() > acc.as_str()
+                && acc.to_ascii_lowercase().as_str() <= x.as_str()
+        {
+            acc.push_str(x);
+        } else {
+            acc.push('q');
+        }
+    }
+    acc
+}
+
+#[must_use]
+pub fn tried_contains(items: &[String]) -> String {
+    let mut acc = "".to_string();
+    for x in items {
+        let a = [acc.as_str(), x, "."].concat();
+        acc = if a.contains("a.") || a.contains("😀,") || acc.contains("aa") {
+            acc.clone()
+        } else {
+            a.clone()
+        };
+    }
+    acc
+}
+
+#[must_use]
+pub fn tried_search(items: &[String]) -> String {
+    let mut acc = "ab".to_string();
+    for x in items {
+        let a = [acc.as_str(), x].concat();
+        acc = if a.contains(&[x.as_str(), x].concat())
+            || acc.contains(&[x.as_str(), "a"].concat())
+            || a.contains("") && x.is_empty()
+        {
+            [acc.as_str(), ";"].concat()
+        } else {
+            a.clone()
+        };
+    }
+    acc
+}
+
+#[must_use]
+pub fn tried_affixes(items: &[String]) -> String {
+    let mut acc = "".to_string();
+    for x in items {
+        let a = [acc.as_str(), x].concat();
+        acc = if a.starts_with(&[x.as_str(), x].concat())
+            || a.ends_with(&["a", x].concat())
+            || a.starts_with("") && a.chars().count() > 5
+        {
+            acc.clone()
+        } else {
+            a.clone()
+        };
+    }
+    acc
+}
+
+#[must_use]
+pub fn tried_match(items: &[String]) -> String {
+    let mut acc = "".to_string();
+    for x in items {
+        let a = [acc.as_str(), x].concat();
+        acc = if matches_pattern(&a, A_PATTERN) && !matches_pattern(&acc, ACC_PATTERN2) {
+            a.clone()
+        } else {
+            [acc.as_str(), "a"].concat()
+        };
+    }
+    acc
+}
+
+#[must_use]
+pub fn tried_split(items: &[String]) -> String {
+    let mut acc = "".to_string();
+    for x in items {
+        let a = [acc.as_str(), ",", x].concat();
+        let parts = a.split(',').map(str::to_string).collect::<Vec<_>>();
+        let parts1 = acc.split(',').map(str::to_string).collect::<Vec<_>>();
+        acc = if parts.len() > 3 || parts1.len() > 2 && x.is_empty() {
+            acc.clone()
+        } else {
+            a.clone()
+        };
+    }
+    acc
+}
+
+#[must_use]
+pub fn tried_replace(items: &[String]) -> String {
+    let mut acc = "".to_string();
+    for x in items {
+        let a = [acc.as_str(), x, "a"].concat();
+        acc = if a.replace("aa", "é").chars().count() > 6
+            || a.replace('a', "😀b").chars().count() < 3
+        {
+            a.clone()
+        } else {
+            [acc.as_str(), x].concat()
+        };
+    }
+    acc
+}
+
+#[must_use]
+pub fn tried_strip(items: &[String]) -> String {
+    let mut acc = " ".to_string();
+    for x in items {
+        let a = [acc.as_str(), x].concat();
+        acc = if a.trim_matches([' ', 'a']).chars().count() > 3
+            || a.trim_end_matches(['\u{1f600}', ' ']).chars().count() < 2
+        {
+            [acc.as_str(), "b"].concat()
+        } else {
+            [a.as_str(), " "].concat()
+        };
+    }
+    acc
+}
+
+#[must_use]
+pub fn tried_lower(items: &[String]) -> String {
+    let mut acc = "A".to_string();
+    for x in items {
+        let a = [acc.as_str(), x, "B"].concat();
+        acc = if a.to_ascii_lowercase().as_str() == x.as_str()
+            || a.to_ascii_lowercase().contains(&[x.as_str(), "b"].concat())
+            || a.to_ascii_lowercase().ends_with(x) && a.to_ascii_lowercase().chars().count() > 4
+            || a.to_ascii_lowercase()
+                .starts_with(&[x.as_str(), "a"].concat())
+            || a.to_ascii_lowercase().as_str() < x.as_str()
+        {
+            [acc.as_str(), "Q"].concat()
+        } else {
+            a.clone()
+        };
+    }
+    acc
+}
+
+#[must_use]
+pub fn tried_suffix(items: &[String]) -> String {
+    let mut acc = "".to_string();
+    for x in items {
+        let mut t = acc.clone();
+        for y in items {
+            t.push_str(y);
+        }
+        acc = if t.contains(&[x.as_str(), x].concat()) || t.as_str() == x.as_str() {
+            [acc.as_str(), x].concat()
+        } else {
+            t.clone()
+        };
+    }
+    acc
+}
+
+#[must_use]
+pub fn tried_bytes(parts: &[Vec<u8>]) -> Vec<u8> {
+    let mut acc = b"".to_vec();
+    for p in parts {
+        let a = [acc.as_slice(), p].concat();
+        acc = if a.as_slice() == p.as_slice()
+            || a.as_slice() != [p.as_slice(), p].concat().as_slice()
+                && a.as_slice() < [p.as_slice(), b"b"].concat().as_slice()
+            || [p.as_slice(), b"a"].concat().as_slice() >= a.as_slice()
+        {
+            a.clone()
+        } else {
+            [acc.as_slice(), b"z"].concat()
         };
     }
     acc
