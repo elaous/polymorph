@@ -1,0 +1,370 @@
+package shapes.v1
+
+function fba(a: list<int64>) -> stream<int64> { a.filter(x, x >= 0) }
+
+function fbb(b: int64, a: list<int64>) -> stream<int64> { require b >= 0, "neg"
+  a.filter(x, x >= 0).map(y, b / y) }
+
+function fbc(a: list<int64>, b: int64) -> stream<int64> { a.map(x, x * b) }
+
+function fbd(a: list<int64>) -> stream<int64> { a.map(x, 100 / x).map(y, y * y) }
+
+function fbe(a: list<int64>, b: int64) -> stream<int64> { a.filter(x, x % b == 0) }
+
+function fbf(a: int8, b: int8) -> stream<int8> { [a + b, a, a * b] }
+
+function fbg(a: int64) -> stream<int64> { lists.range(a % 20).map(x, a / (x - 3)) }
+
+function fbh(a: list<string>, b: string) -> stream<string> { let l = b + "!"
+  require size(a) < 1000, "many " + b
+  a.filter(x, x != b).map(y, y + l) }
+
+struct Sbi { k: string
+  j: int64 }
+function fbi(a: list<string>) -> stream<Sbi> { a.map(x, Sbi{k: x, j: int64(size(x))}) }
+
+function fbj(a: list<int64>, b: list<int64>) -> stream<int64> { a.map(x, x + 1).map(y, y * 2) }
+
+function fbk(a: string) -> stream<string> { a.split(",").map(x, x) }
+
+function fbl(a: list<int64>) -> stream<int64> { hbl(a) }
+function hbl(a: list<int64>) -> stream<int64> { a.map(x, 100 / x) }
+
+function fbm(a: list<int64>) -> stream<int64> { hbm(a.map(x, x + 1)) }
+private function hbm(a: list<int64>) -> stream<int64> { a.map(x, 100 / x) }
+
+function fbn(a: list<int64>, b: bool) -> stream<int64> { b ? a.map(x, x + 1) : a.filter(y, y > 0) }
+
+function fbo(a: set<int8>) -> stream<int8> { list(a) }
+
+function fbp(a: map<string, int64>, b: list<string>) -> stream<int64> { b.map(x, a[x]) }
+
+function fbq(a: list<int64>, b: list<int64>) -> stream<int64> { a.map(x, x + 1) + b.filter(y, y > 0) }
+
+function fbr(a: int64) -> stream<bool> { require a != 0
+  [] }
+
+function fbs(a: bytes) -> stream<bytes> { [a, a + b"x"] }
+
+function fbt(a: bool, b: int64, c: int64) -> list<int64> { [a ? b : c, b] }
+
+function fbu(a: bool, b: int64, c: int64) -> list<int64> { [a ? b / c : c, b] }
+
+function fbv(a: bool, b: string, c: string) -> list<string> { [a ? b : c, b] }
+
+function fbw(a: bool) -> list<int64> { [a ? 1 : 2] }
+
+function fbx(a: bool, b: int64, c: int64) -> map<string, int64> { {"x": a ? b : c} }
+
+function fby(a: bool, b: int64, c: int64) -> set<int64> { set([a ? b : c]) }
+
+struct Sbz { k: int64 }
+function fbz(a: bool, b: int64, c: int64) -> Sbz { Sbz{k: a ? b : c} }
+
+struct Sca { k: int64 }
+function fca(a: bool, b: int64, c: int64) -> list<Sca> { [Sca{k: a ? b : c}] }
+
+function fcb(a: bool, b: int64, c: int64) -> int64 { hcb(a ? b : c) }
+function hcb(a: int64) -> int64 { a }
+
+function fcc(a: bool, b: int64, c: int64) -> int64 { (a ? b : c) + 1 }
+
+function fcd(a: bool, b: int64, c: int64) -> int64 { math.least(a ? b : c, b) }
+
+function fce(a: bool, b: string, c: string) -> string { (a ? b : c) + b }
+
+function fcf(a: bool, b: int64, c: int64) -> stream<int64> { [a ? b : c, b] }
+
+function fcg(a: bool, b: int64, c: int64) -> (quotient: int64, remainder: int64) { (quotient: a ? b : c, remainder: b) }
+
+function fch(a: list<int64>) -> list<int64> { a.map(x, x > 0 ? x : 0) }
+
+function fci(a: list<int64>) -> list<int64> { a.map(x, x > 0 ? 100 / x : 0) }
+
+function fcj(a: bool, b: bytes, c: bytes) -> list<bytes> { [a ? b : c] }
+
+function fck(a: bool, b: int64, c: int64) -> list<int64> { [a ? (b > 0 ? b : c) : c] }
+
+function fcl(a: bool, b: int64, c: int64) -> list<int64> { let l = [a ? b : c, b]
+  l }
+
+function fcm(a: bool, b: int64, c: int64) -> int64 { let l = a ? b / c : c
+  l + 1 }
+
+function fcn(a: bool, b: int64, c: int64) -> int64 { a ? b / c : c * 2 }
+
+function fco(a: bool, b: int64, c: int64) -> list<int64> { [a ? b : c, !a ? b : c] }
+
+function fcp(a: int64, b: string, c: list<int64>) -> int64 { a + size(b) + size(c) }
+
+function fcq(a: int64, b: int64) -> int64 { a > b ? a : b }
+
+function fcr(a: bool, b: bool, c: bool) -> int64 { a && b && c ? 1 : 2 }
+
+function fcs(a: int64, b: int64) -> string { a + 1 > b ? "x" : "y" }
+
+function fct(a: int64, b: int64) -> int64 { require a < b, "bad input value"
+  a }
+
+function fcu(a: int64) -> bool { a >= 0 && a < 10 }
+
+function fcv(a: int64) -> int64 { require a >= 0 && a <= 1000000, "range"
+  a }
+
+function fcw(a: string, b: string) -> bool { a.contains(b + b) }
+
+function fcx(a: string, b: string, c: string) -> bool { a.contains(b + c + "xyz" + b) }
+
+function fcy(a: string, b: string) -> bool { a.startsWith(b) && a.endsWith(b) }
+
+function fcz(a: list<int64>, b: list<int64>, c: list<int64>) -> int64 { let l = a + b + c
+  size(l) }
+
+function fda(a: list<int64>, b: list<int64>) -> list<int64> { let l = a + [1] + b
+  l }
+
+function fdb(a: string, b: string) -> string { let l = a + "-" + b
+  l + l }
+
+function fdc(a: int64, b: int64) -> int64 { let l = a * b + a
+  let m = l / b
+  m + l }
+
+function fdd(a: int64, b: int64) -> int64 { let l = hdd(a, b)
+  l + 1 }
+function hdd(a: int64, b: int64) -> int64 { a / b }
+
+function fde(a: int64, b: int64) -> int64 { hde(a + 1, b) }
+function hde(a: int64, b: int64) -> int64 { a / b }
+
+function fdf(a: map<string, int64>, b: string) -> int64 { a[b] }
+
+function fdg(a: map<string, string>, b: string) -> string { a[b] }
+
+struct Sdh { k: int64 }
+function fdh(a: map<string, Sdh>, b: string) -> Sdh { a[b] }
+
+function fdi(a: list<string>, b: int64) -> string { a[b] }
+
+function fdj(a: list<int64>, b: int64) -> int64 { let l = a[b] + a[b + 1]
+  l }
+
+struct Sdk { k: string
+  j: int64 }
+function fdk(a: string, b: int64) -> Sdk { Sdk{k: a + "x", j: b} }
+
+struct Sdl { k: string
+  j: int64 }
+function fdl(a: string, b: int64) -> int64 { let l = Sdl{k: a, j: b}
+  l.j }
+
+function fdm(a: int64, b: int64, c: int64) -> list<int64> { [a + b, b, c] }
+
+function fdn(a: string, b: int64) -> map<string, int64> { {a: b, "b": 100 / b} }
+
+function fdo(a: string, b: string) -> set<string> { set([a, b]) }
+
+function fdp(a: list<string>) -> int64 { let l = set(a)
+  size(l) }
+
+function fdq(a: set<string>) -> list<string> { list(a) }
+
+function fdr(a: map<string, int64>) -> list<string> { a.map(x, x) }
+
+function fds(a: list<int64>, b: int64) -> list<int64> { a.filter(x, x > b) }
+
+function fdt(a: list<int64>, b: int64) -> list<int64> { a.map(x, x * b) }
+
+function fdu(a: list<int64>, b: int64) -> bool { a.all(x, x > b) && a.exists(y, y == b) }
+
+function fdv(a: list<int64>, b: int64) -> int64 { reduce(a, x, y, b, y + x * b) }
+
+function fdw(a: list<string>) -> string { reduce(a, x, y, "", y + x) }
+
+function fdx(a: list<int64>, b: list<int64>) -> int64 { reduce(lists.range(size(a)), x, y, 0, y + a[x] * b[x]) }
+
+function fdy(a: float64, b: int64) -> int32 { let l = int32(a)
+  l + int32(b) }
+
+function fdz(a: bytes, b: string) -> string { string(a + bytes(b)) }
+
+function ffa(a: string) -> string { a.lowerAscii().replace("aaaaaaa", "bbbbbbbbbbb").strip("xy") }
+
+function ffb(a: string, b: bool) -> list<string> { let l = a.split(",")
+  l }
+
+function ffc(a: string) -> bool { a.matches("^[a-z]+$") }
+
+function ffd(a: int64, b: int64) -> (quotient: int64, remainder: int64) { (quotient: a / b, remainder: a % b) }
+
+function ffe(a: int64) -> int64 { let (quotient: l, remainder: m) = hfe(a)
+  l + m }
+function hfe(a: int64) -> (quotient: int64, remainder: int64) { (quotient: a, remainder: a) }
+
+struct Sff { k?: string
+  j?: int64 }
+function fff(a: Sff) -> int64 { has(a.k) ? size(a.k) : a.j }
+
+function ffg(a: string, b: string) -> bool { a == b || a != "" && b == "" }
+
+function ffh(a: int64, b: string) -> int64 { require a > 0, "value must be positive: " + b
+  a }
+
+function ffi(a: float64, b: float64) -> float64 { math.sqrt(a) + math.greatest(a, b) }
+
+const QFJ = 100
+function ffj(a: int64) -> int64 { a % QFJ }
+
+function ffk(a: int64, b: int64) -> int64 { let l = a > 0 ? b / a : a > 1 ? b : 2
+  l + 1 }
+
+host Tfl { function hfl(a: string) -> string }
+function ffl(a: string) -> string { hfl(a) }
+
+host Tfm { function hfm(a: string, b: int64) -> string }
+function ffm(a: string, b: int64) -> string { require b > 0, "bad"
+  hfm(a + "xx", b + 1) }
+
+host Tfn { function hfn(a: string) -> string }
+function ffn(a: string, b: bool) -> string { b ? "dropped" : hfn(a) }
+
+host Tfo { function hfo(a: string) -> string }
+function ffo(a: string, b: string) -> string { gfo(a + " " + b) }
+private function gfo(c: string) -> string { hfo(c) }
+
+host Tfp { function hfp(a: string, b: list<int64>, c: int64) -> int64 }
+function ffp(a: string, b: list<int64>, c: int64) -> int64 { hfp(a, b.map(x, x + c), 100 / c) }
+
+function ffq(a: bool, b: int64, c: int64) -> stream<int64> { [a ? cel.bind(l, math.least(b, c), l) : c] }
+
+function ffr(a: bool, b: int64, c: int64) -> stream<int64> { [b, a ? cel.bind(l, math.least(b, c), math.greatest(l, b)) : c] }
+
+function ffs(a: list<int64>, c: int64) -> stream<int64> { a.map(x, x == c ? cel.bind(l, math.least(x, c), l) : c) }
+
+function fft(a: bool, b: string, c: string) -> stream<string> { [a ? cel.bind(l, b + "x", l) : c] }
+
+function ffu(a: bool, b: string, c: string) -> list<string> { [a ? cel.bind(l, b + "x", l) : c] }
+
+function ffv(a: bool, b: int64, c: int64) -> stream<int64> { [a ? cel.bind(l, a ? cel.bind(m, math.least(b, c), m) : b, l) : c] }
+
+function ffw(a: list<int64>, b: list<int64>) -> stream<int64> { size(a) > 0 ? a : [b[1] + size(a)] }
+
+function ffx(a: list<int64>, b: list<int64>) -> stream<int64> { size(a) > 0 ? [b[1] + size(a)] : a }
+
+function ffy(a: list<int64>, b: list<int64>) -> stream<int64> { size(a) > 0 ? [b[1] + size(a)] : [b[1] + size(a)] }
+
+function ffz(a: list<int64>, b: list<int64>) -> stream<int64> { 10 / size(a) > 0 ? a.map(x, x / b[0]) : a.map(x, x / b[0]) }
+
+function fga(a: list<int64>, b: list<int64>) -> stream<int64> { size(a) > 0 ? (size(b) > 0 ? [b[1] + 1] : a.map(x, x + b[2])) : [b[0], b[1] + b[2]] }
+
+function fgb(a: list<int64>, b: list<int64>) -> stream<int64> { [b[1] + 1] + (size(a) > 0 ? a : [b[1] + size(a)]) }
+
+function fgc(a: list<int64>, b: list<int64>) -> stream<int64> { [b[1]] + a.map(x, x + b[0]) + [b[2] + b[0]] }
+
+function fgd(a: list<int64>, b: list<int64>) -> stream<int64> { (size(a) > 0 ? a.filter(x, x > b[0]) : [b[0]]) + (size(b) > 0 ? [a[0] + 1] : b) }
+
+function fge(a: list<int64>, b: list<int64>) -> stream<int64> { a.map(x, x + b[x] * b[0]) }
+
+function fgf(a: list<int64>, b: list<int64>) -> stream<int64> { a.filter(x, b[x] > 0).map(x, b[x] + 1) }
+
+function fgg(a: list<int64>, b: list<int64>) -> stream<int64> { lists.range(size(a)).map(x, a[x] + b[x]) }
+
+function fgh(a: list<int64>, b: list<int64>) -> stream<int64> { hgh(a + [b[0]], b[1] + 1) }
+function hgh(a: list<int64>, c: int64) -> stream<int64> { a.map(x, x + c) }
+
+function fgi(a: list<int64>, b: list<int64>) -> stream<int64> { size(a) > 0 ? hgi(a, b[1] + 1) : hgi(b, a[1] + 1) }
+function hgi(a: list<int64>, c: int64) -> stream<int64> { a.map(x, x + c) }
+
+function fgj(a: list<int64>, b: list<int64>) -> stream<int64> { [a[0]] + hgj(a, b[0] / 2) }
+function hgj(a: list<int64>, c: int64) -> stream<int64> { a.map(x, x + c) }
+
+struct Sgk { k: string
+  j: int64 }
+function fgk(a: list<string>, b: bool) -> stream<Sgk> { b ? a.map(x, Sgk{k: x, j: 1}) : [] }
+
+struct Sgl { k: string
+  j: int64 }
+function fgl(a: list<int64>) -> stream<Sgl> { a.map(x, Sgl{k: "x", j: 100 / x}) }
+
+struct Sgm { k: string
+  j: int64 }
+function fgm(a: list<string>) -> list<Sgm> { a.map(x, Sgm{k: x, j: size(x)}) }
+
+struct Sgn { k: string
+  j: int64 }
+function fgn(a: string, b: int64) -> list<Sgn> { [Sgn{k: a, j: b}, Sgn{k: a + "x", j: b + 1}] }
+
+struct Sgo { k: list<int64> }
+function fgo(a: Sgo, b: int64) -> int64 { a.k[b] + a.k[0] }
+
+struct Sgp { k: int64 }
+function fgp(a: list<Sgp>, b: int64) -> int64 { a[b].k }
+
+function fgq(a: list<int64>) -> list<int64> { lists.range(size(a)).map(x, x * 2) }
+
+function fgr(a: int64) -> list<int64> { lists.range(a).map(x, x * 2) }
+
+function fgs(a: map<string, int64>, b: string) -> int64 { b in a ? a[b] : 0 }
+
+function fgt(a: map<string, int64>, b: string) -> bool { b in a && a[b] > 0 }
+
+function fgu(a: string, b: string) -> bool { a.startsWith(b) || a.endsWith(b) || a.contains(b) }
+
+function fgv(a: string, b: string) -> string { a.startsWith(b) || a.endsWith("xyz") ? a : b }
+
+function fgw(a: string) -> bool { a.contains("a rather long literal to look for") }
+
+function fgx(a: list<string>, b: string) -> string { reduce(a, x, y, b, y + ", " + x + b) }
+
+function fgy(a: list<string>, b: string) -> string { reduce(a, x, y, b, y + (x == b ? "same as before" : x)) }
+
+function fgz(a: int64, b: uint32) -> int8 { int8(a) + int8(b) }
+
+function fha(a: list<int64>) -> list<int16> { a.map(x, int16(x)) }
+
+function fhb(a: float64, b: float64) -> float64 { math.least(a, b) * math.abs(a) + math.sqrt(b) }
+
+function fhc(a: list<int64>, b: list<int64>, c: int64) -> list<int64> { a + [c] + b + [c, 1] }
+
+function fhd(a: list<int64>, b: list<int64>) -> int64 { a[b[0]] * b[a[1]] }
+
+function fhe(a: list<int64>, b: int64) -> bool { !a.exists(x, b * 0 == x) }
+
+function fhf(a: list<int64>, b: int64) -> bool { !a.all(x, x != b && x > 0) }
+
+function fhg(a: int64, b: int64, c: int64, d: int64) -> bool { a < b && b < c && c < d || d == a }
+
+function fhh(a: int64, b: int64, c: int64, d: int64) -> int64 { a + b * c - d % a }
+
+function fhi(a: int64, b: int64) -> int64 { -a * (b - 1) }
+
+function fhj(a: float64, b: float64, c: float64) -> float64 { (a + b) * (b - c) / (a * c + 1.0) }
+
+function fhk(a: int64, b: int64) -> int64 { a > 0 ? b : (a < -5 ? a : (b > 7 ? 1 : 2)) }
+
+function fhl(a: int64, b: int64) -> int64 { a > 0 ? b / a : (a < -5 ? a * b : (b > 7 ? 1 : 2)) }
+
+function fhm(a: list<int64>, b: map<int64, string>) -> stream<string> { a.filter(x, x in b).map(y, b[y]) }
+
+function fhn(a: map<string, int64>) -> stream<string> { a.map(x, x + "!") }
+
+function fho(a: map<string, int64>) -> stream<int64> { hho(a) }
+private function hho(a: map<string, int64>) -> stream<int64> { a.map(x, 100 / a[x]) }
+
+function fhp(a: string, b: int64) -> string { require b > 0, "bad " + a + " and more " + a
+  a }
+
+function fhq(a: list<string>) -> set<string> { set(a.map(x, x + "x")) }
+
+function fhr(a: list<string>, b: string) -> map<string, string> { reduce(a, x, y, {}, x in y ? y : {x: b}) }
+
+struct Shs { k?: string
+  j?: int64 }
+function fhs(a: string, b: bool) -> Shs { b ? Shs{k: a} : Shs{j: 1} }
+
+struct Sht { k?: string }
+function fht(a: list<Sht>) -> list<string> { a.filter(x, has(x.k)).map(y, y.k) }
+
+struct Shu { k: int64 }
+struct Uhu { j: Shu }
+function fhu(a: Uhu, b: int64) -> Uhu { Uhu{j: Shu{k: a.j.k + b}} }
