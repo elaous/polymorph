@@ -24,11 +24,11 @@ Or run **Extensions: Install from VSIX...** from the command palette.
 When a `.poly` file is opened or saved, the extension runs the installed `polymorph` CLI:
 
 ```sh
-# from a checkout of the repository
-go install ./cmd/polymorph
+go install github.com/elaous/polymorph/cmd/polymorph@latest
 ```
 
-The `v0.1.0` release cannot read `.poly` files, so `go install ...@latest` MUST NOT be used.
+`.poly` files require `v0.2.0` or later. Until `v0.2.0` is released, `@latest` is `v0.1.0`, which cannot read
+them, so run `go install ./cmd/polymorph` from a checkout of the repository instead.
 
 - The CLI has no check-only mode. The extension runs `polymorph compile --lang go` into a new temporary directory and
   deletes it. Nothing is written into the workspace. No shell is used.
