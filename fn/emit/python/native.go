@@ -14,7 +14,6 @@ func (g *generator) nativeSource(hosts []*ir.HostService) string {
 	var classes strings.Builder
 	var structs []string
 	var imports []ir.Code
-	sequence := false
 	seen := map[*ir.Message]bool{}
 	var use func(ir.Type)
 	use = func(t ir.Type) {
@@ -30,24 +29,24 @@ func (g *generator) nativeSource(hosts []*ir.HostService) string {
 			use(f.Type)
 		}
 	}
+	outside := g.imports
+	g.imports = map[string]bool{}
 	for _, h := range hosts {
 		native := h.Natives["python"]
 		imports = append(imports, native.Imports...)
 		for _, m := range h.Methods {
 			for _, p := range m.Params {
 				use(p.Type)
-				sequence = sequence || p.Type.Kind == ir.List
 			}
 			use(m.Result)
 		}
 		g.implementation(&classes, h, native)
 	}
+	standardLines := strings.FieldsFunc(g.importSource(), func(r rune) bool { return r == '\n' })
+	g.imports = outside
 	slices.Sort(structs)
 	const future = "from __future__ import annotations"
-	var standardLines, own []string
-	if sequence {
-		standardLines = []string{"from collections.abc import Sequence"}
-	}
+	var own []string
 	if len(structs) > 0 {
 		_, module, _ := strings.Cut(ModulePath(g.file), "/")
 		own = []string{"from ." + module + " import " + strings.Join(slices.Compact(structs), ", ")}

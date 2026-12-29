@@ -201,3 +201,35 @@ host I {
 		t.Errorf("got %v", err)
 	}
 }
+
+func TestNativePythonImportsCollections(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "t.poly")
+	source := `package t.v1
+
+host H {
+  function f(a: map<string, int64>, b: set<string>, c: list<string>) -> int64 {
+    native python {
+      return 1
+    }
+  }
+}
+`
+	if err := os.WriteFile(path, []byte(source), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	files, err := compile.File(path, "python")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out string
+	for name, text := range files {
+		if strings.HasSuffix(name, "_native.py") {
+			out = text
+		}
+	}
+	for _, name := range []string{"Mapping", "Sequence", "Set as AbstractSet"} {
+		if !strings.Contains(out, "from collections.abc import "+name+"\n") {
+			t.Errorf("missing import of %s in:\n%s", name, out)
+		}
+	}
+}
