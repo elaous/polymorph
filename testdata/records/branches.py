@@ -194,6 +194,100 @@ def doubled(a: Sequence[str], n: int) -> Iterator[str]:
     return items()
 
 
+def picked(
+    a: Sequence[int],
+    first_long_parameter_name: int,
+    second_long_parameter_name: int,
+) -> int:
+    """a: int64 items, -2**63 to 2**63 - 1.
+    first_long_parameter_name, second_long_parameter_name: int64, -2**63 to 2**63 - 1.
+    """
+    first_long_parameter_name = operator.index(first_long_parameter_name)
+    second_long_parameter_name = operator.index(second_long_parameter_name)
+    if first_long_parameter_name > 10 and second_long_parameter_name > 20 and first_long_parameter_name != second_long_parameter_name:
+        picked = operator.index(_at(a, operator.index(_at(a, 0))))
+    else:
+        picked = operator.index(_at(a, operator.index(_at(a, 1))))
+    return _int64(picked + 1)
+
+
+def stepped(a: Sequence[int]) -> int:
+    """a: int64 items, -2**63 to 2**63 - 1."""
+    acc = 0
+    for x in map(operator.index, a):
+        if x > 0:
+            acc = _int64(acc + operator.index(_at(a, operator.index(_at(a, 0)))))
+        else:
+            acc = _int64(acc + operator.index(_at(a, operator.index(_at(a, 0)))))
+    return acc
+
+
+def nested(a: Sequence[int], flag: bool, n: int) -> int:
+    """a: int64 items, -2**63 to 2**63 - 1.
+    n: int64, -2**63 to 2**63 - 1.
+    """
+    n = operator.index(n)
+    if flag:
+        if n > 0:
+            result = operator.index(_at(a, operator.index(_at(a, 0))))
+        else:
+            result = operator.index(_at(a, operator.index(_at(a, 0))))
+        v = result
+    else:
+        v = 3
+    return v
+
+
+def repeated(a: Sequence[int], flag: bool) -> Iterator[int]:
+    """The iterator can be read once.
+
+    a: int64 items, -2**63 to 2**63 - 1.
+    """
+
+    def items() -> Iterator[int]:
+        if flag:
+            yield operator.index(_at(a, operator.index(_at(a, 0))))
+        else:
+            yield operator.index(_at(a, operator.index(_at(a, 0))))
+
+    return items()
+
+
+def measured(
+    a_with_a_very_long_name_that_goes_on_and_on: Sequence[int],
+    b: Sequence[int],
+) -> Iterator[int]:
+    """The iterator can be read once.
+
+    a_with_a_very_long_name_that_goes_on_and_on, b: int64 items, -2**63 to 2**63 - 1.
+    """
+
+    def items() -> Iterator[int]:
+        if len(a_with_a_very_long_name_that_goes_on_and_on) > 0:
+            for item in map(operator.index, a_with_a_very_long_name_that_goes_on_and_on):
+                yield item
+        else:
+            yield (
+                _int64(operator.index(_at(b, 1)) + len(a_with_a_very_long_name_that_goes_on_and_on))
+            )
+
+    return items()
+
+
+def offset(a: Sequence[int]) -> Iterator[int]:
+    """The iterator can be read once.
+
+    a: int64 items, -2**63 to 2**63 - 1.
+    """
+
+    def items() -> Iterator[int]:
+        for item in map(operator.index, a):
+            item1 = _int64(operator.index(_at(a, 0)) + item)
+            yield item1
+
+    return items()
+
+
 _T = TypeVar("_T")
 
 

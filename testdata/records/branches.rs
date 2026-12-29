@@ -181,6 +181,84 @@ pub fn doubled(a: &[String], n: i64) -> impl Iterator<Item = Result<String, Erro
     until_error(items)
 }
 
+pub fn picked(
+    a: &[i64],
+    first_long_parameter_name: i64,
+    second_long_parameter_name: i64,
+) -> Result<i64, Error> {
+    let picked = if first_long_parameter_name > 10
+        && second_long_parameter_name > 20
+        && first_long_parameter_name != second_long_parameter_name
+    {
+        let item = *item_at(a, 0)?;
+        *item_at(a, item)?
+    } else {
+        let item = *item_at(a, 1)?;
+        *item_at(a, item)?
+    };
+    picked.checked_add(1).ok_or(Error::Overflow)
+}
+
+pub fn stepped(a: &[i64]) -> Result<i64, Error> {
+    let mut acc = 0_i64;
+    for &x in a {
+        let _ = x > 0;
+        let item = *item_at(a, 0)?;
+        let item1 = *item_at(a, item)?;
+        acc = acc.checked_add(item1).ok_or(Error::Overflow)?;
+    }
+    Ok(acc)
+}
+
+pub fn nested(a: &[i64], flag: bool, n: i64) -> Result<i64, Error> {
+    if flag {
+        let _ = n > 0;
+        let item = *item_at(a, 0)?;
+        Ok(*item_at(a, item)?)
+    } else {
+        Ok(3)
+    }
+}
+
+pub fn repeated(a: &[i64], flag: bool) -> impl Iterator<Item = Result<i64, Error>> + '_ {
+    let _ = flag;
+    let items = std::iter::once_with(move || -> Result<i64, Error> {
+        let item = *item_at(a, 0)?;
+        Ok(*item_at(a, item)?)
+    });
+    until_error(items)
+}
+
+pub fn measured<'a>(
+    a_with_a_very_long_name_that_goes_on_and_on: &'a [i64],
+    b: &'a [i64],
+) -> impl Iterator<Item = Result<i64, Error>> + 'a {
+    let items: Box<dyn Iterator<Item = Result<i64, Error>> + 'a> =
+        if !a_with_a_very_long_name_that_goes_on_and_on.is_empty() {
+            let items = a_with_a_very_long_name_that_goes_on_and_on
+                .iter()
+                .copied()
+                .map(Ok);
+            Box::new(items)
+        } else {
+            let items = std::iter::once_with(move || -> Result<i64, Error> {
+                let item = *item_at(b, 1)?;
+                item.checked_add(a_with_a_very_long_name_that_goes_on_and_on.len() as i64)
+                    .ok_or(Error::Overflow)
+            });
+            Box::new(items)
+        };
+    until_error(items)
+}
+
+pub fn offset(a: &[i64]) -> impl Iterator<Item = Result<i64, Error>> + '_ {
+    let items = a.iter().map(move |&item| -> Result<i64, Error> {
+        let item1 = *item_at(a, 0)?;
+        item1.checked_add(item).ok_or(Error::Overflow)
+    });
+    until_error(items)
+}
+
 fn div_i64(a: i64, b: i64) -> Result<i64, Error> {
     if b == 0 {
         return Err(Error::DivisionByZero);

@@ -33,3 +33,25 @@ function lazy(a: list<string>, n: int64) -> stream<string> { [""] + (10 / n > 0 
 function split(s: string, n: int64) -> stream<string> { 10 / n > 0 ? s.split(",") : s.split(",") }
 
 function doubled(a: list<string>, n: int64) -> stream<string> { lazy(a + a, n) }
+
+function picked(a: list<int64>, first_long_parameter_name: int64, second_long_parameter_name: int64) -> int64 {
+  let picked = first_long_parameter_name > 10 && second_long_parameter_name > 20 && first_long_parameter_name != second_long_parameter_name ? a[a[0]] : a[a[1]]
+  picked + 1
+}
+
+function stepped(a: list<int64>) -> int64 {
+  reduce(a, x, acc, 0, x > 0 ? acc + a[a[0]] : acc + a[a[0]])
+}
+
+function nested(a: list<int64>, flag: bool, n: int64) -> int64 {
+  let v = flag ? (n > 0 ? a[a[0]] : a[a[0]]) : 3
+  v
+}
+
+function repeated(a: list<int64>, flag: bool) -> stream<int64> { flag ? [a[a[0]]] : [a[a[0]]] }
+
+function measured(a_with_a_very_long_name_that_goes_on_and_on: list<int64>, b: list<int64>) -> stream<int64> {
+  size(a_with_a_very_long_name_that_goes_on_and_on) > 0 ? a_with_a_very_long_name_that_goes_on_and_on : [b[1] + size(a_with_a_very_long_name_that_goes_on_and_on)]
+}
+
+function offset(a: list<int64>) -> stream<int64> { a.map(item, a[0] + item) }

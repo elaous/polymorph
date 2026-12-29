@@ -211,4 +211,74 @@ Stream<std::string> Doubled(std::span<const std::string> a, std::int64_t n) {
   }
 }
 
+std::int64_t Picked(std::span<const std::int64_t> a,
+                    std::int64_t first_long_parameter_name,
+                    std::int64_t second_long_parameter_name) {
+  std::int64_t picked;
+  if (first_long_parameter_name > 10 && second_long_parameter_name > 20 &&
+          first_long_parameter_name != second_long_parameter_name) {
+    picked = CheckedAt(a, CheckedAt(a, 0));
+  } else {
+    picked = CheckedAt(a, CheckedAt(a, 1));
+  }
+  return CheckedAdd(picked, std::int64_t{1});
+}
+
+std::int64_t Stepped(std::span<const std::int64_t> a) {
+  std::int64_t acc = 0;
+  for (std::int64_t x : a) {
+    if (x > 0) {
+      acc = CheckedAdd(acc, CheckedAt(a, CheckedAt(a, 0)));
+    } else {
+      acc = CheckedAdd(acc, CheckedAt(a, CheckedAt(a, 0)));
+    }
+  }
+  return acc;
+}
+
+std::int64_t Nested(std::span<const std::int64_t> a, bool flag, std::int64_t n) {
+  std::int64_t v;
+  if (flag) {
+    std::int64_t result;
+    if (n > 0) {
+      result = CheckedAt(a, CheckedAt(a, 0));
+    } else {
+      result = CheckedAt(a, CheckedAt(a, 0));
+    }
+    v = result;
+  } else {
+    v = 3;
+  }
+  return v;
+}
+
+Stream<std::int64_t> Repeated(std::span<const std::int64_t> a, bool flag) {
+  if (flag) {
+    co_yield CheckedAt(a, CheckedAt(a, 0));
+  } else {
+    co_yield CheckedAt(a, CheckedAt(a, 0));
+  }
+}
+
+Stream<std::int64_t> Measured(
+    std::span<const std::int64_t> a_with_a_very_long_name_that_goes_on_and_on,
+    std::span<const std::int64_t> b) {
+  if (!a_with_a_very_long_name_that_goes_on_and_on.empty()) {
+    for (std::int64_t item : a_with_a_very_long_name_that_goes_on_and_on) {
+      co_yield item;
+    }
+  } else {
+    co_yield CheckedAdd(CheckedAt(b, 1),
+            static_cast<std::int64_t>(
+                a_with_a_very_long_name_that_goes_on_and_on.size()));
+  }
+}
+
+Stream<std::int64_t> Offset(std::span<const std::int64_t> a) {
+  for (std::int64_t item : a) {
+    const std::int64_t item1 = CheckedAdd(CheckedAt(a, 0), item);
+    co_yield item1;
+  }
+}
+
 }  // namespace branches::v1

@@ -275,6 +275,177 @@ func Doubled(a []string, n int64) iter.Seq2[string, error] {
 	}
 }
 
+func Picked(a []int64, firstLongParameterName, secondLongParameterName int64) (int64, error) {
+	var picked int64
+	if firstLongParameterName > 10 && secondLongParameterName > 20 && firstLongParameterName != secondLongParameterName {
+		item, err := at(a, 0)
+		if err != nil {
+			return 0, err
+		}
+		picked, err = at(a, item)
+		if err != nil {
+			return 0, err
+		}
+	} else {
+		item, err := at(a, 1)
+		if err != nil {
+			return 0, err
+		}
+		picked, err = at(a, item)
+		if err != nil {
+			return 0, err
+		}
+	}
+	return addInt(picked, 1)
+}
+
+func Stepped(a []int64) (int64, error) {
+	acc := int64(0)
+	for _, x := range a {
+		if x > 0 {
+			item, err := at(a, 0)
+			if err != nil {
+				return 0, err
+			}
+			item1, err := at(a, item)
+			if err != nil {
+				return 0, err
+			}
+			acc, err = addInt(acc, item1)
+			if err != nil {
+				return 0, err
+			}
+		} else {
+			item, err := at(a, 0)
+			if err != nil {
+				return 0, err
+			}
+			item1, err := at(a, item)
+			if err != nil {
+				return 0, err
+			}
+			acc, err = addInt(acc, item1)
+			if err != nil {
+				return 0, err
+			}
+		}
+	}
+	return acc, nil
+}
+
+func Nested(a []int64, flag bool, n int64) (int64, error) {
+	var v int64
+	if flag {
+		var result int64
+		if n > 0 {
+			item, err := at(a, 0)
+			if err != nil {
+				return 0, err
+			}
+			result, err = at(a, item)
+			if err != nil {
+				return 0, err
+			}
+		} else {
+			item, err := at(a, 0)
+			if err != nil {
+				return 0, err
+			}
+			result, err = at(a, item)
+			if err != nil {
+				return 0, err
+			}
+		}
+		v = result
+	} else {
+		v = 3
+	}
+	return v, nil
+}
+
+// The sequence is meant to be iterated once.
+func Repeated(a []int64, flag bool) iter.Seq2[int64, error] {
+	return func(yield func(int64, error) bool) {
+		if flag {
+			item, err := at(a, 0)
+			if err != nil {
+				yield(0, err)
+				return
+			}
+			item1, err := at(a, item)
+			if err != nil {
+				yield(0, err)
+				return
+			}
+			if !yield(item1, nil) {
+				return
+			}
+		} else {
+			item, err := at(a, 0)
+			if err != nil {
+				yield(0, err)
+				return
+			}
+			item1, err := at(a, item)
+			if err != nil {
+				yield(0, err)
+				return
+			}
+			if !yield(item1, nil) {
+				return
+			}
+		}
+	}
+}
+
+// The sequence is meant to be iterated once.
+func Measured(aWithAVeryLongNameThatGoesOnAndOn, b []int64) iter.Seq2[int64, error] {
+	return func(yield func(int64, error) bool) {
+		if len(aWithAVeryLongNameThatGoesOnAndOn) > 0 {
+			for _, item := range aWithAVeryLongNameThatGoesOnAndOn {
+				if !yield(item, nil) {
+					return
+				}
+			}
+		} else {
+			item, err := at(b, 1)
+			if err != nil {
+				yield(0, err)
+				return
+			}
+			sum, err := addInt(item, int64(len(aWithAVeryLongNameThatGoesOnAndOn)))
+			if err != nil {
+				yield(0, err)
+				return
+			}
+			if !yield(sum, nil) {
+				return
+			}
+		}
+	}
+}
+
+// The sequence is meant to be iterated once.
+func Offset(a []int64) iter.Seq2[int64, error] {
+	return func(yield func(int64, error) bool) {
+		for _, item := range a {
+			item1, err := at(a, 0)
+			if err != nil {
+				yield(0, err)
+				return
+			}
+			item2, err := addInt(item1, item)
+			if err != nil {
+				yield(0, err)
+				return
+			}
+			if !yield(item2, nil) {
+				return
+			}
+		}
+	}
+}
+
 type signed interface {
 	~int8 | ~int16 | ~int32 | ~int64
 }

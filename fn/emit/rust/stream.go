@@ -72,7 +72,7 @@ func (b *body) streamItems() {
 		write(slot{})
 		return
 	}
-	expression := b.try(b.indent, write, slot{})
+	expression := b.final(b.indent, write, slot{})
 	switch {
 	case annotation == "" && !strings.Contains(expression, "\n") && len(expression) < 40:
 		expression = b.final(b.indent, write, slot{})
@@ -116,22 +116,11 @@ type writer func(slot)
 
 // final returns what write prints, without its first indent.
 func (b *body) final(indent int, write writer, s slot) string {
-	outer, at := b.out, b.indent
-	b.out, b.indent = strings.Builder{}, indent
-	write(s)
-	text := strings.TrimSuffix(b.out.String(), "\n")
-	b.out, b.indent = outer, at
+	at := b.indent
+	b.indent = indent
+	text := strings.TrimSuffix(b.printed(func() { write(s) }), "\n")
+	b.indent = at
 	return strings.TrimPrefix(text, pad(indent*tab))
-}
-
-// try is final without taking any names.
-func (b *body) try(indent int, write writer, s slot) string {
-	temps := maps.Clone(b.temps)
-	defer b.restore()()
-	defer func() { b.temps = temps }()
-	b.names.Push()
-	defer b.names.Pop()
-	return b.final(indent, write, s)
 }
 
 // bind declares a local, breaking after = as rustfmt does.
@@ -141,7 +130,7 @@ func (b *body) bind(hint, annotation string, write writer) string {
 	b.names.Pop()
 	lhs := "let " + name + annotation + " ="
 	indent, s := b.indent, slot{lead: width(lhs) + 1, trail: 1}
-	same := b.try(indent, write, s)
+	same := b.final(indent, write, s)
 	first, rest, several := strings.Cut(same, "\n")
 	// A brace moved down lets the header fill the line.
 	braced := strings.HasPrefix(strings.TrimSpace(rest), "{\n")
@@ -149,7 +138,7 @@ func (b *body) bind(hint, annotation string, write writer) string {
 		indent*tab+s.lead+width(first) == maxWidth && !braced && !(several && strings.ContainsAny(first[len(first)-1:], "([{"))
 	moved := false
 	if over || several {
-		moved = over || preferNext(same, b.try(indent+1, write, slot{trail: 1}))
+		moved = over || preferNext(same, b.final(indent+1, write, slot{trail: 1}))
 	}
 	if moved {
 		expression := b.final(indent+1, write, slot{trail: 1})
@@ -276,7 +265,7 @@ func (b *body) part(stmts []ir.Stmt, later captures, hint string) (writer, strin
 				b.source(last)
 				write = func(s slot) { b.walk(last, s) }
 			}
-			expression := b.try(b.indent, write, slot{})
+			expression := b.final(b.indent, write, slot{})
 			switch {
 			case plainName(expression), annotation == "" && !strings.Contains(expression, "\n") && len("Ok()"+expression) <= chainWidth:
 				b.line("Ok(%s)", b.final(b.indent, write, slot{}))
@@ -393,7 +382,7 @@ func (b *body) choice(x *ir.If, later captures, hint string) (writer, string) {
 		write, annotation := b.sequence(stmts, later, "items")
 		if annotation != "" {
 			write(slot{})
-		} else if expression := b.try(b.indent, write, slot{}); !strings.Contains(expression, "\n") && len(expression) < 40 {
+		} else if expression := b.final(b.indent, write, slot{}); !strings.Contains(expression, "\n") && len(expression) < 40 {
 			b.line("Box::new(%s)", b.final(b.indent, write, slot{}))
 		} else {
 			b.line("Box::new(%s)", b.bind("items", "", write))
@@ -496,13 +485,10 @@ func (b *body) rebind(c captures) {
 	}
 }
 
-// restore undoes rebind once the closure is written.
+// restore forgets the bindings and temporaries made since.
 func (b *body) restore() func() {
-	saved := map[*ir.Var]*binding{}
-	for v, x := range b.vars {
-		saved[v] = x
-	}
-	return func() { b.vars = saved }
+	vars, temps := maps.Clone(b.vars), maps.Clone(b.temps)
+	return func() { b.vars, b.temps = vars, temps }
 }
 
 // closure writes a closure that ends with what body prints.
@@ -511,25 +497,19 @@ func (b *body) closure(open, end string, captured captures, s slot, body func())
 		b.apart(open, end, captured, body)
 		return
 	}
-	defer b.restore()()
-	outer := b.out
-	b.out = strings.Builder{}
-	b.open()
-	// A returned iterator cannot borrow what FnOnce owns.
-	if !strings.HasPrefix(open, "started(") {
-		b.rebind(captured)
-	}
-	// Temporaries must be declared again if body reruns.
-	temps := maps.Clone(b.temps)
-	body()
-	b.close()
-	text := b.out.String()
-	b.out = outer
+	text := b.printed(func() {
+		b.open()
+		// A returned iterator cannot borrow what FnOnce owns.
+		if !strings.HasPrefix(open, "started(") {
+			b.rebind(captured)
+		}
+		body()
+		b.close()
+	})
 	// rustfmt drops the braces around a lone expression.
 	expression, ok := alone(text, (b.indent+1)*tab, false)
 	if ok && strings.HasPrefix(expression, "match ") && !strings.Contains(open, "-> ") {
 		// Arms are laid out one level out.
-		b.temps = temps
 		expression = b.unbraced(captured, body)
 	}
 	typed := strings.Contains(open, "-> ") && strings.HasPrefix(expression, "Ok(match ")
@@ -577,15 +557,10 @@ func blockLike(x string) bool {
 
 // unbraced prints a closure body without its braces.
 func (b *body) unbraced(captured captures, body func()) string {
-	defer b.restore()()
-	outer := b.out
-	b.out = strings.Builder{}
-	b.names.Push()
-	b.rebind(captured)
-	body()
-	b.names.Pop()
-	text := b.out.String()
-	b.out = outer
+	text := b.printed(func() {
+		b.rebind(captured)
+		body()
+	})
 	return strings.TrimSuffix(strings.TrimPrefix(text, pad(b.indent*tab)), "\n")
 }
 
@@ -605,7 +580,7 @@ func (b *body) headerOf(open string, body func()) string {
 	if i < 0 {
 		return open
 	}
-	text := b.try(b.indent+1, func(slot) { body() }, slot{})
+	text := b.final(b.indent+1, func(slot) { body() }, slot{})
 	if expression, ok := alone(pad((b.indent+1)*tab)+text+"\n", (b.indent+1)*tab, false); ok && !strings.ContainsAny(expression, "?\n") &&
 		(b.indent+1)*tab+width(open[strings.Index(open, "(")+1:i]+expression+",") <= maxWidth {
 		return open[:i]
@@ -726,15 +701,11 @@ func (b *body) elements(stmts []ir.Stmt, s slot) {
 }
 
 func (b *body) arm(label string, body func()) {
-	defer b.restore()()
 	print := func(indent int) string {
-		outer, at := b.out, b.indent
-		b.out, b.indent = strings.Builder{}, indent
-		b.names.Push()
-		body()
-		b.names.Pop()
-		text := b.out.String()
-		b.out, b.indent = outer, at
+		at := b.indent
+		b.indent = indent
+		text := b.printed(body)
+		b.indent = at
 		return text
 	}
 	braced := print(b.indent + 1)
@@ -937,6 +908,7 @@ func (b *body) walk(s ir.Stmt, space slot) {
 			body: func() {
 				if bound != nil {
 					b.vars[item] = bound
+					b.names.Unique(bound.name)
 				}
 				if !filtering {
 					b.ending(stmts[:len(stmts)-1], whole.Value, fails, func(value ir.Expr) {
@@ -988,7 +960,7 @@ func (b *body) chain(source *node, adapters []adapter, s slot) {
 		if a.plain != "" {
 			return "." + a.plain
 		}
-		return b.try(b.indent, func(s slot) {
+		return b.final(b.indent, func(s slot) {
 			b.closure("."+a.open, ")", a.captured, s, a.body)
 		}, s)
 	}

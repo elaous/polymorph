@@ -160,6 +160,40 @@ Stream<std::string> Lazy(std::vector<std::string>&& a, std::int64_t n) = delete;
 Stream<std::string> Doubled(std::vector<std::string>&& a,
                             std::int64_t n) = delete;
 
+[[nodiscard]] std::int64_t Picked(std::span<const std::int64_t> a,
+                                  std::int64_t first_long_parameter_name,
+                                  std::int64_t second_long_parameter_name);
+
+[[nodiscard]] std::int64_t Stepped(std::span<const std::int64_t> a);
+
+[[nodiscard]] std::int64_t Nested(std::span<const std::int64_t> a, bool flag,
+                                  std::int64_t n);
+
+// The stream reads its list arguments while it is read.
+[[nodiscard]] Stream<std::int64_t> Repeated(std::span<const std::int64_t> a,
+                                            bool flag);
+
+Stream<std::int64_t> Repeated(std::vector<std::int64_t>&& a,
+                              bool flag) = delete;
+
+// The stream reads its list arguments while it is read.
+[[nodiscard]] Stream<std::int64_t> Measured(
+    std::span<const std::int64_t> a_with_a_very_long_name_that_goes_on_and_on,
+    std::span<const std::int64_t> b);
+
+Stream<std::int64_t> Measured(
+    std::vector<std::int64_t>&& a_with_a_very_long_name_that_goes_on_and_on,
+    std::span<const std::int64_t> b) = delete;
+
+Stream<std::int64_t> Measured(
+    std::span<const std::int64_t> a_with_a_very_long_name_that_goes_on_and_on,
+    std::vector<std::int64_t>&& b) = delete;
+
+// The stream reads its list arguments while it is read.
+[[nodiscard]] Stream<std::int64_t> Offset(std::span<const std::int64_t> a);
+
+Stream<std::int64_t> Offset(std::vector<std::int64_t>&& a) = delete;
+
 }  // namespace branches::v1
 
 #endif  // BRANCHES_V1_BRANCHES_H_

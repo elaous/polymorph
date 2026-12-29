@@ -468,9 +468,17 @@ func assignedAfter(body []ir.Stmt, v *ir.Var, s *ir.If) bool {
 
 func (b *body) branch(v *ir.Var, stmts []ir.Stmt) (string, *node) {
 	stmts = unnamed(stmts)
-	outer := b.out
-	b.out = strings.Builder{}
-	b.open()
+	var tail *node
+	lines := b.printed(func() {
+		b.open()
+		tail = b.assigns(v, stmts)
+		b.close()
+	})
+	return lines, tail
+}
+
+// assigns writes a branch and returns the value it gives v.
+func (b *body) assigns(v *ir.Var, stmts []ir.Stmt) *node {
 	b.stmts(stmts[:len(stmts)-1], false)
 	declared := map[*ir.Var]bool{}
 	for _, s := range stmts {
@@ -497,10 +505,7 @@ func (b *body) branch(v *ir.Var, stmts []ir.Stmt) (string, *node) {
 	default:
 		b.stmt(last, false)
 	}
-	b.close()
-	lines := b.out.String()
-	b.out = outer
-	return lines, tail
+	return tail
 }
 
 // unnamed drops a local that only carries the block's value.
@@ -617,7 +622,7 @@ func (b *body) valueIf(lhs string, cond *node, v *ir.Var, s *ir.If, end string) 
 		})
 		return block{text: lines + tail, plain: lines == "", value: value}
 	}
-	if lhs != "" && !cond.fits(b.indent*tab+width(lhs+" if "), 0) && !b.agree(s, branch) {
+	if lhs != "" && !cond.fits(b.indent*tab+width(lhs+" if "), 0) && movesDown(lhs, cond, b.indent*tab) && !b.agree(s, branch) {
 		b.line("%s", lhs)
 		b.indent++
 		b.valueIf("", cond, v, s, end)
@@ -626,6 +631,17 @@ func (b *body) valueIf(lhs string, cond *node, v *ir.Var, s *ir.If, end string) 
 	}
 	next := func(x *ir.If) (*node, []ir.Stmt) { return b.value(x.Cond), x.Then }
 	b.ifElse(lhs, cond, s.Then, s.Else, next, branch, end)
+}
+
+// movesDown reports that rustfmt puts if below let.
+func movesDown(lhs string, cond *node, ind int) bool {
+	if cond.shape != binary {
+		return true
+	}
+	same := cond.header(lhs+" if ", ind, ind)
+	// The next line gives up a column to the semicolon.
+	next := cond.header("if ", ind+tab, ind+tab+1)
+	return overlong(pad(ind)+same, maxWidth) || prefersNextLine(same, next)
 }
 
 // agree reports two branches that print the same.
@@ -645,9 +661,12 @@ type block struct {
 }
 
 func (b *body) printed(write func()) string {
-	outer := b.out
+	outer, restore := b.out, b.restore()
 	b.out = strings.Builder{}
+	b.names.Push()
 	write()
+	b.names.Pop()
+	restore()
 	text := b.out.String()
 	b.out = outer
 	return text

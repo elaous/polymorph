@@ -195,6 +195,105 @@ export function* doubled(a: readonly string[], n: bigint): Generator<string, voi
   yield* lazy([...[...a], ...[...a]], n);
 }
 
+/**
+ * @param a int64 values, -(2^63) to 2^63 - 1
+ * @param firstLongParameterName int64, -(2^63) to 2^63 - 1
+ * @param secondLongParameterName int64, -(2^63) to 2^63 - 1
+ */
+export function picked(
+  a: ArrayLike<bigint>,
+  firstLongParameterName: bigint,
+  secondLongParameterName: bigint,
+): bigint {
+  let picked: bigint;
+  if (firstLongParameterName > 10n && secondLongParameterName > 20n && firstLongParameterName !== secondLongParameterName) {
+    picked = itemAt(a, itemAt(a, 0n));
+  } else {
+    picked = itemAt(a, itemAt(a, 1n));
+  }
+  return checkInt64(picked + 1n);
+}
+
+/** @param a int64 values, -(2^63) to 2^63 - 1 */
+export function stepped(a: ArrayLike<bigint>): bigint {
+  let acc = 0n;
+  for (let i = 0; i < a.length; i++) {
+    const x = a[i]!;
+    if (x > 0n) {
+      acc = checkInt64(acc + itemAt(a, itemAt(a, 0n)));
+    } else {
+      acc = checkInt64(acc + itemAt(a, itemAt(a, 0n)));
+    }
+  }
+  return acc;
+}
+
+/**
+ * @param a int64 values, -(2^63) to 2^63 - 1
+ * @param n int64, -(2^63) to 2^63 - 1
+ */
+export function nested(a: ArrayLike<bigint>, flag: boolean, n: bigint): bigint {
+  let v: bigint;
+  if (flag) {
+    let result: bigint;
+    if (n > 0n) {
+      result = itemAt(a, itemAt(a, 0n));
+    } else {
+      result = itemAt(a, itemAt(a, 0n));
+    }
+    v = result;
+  } else {
+    v = 3n;
+  }
+  return v;
+}
+
+/**
+ * The generator can be read once.
+ *
+ * @param a int64 values, -(2^63) to 2^63 - 1
+ */
+export function* repeated(a: ArrayLike<bigint>, flag: boolean): Generator<bigint, void, undefined> {
+  if (flag) {
+    yield itemAt(a, itemAt(a, 0n));
+  } else {
+    yield itemAt(a, itemAt(a, 0n));
+  }
+}
+
+/**
+ * The generator can be read once.
+ *
+ * @param aWithAVeryLongNameThatGoesOnAndOn int64 values, -(2^63) to 2^63 - 1
+ * @param b int64 values, -(2^63) to 2^63 - 1
+ */
+export function* measured(
+  aWithAVeryLongNameThatGoesOnAndOn: ArrayLike<bigint>,
+  b: ArrayLike<bigint>,
+): Generator<bigint, void, undefined> {
+  if (aWithAVeryLongNameThatGoesOnAndOn.length > 0) {
+    for (let i = 0; i < aWithAVeryLongNameThatGoesOnAndOn.length; i++) {
+      const item = aWithAVeryLongNameThatGoesOnAndOn[i]!;
+      yield item;
+    }
+  } else {
+    yield checkInt64(itemAt(b, 1n) + BigInt(aWithAVeryLongNameThatGoesOnAndOn.length));
+  }
+}
+
+/**
+ * The generator can be read once.
+ *
+ * @param a int64 values, -(2^63) to 2^63 - 1
+ */
+export function* offset(a: ArrayLike<bigint>): Generator<bigint, void, undefined> {
+  for (let i = 0; i < a.length; i++) {
+    const item = a[i]!;
+    const item1 = checkInt64(itemAt(a, 0n) + item);
+    yield item1;
+  }
+}
+
 function checkInt64(value: bigint): bigint {
   if (value < -(1n << 63n) || value > (1n << 63n) - 1n) {
     throw new RangeError("integer overflow");

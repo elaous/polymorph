@@ -221,6 +221,112 @@ public static class Branches
         }
     }
 
+    public static long Picked(
+        ReadOnlySpan<long> a,
+        long firstLongParameterName,
+        long secondLongParameterName)
+    {
+        long picked;
+        if (firstLongParameterName > 10 && secondLongParameterName > 20 && firstLongParameterName != secondLongParameterName)
+        {
+            picked = ElementAt(a, ElementAt(a, 0));
+        }
+        else
+        {
+            picked = ElementAt(a, ElementAt(a, 1));
+        }
+        return Add(picked, 1);
+    }
+
+    public static long Stepped(ReadOnlySpan<long> a)
+    {
+        var acc = 0L;
+        foreach (var x in a)
+        {
+            if (x > 0)
+            {
+                acc = Add(acc, ElementAt(a, ElementAt(a, 0)));
+            }
+            else
+            {
+                acc = Add(acc, ElementAt(a, ElementAt(a, 0)));
+            }
+        }
+        return acc;
+    }
+
+    public static long Nested(ReadOnlySpan<long> a, bool flag, long n)
+    {
+        long v;
+        if (flag)
+        {
+            long result;
+            if (n > 0)
+            {
+                result = ElementAt(a, ElementAt(a, 0));
+            }
+            else
+            {
+                result = ElementAt(a, ElementAt(a, 0));
+            }
+            v = result;
+        }
+        else
+        {
+            v = 3;
+        }
+        return v;
+    }
+
+    /// <summary>
+    /// The sequence is meant to be read once.
+    /// </summary>
+    public static IEnumerable<long> Repeated(ReadOnlyMemory<long> a, bool flag)
+    {
+        if (flag)
+        {
+            yield return ElementAt(a.Span, ElementAt(a.Span, 0));
+        }
+        else
+        {
+            yield return ElementAt(a.Span, ElementAt(a.Span, 0));
+        }
+    }
+
+    /// <summary>
+    /// The sequence is meant to be read once.
+    /// </summary>
+    public static IEnumerable<long> Measured(
+        ReadOnlyMemory<long> aWithAVeryLongNameThatGoesOnAndOn,
+        ReadOnlyMemory<long> b)
+    {
+        if (aWithAVeryLongNameThatGoesOnAndOn.Span.Length > 0)
+        {
+            for (var i = 0; i < aWithAVeryLongNameThatGoesOnAndOn.Span.Length; i++)
+            {
+                var item = aWithAVeryLongNameThatGoesOnAndOn.Span[i];
+                yield return item;
+            }
+        }
+        else
+        {
+            yield return Add(ElementAt(b.Span, 1), aWithAVeryLongNameThatGoesOnAndOn.Span.Length);
+        }
+    }
+
+    /// <summary>
+    /// The sequence is meant to be read once.
+    /// </summary>
+    public static IEnumerable<long> Offset(ReadOnlyMemory<long> a)
+    {
+        for (var i = 0; i < a.Span.Length; i++)
+        {
+            var item = a.Span[i];
+            var item1 = Add(ElementAt(a.Span, 0), item);
+            yield return item1;
+        }
+    }
+
     private static T Add<T>(T x, T y)
         where T : IBinaryInteger<T>
     {
