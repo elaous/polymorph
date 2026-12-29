@@ -3,6 +3,7 @@
 #nullable enable
 
 using System;
+using System.Numerics;
 
 namespace Strict.V1;
 
@@ -203,25 +204,53 @@ public static class Strict
     public static bool FallibleLocalComparedWithItself(ReadOnlySpan<bool> xs, long i)
     {
         var b = ElementAt(xs, i);
-        return b.Equals(b);
+        _ = b;
+        return true;
     }
 
     public static bool FallibleListWithAContradiction(ReadOnlySpan<Row> xs, long i)
     {
         var ys = ElementAt(xs, i).Items;
-        return ys.Length > 0 && ys.Length == 0;
+        _ = ys;
+        return false;
     }
 
     public static bool FallibleLocalBeforeAConstant(ReadOnlySpan<bool> xs, long i)
     {
         var b = ElementAt(xs, i);
-        return b && false;
+        _ = b;
+        return false;
     }
 
     public static bool FallibleLocalReadElsewhere(ReadOnlySpan<bool> xs, long i)
     {
         var b = ElementAt(xs, i);
         return b;
+    }
+
+    public static bool BoundAndContradicted(ReadOnlySpan<bool> xs, long i)
+    {
+        var v = ElementAt(xs, i);
+        _ = v;
+        return false;
+    }
+
+    public static bool ExcludedValues(ReadOnlySpan<long> xs, long i)
+    {
+        var v = ElementAt(xs, i);
+        _ = v;
+        return false;
+    }
+
+    public static (long Quotient, bool Ok) DividedFlags(long a, long b)
+    {
+        return (Divide(a, b), a > b);
+    }
+
+    public static bool ResultsContradicted(long a, long b)
+    {
+        var (quotient, _) = DividedFlags(a, b);
+        return !(quotient < 0) && quotient < 0;
     }
 
     private static int CodePointCount(string s)
@@ -252,6 +281,20 @@ public static class Strict
         x.CopyTo(result);
         y.CopyTo(result.AsSpan(x.Length));
         return result;
+    }
+
+    private static T Divide<T>(T x, T y)
+        where T : IBinaryInteger<T>, IMinMaxValue<T>
+    {
+        if (T.IsZero(y))
+        {
+            throw new DivideByZeroException("division by zero");
+        }
+        if (T.IsNegative(y) && y == -T.One && x == T.MinValue)
+        {
+            throw new OverflowException("integer overflow");
+        }
+        return x / y;
     }
 
     private static T ElementAt<T>(ReadOnlySpan<T> items, long index) =>

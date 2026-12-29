@@ -190,25 +190,72 @@ export function sameBranchesAfterFolding(x: bigint, f: boolean): boolean {
 /** @param i int64, -(2^63) to 2^63 - 1 */
 export function fallibleLocalComparedWithItself(xs: readonly boolean[], i: bigint): boolean {
   const b = itemAt(xs, i);
-  return b === b;
+  void b;
+  return true;
 }
 
 /** @param i int64, -(2^63) to 2^63 - 1 */
 export function fallibleListWithAContradiction(xs: readonly Row[], i: bigint): boolean {
   const ys = itemAt(xs, i).items;
-  return ys.length > 0 && ys.length === 0;
+  void ys;
+  return false;
 }
 
 /** @param i int64, -(2^63) to 2^63 - 1 */
 export function fallibleLocalBeforeAConstant(xs: readonly boolean[], i: bigint): boolean {
   const b = itemAt(xs, i);
-  return b && false;
+  void b;
+  return false;
 }
 
 /** @param i int64, -(2^63) to 2^63 - 1 */
 export function fallibleLocalReadElsewhere(xs: readonly boolean[], i: bigint): boolean {
   const b = itemAt(xs, i);
   return b;
+}
+
+/** @param i int64, -(2^63) to 2^63 - 1 */
+export function boundAndContradicted(xs: readonly boolean[], i: bigint): boolean {
+  const v = itemAt(xs, i);
+  void v;
+  return false;
+}
+
+/**
+ * @param xs int64 values, -(2^63) to 2^63 - 1
+ * @param i int64, -(2^63) to 2^63 - 1
+ */
+export function excludedValues(xs: ArrayLike<bigint>, i: bigint): boolean {
+  const v = itemAt(xs, i);
+  void v;
+  return false;
+}
+
+/**
+ * @param a int64, -(2^63) to 2^63 - 1
+ * @param b int64, -(2^63) to 2^63 - 1
+ */
+export function dividedFlags(
+  a: bigint,
+  b: bigint,
+): { readonly quotient: bigint; readonly ok: boolean } {
+  return { quotient: divideInt64(a, b), ok: a > b };
+}
+
+/**
+ * @param a int64, -(2^63) to 2^63 - 1
+ * @param b int64, -(2^63) to 2^63 - 1
+ */
+export function resultsContradicted(a: bigint, b: bigint): boolean {
+  const { quotient } = dividedFlags(a, b);
+  return !(quotient < 0n) && quotient < 0n;
+}
+
+function checkInt64(value: bigint): bigint {
+  if (value < -(1n << 63n) || value > (1n << 63n) - 1n) {
+    throw new RangeError("integer overflow");
+  }
+  return value;
 }
 
 /** Orders by code point, unlike the < operator. */
@@ -237,6 +284,13 @@ function countCodePoints(text: string): number {
     count++;
   }
   return count;
+}
+
+function divideInt64(a: bigint, b: bigint): bigint {
+  if (b === 0n) {
+    throw new Error("division by zero");
+  }
+  return checkInt64(a / b);
 }
 
 function itemAt<T>(items: ArrayLike<T>, index: bigint): T {

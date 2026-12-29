@@ -9,9 +9,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <concepts>
 #include <cstddef>
-#include <functional>
 #include <initializer_list>
+#include <limits>
 #include <stdexcept>
 #include <utility>
 
@@ -47,6 +48,17 @@ std::vector<std::uint8_t> Concat(std::span<const std::uint8_t> a,
   out.insert(out.end(), a.begin(), a.end());
   out.insert(out.end(), b.begin(), b.end());
   return out;
+}
+
+template <std::signed_integral T>
+T CheckedDiv(T a, T b) {
+  if (b == 0) {
+    throw std::domain_error("division by zero");
+  }
+  if (b == -1 && a == std::numeric_limits<T>::min()) {
+    throw std::overflow_error("integer overflow");
+  }
+  return static_cast<T>(a / b);
 }
 
 std::string StrCat(std::initializer_list<std::string_view> parts) {
@@ -226,22 +238,46 @@ bool SameBranchesAfterFolding(std::int64_t /*x*/, bool /*f*/) noexcept {
 
 bool FallibleLocalComparedWithItself(std::span<const bool> xs, std::int64_t i) {
   const bool b = CheckedAt(xs, i);
-  return std::equal_to<>{}(b, b);
+  static_cast<void>(b);
+  return true;
 }
 
 bool FallibleListWithAContradiction(std::span<const Row> xs, std::int64_t i) {
   const std::span<const std::int64_t> ys = CheckedAt(xs, i).items;
-  return !ys.empty() && ys.empty();
+  static_cast<void>(ys);
+  return false;
 }
 
 bool FallibleLocalBeforeAConstant(std::span<const bool> xs, std::int64_t i) {
   const bool b = CheckedAt(xs, i);
-  return b && false;
+  static_cast<void>(b);
+  return false;
 }
 
 bool FallibleLocalReadElsewhere(std::span<const bool> xs, std::int64_t i) {
   const bool b = CheckedAt(xs, i);
   return b;
+}
+
+bool BoundAndContradicted(std::span<const bool> xs, std::int64_t i) {
+  const bool v = CheckedAt(xs, i);
+  static_cast<void>(v);
+  return false;
+}
+
+bool ExcludedValues(std::span<const std::int64_t> xs, std::int64_t i) {
+  const std::int64_t v = CheckedAt(xs, i);
+  static_cast<void>(v);
+  return false;
+}
+
+DividedFlagsResult DividedFlags(std::int64_t a, std::int64_t b) {
+  return DividedFlagsResult{.quotient = CheckedDiv(a, b), .ok = a > b};
+}
+
+bool ResultsContradicted(std::int64_t a, std::int64_t b) {
+  const auto [quotient, unused] = DividedFlags(a, b);
+  return !(quotient < 0) && quotient < 0;
 }
 
 }  // namespace strict::v1

@@ -130,18 +130,29 @@ func (p *program) lower(fn *load.Function) {
 	}
 }
 
-// folded lowers again, carefully, when folding stranded a local.
+// folded retries when folding stranded a value that can fail.
 func (p *program) folded(fn *load.Function, lower func(*load.Function, *lowerer) *rejection) *rejection {
 	before := *p.function(fn)
-	l := newLowerer(p)
-	failed := lower(fn, l)
-	if !l.refold {
+	attempt := func(careful, tolerant bool) (*lowerer, *rejection) {
+		*p.function(fn) = before
+		l := newLowerer(p)
+		l.careful, l.tolerant = careful, tolerant
+		return l, lower(fn, l)
+	}
+	l, failed := attempt(false, false)
+	if failed == nil && !l.refold {
+		return nil
+	}
+	// Keeping every read decides whether the function is accepted.
+	if _, failed := attempt(true, false); failed != nil {
 		return failed
 	}
-	*p.function(fn) = before
-	l = newLowerer(p)
-	l.careful = true
-	return lower(fn, l)
+	// Folded again, a stranded local is discarded.
+	if _, failed := attempt(false, true); failed != nil {
+		_, failed = attempt(true, false)
+		return failed
+	}
+	return nil
 }
 
 // guard lowers what a function with blocks runs before them.
@@ -307,6 +318,8 @@ type lowerer struct {
 	unsafeLocals map[*ir.Var]bool
 	// careful keeps every read of an unsafe local.
 	careful bool
+	// tolerant accepts a stranded local, to be discarded.
+	tolerant bool
 	// refold asks for a careful second attempt.
 	refold bool
 	// borrowed holds locals that may alias an input buffer.
@@ -2073,7 +2086,7 @@ func (l *lowerer) checkRead(body []ir.Stmt, lets []namedLet) {
 		declared[v] = true
 	}
 	for _, let := range lets {
-		if slices.ContainsFunc(let.locals, func(v *ir.Var) bool { return declared[v] && !used[v] }) {
+		if slices.ContainsFunc(let.locals, func(v *ir.Var) bool { return declared[v] && !used[v] && !(l.tolerant && l.unsafeLocals[v]) }) {
 			l.ast, l.label, l.at = let.ast, let.label, let.ast.Expr().ID()
 			l.fail("%s can fail, and nothing reads it once constants are folded", let.name)
 		}
