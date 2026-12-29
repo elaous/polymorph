@@ -92,8 +92,8 @@ std::string Name(std::string_view detail) {
   return StrCat({"dropped ", detail});
 }
 
-std::int64_t Sum(EventBusHost& host, std::int64_t a, std::int64_t b,
-                 std::span<const std::int64_t> values) {
+std::int64_t Tally(EventBusHost& host, std::int64_t a, std::int64_t b,
+                   std::span<const std::int64_t> values) {
   const std::int64_t arg = CheckedDiv(std::int64_t{100}, a);
   std::vector<std::int64_t> out;
   out.reserve(values.size());

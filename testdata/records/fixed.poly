@@ -1,0 +1,20 @@
+package fixed.v1
+
+const SEPARATOR = ","
+const PADDING = " \u0000"
+const DIGITS = "^[0-9]+$"
+private const OLD = "a\U0001F600"
+private const NEW = ""
+private const FIRST = 0
+
+function fields(s: string) -> list<string> { s.split(SEPARATOR) }
+
+function head(s: string) -> string { s.split(SEPARATOR)[FIRST] }
+
+function trimmed(s: string) -> string { s.strip(PADDING) + s.rstrip(SEPARATOR) }
+
+function numeric(s: string) -> bool { s.matches(DIGITS) }
+
+function replaced(s: string) -> string { s.replace(OLD, NEW).replace(SEPARATOR, PADDING) }
+
+function folded() -> bool { "12".matches(DIGITS) && "a,b".split(SEPARATOR)[FIRST] == "a" }

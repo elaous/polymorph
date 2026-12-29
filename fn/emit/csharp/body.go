@@ -2,6 +2,7 @@ package csharp
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/elaous/polymorph/fn/emit"
@@ -19,7 +20,15 @@ type body struct {
 	reads  map[*ir.Var]bool
 	// host and token name the parameters of a method that calls a host.
 	host, token string
-	builders    map[*ir.Var]string
+	// builders names the buffer that holds a local during a loop.
+	builders map[*ir.Var]string
+	decided  map[*ir.Var]bool
+	// sorted holds map and set locals typed as results.
+	sorted map[*ir.Var]bool
+	// memory holds parameters that a stream keeps and reads as spans.
+	memory map[*ir.Var]bool
+	// iterator is set while the items are written.
+	iterator bool
 	// counts names the code point count of a built string.
 	counts map[*ir.Var]string
 	// watched names the search state of a built string.
@@ -77,12 +86,15 @@ func (b *body) declare(v *ir.Var) string {
 }
 
 func (c *class) function(out *strings.Builder, f *ir.Function) {
-	code := accumulate(f.Body)
+	code, items := accumulate(f.Body), accumulate(f.Items)
 	b := &body{
 		class: c, fn: f, depth: 2, scopes: []*scope{newScope()}, vars: map[*ir.Var]string{},
-		reads: emit.Reads(code), builders: map[*ir.Var]string{}, counts: map[*ir.Var]string{}, watched: map[*ir.Var]map[watch]string{},
+		reads: emit.Reads(append(slices.Clone(code), items...)), builders: map[*ir.Var]string{},
+		counts: map[*ir.Var]string{}, watched: map[*ir.Var]map[watch]string{},
+		decided: map[*ir.Var]bool{}, memory: map[*ir.Var]bool{}, sorted: map[*ir.Var]bool{},
 	}
-	b.plan(f, code)
+	planned := append(slices.Clone(code), items...)
+	b.plan(f, planned)
 	// Async methods cannot take spans.
 	passing := repSpan
 	if f.Host != nil {
@@ -90,7 +102,13 @@ func (c *class) function(out *strings.Builder, f *ir.Function) {
 	}
 	var params []string
 	for _, p := range f.Params {
-		params = append(params, c.typeName(p.Type, passing)+" "+b.declare(p))
+		typ := c.typeName(p.Type, passing)
+		if f.Stream && isSequence(p.Type) {
+			// A span cannot outlive the call.
+			b.memory[p] = true
+			typ = c.framework("ReadOnlyMemory") + "<" + c.typeName(elem(p.Type), repArray) + ">"
+		}
+		params = append(params, typ+" "+b.declare(p))
 	}
 	if f.Host != nil {
 		b.host, b.token = b.unique("host"), b.unique("cancellationToken")
@@ -104,13 +122,34 @@ func (c *class) function(out *strings.Builder, f *ir.Function) {
 		params = append(params, token)
 	}
 	b.stmts(code)
+	if helper := c.blocks[f]; helper != "" {
+		var args []string
+		for _, p := range f.Params {
+			args = append(args, b.vars[p])
+		}
+		b.line("return %s(%s);", helper, strings.Join(args, ", "))
+	}
 
-	summary(out, "    ", emit.Doc(f.Doc, f.Name, c.methods[f]))
+	doc := f.Doc
+	var sequence string
+	if f.Stream {
+		c.usings["System.Collections.Generic"] = true
+		sequence = c.framework("IEnumerable") + "<" + c.typeName(*f.Result.Elem, repArray) + ">"
+		if f.Items != nil {
+			b.stream(sequence, items)
+		}
+		doc = strings.TrimLeft(doc+"\n\nThe sequence is meant to be read once.", "\n")
+	}
+
+	summary(out, "    ", emit.Doc(doc, f.Name, c.methods[f]))
 	access := "public"
 	if f.Private {
 		access = "private"
 	}
-	result := c.typeName(f.Result, repArray)
+	result := sequence
+	if !f.Stream {
+		result = c.resultName(f.Result)
+	}
 	if f.Host != nil {
 		result = "async Task<" + result + ">"
 	}
@@ -119,8 +158,57 @@ func (c *class) function(out *strings.Builder, f *ir.Function) {
 	out.WriteString("    {\n" + b.out.String() + "    }\n")
 }
 
+// stream writes the items, after what runs at the call.
+func (b *body) stream(sequence string, items []ir.Stmt) {
+	switch {
+	case len(items) == 0:
+		b.line("return [];")
+	case len(b.fn.Body) == 0:
+		b.iterator = true
+		b.yielding(items)
+	default:
+		name := b.unique(b.free("Items"))
+		b.line("return %s();", name)
+		b.out.WriteString("\n")
+		b.line("%s %s()", sequence, name)
+		b.open()
+		b.iterator = true
+		b.yielding(items)
+		b.close()
+	}
+}
+
+// yielding writes the statements of an iterator method.
+func (b *body) yielding(items []ir.Stmt) {
+	b.stmts(items)
+	if !ir.Yields(items) {
+		b.line("yield break;")
+	}
+}
+
+// free returns a name that no member of the file has.
+func (b *body) free(hint string) string {
+	taken := map[string]bool{}
+	for _, names := range []map[*ir.Function]string{b.methods} {
+		for _, n := range names {
+			taken[n] = true
+		}
+	}
+	for _, n := range b.types {
+		taken[n] = true
+	}
+	for n := range b.members {
+		taken[n] = true
+	}
+	name := hint
+	for i := 1; taken[name]; i++ {
+		name = fmt.Sprintf("%s%d", hint, i)
+	}
+	return name
+}
+
 // plan chooses the representation of every list local.
-func (b *body) plan(f *ir.Function, code []ir.Stmt) {
+func (b *body) plan(f *ir.Function, planned []ir.Stmt) {
 	b.reps = map[*ir.Var]rep{}
 	for _, p := range f.Params {
 		if isSequence(p.Type) {
@@ -155,11 +243,12 @@ func (b *body) plan(f *ir.Function, code []ir.Stmt) {
 			}
 		}
 	}
-	lists(code)
+	lists(planned)
+	b.planMaps(planned)
 
 	for changed := true; changed; {
 		changed = false
-		ir.Walk(code, func(s ir.Stmt) {
+		ir.Walk(planned, func(s ir.Stmt) {
 			var v *ir.Var
 			var value ir.Expr
 			switch s := s.(type) {
@@ -171,11 +260,68 @@ func (b *body) plan(f *ir.Function, code []ir.Stmt) {
 			if value == nil || !isSequence(v.Type) {
 				return
 			}
-			if joined := join(b.reps[v], b.rep(value)); joined != b.reps[v] {
+			joined := join(b.reps[v], b.rep(value))
+			// An iterator cannot hold a span.
+			if f.Stream && joined == repSpan {
+				joined = repArray
+			}
+			if joined != b.reps[v] {
 				b.reps[v], changed = joined, true
 			}
 		}, func(ir.Expr) {})
 	}
+}
+
+// planMaps finds map and set locals only holding sorted ones.
+func (b *body) planMaps(planned []ir.Stmt) {
+	declare := func(v *ir.Var) {
+		if v != nil && keyed(v.Type) {
+			b.sorted[v] = true
+		}
+	}
+	ir.Walk(planned, func(s ir.Stmt) {
+		switch s := s.(type) {
+		case *ir.Let:
+			declare(s.Var)
+		case *ir.LetResults:
+			for _, v := range s.Vars {
+				declare(v)
+			}
+		}
+	}, func(ir.Expr) {})
+	for changed := true; changed; {
+		changed = false
+		ir.Walk(planned, func(s ir.Stmt) {
+			var v *ir.Var
+			var value ir.Expr
+			switch s := s.(type) {
+			case *ir.Let:
+				v, value = s.Var, s.Value
+			case *ir.Assign:
+				v, value = s.Var, s.Value
+			}
+			if value != nil && b.sorted[v] && !b.isSorted(value) {
+				b.sorted[v], changed = false, true
+			}
+		}, func(ir.Expr) {})
+	}
+}
+
+func keyed(t ir.Type) bool { return t.Kind == ir.Map || t.Kind == ir.Set }
+
+// isSorted reports a static type of SortedDictionary or SortedSet.
+func (b *body) isSorted(e ir.Expr) bool {
+	switch e := e.(type) {
+	case *ir.Ref:
+		return b.sorted[e.Var]
+	case *ir.MapValue, *ir.NewSet, *ir.Clone, *ir.FuncCall, *ir.HostCall:
+		return true
+	case *ir.Cond:
+		return b.isSorted(e.Then) && b.isSorted(e.Else)
+	case *ir.Select:
+		return e.X.Type().Message.Results
+	}
+	return false
 }
 
 func join(a, b rep) rep {
@@ -250,8 +396,26 @@ func (b *body) stmt(s ir.Stmt) {
 			return
 		}
 		b.line("%s.Add(%s);", b.vars[s.Var], value)
+	case *ir.Insert:
+		key := b.argument(s.Key)
+		b.line("if (!%s.TryAdd(%s, %s))", b.vars[s.Var], key, b.argument(s.Value))
+		b.open()
+		b.line("throw %s;", b.exception(ir.DuplicateKey, ir.DuplicateKey.Message()))
+		b.close()
+	case *ir.Discard:
+		b.line("_ = %s;", b.vars[s.Var])
 	case *ir.Break:
 		b.line("break;")
+	case *ir.YieldAll:
+		b.push()
+		item := b.unique("item")
+		b.line("foreach (var %s in %s)", item, b.value(s.Value, repArray))
+		b.open()
+		b.line("yield return %s;", item)
+		b.close()
+		b.pop()
+	case *ir.Yield:
+		b.line("yield return %s;", b.value(s.Value, sequenceRep(*b.fn.Result.Elem)))
 	case *ir.Return:
 		if list, ok := s.Value.(*ir.ListValue); ok {
 			b.line("return [%s];", b.items(list))
@@ -288,6 +452,9 @@ func sequenceRep(t ir.Type) rep {
 func (b *body) let(s *ir.Let) {
 	r := b.reps[s.Var]
 	typ := b.typeName(s.Var.Type, r)
+	if b.sorted[s.Var] {
+		typ = b.resultName(s.Var.Type)
+	}
 	if s.Value == nil {
 		b.line("%s %s;", typ, b.declare(s.Var))
 		return
@@ -303,6 +470,10 @@ func (b *body) let(s *ir.Let) {
 		value, typ = b.typed(s.Value), "var"
 	default:
 		value, typ = b.typed(s.Value), "var"
+	}
+	// var would be too narrow for a later assignment.
+	if keyed(s.Var.Type) && !b.sorted[s.Var] && b.isSorted(s.Value) {
+		typ = b.typeName(s.Var.Type, r)
 	}
 	if r != repNone {
 		value = b.value(s.Value, r)
@@ -394,7 +565,7 @@ func (b *body) forEach(s *ir.ForEach) {
 	list := b.operand(s.List, precAtom)
 	b.push()
 	switch {
-	case s.Index != nil || s.Item == nil || !b.reads[s.Item]:
+	case s.Index != nil || s.Item == nil || !b.reads[s.Item] || b.iterator && b.rep(s.List) == repSpan:
 		var i string
 		if s.Index != nil {
 			i = b.declare(s.Index)

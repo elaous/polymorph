@@ -352,7 +352,7 @@ func TestPolyFunctionsMayShareNamesWithMethods(t *testing.T) {
 	_, err := one(t, `function trim(s: string) -> string { s.strip(" ") }
 function split(s: string) -> string { s }
 function join(s: string) -> string { trim(s) }
-function all(s: list<string>) -> bool { s.all(x, x != "") }
+function exists(s: list<string>) -> bool { s.exists(x, x != "") }
 function parts(s: string) -> int64 { int64(size(s.split(","))) }
 function caller(s: string) -> string { split(s) }
 `)
@@ -425,7 +425,7 @@ func TestPolyReservedWords(t *testing.T) {
 			}
 		}
 	}
-	if _, err := one(t, "struct S { match: int8 }\nfunction g(set: S, list: int8) -> int8 {\n  let yields = set.match\n  yields + list\n}\n"); err != nil {
+	if _, err := one(t, "struct S { match: int8 }\nfunction g(s: S, n: int8) -> int8 {\n  let yields = s.match\n  yields + n\n}\n"); err != nil {
 		t.Error(err)
 	}
 }
@@ -456,7 +456,7 @@ func TestPolyConstantErrors(t *testing.T) {
 		"const A = 1\nfunction g(a: int32) -> int32 { a + A }":         "no matching overload",
 		"const A = -1\nfunction g() -> list<int64> { lists.range(A) }": "range size out of bounds",
 		"const X = 1\nfunction g(a: list<int64>) -> list<int64> { a.map(X, X) }": "X is a constant",
-		"const A = \"a\"\nfunction g(s: string) -> bool { s.matches(A) }":        "non-empty string literal",
+		"const A = \"a\"\nfunction g(s: string) -> bool { s.matches(A) }":        "the pattern of matches must start with ^",
 	} {
 		_, err := one(t, source)
 		if err == nil {
@@ -543,5 +543,25 @@ func TestPolyNamedResults(t *testing.T) {
 		if (want == "") != (got == "") || !strings.Contains(got, want) {
 			t.Errorf("%q: got %q, want %q", source, got, want)
 		}
+	}
+}
+
+func TestPolyLoadsFunctionBlocks(t *testing.T) {
+	file, err := one(t, `native go imports {
+  import "strings"
+}
+
+function f() -> bool {
+  native go {
+    return true
+  }
+  true
+}
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(file.NativeImports["go"]) != 1 || file.Functions[0].Natives["go"].Text != "return true" {
+		t.Errorf("got %v and %v", file.NativeImports, file.Functions[0].Natives)
 	}
 }

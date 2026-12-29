@@ -31,6 +31,10 @@ func CELType(t ir.Type) *types.Type {
 		return types.BytesType
 	case ir.List:
 		return types.NewListType(CELType(*t.Elem))
+	case ir.Map:
+		return types.NewMapType(CELType(*t.Key), CELType(*t.Elem))
+	case ir.Set:
+		return types.NewOpaqueType(setName, CELType(*t.Elem))
 	case ir.Record:
 		return types.NewObjectType(t.Message.FullName)
 	}
@@ -147,6 +151,20 @@ func baseOptions() []cel.EnvOption {
 				return types.String(strings.Trim(string(s.(types.String)), string(cutset.(types.String))))
 			}))),
 	}
+
+	item := cel.TypeParamType("T")
+	set := cel.OpaqueType(setName, item)
+	// The standard size and `in` read the traits of Set.
+	opts = append(opts,
+		cel.Function("set", cel.Overload("pm_set", []*cel.Type{cel.ListType(item)}, set,
+			cel.UnaryBinding(func(v ref.Val) ref.Val { return NewSet(v.(traits.Lister)) }))),
+		cel.Function("list", cel.Overload("pm_list", []*cel.Type{set}, cel.ListType(item),
+			cel.UnaryBinding(func(v ref.Val) ref.Val {
+				return types.NewRefValList(types.DefaultTypeAdapter, v.(*Set).Items)
+			}))),
+		cel.Function("size", cel.Overload("pm_size_set", []*cel.Type{set}, cel.IntType)),
+		cel.Function(operators.In, cel.Overload("pm_in_set", []*cel.Type{item, set}, cel.BoolType)),
+	)
 
 	binary := func(op, prefix string, k ir.Kind, result *types.Type) cel.EnvOption {
 		t := added[k]

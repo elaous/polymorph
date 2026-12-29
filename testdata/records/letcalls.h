@@ -44,7 +44,7 @@ inline constexpr std::int64_t kStep = 3;
 [[nodiscard]] std::int64_t Chained(std::int64_t a, std::int64_t b,
                                    std::int64_t c);
 
-[[nodiscard]] std::int64_t Arguments(std::int64_t a, std::int64_t b);
+[[nodiscard]] std::int64_t Quotients(std::int64_t a, std::int64_t b);
 
 [[nodiscard]] std::string Words(std::string_view name,
                                 std::span<const std::uint8_t> data);

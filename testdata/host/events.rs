@@ -21,6 +21,7 @@ impl std::fmt::Display for Error {
 impl std::error::Error for Error {}
 
 /// What the caller of this module implements.
+#[rustfmt::skip]
 pub trait EventBusHost {
     /// Why a call failed.
     type Error: From<Error>;
@@ -40,6 +41,7 @@ pub trait EventBusHost {
 }
 
 /// publish checks an event, then sends it.
+#[rustfmt::skip]
 pub async fn publish<H: EventBusHost>(
     host: &H,
     bus: &str,
@@ -53,6 +55,7 @@ pub async fn publish<H: EventBusHost>(
 }
 
 /// route picks the host call by a flag.
+#[rustfmt::skip]
 pub async fn route<H: EventBusHost>(
     host: &H,
     drop: bool,
@@ -65,6 +68,7 @@ pub async fn route<H: EventBusHost>(
 }
 
 /// relay reaches the host through a function declared before it.
+#[rustfmt::skip]
 pub async fn relay<H: EventBusHost>(
     host: &H,
     drop: bool,
@@ -88,13 +92,15 @@ pub async fn relay<H: EventBusHost>(
     publish(host, &parts[0], detail).await
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn name(detail: &str) -> String {
     ["dropped ", detail].concat()
 }
 
-/// sum calls the host with arguments that can fail.
-pub async fn sum<H: EventBusHost>(
+/// tally calls the host with arguments that can fail.
+#[rustfmt::skip]
+pub async fn tally<H: EventBusHost>(
     host: &H,
     a: i64,
     b: i64,

@@ -21,7 +21,7 @@ namespace shadowing::v1 {
 
 [[nodiscard]] std::string Utf8(std::span<const std::uint8_t> b);
 
-[[nodiscard]] std::int64_t Math(std::int64_t a, std::int64_t b) noexcept;
+[[nodiscard]] std::int64_t MathF(std::int64_t a, std::int64_t b) noexcept;
 
 }  // namespace shadowing::v1
 

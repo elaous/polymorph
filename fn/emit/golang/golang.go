@@ -1,10 +1,9 @@
-// Package golang emits Go 1.21.
+// Package golang emits Go 1.21, or 1.26 for a file with a stream.
 package golang
 
 import (
 	"fmt"
 	"go/format"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -12,7 +11,7 @@ import (
 	"github.com/elaous/polymorph/fn/ir"
 )
 
-func init() { emit.Register("go", Emitter{}) }
+func init() { emit.Register("go", Emitter{}, ir.Streams, ir.Maps, ir.Sets, emit.NativeBlocks) }
 
 type Emitter struct{}
 
@@ -26,6 +25,9 @@ type generator struct {
 	funcs   map[*ir.Function]string
 	hosts   map[*ir.HostService]string
 	methods map[*ir.HostMethod]string
+	natives map[*ir.HostService]string
+	// blocks names the helper of each function that has a block.
+	blocks map[*ir.Function]string
 	// patterns names the variable of each regular expression.
 	patterns map[string]string
 	consts   map[*ir.Constant]string
@@ -57,6 +59,11 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 	}
 	for _, f := range file.Functions {
 		g.function(&funcs, f)
+		if code, ok := f.Natives["go"]; ok {
+			if err := g.blockHelper(&funcs, f, code); err != nil {
+				return nil, err
+			}
+		}
 	}
 	helpers := g.helperSource()
 
@@ -66,13 +73,19 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 	constants := g.constantSource()
 	errs := g.errorSource()
 	patterns := g.patternSource()
-	if len(g.imports) > 0 {
-		var paths []string
-		for p := range g.imports {
-			paths = append(paths, strconv.Quote(p))
+	var specs []importSpec
+	for p := range g.imports {
+		specs = append(specs, importSpec{path: p})
+	}
+	for _, block := range file.NativeImports["go"] {
+		user, err := importSpecs(block)
+		if err != nil {
+			return nil, err
 		}
-		slices.Sort(paths)
-		fmt.Fprintf(&out, "\nimport (\n%s\n)\n", strings.Join(paths, "\n"))
+		specs = append(specs, user...)
+	}
+	if len(specs) > 0 {
+		fmt.Fprintf(&out, "\nimport (\n%s\n)\n", strings.Join(merged(specs), "\n"))
 	}
 	out.WriteString(errs)
 	out.WriteString(constants)
@@ -84,7 +97,15 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf("formatting generated Go: %w\n%s", err, out.String())
 	}
-	return map[string]string{pkg + "/" + base + ".go": string(source)}, nil
+	files := map[string]string{pkg + "/" + base + ".go": string(source)}
+	if hosts := emit.Natives(file, "go"); len(hosts) > 0 {
+		native, err := g.nativeSource(pkg, hosts)
+		if err != nil {
+			return nil, err
+		}
+		files[pkg+"/"+base+"_native.go"] = native
+	}
+	return files, nil
 }
 
 func newGenerator(file *ir.File) *generator {
@@ -92,6 +113,8 @@ func newGenerator(file *ir.File) *generator {
 		file: file, imports: map[string]bool{}, helpers: map[string]bool{}, errors: map[ir.FailKind]bool{},
 		types: map[*ir.Message]string{}, fields: map[*ir.Field]string{}, funcs: map[*ir.Function]string{},
 		hosts: map[*ir.HostService]string{}, methods: map[*ir.HostMethod]string{},
+		natives:  map[*ir.HostService]string{},
+		blocks:   map[*ir.Function]string{},
 		patterns: map[string]string{},
 		consts:   map[*ir.Constant]string{}, named: map[*ir.Constant]bool{},
 	}
@@ -182,6 +205,10 @@ func (g *generator) typeName(t ir.Type) string {
 		return "int"
 	case ir.List:
 		return "[]" + g.typeName(*t.Elem)
+	case ir.Map:
+		return "map[" + g.typeName(*t.Key) + "]" + g.typeName(*t.Elem)
+	case ir.Set:
+		return "map[" + g.typeName(*t.Elem) + "]struct{}"
 	case ir.Record:
 		return g.types[t.Message]
 	}
@@ -194,7 +221,7 @@ func (g *generator) zero(t ir.Type) string {
 		return "false"
 	case ir.String:
 		return `""`
-	case ir.Bytes, ir.List:
+	case ir.Bytes, ir.List, ir.Map, ir.Set:
 		return "nil"
 	case ir.Record:
 		return g.types[t.Message] + "{}"

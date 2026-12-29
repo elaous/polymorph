@@ -178,12 +178,37 @@ function x(a: list<string>, b: list<bytes>) -> string {
 }`,
 		"string_builder": `package string_builder.v1
 function x(a: list<string>) -> string { reduce(a, s, acc, '', acc + s) }`,
+		"declared_types": `syntax = "proto3";
+package declared_types.v1;
+import "polymorph/v1/function.proto";
+service Array {
+  rpc One(Req) returns (Res) { option (polymorph.v1.function) = {body: "n"}; }
+}
+service Other {
+  rpc Keys(Req) returns (Res) { option (polymorph.v1.function) = {body: "size(m.map(k, k)) + size(list(set(s))) + n"}; }
+  rpc Copy(Req) returns (Copied) { option (polymorph.v1.function) = {body: "m"}; }
+}
+message Req { int64 n = 1; map<int64, int64> m = 2; repeated string s = 3; SortedDictionary d = 4; Comparer c = 5; IComparer i = 6; }
+message Res { int64 n = 1; }
+message Copied { map<int64, int64> n = 1; }
+message SortedDictionary { int64 n = 1; }
+message Comparer { int64 n = 1; }
+message IComparer { int64 n = 1; }`,
+		"stream_names": `package stream_names.v1
+const ITEMS = 5
+function capped(a: list<int64>) -> stream<int64> {
+  require size(a) > 0
+  a.map(x, x + ITEMS)
+}`,
 		"array_buffer_writer": `package array_buffer_writer.v1
 function x(a: list<bytes>) -> bytes { reduce(a, s, acc, b'', acc + s) }`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
 			path := filepath.Join(dir, "a.poly")
+			if strings.HasPrefix(source, "syntax") {
+				path = filepath.Join(dir, "a.proto")
+			}
 			if err := os.WriteFile(path, []byte(source+"\n"), 0o644); err != nil {
 				t.Fatal(err)
 			}

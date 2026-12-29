@@ -22,6 +22,7 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
+#[rustfmt::skip]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Layout {
     pub sort: Option<String>,
@@ -31,6 +32,7 @@ pub struct Layout {
     pub strict: Option<bool>,
 }
 
+#[rustfmt::skip]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Path {
     pub prefix: String,
@@ -38,6 +40,7 @@ pub struct Path {
     pub parts: Vec<String>,
 }
 
+#[rustfmt::skip]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Summary {
     pub count: i64,
@@ -45,6 +48,7 @@ pub struct Summary {
     pub last: Layout,
 }
 
+#[rustfmt::skip]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Pair {
     pub a: i64,
@@ -53,6 +57,7 @@ pub struct Pair {
 }
 
 /// describe names the fields that are set.
+#[rustfmt::skip]
 #[must_use]
 pub fn describe(layout: &Layout) -> String {
     let result = if layout.sort.is_some() {
@@ -74,6 +79,7 @@ pub fn describe(layout: &Layout) -> String {
 }
 
 /// count reads unset numbers and flags as zero.
+#[rustfmt::skip]
 pub fn count(layout: &Layout) -> Result<i64, Error> {
     if !(layout.limit.is_none() || layout.limit.unwrap_or_default() > 0) {
         return Err(Error::RequirementFailed("the limit starts at 1".into()));
@@ -89,6 +95,7 @@ pub fn count(layout: &Layout) -> Result<i64, Error> {
 }
 
 /// split_path drops the trailing slashes and a final wildcard.
+#[rustfmt::skip]
 pub fn split_path(path: &str) -> Result<Path, Error> {
     if !path.starts_with('/') {
         return Err(Error::RequirementFailed(
@@ -103,7 +110,8 @@ pub fn split_path(path: &str) -> Result<Path, Error> {
     checked(path, &result, path.ends_with("/*"))
 }
 
-pub fn checked(path: &str, prefix: &str, all: bool) -> Result<Path, Error> {
+#[rustfmt::skip]
+pub fn checked(path: &str, prefix: &str, whole: bool) -> Result<Path, Error> {
     if prefix.is_empty() {
         return Err(Error::RequirementFailed(
             ["empty path: ", path].concat().into(),
@@ -112,12 +120,13 @@ pub fn checked(path: &str, prefix: &str, all: bool) -> Result<Path, Error> {
     let parts = prefix.split('/').map(str::to_string).collect::<Vec<_>>();
     Ok(Path {
         prefix: prefix.to_string(),
-        all,
+        all: whole,
         parts,
     })
 }
 
 /// domain lowers the ASCII letters after the first @.
+#[rustfmt::skip]
 pub fn domain(path: &str) -> Result<String, Error> {
     let parts = path.split('@').map(str::to_string).collect::<Vec<_>>();
     if parts.len() == 2 {
@@ -130,6 +139,7 @@ pub fn domain(path: &str) -> Result<String, Error> {
 }
 
 /// layouts builds one message for each number.
+#[rustfmt::skip]
 #[must_use]
 pub fn layouts(values: &[i64]) -> Summary {
     let mut all = Vec::with_capacity(values.len());
@@ -173,6 +183,7 @@ pub fn layouts(values: &[i64]) -> Summary {
 }
 
 /// swap exchanges the two counts once for each number.
+#[rustfmt::skip]
 #[must_use]
 pub fn swap(values: &[i64]) -> Pair {
     let mut acc = Pair {
@@ -191,6 +202,7 @@ pub fn swap(values: &[i64]) -> Pair {
 }
 
 /// probe reads fields straight from a literal.
+#[rustfmt::skip]
 pub fn probe(layouts: &[Layout], n: i64) -> Result<String, Error> {
     if layouts.is_empty() {
         return Err(Error::RequirementFailed("no layout".into()));
@@ -221,7 +233,8 @@ pub fn probe(layouts: &[Layout], n: i64) -> Result<String, Error> {
     Ok([result, result1, result2].concat())
 }
 
-pub fn default(name: &str) -> Result<Layout, Error> {
+#[rustfmt::skip]
+pub fn fallback(name: &str) -> Result<Layout, Error> {
     if name.is_empty() {
         return Ok(Layout {
             sort: None,

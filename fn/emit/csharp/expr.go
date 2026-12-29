@@ -62,6 +62,71 @@ func (b *body) items(e *ir.ListValue) string {
 	return strings.Join(items, ", ")
 }
 
+// argument prints e where C# infers a type parameter.
+func (b *body) argument(e ir.Expr) string {
+	// Inference ignores constant conversions, such as int to ulong.
+	if k := e.Type().Kind; k.Integer() && k != ir.Int32 && k != ir.Int64 {
+		return b.typed(e)
+	}
+	return b.value(e, sequenceRep(e.Type()))
+}
+
+// newMap orders string keys by code point.
+func (b *body) newMap(e *ir.MapValue) string {
+	var order string
+	if e.T.Key.Kind == ir.String {
+		order = b.use(codePointOrder) + ".Instance"
+	}
+	made := "new " + b.resultName(e.T) + "(" + order + ")"
+	if len(e.Keys) == 0 {
+		return made
+	}
+	entries := make([]string, len(e.Keys))
+	for i, k := range e.Keys {
+		key := b.expr(k)
+		entries[i] = "{ " + key + ", " + b.value(e.Values[i], sequenceRep(e.Values[i].Type())) + " }"
+	}
+	return made + " { " + strings.Join(entries, ", ") + " }"
+}
+
+// newSet orders string items by code point.
+func (b *body) newSet(t ir.Type, source ...string) string {
+	if t.Elem.Kind == ir.String {
+		source = append(source, b.use(codePointOrder)+".Instance")
+	}
+	return "new " + b.resultName(t) + "(" + strings.Join(source, ", ") + ")"
+}
+
+func (b *body) setOf(e *ir.NewSet) string {
+	x := emit.Uncloned(e.X)
+	list, literal := x.(*ir.ListValue)
+	if !literal {
+		if b.rep(x) == repSpan {
+			return b.newSet(e.T, b.value(x, repArray))
+		}
+		return b.newSet(e.T, b.expr(x))
+	}
+	made := b.newSet(e.T)
+	if len(list.Items) == 0 {
+		return made
+	}
+	items := make([]string, len(list.Items))
+	for i, item := range list.Items {
+		items[i] = b.expr(item)
+	}
+	return made + " { " + strings.Join(items, ", ") + " }"
+}
+
+// container prints a map or set whose members are looked up.
+func (b *body) container(e ir.Expr, prec int) string {
+	t := e.Type()
+	switch {
+	case t.Kind == ir.Map && t.Key.Kind == ir.String, t.Kind == ir.Set && t.Elem.Kind == ir.String:
+		return b.use(requireOrdinal(t.Kind)) + "(" + b.expr(e) + ")"
+	}
+	return b.operand(e, prec)
+}
+
 func (b *body) spread(e *ir.Binary) string {
 	var parts []string
 	for _, p := range emit.Joined(e) {
@@ -147,7 +212,7 @@ func (b *body) converted(e ir.Expr, want rep) (string, int) {
 }
 
 func (b *body) length(list ir.Expr) string {
-	if b.rep(list) == repList {
+	if k := list.Type().Kind; k == ir.Map || k == ir.Set || b.rep(list) == repList {
 		return "Count"
 	}
 	return "Length"
@@ -270,6 +335,9 @@ func (b *body) print(e ir.Expr) (string, int) {
 	case *ir.Const:
 		return b.constant(e, false)
 	case *ir.Ref:
+		if b.memory[e.Var] {
+			return b.vars[e.Var] + ".Span", precAtom
+		}
 		if e.Var.Type.Kind == ir.Bytes && b.builders[e.Var] != "" {
 			return b.builders[e.Var] + ".WrittenSpan", precAtom
 		}
@@ -308,6 +376,8 @@ func (b *body) print(e ir.Expr) (string, int) {
 		return "new " + b.types[e.Message] + "(" + strings.Join(fields, ", ") + ")", precAtom
 	case *ir.ListValue:
 		return "new " + b.typeName(e.T, repArray) + " { " + b.items(e) + " }", precAtom
+	case *ir.MapValue:
+		return b.newMap(e), precAtom
 	case *ir.Has:
 		return b.operand(e.X, precAtom) + "." + b.fields[e.Field] + " is not null", precRelational
 	case *ir.Len:
@@ -318,6 +388,31 @@ func (b *body) print(e ir.Expr) (string, int) {
 			return sum, precAdd
 		}
 		return b.operand(e.X, precAtom) + "." + b.length(e.X), precAtom
+	case *ir.NewSet:
+		return b.setOf(e), precAtom
+	case *ir.SortedKeys:
+		if t := e.X.Type(); t.Kind == ir.Set {
+			return b.use(sortedItems(t.Elem.Kind)) + "(" + b.expr(e.X) + ")", precAtom
+		}
+		return b.use(sortedKeys(e.X.Type().Key.Kind)) + "(" + b.expr(e.X) + ")", precAtom
+	case *ir.HasKey:
+		method, ordered := ".ContainsKey(", containsKey
+		if e.X.Type().Kind == ir.Set {
+			method, ordered = ".Contains(", containsItem
+		}
+		if ir.CanFail([]ir.Stmt{&ir.Return{Value: e.Key}}) && ir.CanFail([]ir.Stmt{&ir.Return{Value: e.X}}) {
+			key := b.typed(e.Key)
+			return b.use(ordered) + "(" + key + ", " + b.container(e.X, precCond) + ")", precAtom
+		}
+		x := b.container(e.X, precAtom)
+		return x + method + b.expr(e.Key) + ")", precAtom
+	case *ir.Lookup:
+		if !e.Checked {
+			x := b.container(e.X, precAtom)
+			return x + "[" + b.expr(e.Key) + "]", precAtom
+		}
+		x := b.container(e.X, precCond)
+		return b.use(valueAt) + "(" + x + ", " + b.typed(e.Key) + ")", precAtom
 	case *ir.RuneCount:
 		if s, prec, ok := b.answered(e); ok {
 			return s, prec
@@ -374,12 +469,26 @@ func (b *body) print(e ir.Expr) (string, int) {
 		}
 		args := make([]string, len(e.Args))
 		for i, a := range e.Args {
+			if e.Func.Stream && isSequence(a.Type()) {
+				// A stream keeps memory, not a span.
+				if r, ok := a.(*ir.Ref); ok && b.memory[r.Var] {
+					args[i] = b.vars[r.Var]
+					continue
+				}
+				args[i] = b.value(a, repArray)
+				continue
+			}
 			args[i] = b.value(a, parameterRep(a.Type()))
 		}
 		return b.methods[e.Func] + "(" + strings.Join(args, ", ") + ")", precAtom
 	case *ir.HostCall:
 		return b.awaited(b.host+"."+b.hostMethods[e.Method], nil, e.Args)
 	case *ir.Clone:
+		if t := e.Type(); t.Kind == ir.Map {
+			return b.use(sortedCopy(t.Key.Kind)) + "(" + b.expr(e.X) + ")", precAtom
+		} else if t.Kind == ir.Set {
+			return b.newSet(t, b.expr(e.X)), precAtom
+		}
 		x := b.operand(e.X, precAtom)
 		if b.rep(e.X) == repArray {
 			x += ".AsSpan()"
@@ -588,6 +697,7 @@ var exceptions = map[ir.FailKind]string{
 	ir.IndexOutOfRange: "IndexOutOfRangeException", ir.RangeOutOfBounds: "ArgumentOutOfRangeException",
 	ir.ConversionOutOfRange: "OverflowException", ir.NaNComparison: "ArithmeticException",
 	ir.EmptyList: "InvalidOperationException", ir.InvalidUTF8: "DecoderFallbackException",
+	ir.KeyNotFound: "KeyNotFoundException", ir.DuplicateKey: "ArgumentException",
 }
 
 func (b *body) exception(k ir.FailKind, message string) string {

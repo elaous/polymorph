@@ -29,7 +29,7 @@ function name(detail: string) -> string {
   'dropped ' + detail
 }
 
-// sum calls the host with arguments that can fail.
-function sum(a: int64, b: int64, values: list<int64>) -> int64 {
+// tally calls the host with arguments that can fail.
+function tally(a: int64, b: int64, values: list<int64>) -> int64 {
   count(100 / a, values.map(v, v + b))
 }

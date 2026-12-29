@@ -95,7 +95,7 @@ def kept(prefix: str, items: Sequence[str]) -> str:
 
 
 def rotated(prefix: str, items: Sequence[str]) -> str:
-    acc = prefix.split(",")
+    acc: Sequence[str] = prefix.split(",")
     for x in items:
         if _at(acc, 0) == x:
             acc = items

@@ -1,6 +1,7 @@
 package conformance
 
 import (
+	"context"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -16,10 +17,14 @@ import (
 )
 
 type reference struct {
+	// ctx stops an evaluation that runs too long.
+	ctx        context.Context
 	params     []load.Param
 	constants  []*load.Constant
 	statements []statement
 	body       cel.Program
+	// items replaces body for a stream.
+	items items
 }
 
 // statement is a let when name is set, else a requirement.
@@ -37,11 +42,11 @@ type requireError struct{ message string }
 
 func (e requireError) Error() string { return e.message }
 
-func references(f *load.File) ([]*reference, error) {
+func references(ctx context.Context, f *load.File) ([]*reference, error) {
 	out := make([]*reference, len(f.Functions))
 	byFunction := map[*load.Function]*reference{}
 	for i, fn := range f.Functions {
-		out[i] = &reference{params: fn.Params, constants: fn.Constants}
+		out[i] = &reference{ctx: ctx, params: fn.Params, constants: fn.Constants}
 		byFunction[fn] = out[i]
 	}
 	for i, fn := range f.Functions {
@@ -49,27 +54,49 @@ func references(f *load.File) ([]*reference, error) {
 		for _, peer := range fn.Peers {
 			calls = append(calls, peer.Declare(cel.FunctionBinding(byFunction[peer].call)))
 		}
-		env, err := fn.Env.Extend(calls...)
+		env, err := fn.Env.Extend(append(calls, mapFunctions()...)...)
 		if err != nil {
 			return nil, err
 		}
 		for _, r := range fn.Statements {
 			next := statement{name: r.Name, bindings: r.Bindings, message: r.Message}
-			if next.value, err = env.Program(r.AST); err != nil {
+			if next.value, err = program(env, r.AST); err != nil {
 				return nil, err
 			}
 			if r.MessageAST != nil {
-				if next.text, err = env.Program(r.MessageAST); err != nil {
+				if next.text, err = program(env, r.MessageAST); err != nil {
 					return nil, err
 				}
 			}
 			out[i].statements = append(out[i].statements, next)
 		}
-		if out[i].body, err = env.Program(fn.Body); err != nil {
+		if fn.Stream {
+			streams := map[string]*reference{}
+			for _, peer := range fn.Peers {
+				if peer.Stream {
+					streams[peer.Name] = byFunction[peer]
+				}
+			}
+			var body *cel.Ast
+			if body, err = replaced(fn.Body); err == nil {
+				out[i].items, err = streamed(env, body, streams)
+			}
+		} else {
+			out[i].body, err = program(env, fn.Body)
+		}
+		if err != nil {
 			return nil, err
 		}
 	}
 	return out, nil
+}
+
+func program(env *cel.Env, a *cel.Ast) (cel.Program, error) {
+	a, err := replaced(a)
+	if err != nil {
+		return nil, err
+	}
+	return env.Program(a, cel.InterruptCheckFrequency(1000))
 }
 
 func (r *reference) call(args ...ref.Val) ref.Val {
@@ -85,13 +112,22 @@ func (r *reference) call(args ...ref.Val) ref.Val {
 }
 
 func (r *reference) run(activation map[string]any) (ref.Val, error) {
+	if err := r.prepare(activation); err != nil {
+		return nil, err
+	}
+	v, _, err := r.body.ContextEval(r.ctx, activation)
+	return v, err
+}
+
+// prepare runs what comes before the result.
+func (r *reference) prepare(activation map[string]any) error {
 	for _, c := range r.constants {
 		activation[c.Name] = load.Value(c.Type.Kind, c.Value)
 	}
 	for _, s := range r.statements {
-		v, _, err := s.value.Eval(activation)
+		v, _, err := s.value.ContextEval(r.ctx, activation)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		if s.name != "" {
 			activation[s.name] = v
@@ -108,16 +144,15 @@ func (r *reference) run(activation map[string]any) (ref.Val, error) {
 			continue
 		}
 		if s.text == nil {
-			return nil, requireError{s.message}
+			return requireError{s.message}
 		}
-		text, _, err := s.text.Eval(activation)
+		text, _, err := s.text.ContextEval(r.ctx, activation)
 		if err != nil {
-			return nil, fmt.Errorf("the failure message failed: %w", err)
+			return fmt.Errorf("the failure message failed: %w", err)
 		}
-		return nil, requireError{string(text.(types.String))}
+		return requireError{string(text.(types.String))}
 	}
-	v, _, err := r.body.Eval(activation)
-	return v, err
+	return nil
 }
 
 type outcome struct {
@@ -128,6 +163,9 @@ type outcome struct {
 	// cause is the cel-go error.
 	cause string
 	value []string
+	// stream holds each item; broken is how an item failed.
+	stream [][]string
+	broken *outcome
 }
 
 var celFailures = []struct {
@@ -143,6 +181,8 @@ var celFailures = []struct {
 	{regexp.MustCompile(`^NaN values cannot be ordered(: math\.@(min|max))?$|^no such overload: math\.@(min|max)$`), ir.NaNComparison},
 	{regexp.MustCompile(`^empty list$|^math\.@(min|max)\(list\) argument must not be empty$`), ir.EmptyList},
 	{regexp.MustCompile(`^invalid UTF-8( in bytes, cannot convert to string)?$`), ir.InvalidUTF8},
+	{regexp.MustCompile(`^key not found$`), ir.KeyNotFound},
+	{regexp.MustCompile(`^duplicate key$`), ir.DuplicateKey},
 }
 
 func failure(err error) outcome {
@@ -162,6 +202,20 @@ func (r *reference) eval(fn *ir.Function, args []any) outcome {
 	activation := map[string]any{}
 	for i, p := range fn.Params {
 		activation[p.Name] = toCEL(p.Type, args[i])
+	}
+	if fn.Stream {
+		if err := r.prepare(activation); err != nil {
+			return failure(err)
+		}
+		var out outcome
+		err := r.items.each(activation, func(v ref.Val) {
+			out.stream = append(out.stream, fromCEL(nil, *fn.Result.Elem, v))
+		})
+		if err != nil {
+			broken := failure(err)
+			out.broken = &broken
+		}
+		return out
 	}
 	v, err := r.run(activation)
 	if err != nil {
@@ -184,6 +238,15 @@ func toCEL(t ir.Type, v any) ref.Val {
 			items = append(items, toCEL(*t.Elem, item))
 		}
 		return types.NewRefValList(types.DefaultTypeAdapter, items)
+	case ir.Set:
+		return load.NewSet(toCEL(ir.ListOf(*t.Elem), v).(traits.Lister))
+	case ir.Map:
+		entries := map[ref.Val]ref.Val{}
+		for _, entry := range v.([]any) {
+			pair := entry.([]any)
+			entries[toCEL(*t.Key, pair[0])] = toCEL(*t.Elem, pair[1])
+		}
+		return types.NewRefValMap(types.DefaultTypeAdapter, entries)
 	case ir.Record:
 		record := &load.Record{Message: t.Message}
 		for i, f := range t.Message.Fields {
@@ -215,6 +278,18 @@ func fromCEL(tokens []string, t ir.Type, v ref.Val) []string {
 			tokens = fromCEL(tokens, *t.Elem, list.Get(types.Int(i)))
 		}
 		return tokens
+	case ir.Set:
+		items := v.(*load.Set).Items
+		return fromCEL(tokens, ir.ListOf(*t.Elem), types.NewRefValList(types.DefaultTypeAdapter, items))
+	case ir.Map:
+		m := v.(traits.Mapper)
+		keys := sortedKeys(m)
+		tokens = append(tokens, fmt.Sprint(len(keys)))
+		for _, key := range keys {
+			tokens = fromCEL(tokens, *t.Key, key)
+			tokens = fromCEL(tokens, *t.Elem, m.Get(key))
+		}
+		return tokens
 	case ir.Record:
 		for i, f := range t.Message.Fields {
 			value := v.(*load.Record).Fields[i]
@@ -235,9 +310,45 @@ func fromCEL(tokens []string, t ir.Type, v ref.Val) []string {
 }
 
 // compare describes how an answer differs from the reference, if it does.
-func (o outcome) compare(fn *ir.Function, line string) string {
+// compareStream checks an answer to a case that takes at most most items.
+func (o outcome) compareStream(fn *ir.Function, most int, rest string) string {
+	want, tail := o.stream, "end"
+	switch {
+	case most >= 0 && most <= len(o.stream):
+		want, tail = o.stream[:most], "stop"
+	case o.broken != nil:
+		if !o.broken.known {
+			return fmt.Sprintf("cel-go failure has no kind: %s", o.broken.cause)
+		}
+		tail = "fail s" + hex.EncodeToString([]byte(o.broken.message))
+	}
+	got := strings.Fields(rest)
+	end := 1
+	if len(got) > 1 && got[len(got)-2] == "fail" {
+		end = 2
+	}
+	if len(got) <= end {
+		return "malformed answer " + rest
+	}
+	flat := []string{fmt.Sprint(len(want))}
+	for _, item := range want {
+		flat = append(flat, item...)
+	}
+	items := normal(fn.Result, got[:len(got)-end]) + " " + strings.Join(got[len(got)-end:], " ")
+	if expected := normal(fn.Result, flat) + " " + tail; items != expected {
+		return fmt.Sprintf("takes %d and gives %.200s, cel-go gives %.200s", most, items, expected)
+	}
+	return ""
+}
+
+func (o outcome) compare(fn *ir.Function, most int, line string) string {
 	status, rest, _ := strings.Cut(line, " ")
 	switch {
+	case fn.Stream && !o.failed:
+		if status != "stream" {
+			return "gives " + line + " where cel-go gives a stream"
+		}
+		return o.compareStream(fn, most, rest)
 	case status == "fail":
 		message, _ := hex.DecodeString(strings.TrimPrefix(rest, "s"))
 		if !o.failed {

@@ -15,6 +15,7 @@ impl std::fmt::Display for Error {
 impl std::error::Error for Error {}
 
 /// One product in an order.
+#[rustfmt::skip]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Line {
     pub name: String,
@@ -24,6 +25,7 @@ pub struct Line {
 }
 
 /// total returns the price of the order in cents.
+#[rustfmt::skip]
 pub fn total(lines: &[Line]) -> Result<i64, Error> {
     let mut sum = 0_i64;
     for l in lines {
@@ -37,6 +39,7 @@ pub fn total(lines: &[Line]) -> Result<i64, Error> {
 }
 
 /// item_count returns the number of units in the order.
+#[rustfmt::skip]
 pub fn item_count(lines: &[Line]) -> Result<i64, Error> {
     let mut sum = 0_i64;
     for l in lines {
@@ -48,6 +51,7 @@ pub fn item_count(lines: &[Line]) -> Result<i64, Error> {
 }
 
 /// names returns the names of the lines that cost at least min_cents.
+#[rustfmt::skip]
 pub fn names(lines: &[Line], min_cents: i64) -> Result<Vec<String>, Error> {
     let mut out = Vec::new();
     for l in lines {

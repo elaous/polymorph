@@ -1,11 +1,12 @@
 import dataclasses
 import struct
 import sys
+import types
 
-from functions import functions
+from polymorph_functions import functions
 
 FORMATS = {"float32": ">f", "float64": ">d"}
-FAILURES = (ValueError, OverflowError, ZeroDivisionError, IndexError)
+FAILURES = (ValueError, OverflowError, ZeroDivisionError, IndexError, LookupError)
 
 
 def decode(kind, tokens):
@@ -16,6 +17,17 @@ def decode(kind, tokens):
         cls, fields = kind
         return cls(*[decode(field, tokens) for field in fields])
     token = next(tokens)
+    if isinstance(kind, dict) and "map" in kind:
+        key, item = kind["map"]
+        entries = {}
+        for _ in range(int(token)):
+            name = decode(key, tokens)
+            entries[name] = decode(item, tokens)
+        # A proxy cannot be changed and is never a valid result.
+        return types.MappingProxyType(entries)
+    if isinstance(kind, dict) and "set" in kind:
+        # A frozenset cannot be changed and is never a valid result.
+        return frozenset(decode(kind["set"], tokens) for _ in range(int(token)))
     if isinstance(kind, dict):
         return None if token == "0" else decode(kind["optional"], tokens)
     if kind == "bool":
@@ -48,6 +60,22 @@ def encode(kind, value, out):
         names = getattr(cls, "_fields", None) or [f.name for f in dataclasses.fields(value)]
         for field, name in zip(fields, names):
             encode(field, getattr(value, name), out)
+    elif isinstance(kind, dict) and "map" in kind:
+        # Records hold the decoded proxies.
+        if type(value) is not types.MappingProxyType:
+            expect(value, dict)
+        key, item = kind["map"]
+        out.append(str(len(value)))
+        for name in sorted(value):
+            encode(key, name, out)
+            encode(item, value[name], out)
+    elif isinstance(kind, dict) and "set" in kind:
+        # Records hold the decoded frozensets.
+        if type(value) is not frozenset:
+            expect(value, set)
+        out.append(str(len(value)))
+        for item in sorted(value):
+            encode(kind["set"], item, out)
     elif isinstance(kind, dict):
         out.append("0" if value is None else "1")
         if value is not None:
@@ -73,11 +101,38 @@ def encode(kind, value, out):
         out.append(data.hex())
 
 
+def ended(value):
+    if next(value, None) is not None:
+        raise AssertionError("the stream went on after it ended")
+
+
+def stream(value, kind, most):
+    if not hasattr(value, "__next__"):
+        raise TypeError(f"{value!r} is not an iterator")
+    items = []
+    count = 0
+    while count != most:
+        try:
+            item = next(value)
+        except StopIteration:
+            ended(value)
+            return ["stream", str(count), *items, "end"]
+        except FAILURES as error:
+            if type(error) not in FAILURES:
+                raise
+            ended(value)
+            return ["stream", str(count), *items, "fail", "s" + str(error).encode().hex()]
+        encode(kind, item, items)
+        count += 1
+    return ["stream", str(count), *items, "stop"]
+
+
 def main():
     for line in sys.stdin:
         tokens = iter(line.split())
-        function, params, result = functions[int(next(tokens))]
+        function, params, result, streams = functions[int(next(tokens))]
         args = [decode(kind, tokens) for kind in params]
+        most = int(next(tokens)) if streams else 0
         try:
             value = function(*args)
         except FAILURES as error:
@@ -85,9 +140,16 @@ def main():
                 raise
             print("fail s" + str(error).encode().hex())
             continue
+        if streams:
+            print(" ".join(stream(value, result, most)))
+            continue
         out = ["ok"]
         if isinstance(result, list):
             expect(value, list)
+        elif isinstance(result, dict) and "map" in result:
+            expect(value, dict)
+        elif isinstance(result, dict) and "set" in result:
+            expect(value, set)
         encode(result, value, out)
         print(" ".join(out))
 

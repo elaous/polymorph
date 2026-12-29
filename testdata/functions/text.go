@@ -14,11 +14,11 @@ var (
 	errUTF8     = errors.New("invalid UTF-8")
 )
 
-func Length(s, t string, list []string) int64 {
+func Length(s, t string, items []string) int64 {
 	return int64(utf8.RuneCountInString(s)) + int64(utf8.RuneCountInString(s))
 }
 
-func Order(s, t string, list []string) int64 {
+func Order(s, t string, items []string) int64 {
 	if s < t {
 		return -1
 	}
@@ -31,9 +31,9 @@ func Order(s, t string, list []string) int64 {
 	return 2
 }
 
-func Longest(s, t string, list []string) string {
+func Longest(s, t string, items []string) string {
 	best := s
-	for _, w := range list {
+	for _, w := range items {
 		if utf8.RuneCountInString(w) > utf8.RuneCountInString(best) {
 			best = w
 		}
@@ -41,7 +41,7 @@ func Longest(s, t string, list []string) string {
 	return best
 }
 
-func Encode(s, t string, list []string) []byte {
+func Encode(s, t string, items []string) []byte {
 	return concat(concat([]byte(s), []byte("-")), []byte(t))
 }
 
@@ -137,7 +137,7 @@ func Literals(a, b []byte, parts [][]byte, i int64) []byte {
 	return []byte{0xff, 0x00, 0xc3, 0xa9, 0xe6, 0x97, 0xa5}
 }
 
-func Quote(s, t string, list []string) bool {
+func Quote(s, t string, items []string) bool {
 	return s == "\"é\\n𝔘" || t == ""
 }
 

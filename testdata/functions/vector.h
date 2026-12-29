@@ -97,8 +97,8 @@ namespace vector::v1 {
                             std::span<const double> values) noexcept;
 
 // Keywords and predeclared names as parameters and locals.
-[[nodiscard]] double Names(double type, double len,
-                           std::span<const double> range, double math,
+[[nodiscard]] double Names(double new_, double func,
+                           std::span<const double> make, double delete_,
                            double errors) noexcept;
 
 [[nodiscard]] double Shadow(double x, double low, double high,

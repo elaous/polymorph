@@ -98,11 +98,11 @@ func OrThird(items []string, index int64) (string, error) {
 }
 
 // Shadowed has parameters named like what its body calls.
-func Shadowed(path, strings1, regexp1, regexpPattern1, re string) (string, error) {
-	if !regexpPattern.MatchString(regexp1) || !strings.Contains(strings1, re) {
-		return "", errors.New(regexpPattern1 + path)
+func Shadowed(route, strings1, regexp1, regexpPattern1, pattern string) (string, error) {
+	if !regexpPattern.MatchString(regexp1) || !strings.Contains(strings1, pattern) {
+		return "", errors.New(regexpPattern1 + route)
 	}
-	return Path(strings.Trim(path, "/"), strings1, regexp1)
+	return Path(strings.Trim(route, "/"), strings1, regexp1)
 }
 
 // Checked uses a constant message and one that can hold any text.

@@ -17,8 +17,22 @@ func Operands(e Expr) []Expr {
 		return out
 	case *ListValue:
 		return e.Items
+	case *MapValue:
+		out := make([]Expr, 0, 2*len(e.Keys))
+		for i, k := range e.Keys {
+			out = append(out, k, e.Values[i])
+		}
+		return out
 	case *Len:
 		return []Expr{e.X}
+	case *NewSet:
+		return []Expr{e.X}
+	case *SortedKeys:
+		return []Expr{e.X}
+	case *HasKey:
+		return []Expr{e.Key, e.X}
+	case *Lookup:
+		return []Expr{e.X, e.Key}
 	case *RuneCount:
 		return []Expr{e.X}
 	case *At:
@@ -70,11 +84,18 @@ func Exprs(s Stmt) []Expr {
 		add(s.List)
 	case *ForRange:
 		add(s.Count)
+	case *Insert:
+		add(s.Key)
+		add(s.Value)
 	case *NewList:
 		add(s.Cap)
 	case *Append:
 		add(s.Value)
 	case *Return:
+		add(s.Value)
+	case *Yield:
+		add(s.Value)
+	case *YieldAll:
 		add(s.Value)
 	case *Fail:
 		add(s.Text)
@@ -120,6 +141,10 @@ func Failure(e Expr) FailKind {
 	switch e := e.(type) {
 	case *CheckedAt:
 		return IndexOutOfRange
+	case *Lookup:
+		if e.Checked {
+			return KeyNotFound
+		}
 	case *Count:
 		if e.Checked {
 			return RangeOutOfBounds
@@ -165,12 +190,27 @@ func Failure(e Expr) FailKind {
 	return NoFailure
 }
 
+// Yields reports whether the statements can give an item.
+func Yields(body []Stmt) bool {
+	found := false
+	Walk(body, func(s Stmt) {
+		switch s.(type) {
+		case *Yield, *YieldAll:
+			found = true
+		}
+	}, func(Expr) {})
+	return found
+}
+
 // CanFail reports whether evaluating the statements may fail.
 func CanFail(body []Stmt) bool {
 	found := false
 	Walk(body, func(s Stmt) {
-		if _, ok := s.(*Fail); ok {
+		switch s := s.(type) {
+		case *Fail, *Insert:
 			found = true
+		case *YieldAll:
+			found = found || s.Value.Func.ItemsFail
 		}
 	}, func(e Expr) {
 		if Failure(e) != NoFailure {

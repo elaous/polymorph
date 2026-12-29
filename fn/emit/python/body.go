@@ -2,6 +2,7 @@ package python
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -25,6 +26,12 @@ type body struct {
 	items map[element]string
 	// built are the lists this function fills with converted values.
 	built map[*ir.Var]bool
+	// viewed are collections that may hold an input view.
+	viewed map[*ir.Var]bool
+	// mixed also receive owned values, so need an annotation.
+	mixed map[*ir.Var]bool
+	// reused says the last fresh name was defined before.
+	reused bool
 	// host names the parameter that implements the host methods.
 	host string
 }
@@ -37,10 +44,11 @@ type element struct {
 
 func (g *generator) function(f *ir.Function) string {
 	b := &body{
-		generator: g, indent: 1, vars: map[*ir.Var]string{}, reads: emit.Reads(f.Body), refs: map[*ir.Var]int{},
+		generator: g, indent: 1, vars: map[*ir.Var]string{}, reads: emit.Reads(f.All()), refs: map[*ir.Var]int{},
 		scopes: []map[string]bool{g.structNames, {}}, used: map[string]string{}, items: map[element]string{},
 		built: map[*ir.Var]bool{},
 	}
+	b.viewed, b.mixed = views(f)
 	// passed counts the reads that only hand a value on.
 	passed := map[*ir.Var]int{}
 	hand := func(args []ir.Expr) {
@@ -50,9 +58,14 @@ func (g *generator) function(f *ir.Function) string {
 			}
 		}
 	}
-	ir.Walk(f.Body, func(s ir.Stmt) {
-		if l, ok := s.(*ir.NewList); ok {
-			b.built[l.Var] = true
+	ir.Walk(f.All(), func(s ir.Stmt) {
+		switch s := s.(type) {
+		case *ir.NewList:
+			b.built[s.Var] = true
+		case *ir.Let:
+			if sortedSet(s.Value) {
+				b.built[s.Var] = true
+			}
 		}
 	}, func(e ir.Expr) {
 		switch e := e.(type) {
@@ -64,7 +77,7 @@ func (g *generator) function(f *ir.Function) string {
 			hand(e.Args)
 		}
 	})
-	for _, called := range emit.Calls(f.Body) {
+	for _, called := range emit.Calls(f.All()) {
 		b.scopes[1][g.funcs[called]] = true
 	}
 	var params, names []string
@@ -79,25 +92,157 @@ func (g *generator) function(f *ir.Function) string {
 		params = append(params, name+": "+g.typeName(p.Type, true))
 	}
 	for _, p := range f.Params {
-		if b.refs[p] > passed[p] && b.converter(p.Type) != "" {
+		if (g.blocks[f] != "" || b.refs[p] > passed[p]) && b.converter(p.Type) != "" {
 			b.line("%s = %s", b.vars[p], b.converted(b.vars[p], p.Type))
 		}
 	}
 	b.stmts(f.Body)
+	if helper, ok := g.blocks[f]; ok {
+		var args []string
+		for _, p := range f.Params {
+			args = append(args, b.vars[p])
+		}
+		b.line("return %s(%s)", helper, strings.Join(args, ", "))
+	}
 
-	result := g.typeName(f.Result, false)
+	var result string
+	doc := f.Doc
+	if f.Stream {
+		g.imports["Iterator"] = true
+		result = "Iterator[" + g.typeName(*f.Result.Elem, false) + "]"
+		if f.Items != nil {
+			b.stream(f.Items, result)
+		}
+		doc = strings.TrimLeft(doc+"\n\nThe iterator can be read once.", "\n")
+	} else {
+		result = g.typeName(f.Result, false)
+	}
 	name := g.funcs[f]
 	signature := fmt.Sprintf("def %s(%s) -> %s:", name, strings.Join(params, ", "), result)
 	if len(signature) > lineWidth {
 		signature = fmt.Sprintf("def %s(\n    %s,\n) -> %s:", name, strings.Join(params, ",\n    "), result)
 	}
-	return signature + "\n" + docstring(emit.Doc(f.Doc, f.Name, name), ranges(names, types)) + strings.Join(b.lines, "\n") + "\n"
+	return signature + "\n" + docstring(emit.Doc(doc, f.Name, name), ranges(names, types)) + strings.Join(b.lines, "\n") + "\n"
+}
+
+// views finds the locals that hold input views, alone or mixed.
+func views(f *ir.Function) (viewed, mixed map[*ir.Var]bool) {
+	viewed, mixed = map[*ir.Var]bool{}, map[*ir.Var]bool{}
+	collection := func(t ir.Type) bool { return t.Kind == ir.List || t.Kind == ir.Map || t.Kind == ir.Set }
+	for _, p := range f.Params {
+		viewed[p] = collection(p.Type)
+	}
+	sources := map[*ir.Var][]ir.Expr{}
+	ir.Walk(f.All(), func(s ir.Stmt) {
+		switch s := s.(type) {
+		case *ir.Let:
+			if s.Value != nil {
+				sources[s.Var] = append(sources[s.Var], s.Value)
+			}
+		case *ir.Assign:
+			sources[s.Var] = append(sources[s.Var], s.Value)
+		}
+	}, func(ir.Expr) {})
+	// holds reports whether some, or every, branch of e is a view.
+	var holds func(e ir.Expr, self *ir.Var, every bool) bool
+	holds = func(e ir.Expr, self *ir.Var, every bool) bool {
+		switch e := e.(type) {
+		case *ir.Ref:
+			return viewed[e.Var] || every && e.Var == self
+		case *ir.Select, *ir.At, *ir.CheckedAt, *ir.Lookup:
+			return true
+		case *ir.Cond:
+			then, other := holds(e.Then, self, every), holds(e.Else, self, every)
+			return then && other || !every && (then || other)
+		}
+		return false
+	}
+	for changed := true; changed; {
+		changed = false
+		for v, values := range sources {
+			if !viewed[v] && collection(v.Type) && slices.ContainsFunc(values, func(e ir.Expr) bool { return holds(e, v, false) }) {
+				viewed[v], changed = true, true
+			}
+		}
+	}
+	for v, values := range sources {
+		owns := slices.ContainsFunc(values, func(e ir.Expr) bool { return !holds(e, v, true) })
+		mixed[v] = viewed[v] && len(values) > 1 && owns
+	}
+	return viewed, mixed
+}
+
+// stream returns the iterator that yields the items.
+func (b *body) stream(items []ir.Stmt, result string) {
+	if len(items) == 0 {
+		b.line("return iter(())")
+		return
+	}
+	if ir.Yields(items) && b.genexp(items) {
+		return
+	}
+	name := b.fresh("items", ir.Scalar(ir.Bool))
+	b.lines = append(b.lines, "")
+	b.line("def %s() -> %s:", name, result)
+	b.block(func() {
+		b.stmts(items)
+		if !ir.Yields(items) {
+			b.line("yield from ()")
+		}
+	})
+	b.lines = append(b.lines, "")
+	b.line("return %s()", name)
+}
+
+// genexp writes a lone loop as a generator expression.
+func (b *body) genexp(items []ir.Stmt) bool {
+	if len(items) != 1 {
+		return false
+	}
+	each, ok := items[0].(*ir.ForEach)
+	// Its source is evaluated at the call, so it cannot fail.
+	if !ok || ir.CanFail([]ir.Stmt{&ir.Return{Value: each.List}}) {
+		return false
+	}
+	inner := each.Body
+	var conditions []ir.Expr
+	for {
+		cond, ok := only[*ir.If](inner)
+		if !ok || len(cond.Else) != 0 {
+			break
+		}
+		conditions, inner = append(conditions, cond.Cond), cond.Then
+	}
+	last, ok := only[*ir.Yield](inner)
+	if !ok {
+		return false
+	}
+	b.push()
+	target, iterable, _ := b.header(each)
+	clauses := []string{b.operand(last.Value, precOr), "for " + target + " in " + iterable}
+	for _, c := range conditions {
+		clauses = append(clauses, "if "+b.operand(c, precOr))
+	}
+	b.pop()
+	if whole := "return (" + strings.Join(clauses, " ") + ")"; len(whole)+4*b.indent <= lineWidth {
+		b.line("%s", whole)
+		return true
+	}
+	b.line("return (")
+	b.indent++
+	for _, c := range clauses {
+		b.line("%s", c)
+	}
+	b.indent--
+	b.line(")")
+	return true
 }
 
 // fresh takes a name free here; siblings may reuse it for one type.
-func (b *body) fresh(hint string, t ir.Type) string {
+func (b *body) fresh(hint string, t ir.Type) string { return b.freshAs(hint, b.typeHint(t)) }
+
+func (b *body) freshAs(hint, kind string) string {
 	hint = escape(hint, keywords, reserved)
-	kind := b.typeHint(t)
 	taken := func(name string) bool {
 		for _, s := range b.scopes {
 			if s[name] {
@@ -112,6 +257,7 @@ func (b *body) fresh(hint string, t ir.Type) string {
 		name = strings.TrimSuffix(hint, "_") + strconv.Itoa(i)
 	}
 	b.scopes[len(b.scopes)-1][name] = true
+	_, b.reused = b.used[name]
 	b.used[name] = kind
 	return name
 }
@@ -125,7 +271,11 @@ func (b *body) typeHint(t ir.Type) string {
 }
 
 func (b *body) declare(v *ir.Var) string {
-	b.vars[v] = b.fresh(snake(v.Name), v.Type)
+	kind := b.typeHint(v.Type)
+	if b.viewed[v] {
+		kind = "view " + kind
+	}
+	b.vars[v] = b.freshAs(snake(v.Name), kind)
 	return b.vars[v]
 }
 
@@ -165,15 +315,19 @@ func (b *body) stmt(s ir.Stmt) {
 	case *ir.Let:
 		// Python needs no declaration without a value.
 		if s.Value == nil {
-			b.declare(s.Var)
+			if name := b.declare(s.Var); b.mixed[s.Var] && !b.reused {
+				b.line("%s: %s", name, b.typeName(s.Var.Type, true))
+			}
 			return
 		}
 		value := b.expr(s.Value)
 		name := b.declare(s.Var)
-		if l, ok := s.Value.(*ir.ListValue); ok && len(l.Items) == 0 {
-			name += ": " + b.typeName(s.Var.Type, false)
+		if (empty(s.Value) || b.mixed[s.Var]) && !b.reused {
+			name += ": " + b.typeName(s.Var.Type, b.viewed[s.Var])
 		}
-		b.set(name+" = ", value)
+		if !b.exploded(name+" = ", s.Value) {
+			b.set(name+" = ", value)
+		}
 	case *ir.LetResults:
 		value := b.expr(s.Value)
 		names := make([]string, len(s.Vars))
@@ -195,14 +349,25 @@ func (b *body) stmt(s ir.Stmt) {
 		b.block(func() { b.stmts(inner) })
 		b.pop()
 	case *ir.NewList:
-		t := b.typeName(s.Var.Type, false)
-		b.line("%s: %s = []", b.declare(s.Var), t)
+		name := b.declare(s.Var)
+		if !b.reused {
+			name += ": " + b.typeName(s.Var.Type, false)
+		}
+		b.line("%s = []", name)
 	case *ir.Append:
 		b.line("%s.append(%s)", b.vars[s.Var], b.expr(s.Value))
+	case *ir.Insert:
+		b.insert(s)
+	case *ir.Discard:
+		b.line("_ = %s", b.vars[s.Var])
 	case *ir.Break:
 		b.line("break")
 	case *ir.Return:
 		b.ret(s.Value)
+	case *ir.YieldAll:
+		b.set("yield from ", b.expr(s.Value))
+	case *ir.Yield:
+		b.set("yield ", b.expr(s.Value))
 	case *ir.Fail:
 		if s.Text != nil {
 			b.raise(exception(s.Kind), b.expr(s.Text))
@@ -232,6 +397,8 @@ func exception(k ir.FailKind) string {
 		return "ZeroDivisionError"
 	case ir.IndexOutOfRange:
 		return "IndexError"
+	case ir.KeyNotFound, ir.DuplicateKey:
+		return "LookupError"
 	}
 	return "ValueError"
 }
@@ -267,7 +434,7 @@ func (b *body) assign(v *ir.Var, value ir.Expr) {
 			return
 		}
 	}
-	b.set(name+" = ", b.expr(value))
+	b.put(name+" = ", value)
 }
 
 func (b *body) ifStmt(keyword string, s *ir.If) {
@@ -291,7 +458,82 @@ func (b *body) ret(value ir.Expr) {
 		b.ret(c.Else)
 		return
 	}
-	b.set("return ", b.expr(value))
+	b.put("return ", value)
+}
+
+func empty(e ir.Expr) bool {
+	switch e := e.(type) {
+	case *ir.ListValue:
+		return len(e.Items) == 0
+	case *ir.MapValue:
+		return len(e.Keys) == 0
+	case *ir.NewSet:
+		list, ok := e.X.(*ir.ListValue)
+		return ok && len(list.Items) == 0
+	}
+	return false
+}
+
+func (b *body) fits(line string) bool { return len(line)+4*b.indent <= lineWidth }
+
+// put writes prefix and the value of e.
+func (b *body) put(prefix string, e ir.Expr) {
+	if !b.exploded(prefix, e) {
+		b.set(prefix, b.expr(e))
+	}
+}
+
+// exploded writes a long dict or set display, one entry per line.
+func (b *body) exploded(prefix string, e ir.Expr) bool {
+	var entries func() []string
+	switch e := e.(type) {
+	case *ir.MapValue:
+		if len(e.Keys) == 0 {
+			return false
+		}
+		entries = func() []string { return b.entries(e) }
+	case *ir.NewSet:
+		list, ok := e.X.(*ir.ListValue)
+		if !ok || len(list.Items) == 0 {
+			return false
+		}
+		entries = func() []string { return b.elements(list) }
+	default:
+		return false
+	}
+	if b.fits(prefix + b.expr(e)) {
+		return false
+	}
+	b.line("%s{", prefix)
+	b.indent++
+	for _, entry := range entries() {
+		b.line("%s,", entry)
+	}
+	b.indent--
+	b.line("}")
+	return true
+}
+
+// insert calls a helper, which runs after key and value.
+func (b *body) insert(s *ir.Insert) {
+	open := b.helper("_insert") + "("
+	args := []string{b.vars[s.Var], b.expr(s.Key), b.expr(s.Value)}
+	joined := strings.Join(args, ", ")
+	if b.fits(open + joined + ")") {
+		b.line("%s%s)", open, joined)
+		return
+	}
+	b.line("%s", open)
+	b.indent++
+	if b.fits(joined) {
+		b.line("%s", joined)
+	} else {
+		for _, a := range args {
+			b.line("%s,", a)
+		}
+	}
+	b.indent--
+	b.line(")")
 }
 
 // set writes a statement, in parentheses when it is too long.

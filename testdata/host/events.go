@@ -55,8 +55,8 @@ func Name(detail string) string {
 	return "dropped " + detail
 }
 
-// Sum calls the host with arguments that can fail.
-func Sum(ctx context.Context, host EventBusHost, a, b int64, values []int64) (int64, error) {
+// Tally calls the host with arguments that can fail.
+func Tally(ctx context.Context, host EventBusHost, a, b int64, values []int64) (int64, error) {
 	arg, err := divInt(100, a)
 	if err != nil {
 		return 0, err

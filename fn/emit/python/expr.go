@@ -106,11 +106,16 @@ func (b *body) print(e ir.Expr) (string, int) {
 		}
 		return b.types[e.Message] + "(" + strings.Join(fields, ", ") + ")", precAtom
 	case *ir.ListValue:
-		items := make([]string, len(e.Items))
-		for i, x := range e.Items {
-			items[i] = b.expr(x)
+		return "[" + strings.Join(b.elements(e), ", ") + "]", precAtom
+	case *ir.MapValue:
+		return "{" + strings.Join(b.entries(e), ", ") + "}", precAtom
+	case *ir.NewSet:
+		return b.newSet(e), precAtom
+	case *ir.SortedKeys:
+		if e.X.Type().Kind == ir.Set {
+			return "sorted(" + b.narrowed(e.X) + ")", precAtom
 		}
-		return "[" + strings.Join(items, ", ") + "]", precAtom
+		return b.call("sorted", e.X)
 	case *ir.Len:
 		return b.call("len", e.X)
 	case *ir.RuneCount:
@@ -127,6 +132,17 @@ func (b *body) print(e ir.Expr) (string, int) {
 	case *ir.CheckedAt:
 		s, _ := b.call(b.helper("_at"), e.X, e.Index)
 		return b.element(s, e.X), precAtom
+	case *ir.HasKey:
+		return b.has(e, "in"), precCompare
+	case *ir.Lookup:
+		var value string
+		if e.Checked {
+			value, _ = b.call(b.helper("_lookup"), e.X, e.Key)
+		} else {
+			x := b.operand(e.X, precAtom)
+			value = x + "[" + b.expr(e.Key) + "]"
+		}
+		return b.converted(value, e.Type()), precAtom
 	case *ir.IndexToInt64:
 		return b.print(e.X)
 	case *ir.Count:
@@ -139,6 +155,8 @@ func (b *body) print(e ir.Expr) (string, int) {
 	case *ir.Unary:
 		if e.Op == ir.Not {
 			switch inner := e.X.(type) {
+			case *ir.HasKey:
+				return b.has(inner, "not in"), precCompare
 			case *ir.Has:
 				return b.operand(inner.X, precAtom) + "." + b.fields[inner.Field] + " is None", precCompare
 			case *ir.Unary:
@@ -201,9 +219,67 @@ func (b *body) print(e ir.Expr) (string, int) {
 		if e.Type().Kind == ir.Bytes {
 			return b.call("bytes", e.X)
 		}
+		if e.Type().Kind == ir.Map {
+			return b.copied(e.X), precAtom
+		}
+		if e.Type().Kind == ir.Set {
+			return "set(" + b.narrowed(e.X) + ")", precAtom
+		}
 		return "list(" + b.each(b.expr(e.X), e.X) + ")", precAtom
 	}
 	panic(fmt.Sprintf("python: expression %T", e))
+}
+
+// newSet writes a display for listed items, else set().
+func (b *body) newSet(e *ir.NewSet) string {
+	if list, ok := e.X.(*ir.ListValue); ok {
+		if len(list.Items) == 0 {
+			return "set()"
+		}
+		return "{" + strings.Join(b.elements(list), ", ") + "}"
+	}
+	return "set(" + b.each(b.expr(e.X), e.X) + ")"
+}
+
+func (b *body) elements(list *ir.ListValue) []string {
+	out := make([]string, len(list.Items))
+	for i, x := range list.Items {
+		out[i] = b.expr(x)
+	}
+	return out
+}
+
+// narrowed iterates a set, its NumPy scalars converted.
+func (b *body) narrowed(set ir.Expr) string {
+	if name := b.converter(*set.Type().Elem); name != "" {
+		return "map(" + name + ", " + b.expr(set) + ")"
+	}
+	return b.expr(set)
+}
+
+// entries prints each key before its value, as evaluated.
+func (b *body) entries(m *ir.MapValue) []string {
+	out := make([]string, len(m.Keys))
+	for i, k := range m.Keys {
+		key := b.expr(k)
+		out[i] = key + ": " + b.expr(m.Values[i])
+	}
+	return out
+}
+
+func (b *body) has(e *ir.HasKey, operator string) string {
+	key := b.operand(e.Key, precAdd)
+	return key + " " + operator + " " + b.operand(e.X, precAdd)
+}
+
+// copied is a new dict, its NumPy scalars narrowed.
+func (b *body) copied(x ir.Expr) string {
+	t := x.Type()
+	if b.converter(*t.Key) == "" && b.converter(*t.Elem) == "" {
+		return "dict(" + b.expr(x) + ")"
+	}
+	source := b.operand(x, precAtom)
+	return "{" + b.converted("k", *t.Key) + ": " + b.converted("v", *t.Elem) + " for k, v in " + source + ".items()}"
 }
 
 func (b *body) convert(e *ir.Convert) (string, int) {
@@ -510,9 +586,15 @@ func (b *body) converted(value string, t ir.Type) string {
 	return value
 }
 
+// sortedSet reports items already converted while sorting.
+func sortedSet(e ir.Expr) bool {
+	s, ok := e.(*ir.SortedKeys)
+	return ok && s.X.Type().Kind == ir.Set
+}
+
 // raw reports a list that may hold the caller's own values.
 func (b *body) raw(list ir.Expr) bool {
-	if list.Type().Kind != ir.List {
+	if list.Type().Kind != ir.List || sortedSet(list) {
 		return false
 	}
 	r, ok := list.(*ir.Ref)

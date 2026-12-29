@@ -132,7 +132,7 @@ func Patterns(file *ir.File) []Pattern {
 	var out []Pattern
 	seen := map[string]bool{}
 	for _, f := range file.Functions {
-		ir.Walk(f.Body, func(ir.Stmt) {}, func(e ir.Expr) {
+		ir.Walk(f.All(), func(ir.Stmt) {}, func(e ir.Expr) {
 			c, ok := e.(*ir.Call)
 			if !ok || c.Func != ir.Matches || seen[PatternOf(c)] {
 				return

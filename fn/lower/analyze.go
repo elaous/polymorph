@@ -3,6 +3,7 @@ package lower
 import (
 	"cel.dev/cel-go/common/ast"
 	"cel.dev/cel-go/common/operators"
+	"github.com/elaous/polymorph/fn/ir"
 )
 
 // children returns the subexpressions of e with the names each one hides.
@@ -27,6 +28,11 @@ func children(e ast.Expr) (out []ast.Expr, hidden []map[string]bool) {
 	case ast.ListKind:
 		for _, a := range e.AsList().Elements() {
 			add(a)
+		}
+	case ast.MapKind:
+		for _, entry := range e.AsMap().Entries() {
+			add(entry.AsMapEntry().Key())
+			add(entry.AsMapEntry().Value())
 		}
 	case ast.StructKind:
 		for _, f := range e.AsStruct().Fields() {
@@ -115,4 +121,34 @@ func isBind(c ast.ComprehensionExpr) bool { return c.IterVar() == "#unused" }
 
 func isReduce(c ast.ComprehensionExpr) bool {
 	return !isBind(c) && c.AccuVar() != "__result__" && c.AccuVar() != "@result"
+}
+
+// failures lists how body can fail; NoFailure stands for any way.
+func failures(body []ir.Stmt) map[ir.FailKind]bool {
+	out := map[ir.FailKind]bool{}
+	ir.Walk(body, func(s ir.Stmt) { statementFailure(s, out) }, func(e ir.Expr) { exprFailure(e, out) })
+	return out
+}
+
+func statementFailure(s ir.Stmt, out map[ir.FailKind]bool) {
+	switch s := s.(type) {
+	case *ir.Insert:
+		out[ir.DuplicateKey] = true
+	case *ir.Fail:
+		out[ir.NoFailure] = true
+	case *ir.YieldAll:
+		if s.Value.Func.ItemsFail {
+			out[ir.NoFailure] = true
+		}
+	}
+}
+
+func exprFailure(e ir.Expr, out map[ir.FailKind]bool) {
+	switch kind := ir.Failure(e); kind {
+	case ir.NoFailure:
+	case ir.CallFailed, ir.HostFailed:
+		out[ir.NoFailure] = true
+	default:
+		out[kind] = true
+	}
 }

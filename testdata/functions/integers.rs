@@ -28,6 +28,7 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
+#[rustfmt::skip]
 pub fn total(values: &[i64], _x: i64) -> Result<i64, Error> {
     let mut acc = 0_i64;
     for &v in values {
@@ -36,6 +37,7 @@ pub fn total(values: &[i64], _x: i64) -> Result<i64, Error> {
     Ok(acc)
 }
 
+#[rustfmt::skip]
 pub fn safe_divide(x: i64, y: i64) -> Result<i64, Error> {
     if y == 0 {
         return Ok(0);
@@ -43,6 +45,7 @@ pub fn safe_divide(x: i64, y: i64) -> Result<i64, Error> {
     div_i64(x, y)
 }
 
+#[rustfmt::skip]
 pub fn divides(x: i64, y: i64) -> Result<bool, Error> {
     if y == 0 {
         return Ok(false);
@@ -51,6 +54,7 @@ pub fn divides(x: i64, y: i64) -> Result<bool, Error> {
     Ok(remainder == 0)
 }
 
+#[rustfmt::skip]
 pub fn small(x: i64, y: i64) -> Result<bool, Error> {
     if y == 0 {
         return Ok(true);
@@ -59,11 +63,13 @@ pub fn small(x: i64, y: i64) -> Result<bool, Error> {
     Ok(quotient < 3)
 }
 
+#[rustfmt::skip]
 pub fn halve(x: i64, y: i64) -> Result<i64, Error> {
     let q = div_i64(x, y)?;
     (q / 2).checked_add(q % 2).ok_or(Error::Overflow)
 }
 
+#[rustfmt::skip]
 pub fn proven(values: &[i64], x: i64) -> Result<i64, Error> {
     let diff = (values.len() as i64 - 1 + values.len() as i64 * 2)
         .checked_sub(x % 7)
@@ -71,6 +77,7 @@ pub fn proven(values: &[i64], x: i64) -> Result<i64, Error> {
     diff.checked_add(x / 3).ok_or(Error::Overflow)
 }
 
+#[rustfmt::skip]
 pub fn ratios(values: &[i64], x: i64) -> Result<Vec<i64>, Error> {
     let mut out = Vec::with_capacity(values.len());
     for &v in values {
@@ -79,6 +86,7 @@ pub fn ratios(values: &[i64], x: i64) -> Result<Vec<i64>, Error> {
     Ok(out)
 }
 
+#[rustfmt::skip]
 pub fn all_ratios(values: &[i64], x: i64) -> Result<bool, Error> {
     let mut out = Vec::with_capacity(values.len());
     for &v in values {
@@ -92,6 +100,7 @@ pub fn all_ratios(values: &[i64], x: i64) -> Result<bool, Error> {
     Ok(true)
 }
 
+#[rustfmt::skip]
 pub fn quotients(values: &[i64], x: i64) -> Result<i64, Error> {
     let mut out = Vec::new();
     for &v in values {
@@ -107,10 +116,12 @@ pub fn quotients(values: &[i64], x: i64) -> Result<i64, Error> {
     Ok(acc)
 }
 
+#[rustfmt::skip]
 pub fn pick(values: &[i64], x: i64) -> Result<i64, Error> {
     Ok(*item_at(values, x)?)
 }
 
+#[rustfmt::skip]
 pub fn ends(values: &[i64], _x: i64) -> Result<i64, Error> {
     if values.is_empty() {
         return Err(Error::RequirementFailed("values must rise"));
@@ -126,6 +137,7 @@ pub fn ends(values: &[i64], _x: i64) -> Result<i64, Error> {
 }
 
 /// upto lists the integers below x.
+#[rustfmt::skip]
 pub fn upto(x: i64) -> Result<Vec<i64>, Error> {
     if x > 100 {
         return Err(Error::RequirementFailed("x is too large"));
@@ -138,6 +150,7 @@ pub fn upto(x: i64) -> Result<Vec<i64>, Error> {
     Ok(out)
 }
 
+#[rustfmt::skip]
 pub fn squares(x: i64) -> Result<Vec<i64>, Error> {
     if x > 100 {
         return Err(Error::RequirementFailed("x is too large"));
@@ -152,6 +165,7 @@ pub fn squares(x: i64) -> Result<Vec<i64>, Error> {
     Ok(out)
 }
 
+#[rustfmt::skip]
 pub fn range_size(x: i64, y: i64) -> Result<i64, Error> {
     if x > 100 {
         return Err(Error::RequirementFailed("x is too large"));
@@ -170,12 +184,14 @@ pub fn range_size(x: i64, y: i64) -> Result<i64, Error> {
     (out.len() as i64).checked_add(acc).ok_or(Error::Overflow)
 }
 
+#[rustfmt::skip]
 pub fn root(x: i64, y: i64) -> Result<f64, Error> {
     let magnitude = y.checked_abs().ok_or(Error::Overflow)?;
     let converted = u64::try_from(magnitude).map_err(|_| Error::ConversionOutOfRange)?;
     Ok((x as f64).sqrt() + (converted as f64).sqrt())
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn wide(a: u8, b: u8) -> i32 {
     i32::from(a) + i32::from(b) * i32::from(b) - i32::from(a)

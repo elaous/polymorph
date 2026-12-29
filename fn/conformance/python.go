@@ -21,8 +21,8 @@ func (pythonRunner) Language() string { return "python" }
 func (pythonRunner) Tools() []string { return []string{"python3"} }
 
 func (pythonRunner) Program(f *ir.File, generated map[string]string) (Program, error) {
-	files := map[string]string{"driver.py": pythonDriver}
-	compile := []string{"python3", "-W", "error", "-m", "py_compile", "driver.py", "functions.py"}
+	files := map[string]string{"polymorph_driver.py": pythonDriver}
+	compile := []string{"python3", "-W", "error", "-m", "py_compile", "polymorph_driver.py", "polymorph_functions.py"}
 	for name, content := range generated {
 		files[name] = content
 		compile = append(compile, name)
@@ -34,6 +34,10 @@ func (pythonRunner) Program(f *ir.File, generated map[string]string) (Program, e
 		switch t.Kind {
 		case ir.List:
 			return fmt.Sprintf("[%s]", describe(*t.Elem))
+		case ir.Set:
+			return fmt.Sprintf(`{"set": %s}`, describe(*t.Elem))
+		case ir.Map:
+			return fmt.Sprintf(`{"map": (%s, %s)}`, describe(*t.Key), describe(*t.Elem))
 		case ir.Record:
 			var fields strings.Builder
 			for _, field := range t.Message.Fields {
@@ -56,16 +60,20 @@ func (pythonRunner) Program(f *ir.File, generated map[string]string) (Program, e
 		strings.ReplaceAll(python.ModulePath(f), "/", "."))
 	for i, name := range python.FunctionNames(f) {
 		fn := f.Functions[i]
-		if fn.Private {
+		if !Tested(fn) {
 			continue
 		}
 		var params strings.Builder
 		for _, p := range fn.Params {
 			params.WriteString(describe(p.Type) + ", ")
 		}
-		fmt.Fprintf(&list, "    (generated.%s, (%s), %s),\n", name, params.String(), describe(fn.Result))
+		result, stream := fn.Result, "False"
+		if fn.Stream {
+			result, stream = *fn.Result.Elem, "True"
+		}
+		fmt.Fprintf(&list, "    (generated.%s, (%s), %s, %s),\n", name, params.String(), describe(result), stream)
 	}
 	list.WriteString("]\n")
-	files["functions.py"] = list.String()
-	return Program{Files: files, Build: [][]string{compile}, Run: []string{"python3", "driver.py"}}, nil
+	files["polymorph_functions.py"] = list.String()
+	return Program{Files: files, Build: [][]string{compile}, Run: []string{"python3", "polymorph_driver.py"}}, nil
 }

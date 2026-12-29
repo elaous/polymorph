@@ -125,7 +125,7 @@ export function every(a: ArrayLike<bigint>, b: ArrayLike<bigint>): boolean {
  * @param a int64 values, -(2^63) to 2^63 - 1
  * @param b int64 values, -(2^63) to 2^63 - 1
  */
-export function sum(a: ArrayLike<bigint>, b: ArrayLike<bigint>): bigint {
+export function summed(a: ArrayLike<bigint>, b: ArrayLike<bigint>): bigint {
   const items = [...Array.from(a), ...Array.from(b)];
   let acc = 0n;
   for (const v of items) {

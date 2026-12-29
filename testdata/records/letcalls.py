@@ -97,7 +97,7 @@ def chained(a: int, b: int, c: int) -> int:
     return r
 
 
-def arguments(a: int, b: int) -> int:
+def quotients(a: int, b: int) -> int:
     """a, b: int64, -2**63 to 2**63 - 1."""
     a = operator.index(a)
     b = operator.index(b)

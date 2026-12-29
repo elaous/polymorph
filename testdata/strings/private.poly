@@ -1,4 +1,4 @@
-package private.v1
+package helpers.v1
 
 // label returns a checked label.
 function label(region: string, name: string) -> string {
@@ -33,8 +33,10 @@ private function math(text: string) -> string {
   text + '!'
 }
 
-// to_int32 shares its name with a generated helper.
-function to_int32(value: float64) -> int32 { truncate(value) }
+// narrowed calls a function that a generated helper is named like.
+function narrowed(value: float64) -> int32 { to_int32(value) }
+
+private function to_int32(value: float64) -> int32 { truncate(value) }
 
 private function truncate(value: float64) -> int32 { int32(value) }
 

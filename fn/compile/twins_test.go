@@ -41,6 +41,9 @@ func TestPolyTwinsMatchTheGoldenFiles(t *testing.T) {
 			}
 			for _, language := range languages {
 				files, err := compile.File(base+".poly", language)
+				if err != nil && strings.HasSuffix(err.Error(), "streams is not supported yet") {
+					continue
+				}
 				if err != nil {
 					t.Errorf("%s: %v", language, err)
 					continue

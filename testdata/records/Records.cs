@@ -59,13 +59,13 @@ public static class Records
         return Checked(path, path.EndsWith("/*", StringComparison.Ordinal) ? path.TrimEnd('*').TrimEnd('/') : path.TrimEnd('/'), path.EndsWith("/*", StringComparison.Ordinal));
     }
 
-    public static Path Checked(string path, string prefix, bool all)
+    public static Path Checked(string path, string prefix, bool whole)
     {
         if (prefix == "")
         {
             throw new ArgumentException("empty path: " + path);
         }
-        return new Path(Prefix: prefix, All: all, Parts: prefix.Split('/'));
+        return new Path(Prefix: prefix, All: whole, Parts: prefix.Split('/'));
     }
 
     /// <summary>
@@ -136,7 +136,7 @@ public static class Records
         return (record.Seen is not null ? "seen" : "unseen") + (record1.A == pair.B ? " same" : "") + (ElementAt(layouts, 0).Sort is null ? " unsorted" : "");
     }
 
-    public static Layout Default(string name)
+    public static Layout Fallback(string name)
     {
         if (name == "")
         {

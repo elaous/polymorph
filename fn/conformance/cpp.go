@@ -20,20 +20,12 @@ var cppDriver string
 const cppBuild = `flags="-std=c++20 -O2 -Wall -Wextra -Wconversion -Werror -ffp-contract=off $CXXFLAGS"
 pids=
 for compiler in g++ clang++; do
-  $compiler $flags -I. main.cc %s -o run-$compiler &
+  $compiler $flags -I. polymorph_main.cc %s -o run-$compiler &
   pids="$pids $!"
 done
 for pid in $pids; do
   wait $pid || exit 1
 done
-`
-
-const cppRun = `cat >cases
-for compiler in g++ clang++; do
-  ./run-$compiler <cases >$compiler.out || exit 1
-done
-cmp g++.out clang++.out >&2 || exit 1
-cat g++.out
 `
 
 type cppRunner struct{}
@@ -43,7 +35,7 @@ func (cppRunner) Language() string { return "cpp" }
 func (cppRunner) Tools() []string { return []string{"g++", "clang++", "sh"} }
 
 func (cppRunner) Program(f *ir.File, generated map[string]string) (Program, error) {
-	files := map[string]string{"driver.h": cppDriver, "run.sh": cppRun}
+	files := map[string]string{"polymorph_driver.h": cppDriver}
 	var header, source string
 	for name, content := range generated {
 		files[name] = content
@@ -60,7 +52,7 @@ func (cppRunner) Program(f *ir.File, generated map[string]string) (Program, erro
 		scope = names.Namespace + "::"
 	}
 	var main strings.Builder
-	fmt.Fprintf(&main, "#include \"driver.h\"\n#include \"%s\"\n\n", header)
+	fmt.Fprintf(&main, "#include \"polymorph_driver.h\"\n#include \"%s\"\n\n", header)
 	if names.Namespace != "" {
 		fmt.Fprintf(&main, "namespace %s {\n", names.Namespace)
 	}
@@ -74,24 +66,38 @@ func (cppRunner) Program(f *ir.File, generated map[string]string) (Program, erro
 		}
 		main.WriteString("}\n")
 	}
+	for i, name := range names.Functions {
+		if pointer := names.Pointers[i]; pointer != "" && Tested(f.Functions[i]) {
+			fmt.Fprintf(&main, "inline constexpr auto polymorph_%s =\n    static_cast<%s>(&%s);\n", name, pointer, name)
+		}
+	}
 	if names.Namespace != "" {
 		main.WriteString("}\n")
 	}
-	main.WriteString("\nstd::string driver::Message(const std::exception& error) {\n")
+	main.WriteString("\nstd::string polymorph_driver::Message(const std::exception& error) {\n")
 	if cpp.UsesRequirementError(f) {
 		fmt.Fprintf(&main, "  if (auto* failed = dynamic_cast<const %sRequirementError*>(&error)) {\n", scope)
 		main.WriteString("    return failed->message();\n  }\n")
 	}
 	main.WriteString("  return error.what();\n}\n")
-	main.WriteString("\nint main() {\n  static constexpr driver::Handler functions[] = {\n")
+	main.WriteString("\nint main() {\n  static constexpr polymorph_driver::Handler functions[] = {\n")
 	for i, name := range names.Functions {
-		if f.Functions[i].Private {
+		if !Tested(f.Functions[i]) {
 			continue
 		}
-		fmt.Fprintf(&main, "      [](std::istream& in) { return driver::Call(&%s%s, in); },\n", scope, name)
+		if f.Functions[i].Stream {
+			fmt.Fprintf(&main, "      [](std::istream& in) { return polymorph_driver::Read(%spolymorph_%s, in); },\n", scope, name)
+			continue
+		}
+		fmt.Fprintf(&main, "      [](std::istream& in) { return polymorph_driver::Call(&%s%s, in); },\n", scope, name)
 	}
-	main.WriteString("  };\n  return driver::Run(functions);\n}\n")
-	files["main.cc"] = main.String()
-	files["build.sh"] = fmt.Sprintf(cppBuild, source)
-	return Program{Files: files, Build: [][]string{{"sh", "build.sh"}}, Run: []string{"sh", "run.sh"}}, nil
+	main.WriteString("  };\n  return polymorph_driver::Run(functions);\n}\n")
+	files["polymorph_main.cc"] = main.String()
+	files["polymorph_build.sh"] = fmt.Sprintf(cppBuild, source)
+	return Program{
+		Files: files,
+		Build: [][]string{{"sh", "polymorph_build.sh"}},
+		Run:   []string{"./run-g++"},
+		Also:  map[string][]string{"clang++": {"./run-clang++"}},
+	}, nil
 }

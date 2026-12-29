@@ -29,11 +29,11 @@ type body struct {
 }
 
 func (g *generator) function(out *strings.Builder, f *ir.Function) {
-	b := &body{generator: g, indent: 1, names: g.namer(), vars: map[*ir.Var]string{}, reads: emit.Reads(f.Body)}
+	b := &body{generator: g, indent: 1, names: g.namer(), vars: map[*ir.Var]string{}, reads: emit.Reads(f.All())}
 	b.analyze(f)
 	b.literals, b.narrowed = map[*ir.Var]bool{}, map[string]int{}
 	b.analyzed = map[ir.Expr]narrowing{}
-	for _, called := range emit.Calls(f.Body) {
+	for _, called := range emit.Calls(f.All()) {
 		b.names.Unique(g.funcs[called])
 	}
 	var params, tags []string
@@ -48,16 +48,45 @@ func (g *generator) function(out *strings.Builder, f *ir.Function) {
 			tags = append(tags, "@param "+name+" "+note)
 		}
 	}
-	b.stmts(f.Body)
+	// With nothing to run at the call, the function is the generator.
+	lazy := f.Stream && f.Items != nil && len(f.Body) == 0
+	switch {
+	case lazy:
+		b.stmts(f.Items)
+	case f.Stream && f.Items != nil:
+		b.stmts(f.Body)
+		b.line("return (function* () {")
+		b.block(f.Items)
+		b.line("})();")
+	default:
+		b.stmts(f.Body)
+	}
+	if helper, ok := g.blocks[f]; ok {
+		var args []string
+		for _, p := range f.Params {
+			args = append(args, b.vars[p])
+		}
+		b.line("return %s(%s);", helper, strings.Join(args, ", "))
+	}
 
 	out.WriteString("\n")
-	docComment(out, "", emit.Doc(f.Doc, f.Name, g.funcs[f]), tags)
+	doc := f.Doc
+	if f.Stream {
+		doc = strings.TrimLeft(doc+"\n\nThe generator can be read once.", "\n")
+	}
+	docComment(out, "", emit.Doc(doc, f.Name, g.funcs[f]), tags)
 	keyword := "export "
 	if f.Private {
 		keyword = ""
 	}
 	head := keyword + "function " + g.funcs[f] + "("
+	if lazy {
+		head = keyword + "function* " + g.funcs[f] + "("
+	}
 	tail := "): " + g.newType(f.Result) + " {"
+	if f.Stream {
+		tail = "): Generator<" + g.newType(*f.Result.Elem) + ", void, undefined> {"
+	}
 	if f.Host != nil {
 		head = keyword + "async function " + g.funcs[f] + "("
 		tail = "): Promise<" + g.newType(f.Result) + "> {"
@@ -67,6 +96,10 @@ func (g *generator) function(out *strings.Builder, f *ir.Function) {
 		signature = head + "\n  " + strings.Join(params, ",\n  ") + ",\n" + tail
 	}
 	out.WriteString(signature + "\n" + b.out.String() + "}\n")
+	if f.Orphan {
+		// Only a block may call it, which the compiler may not see.
+		out.WriteString("void " + g.funcs[f] + ";\n")
+	}
 }
 
 func (b *body) analyze(f *ir.Function) {
@@ -82,7 +115,7 @@ func (b *body) analyze(f *ir.Function) {
 				b.views[v], changed = true, true
 			}
 		}
-		ir.Walk(f.Body, func(s ir.Stmt) {
+		ir.Walk(f.All(), func(s ir.Stmt) {
 			switch s := s.(type) {
 			case *ir.Let:
 				flow(s.Var, s.Value)
@@ -213,10 +246,20 @@ func (b *body) stmt(s ir.Stmt) {
 	case *ir.Append:
 		value := b.expr(s.Value)
 		b.line("%s.push(%s);", b.vars[s.Var], value)
+	case *ir.Insert:
+		// A call computes key and value before checking.
+		call, _ := b.call("insertUnique", b.vars[s.Var], b.expr(s.Key), b.expr(s.Value))
+		b.line("%s;", call)
+	case *ir.Discard:
+		b.line("void %s;", b.vars[s.Var])
 	case *ir.Break:
 		b.line("break;")
 	case *ir.Return:
 		b.line("return %s;", b.expr(s.Value))
+	case *ir.YieldAll:
+		b.line("yield* %s;", b.expr(s.Value))
+	case *ir.Yield:
+		b.line("yield %s;", b.expr(s.Value))
 	case *ir.Fail:
 		message := quote(s.Message)
 		if s.Text != nil {
@@ -250,7 +293,7 @@ func (b *body) let(s *ir.Let) {
 	if b.assigned[s.Var] {
 		keyword = "let"
 		// Inference would be too narrow for later assignments.
-		if k := s.Var.Type.Kind; !literal && (k == ir.List || k == ir.Bytes) {
+		if k := s.Var.Type.Kind; !literal && (k == ir.List || k == ir.Bytes || k == ir.Map || k == ir.Set) {
 			name += ": " + b.annotation(s.Var)
 		}
 	}

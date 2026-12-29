@@ -12,49 +12,47 @@ from typing import TypeVar
 class Words:
     """Fields may use words that names may not.
 
-    match, switch, case, yield_, await_, try_, catch, throw, defer, guard, mut, set: int32, -2**31 to 2**31 - 1.
-    list_: int32 items, -2**31 to 2**31 - 1.
+    match, let, loop, var, function, package, defer, guard, mut, set: int32, -2**31 to 2**31 - 1.
+    items: int32 items, -2**31 to 2**31 - 1.
     """
 
     match: int
-    switch: int
-    case: int
-    yield_: int
-    await_: int
-    try_: int
-    catch: int
-    throw: int
+    let: int
+    loop: int
+    var: int
+    function: int
+    package: int
     defer: int
     guard: int
     mut: int
     set: int
-    list_: Sequence[int]
+    items: Sequence[int]
     note: str | None = None
 
 
-def total(set_: Words) -> int:
+def total(value: Words) -> int:
     list_ = (
-        _int32(_int32(_int32(_int32(operator.index(set_.match) + operator.index(set_.switch)) + operator.index(set_.case)) + operator.index(set_.yield_)) + operator.index(set_.await_))
+        _int32(_int32(_int32(_int32(operator.index(value.match) + operator.index(value.let)) + operator.index(value.loop)) + operator.index(value.var)) + operator.index(value.function))
     )
     sets = (
-        _int32(_int32(_int32(_int32(operator.index(set_.try_) + operator.index(set_.catch)) + operator.index(set_.throw)) + operator.index(set_.defer)) + operator.index(set_.guard))
+        _int32(_int32(operator.index(value.package) + operator.index(value.defer)) + operator.index(value.guard))
     )
     return (
-        _int32(_int32(_int32(list_ + sets) + operator.index(set_.mut)) + operator.index(set_.set))
+        _int32(_int32(_int32(list_ + sets) + operator.index(value.mut)) + operator.index(value.set))
     )
 
 
-def first(list_: Words) -> int:
-    if len(list_.list_) == 0:
+def first(value: Words) -> int:
+    if len(value.items) == 0:
         raise ValueError("list is empty")
-    return operator.index(_at(list_.list_, 0))
+    return operator.index(_at(value.items, 0))
 
 
-def swapped(set_: Words, list_: Sequence[int]) -> Words:
-    """list_: int32 items, -2**31 to 2**31 - 1."""
-    out = list(map(operator.index, list_))
+def swapped(value: Words, items: Sequence[int]) -> Words:
+    """items: int32 items, -2**31 to 2**31 - 1."""
+    out = list(map(operator.index, items))
     return (
-        Words(match=operator.index(set_.switch), switch=operator.index(set_.match), case=operator.index(set_.yield_), yield_=operator.index(set_.case), await_=operator.index(set_.try_), try_=operator.index(set_.await_), catch=operator.index(set_.throw), throw=operator.index(set_.catch), defer=operator.index(set_.guard), guard=operator.index(set_.defer), mut=operator.index(set_.set), set=operator.index(set_.mut), list_=out, note="swapped")
+        Words(match=operator.index(value.let), let=operator.index(value.match), loop=operator.index(value.var), var=operator.index(value.loop), function=operator.index(value.package), package=operator.index(value.function), defer=operator.index(value.guard), guard=operator.index(value.defer), mut=operator.index(value.set), set=operator.index(value.mut), items=out, note="swapped")
     )
 
 

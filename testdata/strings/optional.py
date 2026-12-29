@@ -26,7 +26,7 @@ class Options:
 
 @dataclass(frozen=True)
 class Group:
-    main: Options
+    primary: Options
     rest: Sequence[Options]
 
 
@@ -82,10 +82,10 @@ def pick(g: Group, i: int) -> str:
     i: int64, -2**63 to 2**63 - 1.
     """
     i = operator.index(i)
-    if g.main.name is None and len(g.rest) == 0:
-        raise ValueError("no name under " + g.main.label)
-    if g.main.name is not None:
-        return (g.main.name or "")
+    if g.primary.name is None and len(g.rest) == 0:
+        raise ValueError("no name under " + g.primary.label)
+    if g.primary.name is not None:
+        return (g.primary.name or "")
     return (_at(g.rest, i).name or "")
 
 

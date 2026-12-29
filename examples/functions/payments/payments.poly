@@ -1,0 +1,17 @@
+package payments.v1
+
+// installments returns the payments that clear a debt, one at a time.
+function installments(debt_cents: int64, payment_cents: int64) -> stream<int64> {
+  require debt_cents >= 0, "debt_cents is negative"
+  require payment_cents > 0, "payment_cents must be positive"
+  let full = debt_cents / payment_cents
+  let rest = debt_cents % payment_cents
+  lists.range(full).map(i, payment_cents) + (rest > 0 ? [rest] : [])
+}
+
+// payment_plan returns a deposit followed by the installments for the remainder.
+function payment_plan(price_cents: int64, deposit_cents: int64, payment_cents: int64) -> stream<int64> {
+  require deposit_cents >= 0, "deposit_cents is negative"
+  require deposit_cents <= price_cents, "the deposit exceeds the price"
+  [deposit_cents] + installments(price_cents - deposit_cents, payment_cents)
+}
