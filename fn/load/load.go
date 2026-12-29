@@ -274,7 +274,7 @@ var version = regexp.MustCompile(`^v[0-9]+[a-z0-9]*$`)
 func countExt(names []string, ext string) int {
 	n := 0
 	for _, name := range names {
-		if filepath.Ext(name) == ext {
+		if strings.EqualFold(filepath.Ext(name), ext) {
 			n++
 		}
 	}

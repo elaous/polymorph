@@ -38,7 +38,6 @@ function activate(context) {
     if (!vscode.workspace.isTrusted || !config.get('validateOnSave')) return forget(source);
 
     const command = config.get('path') || 'polymorph';
-    if (!source.endsWith('.poly')) return unavailable(source, 'the CLI reads only a lower-case .poly extension');
     const binary = findBinary(command);
     if (!binary) return unavailable(source, `"${command}" was not found`);
 
