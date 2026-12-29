@@ -519,6 +519,8 @@ func (b *body) closure(open, end string, captured captures, s slot, body func())
 	if !strings.HasPrefix(open, "started(") {
 		b.rebind(captured)
 	}
+	// Temporaries must be declared again if body reruns.
+	temps := maps.Clone(b.temps)
 	body()
 	b.close()
 	text := b.out.String()
@@ -527,6 +529,7 @@ func (b *body) closure(open, end string, captured captures, s slot, body func())
 	expression, ok := alone(text, (b.indent+1)*tab, false)
 	if ok && strings.HasPrefix(expression, "match ") && !strings.Contains(open, "-> ") {
 		// Arms are laid out one level out.
+		b.temps = temps
 		expression = b.unbraced(captured, body)
 	}
 	typed := strings.Contains(open, "-> ") && strings.HasPrefix(expression, "Ok(match ")
