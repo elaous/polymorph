@@ -20,8 +20,12 @@ A function can also call methods that the caller implements, such as a cloud SDK
 You need Go 1.26 or newer.
 
 ```sh
-go install github.com/elaous/polymorph/cmd/polymorph@latest
+git clone https://github.com/elaous/polymorph.git
+cd polymorph
+go install ./cmd/polymorph
 ```
+
+The `v0.1.0` release cannot read `.poly` files, so `go install ...@latest` MUST NOT be used for them.
 
 This puts `polymorph` in `$(go env GOPATH)/bin`, which needs to be on your `PATH`.
 
@@ -360,6 +364,7 @@ Inside a full vector search the ratio is about 1.00. The other languages are not
 
 - [Examples](examples/functions/README.md): small functions with their generated code.
 - [docs/syntax.md](docs/syntax.md): the `.poly` language.
+- [editors/vscode](editors/vscode/README.md): the VS Code extension for `.poly` files.
 - [docs/functions.md](docs/functions.md): the specification, with the [to-do list](docs/functions.md#to-do).
 - [docs/catalog.md](docs/catalog.md): the design of the function catalog, not built yet.
 - [Contributing](CONTRIBUTING.md), [security](SECURITY.md), [code of conduct](CODE_OF_CONDUCT.md).
