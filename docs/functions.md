@@ -48,8 +48,9 @@ The rules below hold for both unless they name one.
 - `const NAME = expression`, or `const NAME: type = expression`, declares a number, `bool` or `string` that is
   evaluated when the file is compiled; see [syntax.md, section 4](syntax.md#constants). `private const` leaves it out
   of the public API.
-- Types in this version: the numbers under "Numbers", `bool`, `string`, `bytes`, `list` of those, and structs made of
-  those (read by field, singly or in a list). Everything else MUST be rejected with its position.
+- Types in this version: the numbers under "Numbers", `bool`, `string`, `bytes`, structs, `list` of those,
+  [maps](#maps) and [sets](#sets). A struct is made of these types. Everything else MUST be rejected with its
+  position. A result can also be a [stream](#streams).
 - `name?: type` marks a struct field that MAY be absent. It MUST be a number, `bool` or `string`.
 - The type of the body MUST equal the result type.
 - The `//` lines directly above a declaration become the documentation comment of the generated code.
@@ -400,8 +401,8 @@ No target needs a package at run time:
 
 ## Expressions
 
-Supported: literals, list, map and set values, parameters, field access, indexing, `size`, arithmetic, comparisons, `&&`, `||`, `!`,
-`?:`, the conversions above, the [string operations](#string-operations), `math.sqrt`, `math.abs`, `math.least`,
+Supported: literals, list, map and set values, parameters, constants, field access, indexing, `size`, `in` on maps
+and sets, arithmetic, comparisons, `&&`, `||`, `!`, `?:`, the conversions above, the [string operations](#string-operations), `math.sqrt`, `math.abs`, `math.least`,
 `math.greatest`, `lists.range(n)`, `cel.bind`, the `all`, `exists`, `filter` and `map` macros, and
 `reduce(list, item, acc, initial, step)`, a left fold.
 
@@ -539,7 +540,8 @@ message DotResponse { double value = 1; }
 
 ### Declarations
 
-- Every `rpc` with the `(polymorph.v1.function)` option is a function. Streaming methods MUST be rejected.
+- Every `rpc` with the `(polymorph.v1.function)` option is a function. One that returns `stream Item` is a
+  [stream](#streams): `Item` MUST have one field, which MUST NOT be a list or map.
 - The fields of the request message are the parameters, in declaration order.
 - A response with one field returns that field's value directly. A response with more fields returns the response
   message, which the body [builds](#structs). A response without fields MUST be rejected.
@@ -658,11 +660,17 @@ Protobuf has no 8 or 16 bit integers. The field option `(polymorph.v1.type)` nar
   renders it from a table by name. The second argument of `split`, `strip` and `matches` is a constant; a pattern
   comes without its anchors, normalized to escapes that every engine accepts.
 - `Fail.Text`, when set, is the message. Neither it nor the statements before it fail.
-- `FuncCall` is the value of a `Return`, or its lazy right operand when the callee cannot fail. The callee can come
-  later in the file. `Function.Host` is also set when only a callee needs the host.
+- `FuncCall` is the value of a `Return`, or its lazy right operand when the callee cannot fail. It is also the value
+  of a `Let`, of a `LetResults` (which binds named results) and of a `YieldAll`. The callee can come later in the file.
+  `Function.Host` is also set when only a callee needs the host.
+- A stream has `Function.Stream` set. `Function.Body` runs at the call and `Function.Items` yields: `Yield` gives one
+  item, `YieldAll` all items of a called stream.
+- `ListValue`, `MapValue` and `NewSet` build values. `HasKey` tests a map or set, `Lookup` reads a map, and
+  `SortedKeys` lists keys or items in ascending order. `Insert` adds a map entry and fails on a repeated key.
+- `Discard` uses a local that nothing else reads.
 - `File.Features` names what the file uses that a backend may lack. A backend lists what it translates when it
   registers, and `emit.Translate` rejects the file for a language that lacks one, as
-  `rust: <feature> is not supported yet`. No feature is gated today.
+  `rust: <feature> is not supported yet`. All six backends translate streams, maps and sets.
 
 ## Output
 
@@ -676,6 +684,10 @@ Generated code is meant to be read and reviewed like handwritten code. It MUST:
 - carry a generated-code marker on the first line, and only the helpers the file uses;
 - mark results that a caller SHOULD NOT drop (`[[nodiscard]]` in C++, `#[must_use]` in Rust), except where the call
   has effects through a host, and enable nullable analysis in C#.
+
+The Rust output agrees with `rustfmt` by emulation, which has known gaps. A stream that maps to structs can be laid
+out differently from about 28-character identifiers, and more shapes from about 60 characters. The code compiles
+the same; only `rustfmt --check` reports a difference.
 
 Index values stay `number` in TypeScript.
 Python writes one package directory, `vector_v1` for `vector.v1`: nested ones can be shadowed by the standard
@@ -720,10 +732,15 @@ spaces:
 | `float32`, `float64` | 8 or 16 hex digits, the IEEE 754 bits |
 | `string` | `s` and the hex of its UTF-8 bytes |
 | list, `bytes` | the element count, then each element (bytes as `uint8`) |
+| map | the entry count, then each key and value |
+| set | the item count, then each item |
 | message | each field in declaration order; an `optional` one is `0`, or `1` and its value |
 
 The answer is `ok` and the tokens of the result, or `fail s<hex of the failure message>`. A failed `require`
-MUST answer with its message.
+MUST answer with its message. A driver MUST write the entries of a map or set result sorted.
+
+A case of a stream function has one more token, the most items to take, where `-1` means all. The answer is `stream`,
+the count, the items, and `end`, `stop` or `fail s<hex>`; a call that fails answers `fail s<hex>`.
 
 ## Proof before more work
 

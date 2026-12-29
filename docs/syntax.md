@@ -93,8 +93,8 @@ struct Line {
 
 Optional fields and building a struct also work from `.proto`.
 
-Reserved, and rejected with "not supported yet": `array<T, N>`, `enum`, `float16`, `list<list<T>>` and type
-parameters such as `function f<T>`. All fit the grammar later without changing old files.
+Reserved, and rejected with "not supported yet": `array<T, N>`, `enum`, `float16`, a list or map that holds a list,
+map or set, and type parameters such as `function f<T>`. All fit the grammar later without changing old files.
 
 ## 3. Functions
 
@@ -243,7 +243,8 @@ The other modifiers:
 | `const&`, `ref`, `in`, `out` | generator | inputs are read-only views, results are new |
 | `throws`, `error`, `Result`, `noexcept` | generator | derived: the compiler knows if a function can fail. C++ gets `noexcept` today when nothing throws or allocates |
 | `async` | generator | derived: TypeScript functions that reach a host |
-| `inline`, `constexpr`, `[[nodiscard]]`, `#[must_use]`, `partial` | tuning, if ever | idiom or speed; none is emitted today |
+| `[[nodiscard]]`, `#[must_use]`, `partial` | generator | emitted where the language calls for it |
+| `inline`, `constexpr` | tuning, if ever | idiom or speed; emitted only for constants in C++ |
 | `unsafe`, `volatile`, `synchronized` | do not apply | no pointers, no shared state |
 | `deprecated` | source, later | a real API promise, but no one needs it yet |
 
@@ -371,11 +372,11 @@ The words of the targets, which the tables below name:
 - **Package names** that C++ or Python cannot use are rejected for that target only: see
   [names that clash](functions.md#names-that-clash).
 - **CEL names.** A function cannot take the name of a CEL function or macro. With `snake_case` this bites more often:
-  `trim`, `join` and `split` are rejected today although CEL has them only as methods (`s.trim()`). In `.poly`, the rule SHOULD cover
-  only names that CEL calls without a receiver, such as `size`; a trial showed `trim(s)` and `s.trim()` can coexist. New
-  catalog functions SHOULD have a prefix, such as `strings.`, so they never take a name from a user.
+  In `.poly`, the rule covers only names that CEL calls without a receiver, such as `size`, so `split` is free. In
+  `.proto`, it covers `trim`, `join` and `split` too. New catalog functions SHOULD have a prefix, such as `strings.`,
+  so they never take a name from a user.
 - **Doc comments.** When the first word is the source name, each generator writes its own name there: `// dot returns`
-  becomes `// Dot returns` in Go and stays `dot returns` in Python, which prints `Dot returns` today.
+  becomes `// Dot returns` in Go and stays `dot returns` in Python.
 
 ## 7. Effect on what exists
 

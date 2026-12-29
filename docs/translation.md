@@ -1,6 +1,6 @@
 # How polymorph translates to each target
 
-Status: a snapshot of the compiler on 2026-12-28. Part 1 is what happens today. Parts 2 and 3 are **suggestions** for the
+Status: a snapshot of the compiler on 2026-12-29. Part 1 is what happens today. Parts 2 and 3 are **suggestions** for the
 owner to decide on; nothing in them is approved or built.
 
 The code blocks are copied from real output of `go run ./cmd/polymorph compile`, trimmed to the declaration shown
@@ -25,6 +25,7 @@ The code blocks are copied from real output of `go run ./cmd/polymorph compile`,
   - [Conditionals](#conditionals)
   - [Numbers and math](#numbers-and-math)
   - [Lists, comprehensions and reduce](#lists-comprehensions-and-reduce)
+  - [Named results, maps, sets and streams](#named-results-maps-sets-and-streams)
   - [Strings and bytes](#strings-and-bytes)
   - [Host blocks](#host-blocks)
   - [Errors](#errors)
@@ -50,6 +51,9 @@ The code blocks are copied from real output of `go run ./cmd/polymorph compile`,
 | `host` blocks | yes | yes | yes | yes | yes | yes |
 | string `+`, `startsWith`, `split`, `matches` and the other string operations | yes | yes | yes | yes | yes | yes |
 | computed `require` message | yes | yes | yes | yes | yes | yes |
+| constants, list values, `+` on lists | yes | yes | yes | yes | yes | yes |
+| named results, `let` of a call | yes | yes | yes | yes | yes | yes |
+| maps, sets, streams | yes | yes | yes | yes | yes | yes |
 
 A package name that C++ or Python cannot use is rejected for that target (see
 [Names](#names-and-reserved-words)). A rejected file produces no output for any language named in `--lang`.
@@ -1925,6 +1929,28 @@ public static Line Best(ReadOnlySpan<Line> lines)
 
 </details>
 
+## Named results, maps, sets and streams
+
+The types and rules of each target are in the specification:
+[named results](functions.md#named-results), [maps](functions.md#maps), [sets](functions.md#sets) and
+[streams](functions.md#streams).
+
+```
+package shop.v1
+
+function split(total: int64) -> (half: int64, other: int64) {
+  (half: total / 2, other: total - total / 2)
+}
+
+function tagged(prices: map<string, int64>, tags: set<string>) -> stream<int64> {
+  list(tags).filter(t, t in prices).map(t, prices[t])
+}
+
+function codes(a: int64) -> set<int64> {
+  set([a, a + 1])
+}
+```
+
 ## Strings and bytes
 
 Sizes count code points for strings and bytes for `bytes`. `b.at(i)` reads a byte.
@@ -2404,6 +2430,8 @@ The message text is the same in every target. The type is not:
 | NaN | `errNaN` | `ValueError` | `Error` | `NaNComparison` | `domain_error` | `ArithmeticException` |
 | empty list | `error` | `ValueError` | `Error` | `EmptyList` | `invalid_argument` | `InvalidOperationException` |
 | UTF-8 | `errUTF8` | `ValueError` | `Error` | `InvalidUtf8` | `invalid_argument` | `DecoderFallbackException` |
+| missing key | `errKey` | `LookupError` | `Error` | `KeyNotFound` | `out_of_range` | `KeyNotFoundException` |
+| repeated key | `errDuplicate` | `LookupError` | `Error` | `DuplicateKey` | `invalid_argument` | `ArgumentException` |
 
 The Go variables are unexported and `require` creates a new error each time, so a Go caller can only compare strings.
 Rust's generated type for a file without computed messages:
@@ -2473,7 +2501,7 @@ The same for every target, before any output:
 | `int`, `uint`, `float`, `double` | `there is no int, use int64` |
 | `optional<T>` | `there is no optional<T>, mark the field: name?: type` |
 | `array`, `enum` as a type, `float16` | `array is not supported yet` |
-| `list<list<T>>` | `a list of lists is not supported yet` |
+| `list<list<T>>`, `map<K, list<V>>` | `a list of lists is not supported yet`, `a map of lists is not supported yet` |
 | `-> (x: int64)` | `name two or more results, or write one type without a name` |
 | `(y: 1, x: 2)` where `x` comes first | `name each result once, in the order x, y` |
 | `(x: a, y: b)` inside a larger expression | `(name: value) can only be the whole result or a branch of ?:` |
@@ -2546,8 +2574,7 @@ The `.proto`, Go and NumPy items come from the change that fixed the other name 
 
 ## Design points, not bugs
 
-- Public struct names are silently numbered in some targets (see [Names](#names-and-reserved-words)). They SHOULD be an
-  error or be numbered the same everywhere.
+- The Rust output can differ from `rustfmt` in long lines; see [functions.md](functions.md#output).
 - A `bytes` accumulator, `reduce(parts, p, acc, start, acc + p)`, allocates a new buffer each step in Go, Python,
   TypeScript and C#; Rust and C++ append in place. Results are equal, run time is not.
 - With extra flags beyond the promised ones (`tsc --noUnusedParameters`), unused source parameters are reported.
@@ -2596,7 +2623,7 @@ The verdict column uses four words:
 | slices aliasing | results are cloned; inner slices MAY be shared | Default; Tune deep copy | a caller that mutates a result can change the input | at risk after the call |
 | caller-supplied buffer (`dst []T`) | no | Tune (already planned) | fewer allocations | safe if a failure leaves the buffer defined |
 | goroutines | no | Tune only for `map` or integer `reduce` with proven no-overflow | order of failures and float sums must not change | at risk; breaks for float folds |
-| channels | no | Never | streaming input is not in the language; a function can return a [stream](functions.md#streams) | |
+| channels | no | Never | streaming input is not in the language; a function can return a [stream](functions.md#streams) as an iterator | |
 | `context.Context` | yes, for functions that reach a host | Default (done); Tune a context check in long loops | cancellation is a failure the other targets do not have | safe for hosts; at risk in loops |
 | generics | helpers only | Never in the public API until `.poly` has generics | | safe |
 | struct tags | no | Tune, for example `json:"unit_cents"` | common need, no effect on the function | safe |
@@ -2609,7 +2636,7 @@ The verdict column uses four words:
 | --- | --- | --- | --- | --- |
 | `unsafe` (`get_unchecked`) | no | Never by default; Tune only where the index is already proven and measured | iterators already remove most bounds checks | safe if the proof holds, else memory unsafety |
 | borrowing | yes: `&[T]`, `&str`, `&T` parameters, owned results | Default (done) | idiom | safe |
-| explicit lifetimes | no | Never needed while results are owned; Tune borrowed results | | safe |
+| explicit lifetimes | only for streams that borrow arguments | Default (done); Tune borrowed results | | safe |
 | traits | derives, `std::error::Error` and a `trait` per host | Tune extra impls | | safe |
 | derives | `Clone, Debug, Default, PartialEq` and `Eq` | Default (done); Tune more, such as `serde` | `serde` adds a dependency, which output MUST NOT have by default | safe |
 | attributes | `#[derive]`, `#[allow(...)]` | Tune (`#[inline]`) | | safe |

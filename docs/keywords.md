@@ -514,16 +514,16 @@ has all exists exists_one map filter size int uint double bool string bytes list
 
 ### polymorph
 
-**Declaration and statement words** (8)
+**Declaration and statement words** (9)
 
 ```text
-package import struct host function private require let
+package import struct host function private const require let
 ```
 
-**Type names** (14)
+**Type names** (17)
 
 ```text
-int8 int16 int32 int64 uint8 uint16 uint32 uint64 float32 float64 bool string bytes list
+int8 int16 int32 int64 uint8 uint16 uint32 uint64 float32 float64 bool string bytes list map set stream
 ```
 
 **Words inside expressions** (5)
@@ -532,10 +532,10 @@ int8 int16 int32 int64 uint8 uint16 uint32 uint64 float32 float64 bool string by
 true false has size reduce
 ```
 
-**Type names rejected as "not supported yet"** (4)
+**Type names rejected as "not supported yet"** (3)
 
 ```text
-map array enum float16
+array enum float16
 ```
 
 **Type names rejected with the name to use** (5)
@@ -1027,7 +1027,16 @@ constinit int started = 0;  // initialised statically, mutable
 consteval int square(int n) { return n * n; }
 ```
 
-**polymorph**: None. Write the value where it is used.
+**polymorph**: A number, `bool` or `string`, evaluated when the file is compiled.
+
+```text
+const MAX_ITEMS = 100
+private const RETRIES: int32 = 3
+
+function fits(n: int64) -> bool {
+  n <= MAX_ITEMS && n > int64(RETRIES)
+}
+```
 
 ### 5.6 Literals
 
@@ -1160,7 +1169,7 @@ void literals() {
 }
 ```
 
-**polymorph**: `null`, list and map literals, `0o`, `0b` and `_` separators are rejected.
+**polymorph**: `null`, `0o`, `0b` and `_` separators are rejected. List and map values are [built](#59-map).
 
 ```text
 function literals(n: int64) -> string {
@@ -1365,7 +1374,8 @@ void lists() {
 }
 ```
 
-**polymorph**: A list comes from a value such as `[a, b]`, a parameter, `lists.range`, `filter`, `map` or `split`.
+**polymorph**: A list comes from a value such as `[a, b]`, a parameter, `lists.range`, `filter`, `map`, `split`, `+`
+or `list(s)` of a set.
 
 ```text
 function pick(xs: list<int64>, at: int64) -> int64 {
@@ -1463,7 +1473,13 @@ void maps() {
 }
 ```
 
-**polymorph**: None. `map<K, V>` is rejected as not supported yet, and so are map literals.
+**polymorph**: `map<K, V>` and `set<T>`, with string or integer keys and items.
+
+```text
+function known(prices: map<string, int64>, tags: set<string>) -> map<string, int64> {
+  {"known": int64(size(list(tags).filter(t, t in prices)))}
+}
+```
 
 ### 5.10 Optional
 
@@ -1629,7 +1645,7 @@ void tuples() {
 }
 ```
 
-**polymorph**: None. `-> (a: T, b: T)` is reserved; use a struct.
+**polymorph**: No tuple type. A function MAY have [named results](functions.md#named-results).
 
 ### 5.12 Struct and record
 
@@ -2652,7 +2668,19 @@ void destructure() {
 }
 ```
 
-**polymorph**: One result. The caller of the generated code reads the struct's fields.
+**polymorph**: One result, or two or more named ones that `let (...)` binds by name.
+
+```text
+function div_mod(a: int64, b: int64) -> (quotient: int64, remainder: int64) {
+  require b != 0, "b is zero"
+  (quotient: a / b, remainder: a % b)
+}
+
+function whole(a: int64, b: int64) -> int64 {
+  let (quotient) = div_mod(a, b)
+  quotient
+}
+```
 
 ```text
 struct Stats {
@@ -3682,20 +3710,20 @@ Suggestions only. None is decided, and a row marked "proposal" is not built.
 | package, import | `package shop.v1`, `import "money.poly"` | built |
 | comment, doc comment | `//`, and the lines above a declaration | built |
 | variable | `let name = value`; no reassignment | built |
-| constant | `const name: type = value` at file level | proposal |
-| literals | CEL's; add `[a, b]` before `{k: v}` | list and map literals are proposals |
+| constant | `const NAME: type = value` at file level; the type MAY be left out | built |
+| literals | CEL's, with `[a, b]` and `{k: v}` | built |
 | primitive types | exact widths | built |
-| list, map | `list<T>`, `map<K, V>` | `map` is a proposal |
+| list, map, set | `list<T>`, `map<K, V>`, `set<T>` | built |
 | optional | `name?: type` on fields; no wrapper type | built for fields |
-| tuple | none: named results cover the need | proposal |
+| tuple | none: named results cover the need | built |
 | struct, field access | `struct Name { field: type }`, `Name{field: value}`, `value.field` | built |
 | enum | `enum Color { red, green }`, read as `Color.red` | proposal |
 | union | cases with fields inside `enum`, as in Rust and Swift | proposal, after `enum` |
 | interface | `host Name { function ... }` | built |
 | class, method | none: functions and structs | keep |
-| generics | built-in `list<T>` and `map<K, V>` only | `map` is a proposal |
+| generics | built-in `list<T>`, `map<K, V>`, `set<T>` and `stream<T>` only | built |
 | function, parameters | `function name(a: type) -> type`; positional only | built |
-| returns | one type, or named results | named results are a proposal |
+| returns | one type, named results or `stream<T>` | built |
 | lambda | none: the macros name their variable | keep |
 | if, match | `a ? b : c`; `match` only with `enum` | `match` is a proposal |
 | loops, comprehension | `reduce`, `filter`, `map`, `all`, `exists` | built |
@@ -3706,30 +3734,3 @@ Suggestions only. None is decided, and a row marked "proposal" is not built.
 | logic | `&&`, `\|\|`, `!` | built |
 | integer division | `/` truncates by operand type; named functions for floor | floor functions are a proposal |
 | power, ranges | functions (`math.pow`, `lists.range`), no symbol | `math.pow` is a proposal |
-
-### Constants (proposal, does not compile)
-
-```text
-const max_detail: int64 = 256 * 1024
-
-function fits(detail: string) -> bool {
-  size(bytes(detail)) <= max_detail
-}
-```
-
-- The value MUST be a constant expression, folded at compile time. The type MUST be written.
-- The name SHOULD be `snake_case`, as other values are. Each generator applies its own constant style.
-- A constant SHOULD be public by default, and `private const` SHOULD hide it, as with functions.
-- `const` is already rejected as a name, so no existing file breaks.
-
-### Named multiple results
-
-```text
-function div_mod(a: int64, b: int64) -> (quotient: int64, remainder: int64) {
-  require b != 0, "b is zero"
-  (quotient: a / b, remainder: a % b)
-}
-```
-
-`-> (name: type, ...)` is described in [functions.md](functions.md#named-results). `let (quotient, remainder) = ...`
-does not compile yet.
