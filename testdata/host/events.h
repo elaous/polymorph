@@ -45,9 +45,9 @@ std::string Relay(EventBusHost& host, bool drop, std::string_view detail);
 
 [[nodiscard]] std::string Name(std::string_view detail);
 
-// Sum calls the host with arguments that can fail.
-std::int64_t Sum(EventBusHost& host, std::int64_t a, std::int64_t b,
-                 std::span<const std::int64_t> values);
+// Tally calls the host with arguments that can fail.
+std::int64_t Tally(EventBusHost& host, std::int64_t a, std::int64_t b,
+                   std::span<const std::int64_t> values);
 
 }  // namespace events::v1
 

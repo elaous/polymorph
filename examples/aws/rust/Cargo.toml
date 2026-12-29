@@ -1,0 +1,14 @@
+[package]
+name = "polymorph-aws-example"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "polymorph-aws-example"
+path = "main.rs"
+
+[dependencies]
+aws-sdk-s3 = "1"
+md5 = "0.8"
+tokio = { version = "1", features = ["macros", "rt"] }

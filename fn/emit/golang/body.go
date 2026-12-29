@@ -21,6 +21,8 @@ type body struct {
 	positions map[*ir.Var]bool
 	// errScopes says which open blocks declare err.
 	errScopes []bool
+	// yield names the callback while the items are written.
+	yield string
 	// errTop declares err at the function's top.
 	errTop bool
 	// results are the named results, in order.
@@ -35,8 +37,8 @@ type result struct {
 }
 
 func (g *generator) function(out *strings.Builder, f *ir.Function) {
-	b := &body{generator: g, fn: f, names: g.namer(), vars: map[*ir.Var]string{}, reads: emit.Reads(f.Body), errScopes: []bool{false}, positions: map[*ir.Var]bool{}}
-	ir.Walk(f.Body, func(s ir.Stmt) {
+	b := &body{generator: g, fn: f, names: g.namer(), vars: map[*ir.Var]string{}, reads: emit.Reads(f.All()), errScopes: []bool{false}, positions: map[*ir.Var]bool{}}
+	ir.Walk(f.All(), func(s ir.Stmt) {
 		if a, ok := s.(*ir.Append); ok && a.At != nil {
 			b.positions[a.At] = true
 		}
@@ -54,21 +56,79 @@ func (g *generator) function(out *strings.Builder, f *ir.Function) {
 		params = append(params, name+" "+g.typeName(p.Type))
 	}
 	var result string
-	if m := f.Result.Message; m != nil && m.Results {
+	if f.Stream {
+		g.imports["iter"] = true
+		result = b.sequence()
+		if f.Fails {
+			result = "(" + result + ", error)"
+		}
+	} else if m := f.Result.Message; m != nil && m.Results {
 		result = b.namedResults(m)
 	} else if result = g.typeName(f.Result); f.Fails {
 		result = "(" + result + ", error)"
 	}
 	b.stmts(f.Body)
+	if f.Items != nil {
+		b.items()
+	}
+	if helper, ok := g.blocks[f]; ok {
+		var args []string
+		for _, p := range f.Params {
+			args = append(args, b.vars[p])
+		}
+		call := helper + "(" + strings.Join(args, ", ") + ")"
+		if f.Fails {
+			call += ", nil"
+		}
+		b.line("return %s", call)
+	}
 
 	out.WriteString("\n")
-	comment(out, emit.Doc(f.Doc, f.Name, g.funcs[f]))
+	doc := emit.Doc(f.Doc, f.Name, g.funcs[f])
+	if f.Stream {
+		doc = strings.TrimLeft(doc+"\n\nThe sequence is meant to be iterated once.", "\n")
+	}
+	comment(out, doc)
 	fmt.Fprintf(out, "func %s(%s) %s {\n", g.funcs[f], strings.Join(params, ", "), result)
 	if b.errTop {
 		out.WriteString("var err error\n")
 	}
 	out.WriteString(b.out.String())
 	out.WriteString("}\n")
+}
+
+// sequence is the type a stream function returns.
+func (b *body) sequence() string {
+	item := b.typeName(*b.fn.Result.Elem)
+	if b.fn.ItemsFail {
+		return "iter.Seq2[" + item + ", error]"
+	}
+	return "iter.Seq[" + item + "]"
+}
+
+// items returns the closure that yields the stream.
+func (b *body) items() {
+	yield := b.names.Unique("yield")
+	out := b.typeName(*b.fn.Result.Elem)
+	if b.fn.ItemsFail {
+		out += ", error"
+	}
+	signature := "func(" + yield + " func(" + out + ") bool)"
+	outer, errTop, errScopes := b.out, b.errTop, b.errScopes
+	b.out, b.errTop, b.errScopes, b.yield = strings.Builder{}, false, []bool{false}, yield
+	b.names.Push()
+	b.stmts(b.fn.Items)
+	b.names.Pop()
+	inner, declare := b.out.String(), b.errTop
+	b.out, b.errTop, b.errScopes, b.yield = outer, errTop, errScopes, ""
+	if declare {
+		inner = "var err error\n" + inner
+	}
+	end := ""
+	if b.fn.Fails {
+		end = ", nil"
+	}
+	b.line("return %s {\n%s}%s", signature, inner, end)
 }
 
 // namedResults claims the result names and returns their declaration.
@@ -142,6 +202,14 @@ func (b *body) stmts(stmts []ir.Stmt) {
 }
 
 func (b *body) failure(value string) {
+	if b.yield != "" {
+		b.line("%s(%s, %s)\nreturn", b.yield, b.zero(*b.fn.Result.Elem), value)
+		return
+	}
+	if b.fn.Stream {
+		b.line("return nil, %s", value)
+		return
+	}
 	zeros := []string{}
 	if len(b.results) == 0 {
 		zeros = append(zeros, b.zero(b.fn.Result))
@@ -213,10 +281,38 @@ func (b *body) stmt(s ir.Stmt) {
 			return
 		}
 		b.line("%s = append(%s, %s)", out, out, value)
+	case *ir.Insert:
+		key := b.expr(s.Key)
+		value := b.expr(s.Value)
+		out := b.vars[s.Var]
+		b.line("if _, found := %s[%s]; found {", out, key)
+		b.errors[ir.DuplicateKey] = true
+		b.failure("errDuplicate")
+		b.line("}")
+		b.line("%s[%s] = %s", out, key, value)
+	case *ir.Discard:
+		b.line("_ = %s", b.vars[s.Var])
 	case *ir.Break:
 		b.line("break")
 	case *ir.Return:
 		b.ret(s.Value)
+	case *ir.Yield:
+		value := b.expr(s.Value)
+		if b.fn.ItemsFail {
+			value += ", nil"
+		}
+		b.line("if !%s(%s) {\nreturn\n}", b.yield, value)
+	case *ir.YieldAll:
+		items := b.expr(s.Value)
+		item := b.names.Unique("item")
+		switch {
+		case s.Value.Func.ItemsFail:
+			b.line("for %s, err := range %s {\nif !%s(%s, err) || err != nil {\nreturn\n}\n}", item, items, b.yield, item)
+		case b.fn.ItemsFail:
+			b.line("for %s := range %s {\nif !%s(%s, nil) {\nreturn\n}\n}", item, items, b.yield, item)
+		default:
+			b.line("for %s := range %s {\nif !%s(%s) {\nreturn\n}\n}", item, items, b.yield, item)
+		}
 	case *ir.Fail:
 		message := strconv.Quote(s.Message)
 		if s.Text != nil {

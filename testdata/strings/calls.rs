@@ -52,6 +52,7 @@ const PART_PATTERN: &[Atom] = &[
 ];
 
 /// topic returns a checked topic path.
+#[rustfmt::skip]
 pub fn topic(region: &str, name: &str) -> Result<String, Error> {
     if !matches_pattern(region, REGION_PATTERN) {
         return Err(Error::RequirementFailed(
@@ -66,6 +67,7 @@ pub fn topic(region: &str, name: &str) -> Result<String, Error> {
 }
 
 /// path joins the parts of a topic.
+#[rustfmt::skip]
 pub fn path(region: &str, kind: &str, name: &str) -> Result<String, Error> {
     if name.is_empty() || name.chars().count() > 12 {
         return Err(Error::RequirementFailed(
@@ -83,27 +85,32 @@ pub fn path(region: &str, kind: &str, name: &str) -> Result<String, Error> {
     Ok([region, ":", kind, ":", name].concat())
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn is_name(text: &str) -> bool {
     matches_pattern(text, TEXT_PATTERN)
 }
 
 /// is_path calls a function that cannot fail as the last operand.
+#[rustfmt::skip]
 #[must_use]
 pub fn is_path(text: &str) -> bool {
     text.starts_with('/') && is_name(text)
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn is_either(text: &str) -> bool {
     text.is_empty() || is_path(text)
 }
 
+#[rustfmt::skip]
 pub fn third(items: &[String]) -> Result<String, Error> {
     Ok(item_at(items, 2)?.clone())
 }
 
 /// third_part fails in the argument, the requirement or the callee.
+#[rustfmt::skip]
 pub fn third_part(items: &[String], index: i64) -> Result<String, Error> {
     for item in items {
         if item.as_str() == "b" {
@@ -120,6 +127,7 @@ pub fn third_part(items: &[String], index: i64) -> Result<String, Error> {
     third(&picked)
 }
 
+#[rustfmt::skip]
 pub fn or_third(items: &[String], index: i64) -> Result<String, Error> {
     if index < 0 {
         return Ok("".to_string());
@@ -132,22 +140,24 @@ pub fn or_third(items: &[String], index: i64) -> Result<String, Error> {
 }
 
 /// shadowed has parameters named like what its body calls.
+#[rustfmt::skip]
 pub fn shadowed(
-    path1: &str,
+    route: &str,
     strings: &str,
     regexp: &str,
     regexp_pattern: &str,
-    re: &str,
+    pattern: &str,
 ) -> Result<String, Error> {
-    if !matches_pattern(regexp, REGEXP_PATTERN) || !strings.contains(re) {
+    if !matches_pattern(regexp, REGEXP_PATTERN) || !strings.contains(pattern) {
         return Err(Error::RequirementFailed(
-            [regexp_pattern, path1].concat().into(),
+            [regexp_pattern, route].concat().into(),
         ));
     }
-    path(path1.trim_matches('/'), strings, regexp)
+    path(route.trim_matches('/'), strings, regexp)
 }
 
 /// checked uses a constant message and one that can hold any text.
+#[rustfmt::skip]
 pub fn checked(region: &str, kind: &str, name: &str) -> Result<String, Error> {
     if region == "a" {
         return Err(Error::RequirementFailed("constant message".into()));
@@ -162,6 +172,7 @@ pub fn checked(region: &str, kind: &str, name: &str) -> Result<String, Error> {
 }
 
 /// total adds step n times.
+#[rustfmt::skip]
 pub fn total(n: i64, step: i64) -> Result<i64, Error> {
     let count = range_len(n)?;
     let mut acc = 0_i64;
@@ -171,6 +182,7 @@ pub fn total(n: i64, step: i64) -> Result<i64, Error> {
     Ok(acc)
 }
 
+#[rustfmt::skip]
 pub fn average(n: i64, step: i64) -> Result<i64, Error> {
     let arg = div_i64(100, n)?;
     let sum = step.checked_add(1).ok_or(Error::Overflow)?;

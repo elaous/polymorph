@@ -15,15 +15,23 @@ type File struct {
 	// Messages are the used records, dependencies first.
 	Messages []*Message
 	// Hosts are the services with rpcs the caller implements.
-	Hosts     []*HostService
-	Constants []*Constant
-	Functions []*Function
+	Hosts []*HostService
+	// NativeImports are the imports of function blocks, by language.
+	NativeImports map[string][]Code
+	Constants     []*Constant
+	Functions     []*Function
 	// Features are those in use that a backend may lack, sorted.
 	Features []Feature
 }
 
 // Feature names something that only some backends translate.
 type Feature string
+
+const (
+	Streams Feature = "streams"
+	Maps    Feature = "maps"
+	Sets    Feature = "sets"
+)
 
 type Constant struct {
 	// Service is the class that holds it in C#.
@@ -47,6 +55,23 @@ func (f *File) Base() string {
 type HostService struct {
 	Service string
 	Methods []*HostMethod
+	// Natives holds hand-written implementations by language.
+	Natives map[string]*Native
+}
+
+// Native is the implementation of a host in one language.
+type Native struct {
+	// Client is the type of the value it holds, or empty.
+	Client  Code
+	Imports []Code
+	Bodies  map[*HostMethod]Code
+}
+
+// Code is text of a target language and where it was written.
+type Code struct {
+	Text         string
+	File         string
+	Line, Column int
 }
 
 type HostMethod struct {
@@ -69,6 +94,24 @@ type Function struct {
 	Host *HostService
 	// Fails says whether any statement or expression in Body can fail.
 	Fails bool
+	// Stream marks a function that gives Result, a list, item by item.
+	Stream bool
+	// Natives holds the code that replaces the body, by language.
+	Natives map[string]Code
+	// Guard is what runs before that code.
+	Guard []Stmt
+	// Orphan marks, while one language is written, a private function
+	// that only a block can still call.
+	Orphan bool
+	// Items yield the stream; nil when Body always fails.
+	// Body then falls through to them instead of returning.
+	Items     []Stmt
+	ItemsFail bool
+}
+
+// All returns every statement of the function.
+func (f *Function) All() []Stmt {
+	return append(f.Body[:len(f.Body):len(f.Body)], f.Items...)
 }
 
 // Var is identified by pointer; local names may repeat.
@@ -94,12 +137,15 @@ const (
 	InvalidUTF8
 	HostFailed
 	CallFailed
+	KeyNotFound
+	DuplicateKey
 )
 
 var failMessages = [...]string{
 	"", "requirement failed", "integer overflow", "division by zero", "modulus by zero",
 	"index out of range", "range size out of bounds", "value out of range for conversion",
-	"NaN values cannot be ordered", "empty list", "invalid UTF-8", "host call failed", "function call failed",
+	"NaN values cannot be ordered", "empty list", "invalid UTF-8", "host call failed", "function call failed", "key not found",
+	"duplicate key",
 }
 
 // Message is every backend's text, except for RequireFailed.

@@ -224,6 +224,25 @@ def seeded(a: Sequence[int]) -> list[int]:
     return s
 
 
+def borrowed(a: Sequence[str], b: Sequence[str]) -> list[str]:
+    acc: Sequence[str] = []
+    for x in b:
+        if x == "a":
+            acc = a
+    return list(acc)
+
+
+def offset(a: Sequence[int], n: int) -> int:
+    """a: int64 items, -2**63 to 2**63 - 1.
+    n: int64, -2**63 to 2**63 - 1.
+    """
+    n = operator.index(n)
+    acc = _int64(_quotient(1, n))
+    for x in map(operator.index, a):
+        acc = _int64(acc + _remainder(1, x, -(2**63)))
+    return acc
+
+
 _T = TypeVar("_T")
 
 

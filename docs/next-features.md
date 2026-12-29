@@ -1,7 +1,8 @@
 # Next language features
 
-Status: proposal. Only list values (section 2), constants (section 7), reserved words (section 8), the feature gate, calls in `let` and named results are built. It extends [syntax.md](syntax.md) and [functions.md](functions.md). The owner's
-decisions are in [section 14](#14-decisions).
+Status: built. This is the design record of the features below; [functions.md](functions.md) is the specification and
+wins where they differ. Not built: the items under [Later](#later), `scan`, `flatMap`, a map built from a list, and set
+union and intersection. The owner's decisions are in [section 14](#14-decisions).
 
 | # | Feature | Source | Decision |
 | --- | --- | --- | --- |
@@ -17,10 +18,6 @@ decisions are in [section 14](#14-decisions).
 **The type always comes from the signature, never from a prefix.** `<int32>[x, y]` would repeat the result type, is not
 CEL, and would hide a mistake behind a conversion. `[x, y]` is always a list, never a tuple: in five targets a tuple is a different
 type, so one spelling for both would be ambiguous.
-
-**Depends on work in progress.** Calls, string operations, optional fields, struct building and host methods are being
-added to Rust, C++ and C#. This plan assumes they land. Only `let (...) = f(x)`, a call inside a stream and private stream
-functions depend on it: they need calls in those targets.
 
 **Grammar.** The changes to [syntax.md, section 4](syntax.md#4-grammar); `X` is CEL text:
 
@@ -295,7 +292,7 @@ MUST NOT rely on it, and the documentation comment MUST say so. A caller that ne
 | C++ | `return {{"x", x}, {"y", y}};` | `prices.find(name)`, then a test for `end()` |
 | C# | `new SortedDictionary<string, int>(CodePoints) { { "x", x }, { "y", y } }` | `if (!prices.TryGetValue(name, out var price))` |
 
-- Literal keys are written in sorted order when no value can fail; else values go to locals first, in source order.
+- Literal keys are written in source order. Values that can fail go to locals first.
 - Keys that could be equal are inserted one by one with a check: `_, found := out[k]`, `insert(...).is_some()`,
   `emplace(...).second`, `TryAdd`.
 - Python MUST NOT raise `KeyError`: its text gets quotes, `'key not found'`.
@@ -314,9 +311,9 @@ MUST NOT rely on it, and the documentation comment MUST say so. A caller that ne
 | --- | --- | --- | --- | --- |
 | Go | `map[T]struct{}` | same | `out := make(map[T]struct{}, 2)`, then one assignment each | keys, then `slices.Sort` |
 | Python | `collections.abc.Set[T]` | `set[T]` | `{x, y}` | `sorted(s)` |
-| TypeScript | `ReadonlySet<T>` | `Set<T>` | `new Set([x, y].sort(...))` | spread, then sort |
+| TypeScript | `ReadonlySet<T>` | `Set<T>` | `new Set([x, y])` | spread, then sort |
 | Rust | `&BTreeSet<T>` | `BTreeSet<T>` | `BTreeSet::from([x, y])` | `iter().cloned().collect()` |
-| C++ | `const std::set<T>&` | `std::set<T>` | `{x, y}` | copy to a vector |
+| C++ | `const std::set<T, std::less<>>&` | `std::set<T, std::less<>>` | `{x, y}` | copy to a vector |
 | C# | `IReadOnlySet<T>` | `SortedSet<T>` | `[x, y]`, or with the comparer for strings | copy to an array |
 
 ### Empty values
@@ -386,6 +383,7 @@ binds several variables. Calls inside larger expressions stay rejected, and so d
 const MAX_ITEMS = 100
 const RETRIES: int32 = 3
 private const MINUTE = 60 * 1000
+const HOUR = 60 * MINUTE
 ```
 
 - Types: numbers, `bool` and `string`. Not `bytes`, lists, maps or structs: Go has no constant of those.
@@ -454,14 +452,14 @@ as the name of a parameter, `let`, function, host method, named result or loop v
 
 ## 9. Language versions
 
-| | Target today | Needed here | Fallback |
+| | Target before | Needed here | Fallback |
 | --- | --- | --- | --- |
 | Go | 1.21 | 1.26 or newer for a file with a stream | none; other files stay on 1.21 |
 | Rust | edition 2021 | the same | adapters instead of `gen` |
 | C++ | C++20 | the same | own `Stream<T>` instead of `std::generator` |
 
 Python 3.9, TypeScript 5 (ES2022) and .NET 8 are enough as they are. TypeScript output MUST NOT use iterator helpers such as
-`.map()`, which are newer. The targets are in [functions.md](functions.md#output); the 1.24 in `go.mod` is for the compiler itself.
+`.map()`, which are newer. The targets are in [functions.md](functions.md#output); `go.mod` of the compiler itself says 1.26.
 A file with a stream needs `iter` and `range` over a function; polymorph supports them from Go 1.26, and the
 documentation MUST say that the user's `go.mod` needs `go 1.26` or newer.
 
@@ -472,7 +470,7 @@ Protobuf can already say:
 
 | Feature | `.proto` |
 | --- | --- |
-| stream | `returns (stream Item)`, where `Item` has one field. Rejected today. A client stream stays rejected |
+| stream | `returns (stream Item)`, where `Item` has one field. A client stream is rejected |
 | map | a `map<string, int32>` field. `bool` keys rejected |
 | named results | already a response with several fields, returned as a struct. No change |
 | set type, constants, `let`, reserved words | not available |
@@ -547,7 +545,7 @@ Taken by the owner on 2026-12-28.
 5. Rust returns several results as a tuple.
 6. `let (...)` binds by name.
 7. A constant's type MAY be omitted. An integer constant is then `int64`, or `uint64` only if its value does not fit
-   `int64`.
+   `int64`; CEL reads such a literal only with the `u` suffix.
 8. Constants are `UPPER_SNAKE_CASE` in the source; each language applies its own style.
 9. A duplicate map key fails; equal set items merge.
 10. A returned map or set has no guaranteed order.

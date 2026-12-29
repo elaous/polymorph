@@ -12,6 +12,9 @@ class AuditLogHost(Protocol):
         """Writes one entry and returns its id."""
         ...
 
+    def append(self, entry: str) -> str:
+        ...
+
 
 def record(host: AuditLogHost, user: str, action: str) -> str:
     """record writes a checked entry."""
@@ -23,3 +26,15 @@ def record(host: AuditLogHost, user: str, action: str) -> str:
 def _send(host: AuditLogHost, entry: str) -> str:
     """_send reaches the host for its callers."""
     return host.write(entry)
+
+
+def record_the_action_of_a_user_under_a_name_long_enough_to_wrap_the_bound(
+    host: AuditLogHost,
+    user: str,
+) -> str:
+    """A name long enough to wrap the host bound."""
+    return record(host, user, "seen")
+
+
+def record_twice(host: AuditLogHost, user: str) -> str:
+    return host.append(user)

@@ -12,7 +12,7 @@ import (
 	"github.com/elaous/polymorph/fn/ir"
 )
 
-func init() { emit.Register("cpp", Emitter{}) }
+func init() { emit.Register("cpp", Emitter{}, ir.Streams, ir.Maps, ir.Sets, emit.NativeBlocks) }
 
 type Emitter struct{}
 
@@ -37,6 +37,9 @@ type generator struct {
 	// patterns names the constant of each regular expression.
 	patterns map[string]string
 	consts   map[*ir.Constant]string
+	natives  map[*ir.HostService]string
+	// blocks names the helper of each function that has a block.
+	blocks map[*ir.Function]string
 	// named holds the constants that code reads by name.
 	named map[*ir.Constant]bool
 }
@@ -86,9 +89,22 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 			continue
 		}
 		b := g.newBody(f)
-		comment(&decls, "", emit.Doc(f.Doc, f.Name, g.funcs[f]))
+		doc := f.Doc
+		if f.Stream && slices.ContainsFunc(f.Params, func(p *ir.Var) bool { return p.Type.Kind == ir.List || p.Type.Kind == ir.Bytes }) {
+			doc = strings.TrimLeft(doc+"\n\nThe stream reads its list arguments while it is read.", "\n")
+		}
+		comment(&decls, "", emit.Doc(doc, f.Name, g.funcs[f]))
 		decls.WriteString(b.signature(false) + ";\n\n")
+		if f.Stream {
+			b.deleted(&decls)
+			bodies = append(bodies, g.split(f)...)
+			continue
+		}
 		bodies = append(bodies, b)
+	}
+	var stream string
+	if slices.Contains(file.Features, ir.Streams) {
+		stream = g.streamSource()
 	}
 	declared := g.includes
 
@@ -99,7 +115,15 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 		if f.Private {
 			b := g.newBody(f)
 			comment(&private, "", emit.Doc(f.Doc, f.Name, g.funcs[f]))
+			if f.Orphan {
+				// Only a block may call it, which the compiler may not see.
+				private.WriteString("[[maybe_unused]] ")
+			}
 			private.WriteString(b.signature(false) + ";\n")
+			if f.Stream {
+				bodies = append(bodies, g.split(f)...)
+				continue
+			}
 			bodies = append(bodies, b)
 		}
 	}
@@ -107,12 +131,22 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 	floatProduct := false
 	for _, b := range bodies {
 		b.stmts(b.fn.Body)
+		if b.forward != nil {
+			b.start()
+		} else if b.holdsItems && !ir.Yields(b.fn.Body) {
+			b.line("co_return;")
+		}
+		helper := ""
+		if code, ok := b.fn.Natives["cpp"]; ok {
+			b.line("return %s(%s);", g.blocks[b.fn], strings.Join(b.params, ", "))
+			helper = "\n" + g.blockHelper(b.fn, code)
+		}
 		definition := fmt.Sprintf("%s {\n%s}\n", b.signature(true), b.out.String())
-		if b.fn.Private {
+		if b.fn.Private || b.fn.Name == "" {
 			definition = "namespace {\n\n" + definition + "\n}  // namespace\n"
 		}
-		funcs.WriteString("\n" + definition)
-		floatProduct = floatProduct || multipliesFloats(b.fn.Body)
+		funcs.WriteString(helper + "\n" + definition)
+		floatProduct = floatProduct || multipliesFloats(b.fn.All())
 	}
 	var hidden strings.Builder
 	for _, c := range emit.Declared(file, g.named) {
@@ -147,7 +181,7 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 	if computesFloats(file) {
 		source.WriteString(fastMathGuard)
 	}
-	fmt.Fprintf(&source, "\n#include \"%s.h\"\n%s", base, includes(defined))
+	fmt.Fprintf(&source, "\n#include \"%s.h\"\n%s%s", base, includes(defined), userIncludes(file, includeSet(declared, defined)))
 	if floatProduct {
 		source.WriteString(contractionGuard)
 	}
@@ -155,7 +189,7 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 		fmt.Fprintf(&header, "\nnamespace %s {\n", namespace)
 		fmt.Fprintf(&source, "\nnamespace %s {\n", namespace)
 	}
-	header.WriteString("\n" + strings.TrimSuffix(decls.String(), "\n"))
+	header.WriteString(stream + "\n" + strings.TrimSuffix(decls.String(), "\n"))
 	if private.Len() > 0 {
 		helpers += "\n" + private.String()
 	}
@@ -171,7 +205,12 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 		fmt.Fprintf(&source, "\n}  // namespace %s\n", namespace)
 	}
 	fmt.Fprintf(&header, "\n#endif  // %s\n", guard)
-	return map[string]string{name + ".h": header.String(), name + ".cc": source.String()}, nil
+	files := map[string]string{name + ".h": header.String(), name + ".cc": source.String()}
+	if hosts := emit.Natives(file, "cpp"); len(hosts) > 0 {
+		files[name+"_native.h"], files[name+"_native.cc"] =
+			g.nativeSource(base, namespace, strings.TrimSuffix(guard, "H_")+"NATIVE_H_", hosts)
+	}
+	return files, nil
 }
 
 func (g *generator) constantDecl(out *strings.Builder, c *ir.Constant, specifiers string) {
@@ -224,7 +263,7 @@ const contractionGuard = `
 func computesFloats(file *ir.File) bool {
 	found := false
 	for _, f := range file.Functions {
-		ir.Walk(f.Body, func(ir.Stmt) {}, func(e ir.Expr) {
+		ir.Walk(f.All(), func(ir.Stmt) {}, func(e ir.Expr) {
 			found = found || e.Type().Kind.Float()
 		})
 	}
@@ -248,6 +287,7 @@ func newGenerator(file *ir.File) *generator {
 		renamed: map[string]string{}, patterns: map[string]string{}, quiet: map[*ir.Function]bool{},
 		hosts: map[*ir.HostService]string{}, methods: map[*ir.HostMethod]string{},
 		consts: map[*ir.Constant]string{}, named: map[*ir.Constant]bool{},
+		natives: map[*ir.HostService]string{}, blocks: map[*ir.Function]string{},
 	}
 	g.declareNames()
 	g.declarePatterns()
@@ -288,7 +328,7 @@ func (g *generator) host(out *strings.Builder, h *ir.HostService) {
 		var params []string
 		for _, p := range m.Params {
 			t := g.view(p.Type)
-			if p.Type.Kind == ir.Record {
+			if k := p.Type.Kind; k == ir.Record || k == ir.Map || k == ir.Set {
 				t = "const " + t + "&"
 			}
 			params = append(params, t+" "+names.Unique(snake(p.Name)))
@@ -333,6 +373,12 @@ func (g *generator) owned(t ir.Type) string {
 	case ir.List:
 		g.include("vector")
 		return "std::vector<" + g.owned(*t.Elem) + ">"
+	case ir.Map:
+		g.include("map", "functional")
+		return "std::map<" + g.owned(*t.Key) + ", " + g.owned(*t.Elem) + ", std::less<>>"
+	case ir.Set:
+		g.include("set", "functional")
+		return "std::set<" + g.owned(*t.Elem) + ", std::less<>>"
 	case ir.Record:
 		return g.types[t.Message]
 	case ir.Index:
@@ -360,19 +406,12 @@ func (g *generator) view(t ir.Type) string {
 	return g.owned(t)
 }
 
-var keywords = strings.Fields(`alignas alignof and and_eq asm auto bitand bitor bool break case catch char
-	char8_t char16_t char32_t class compl concept const consteval constexpr constinit const_cast continue
-	co_await co_return co_yield decltype default delete do double dynamic_cast else enum explicit export
-	extern false float for friend goto if inline int long mutable namespace new noexcept not not_eq nullptr
-	operator or or_eq private protected public register reinterpret_cast requires return short signed sizeof
-	static static_assert static_cast struct switch template this thread_local throw true try typedef typeid
-	typename union unsigned using virtual void volatile wchar_t while xor xor_eq
-	std assert errno offsetof NULL EOF NAN INFINITY stdin stdout stderr main`)
+var keywords = emit.CppKeywords
 
 var helperNames = strings.Fields(`AppendBytes OrEmpty CheckedAdd CheckedSub CheckedMul CheckedDiv CheckedRem CheckedNeg CheckedAbs
-	CheckedCast CheckedTruncate CheckedAt CheckedLeast CheckedGreatest CheckedRangeSize Concat EncodeUtf8 DecodeUtf8
+	CheckedCast CheckedTruncate CheckedAt CheckedFind CheckedLeast CheckedGreatest CheckedRangeSize Concat EncodeUtf8 DecodeUtf8
 	CodePointCount BoolArray Join StrCat Split Strip StripEnd ReplaceAll LowerAscii MatchesPattern
-	PatternAtom RequirementError`)
+	PatternAtom RequirementError SortedKeys ToSet`)
 
 func snake(name string) string {
 	s := strings.Join(emit.Words(name), "_")
@@ -417,6 +456,9 @@ func namespaces(pkg string) []string {
 
 func (g *generator) declareNames() {
 	top := emit.NewNamer(keywords...)
+	if slices.Contains(g.file.Features, ir.Streams) {
+		g.renamed["Stream"] = top.Unique("Stream")
+	}
 	for _, m := range g.file.Messages {
 		g.types[m] = top.Unique(pascal(m.Name))
 		fields := emit.NewNamer()
@@ -440,6 +482,14 @@ func (g *generator) declareNames() {
 	}
 	for _, name := range helperNames {
 		g.renamed[name] = top.Unique(name)
+	}
+	for _, f := range g.file.Functions {
+		if _, ok := f.Natives["cpp"]; ok {
+			g.blocks[f] = top.Unique(pascal(f.Name) + "Native")
+		}
+	}
+	for _, h := range emit.Natives(g.file, "cpp") {
+		g.natives[h] = top.Unique(pascal(h.Service) + "Native")
 	}
 	for _, h := range g.file.Hosts {
 		g.hosts[h] = top.Unique(pascal(h.Service) + "Host")
@@ -472,6 +522,9 @@ func (g *generator) namer() *emit.Namer {
 	for _, n := range g.funcs {
 		reserved = append(reserved, n)
 	}
+	for _, n := range g.blocks {
+		reserved = append(reserved, n)
+	}
 	g.reserved = emit.NewNamer(reserved...)
 	return g.reserved.Fork()
 }
@@ -483,6 +536,8 @@ type Names struct {
 	Fields    map[*ir.Field]string
 	// Functions follows ir.File.Functions.
 	Functions []string
+	// Pointers give the type of each stream function, whose name is overloaded.
+	Pointers []string
 }
 
 // Declared returns the names that Emit uses.
@@ -491,6 +546,12 @@ func Declared(file *ir.File) Names {
 	names := Names{Namespace: strings.Join(namespaces(file.Package), "::"), Types: g.types, Fields: g.fields}
 	for _, f := range file.Functions {
 		names.Functions = append(names.Functions, g.funcs[f])
+		var pointer string
+		if f.Stream {
+			b := g.newBody(f)
+			pointer = b.yield() + " (*)(" + strings.Join(b.parameters(false), ", ") + ")"
+		}
+		names.Pointers = append(names.Pointers, pointer)
 	}
 	return names
 }

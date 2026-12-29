@@ -12,16 +12,16 @@
 namespace text::v1 {
 
 [[nodiscard]] std::int64_t Length(std::string_view s, std::string_view t,
-                                  std::span<const std::string> list) noexcept;
+                                  std::span<const std::string> items) noexcept;
 
 [[nodiscard]] std::int64_t Order(std::string_view s, std::string_view t,
-                                 std::span<const std::string> list) noexcept;
+                                 std::span<const std::string> items) noexcept;
 
 [[nodiscard]] std::string Longest(std::string_view s, std::string_view t,
-                                  std::span<const std::string> list);
+                                  std::span<const std::string> items);
 
 [[nodiscard]] std::vector<std::uint8_t> Encode(
-    std::string_view s, std::string_view t, std::span<const std::string> list);
+    std::string_view s, std::string_view t, std::span<const std::string> items);
 
 [[nodiscard]] std::string Decode(
     std::span<const std::uint8_t> a, std::span<const std::uint8_t> b,
@@ -69,7 +69,7 @@ namespace text::v1 {
     std::span<const std::vector<std::uint8_t>> parts, std::int64_t i);
 
 [[nodiscard]] bool Quote(std::string_view s, std::string_view t,
-                         std::span<const std::string> list) noexcept;
+                         std::span<const std::string> items) noexcept;
 
 }  // namespace text::v1
 

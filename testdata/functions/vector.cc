@@ -428,12 +428,12 @@ double Choose(double x, double low, double high,
       (x < low ? -low : x > high ? high : x * 2.0) * (x == high ? 0.5 : 3.0);
 }
 
-double Names(double type, double len, std::span<const double> range,
-             double math, double errors) noexcept {
-  const double err = type + len;
+double Names(double new_, double func, std::span<const double> make,
+             double delete_, double errors) noexcept {
+  const double err = new_ + func;
   double int_ = err;
-  for (double float64 : range) {
-    int_ = int_ + float64 * math + errors;
+  for (double float64 : make) {
+    int_ = int_ + float64 * delete_ + errors;
   }
   return int_;
 }

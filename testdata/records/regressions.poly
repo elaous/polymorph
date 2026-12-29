@@ -1,0 +1,162 @@
+package regressions.v1
+
+const ON = false
+const DEBUG = false
+const ZERO = 0
+const ONE = 1
+const A_PATTERN = "x"
+private const B_PATTERN = "y"
+
+struct Holder {
+  counts: map<string, int64>
+  tags: set<string>
+}
+
+// Every yield folds away, but the failures remain.
+function hidden(a: list<int64>, x: int64) -> stream<int64> {
+  a[x] > 2 ? [] : a.filter(y, ON)
+}
+
+function dropped(a: list<int64>) -> stream<int64> {
+  a.filter(x, 10 / x > 1).filter(y, false)
+}
+
+function listed(a: list<int64>, x: int64) -> stream<int64> {
+  [x, a[x]].filter(v, ON)
+}
+
+function mapped(a: list<int64>) -> stream<int64> {
+  a.map(y, 1 / y).filter(y, ON)
+}
+
+function trailing(a: list<int64>) -> stream<int64> {
+  [ONE] + a.map(y, 1 / y).filter(y, ON)
+}
+
+function between(a: list<int64>) -> stream<int64> {
+  a.map(y, 1 / y).filter(y, ON) + a + a.map(y, 2 / y).filter(y, ON)
+}
+
+function either(a: list<int64>, c: bool) -> stream<int64> {
+  require size(a) < 100
+  c ? a.map(y, 1 / y).filter(y, ON) : [a[0]].filter(y, ON)
+}
+
+function unread(a: list<int64>, x: int64) -> int64 {
+  reduce([a[0]], k, acc, x, acc)
+}
+
+function unread_keys(a: list<int64>, x: int64) -> int64 {
+  reduce({a[0]: x}, k, acc, 1, acc)
+}
+
+function replaced(a: list<int64>) -> stream<int64> {
+  a.map(x, 10 / x).map(y, 7)
+}
+
+function yielded(x: int64, k: string) -> stream<int64> {
+  [x, {"a": x}[k]]
+}
+
+function members(k: string) -> stream<bool> {
+  [k in {"a": 1}, k in set(["a", "b"])]
+}
+
+function summed(a: list<string>, m: map<string, int64>) -> int64 {
+  reduce(a, k, acc, 0, k in m ? acc + m[k] : acc)
+}
+
+function last(a: list<string>, m: map<string, int64>) -> int64 {
+  reduce(a, k, acc, 0, k in m ? m[k] : acc)
+}
+
+function joined(a: list<string>, m: map<string, string>) -> string {
+  reduce(a, k, acc, "", k in m ? acc + m[k] : acc)
+}
+
+function sized(a: list<int64>, m: map<int64, int64>) -> int64 {
+  let n = size(a)
+  n in m ? m[n] : size(a) in m ? m[size(a)] : 0
+}
+
+function ranged(m: map<int64, int64>) -> list<int64> {
+  lists.range(5).map(n, n in m ? m[n] : 0)
+}
+
+// The names of the patterns meet those of the constants.
+function patterns(a: string, b: string) -> string {
+  a.matches("^[a-z]+$") && b.matches("^y$") ? A_PATTERN + B_PATTERN : a
+}
+
+private function iter(a: list<int64>) -> stream<int64> {
+  a.map(x, x)
+}
+
+function iterated(a: list<int64>) -> stream<int64> {
+  iter(a)
+}
+
+function folded(k: int64, t: string) -> string {
+  (DEBUG ? ["x"] : ["a", "b"])[k] + t
+}
+
+function chosen(k: int64, t: string, c: bool) -> string {
+  (c ? ["x"] : ["a", "b"])[k] + t
+}
+
+function keyed(k: string, t: string, c: bool) -> string {
+  (c ? {"x": "1"} : {"a": "2", "b": "3"})[k] + t
+}
+
+function ordered(k: int64, t: string, s: set<string>) -> string {
+  list(s)[k] + t
+}
+
+function none() -> list<int64> {
+  lists.range(0).filter(v, v != v)
+}
+
+function nothing(x: int64) -> list<int64> {
+  lists.range(ZERO).filter(v, v != x)
+}
+
+function bound() -> list<int64> {
+  cel.bind(x, 1, [])
+}
+
+function bound_map(c: bool, a: int64) -> map<string, int64> {
+  cel.bind(x, a, c ? {} : {"a": x})
+}
+
+function bound_set() -> set<int64> {
+  cel.bind(x, 1, cel.bind(y, x, set([])))
+}
+
+function converted(a: int64, b: int64) -> map<int32, int64> {
+  {int32(1): a, int32(2): b}
+}
+
+function extremes(x: float64, y: float64) -> float64 {
+  math.least(x, math.greatest(x, y, math.least(x, y, x)), y)
+}
+
+function copied(m: map<string, int64>, h: Holder, c: bool) -> (counts: map<string, int64>, tags: set<string>) {
+  (counts: c ? m : h.counts, tags: h.tags)
+}
+
+function held(h: Holder) -> map<string, int64> {
+  cel.bind(m, h.counts, m)
+}
+
+function chosen_set(s: set<string>, h: Holder, c: bool) -> set<string> {
+  reduce([1], x, acc, s, c ? h.tags : acc)
+}
+
+function nothing_left(x: int64) -> stream<int64> {
+  lists.range(0).map(v, v + x)
+}
+
+// The step folds to the accumulator itself.
+function kept(a: list<int64>, x: int64) -> list<int64> {
+  reduce(a, v, acc, [x], true ? acc : a)
+}

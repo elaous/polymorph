@@ -4,6 +4,7 @@
 export interface AuditLogHost {
   /** Writes one entry and returns its id. */
   write(entry: string): Promise<string>;
+  append(entry: string): Promise<string>;
 }
 
 /** record writes a checked entry. */
@@ -17,4 +18,16 @@ export async function record(host: AuditLogHost, user: string, action: string): 
 /** send reaches the host for its callers. */
 async function send(host: AuditLogHost, entry: string): Promise<string> {
   return host.write(entry);
+}
+
+/** A name long enough to wrap the host bound. */
+export async function recordTheActionOfAUserUnderANameLongEnoughToWrapTheBound(
+  host: AuditLogHost,
+  user: string,
+): Promise<string> {
+  return record(host, user, "seen");
+}
+
+export async function recordTwice(host: AuditLogHost, user: string): Promise<string> {
+  return host.append(user);
 }

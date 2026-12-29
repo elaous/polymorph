@@ -41,7 +41,31 @@ type ListValue struct {
 	Items []Expr
 }
 
-// Len is the Index-typed element count of a list, or byte count of bytes.
+// MapValue builds a map whose keys differ; Keys pair with Values.
+type MapValue struct {
+	T            Type
+	Keys, Values []Expr
+}
+
+// NewSet builds a set from a list; equal items merge.
+type NewSet struct {
+	T Type
+	X Expr
+}
+
+// SortedKeys lists the keys of a map, or a set's items, in ascending order.
+type SortedKeys struct{ X Expr }
+
+// HasKey tests whether a map holds Key, evaluated before X.
+type HasKey struct{ X, Key Expr }
+
+// Lookup reads a map value; Checked fails with KeyNotFound.
+type Lookup struct {
+	X, Key  Expr
+	Checked bool
+}
+
+// Len is the Index-typed size of a list or map, or byte count of bytes.
 type Len struct{ X Expr }
 
 // RuneCount is the Index-typed number of code points of a string.
@@ -168,11 +192,21 @@ type HostCall struct {
 // Clone copies a list or bytes value that would otherwise alias an input.
 type Clone struct{ X Expr }
 
-func (e *Const) Type() Type        { return e.T }
-func (e *Ref) Type() Type          { return e.Var.Type }
-func (e *Select) Type() Type       { return e.Field.Type }
-func (e *ListValue) Type() Type    { return e.T }
+func (e *Const) Type() Type     { return e.T }
+func (e *Ref) Type() Type       { return e.Var.Type }
+func (e *Select) Type() Type    { return e.Field.Type }
+func (e *ListValue) Type() Type { return e.T }
+func (e *MapValue) Type() Type  { return e.T }
+func (e *NewSet) Type() Type    { return e.T }
+func (e *SortedKeys) Type() Type {
+	if t := e.X.Type(); t.Kind == Set {
+		return ListOf(*t.Elem)
+	}
+	return ListOf(*e.X.Type().Key)
+}
 func (e *Len) Type() Type          { return Scalar(Index) }
+func (e *HasKey) Type() Type       { return Scalar(Bool) }
+func (e *Lookup) Type() Type       { return *e.X.Type().Elem }
 func (e *Has) Type() Type          { return Scalar(Bool) }
 func (e *NewRecord) Type() Type    { return RecordOf(e.Message) }
 func (e *RuneCount) Type() Type    { return Scalar(Index) }
@@ -205,8 +239,13 @@ func elem(t Type) Type {
 func (*Const) expr()        {}
 func (*Ref) expr()          {}
 func (*ListValue) expr()    {}
+func (*MapValue) expr()     {}
+func (*NewSet) expr()       {}
+func (*SortedKeys) expr()   {}
 func (*Select) expr()       {}
 func (*Len) expr()          {}
+func (*HasKey) expr()       {}
+func (*Lookup) expr()       {}
 func (*Has) expr()          {}
 func (*NewRecord) expr()    {}
 func (*RuneCount) expr()    {}

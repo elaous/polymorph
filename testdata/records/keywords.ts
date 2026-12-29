@@ -5,19 +5,15 @@ export interface Words {
   /** int32, -2147483648 to 2147483647. */
   readonly match: number;
   /** int32, -2147483648 to 2147483647. */
-  readonly switch: number;
+  readonly let: number;
   /** int32, -2147483648 to 2147483647. */
-  readonly case: number;
+  readonly loop: number;
   /** int32, -2147483648 to 2147483647. */
-  readonly yield: number;
+  readonly var: number;
   /** int32, -2147483648 to 2147483647. */
-  readonly await: number;
+  readonly function: number;
   /** int32, -2147483648 to 2147483647. */
-  readonly try: number;
-  /** int32, -2147483648 to 2147483647. */
-  readonly catch: number;
-  /** int32, -2147483648 to 2147483647. */
-  readonly throw: number;
+  readonly package: number;
   /** int32, -2147483648 to 2147483647. */
   readonly defer: number;
   /** int32, -2147483648 to 2147483647. */
@@ -27,31 +23,31 @@ export interface Words {
   /** int32, -2147483648 to 2147483647. */
   readonly set: number;
   /** int32 values, -2147483648 to 2147483647. */
-  readonly list: ArrayLike<number>;
+  readonly items: ArrayLike<number>;
   readonly note?: string | undefined;
 }
 
-export function total(set: Words): number {
-  const list = checkInt32(checkInt32(checkInt32(checkInt32(set.match + set.switch) + set.case) + set.yield) + set.await);
-  const sets = checkInt32(checkInt32(checkInt32(checkInt32(set.try + set.catch) + set.throw) + set.defer) + set.guard);
-  return checkInt32(checkInt32(checkInt32(list + sets) + set.mut) + set.set);
+export function total(value: Words): number {
+  const list = checkInt32(checkInt32(checkInt32(checkInt32(value.match + value.let) + value.loop) + value.var) + value.function);
+  const sets = checkInt32(checkInt32(value.package + value.defer) + value.guard);
+  return checkInt32(checkInt32(checkInt32(list + sets) + value.mut) + value.set);
 }
 
-export function first(list: Words): number {
-  if (list.list.length === 0) {
+export function first(value: Words): number {
+  if (value.items.length === 0) {
     throw new Error("list is empty");
   }
-  return itemAt(list.list, 0n);
+  return itemAt(value.items, 0n);
 }
 
-/** @param list int32 values, -2147483648 to 2147483647 */
-export function swapped(set: Words, list: ArrayLike<number>): Words {
+/** @param items int32 values, -2147483648 to 2147483647 */
+export function swapped(value: Words, items: ArrayLike<number>): Words {
   const out: number[] = [];
-  for (let i = 0; i < list.length; i++) {
-    const set1 = list[i]!;
-    out.push(set1);
+  for (let i = 0; i < items.length; i++) {
+    const set = items[i]!;
+    out.push(set);
   }
-  return { match: set.switch, switch: set.match, case: set.yield, yield: set.case, await: set.try, try: set.await, catch: set.throw, throw: set.catch, defer: set.guard, guard: set.defer, mut: set.set, set: set.mut, list: out, note: "swapped" };
+  return { match: value.let, let: value.match, loop: value.var, var: value.loop, function: value.package, package: value.function, defer: value.guard, guard: value.defer, mut: value.set, set: value.mut, items: out, note: "swapped" };
 }
 
 function checkInt32(value: number): number {

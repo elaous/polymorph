@@ -24,62 +24,74 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
+#[rustfmt::skip]
 pub const TAG: &str = "t";
 
+#[rustfmt::skip]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Item {
     pub name: String,
     pub tags: Vec<String>,
 }
 
+#[rustfmt::skip]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Page {
     pub numbers: Vec<i32>,
     pub items: Vec<Item>,
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn join(a: &[i32], b: &[i32]) -> Vec<i32> {
     [a, b].concat()
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn around(a: &[i32], x: i32) -> Vec<i32> {
     [vec![x].as_slice(), a, &[x, x], a].concat()
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn words(a: &[String], s: &str) -> Vec<String> {
     [a, &[s.to_string(), TAG.to_string()], a].concat()
 }
 
+#[rustfmt::skip]
 #[allow(clippy::cloned_ref_to_slice_refs)]
 #[must_use]
 pub fn blobs(a: &[Vec<u8>], b: &[u8]) -> Vec<Vec<u8>> {
     [a, &[b.to_vec()], a].concat()
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn flags(a: &[bool], b: bool) -> Vec<bool> {
     [a, &[b], a].concat()
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn floats(a: &[f32], b: &[f32]) -> Vec<f32> {
     [a, b].concat()
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn empties(a: &[i64]) -> Vec<i64> {
     [Vec::<i64>::new().as_slice(), a, &[]].concat()
 }
 
+#[rustfmt::skip]
 pub fn failing(a: &[i32], x: i32, y: i32) -> Result<Vec<i32>, Error> {
     let product = x.checked_mul(y).ok_or(Error::Overflow)?;
     let quotient = div_i32(x, y)?;
     Ok([vec![product].as_slice(), a, &[quotient]].concat())
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn fields(p: &Item, q: &Item) -> Item {
     Item {
@@ -88,6 +100,7 @@ pub fn fields(p: &Item, q: &Item) -> Item {
     }
 }
 
+#[rustfmt::skip]
 #[allow(clippy::cloned_ref_to_slice_refs)]
 pub fn paged(a: &[Item], b: &Item) -> Result<Page, Error> {
     let all = [a, &[b.clone()]].concat();
@@ -98,6 +111,7 @@ pub fn paged(a: &[Item], b: &Item) -> Result<Page, Error> {
     })
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn either(flag: bool, a: &[String], b: &[String]) -> Vec<String> {
     if flag {
@@ -106,17 +120,20 @@ pub fn either(flag: bool, a: &[String], b: &[String]) -> Vec<String> {
     [b, a].concat()
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn length(a: &[i64], b: &[i64]) -> i64 {
     let items = [a, b].concat();
     items.len() as i64
 }
 
+#[rustfmt::skip]
 pub fn at(a: &[i64], i: i64) -> Result<i64, Error> {
     let items = [a, &[1_i64]].concat();
     Ok(*item_at(&items, i)?)
 }
 
+#[rustfmt::skip]
 pub fn doubled(a: &[i64]) -> Result<Vec<i64>, Error> {
     let items = [a, a].concat();
     let mut out = Vec::with_capacity(items.len());
@@ -126,6 +143,7 @@ pub fn doubled(a: &[i64]) -> Result<Vec<i64>, Error> {
     Ok(out)
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn every(a: &[i64], b: &[i64]) -> bool {
     let items = [a, b].concat();
@@ -137,7 +155,8 @@ pub fn every(a: &[i64], b: &[i64]) -> bool {
     true
 }
 
-pub fn sum(a: &[i64], b: &[i64]) -> Result<i64, Error> {
+#[rustfmt::skip]
+pub fn summed(a: &[i64], b: &[i64]) -> Result<i64, Error> {
     let items = [a, b].concat();
     let mut acc = 0_i64;
     for &v in &items {
@@ -146,6 +165,7 @@ pub fn sum(a: &[i64], b: &[i64]) -> Result<i64, Error> {
     Ok(acc)
 }
 
+#[rustfmt::skip]
 pub fn greatest(a: &[i64]) -> Result<i64, Error> {
     let items = [a, &[0_i64]].concat();
     if items.is_empty() {
@@ -158,6 +178,7 @@ pub fn greatest(a: &[i64]) -> Result<i64, Error> {
     Ok(largest)
 }
 
+#[rustfmt::skip]
 #[allow(clippy::cloned_ref_to_slice_refs)]
 pub fn per(a: &[Item]) -> Result<i64, Error> {
     let mut n = 0_i64;
@@ -168,6 +189,7 @@ pub fn per(a: &[Item]) -> Result<i64, Error> {
     Ok(n)
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn shadowing(join: &[i64]) -> Vec<i64> {
     [join, join].concat()

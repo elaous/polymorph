@@ -1,0 +1,56 @@
+package lifetime.v1
+
+struct Item {
+  flags: list<bool>
+  names: list<string>
+  tags: set<string>
+}
+
+private function negated(flags: list<bool>, flip: bool) -> stream<bool> {
+  flags.map(f, f != flip)
+}
+
+private function doubled(data: bytes, tail: bytes) -> stream<bytes> {
+  [data, data + tail]
+}
+
+function shouted(words: list<string>, mark: string) -> stream<string> {
+  words.map(w, w + mark)
+}
+
+function negated_local(values: list<bool>) -> stream<bool> {
+  let flipped = values.map(v, !v)
+  negated(flipped, true)
+}
+
+function negated_field(item: Item) -> stream<bool> {
+  negated(item.flags, true)
+}
+
+function negated_either(first: bool, values: list<bool>) -> stream<bool> {
+  negated(first ? values : [first, !first], true)
+}
+
+function chosen_bytes(given: bool, data: bytes) -> stream<bytes> {
+  doubled(given ? data : b"a literal long enough to be on the heap", data)
+}
+
+function chosen_words(given: bool, words: list<string>) -> stream<string> {
+  shouted(given ? words : ["a literal long enough to be on the heap"], "!")
+}
+
+function built_words(word: string) -> stream<string> {
+  shouted(Item{flags: [], names: [word, word + word], tags: set([])}.names, "!")
+}
+
+function member(word: string) -> stream<bool> {
+  [word in set([word]), word in set([word, "y"])]
+}
+
+function looked(word: string, number: int64) -> stream<int64> {
+  [{word: 1, "y": 100 / number}[word], size(set([word, "x"]))]
+}
+
+function items(word: string) -> stream<Item> {
+  [Item{flags: [true], names: [word, "y"], tags: set([word])}]
+}

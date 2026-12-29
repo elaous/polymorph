@@ -3,8 +3,8 @@
 Support for polymorph's [`.poly` language](../../docs/syntax.md): highlighting, comment and bracket handling,
 snippets and compiler errors.
 
-The grammar also highlights syntax that the compiler on `main` MAY still reject, such as maps, sets and streams
-([next features](../../docs/next-features.md)).
+The grammar highlights the whole language, including constants, maps, sets and streams
+([docs/functions.md](../../docs/functions.md)).
 
 ## Install
 

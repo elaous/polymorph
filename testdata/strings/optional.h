@@ -34,7 +34,7 @@ struct Options {
 };
 
 struct Group {
-  Options main_;
+  Options primary;
   std::vector<Options> rest;
 };
 

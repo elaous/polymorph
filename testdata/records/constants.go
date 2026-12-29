@@ -61,7 +61,7 @@ const Err string = "err"
 
 const Len int64 = 3
 
-const Math int64 = 2
+const math1 int64 = 2
 
 const String string = "s"
 
@@ -159,7 +159,7 @@ func DivideByZero(a int64) (int64, error) {
 	if a > Zero {
 		return divInt(a, Zero)
 	}
-	return a / Math, nil
+	return a / math1, nil
 }
 
 func Overflow(a int8) (int8, error) {
@@ -245,7 +245,7 @@ func Pick(values []int64) (int64, error) {
 	var out []int64
 	for _, v := range values {
 		if v < MaxItems {
-			product, err := mulInt(v, Math)
+			product, err := mulInt(v, math1)
 			if err != nil {
 				return 0, err
 			}

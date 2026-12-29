@@ -1,0 +1,141 @@
+package maps.v1
+
+struct Item {
+  name: string
+  stock: map<string, int32>
+}
+
+struct Money {
+  cents: int64
+}
+
+function price(prices: map<string, int64>, name: string) -> int64 {
+  name in prices ? prices[name] : 0
+}
+
+function must(prices: map<string, int64>, name: string) -> int64 {
+  prices[name]
+}
+
+function required(prices: map<string, int64>, name: string) -> int64 {
+  require name in prices, "unknown"
+  prices[name] + 1
+}
+
+function both(prices: map<string, int64>, name: string) -> bool {
+  name in prices && prices[name] > 0
+}
+
+function either(prices: map<string, int64>, name: string) -> bool {
+  !(name in prices) || prices[name] > 0
+}
+
+function small(table: map<int8, string>, key: int8) -> string {
+  table[key]
+}
+
+function wide(table: map<uint64, bool>) -> int64 {
+  size(table) + (18446744073709551615u in table ? 1 : 0)
+}
+
+function keep(prices: map<string, Money>) -> map<string, Money> {
+  prices
+}
+
+function stock(item: Item) -> map<string, int32> {
+  item.stock
+}
+
+function one(item: Item) -> int32 {
+  item.stock[item.name]
+}
+
+function pick(a: map<string, bytes>, b: map<string, bytes>, first: bool) -> map<string, bytes> {
+  first ? a : b
+}
+
+function each(prices: map<string, int64>, names: list<string>) -> list<int64> {
+  names.map(n, prices[n])
+}
+
+function chained(a: map<int32, int32>, k: int32) -> int32 {
+  a[a[k]]
+}
+
+struct Tally {
+  counts: map<string, int64>
+  labels: map<int64, string>
+}
+
+function counted(counts: map<string, int64>, labels: map<int64, string>) -> Tally {
+  Tally{counts: counts, labels: labels}
+}
+
+function label(tally: Tally, key: int64) -> string {
+  require key in tally.labels, "no label"
+  tally.labels[key]
+}
+
+function nested(tallies: list<Tally>, i: int64, name: string) -> int64 {
+  name in tallies[i].counts ? tallies[i].counts[name] : -1
+}
+
+function split_maps(a: map<uint32, float64>, b: map<uint32, float64>) -> (first: map<uint32, float64>, total: int64) {
+  (first: a, total: size(a) + size(b))
+}
+
+function totals(a: map<uint32, float64>) -> int64 {
+  let (first, total) = split_maps(a, a)
+  size(first) + total
+}
+
+private function held(m: map<int16, bytes>, k: int16) -> bytes {
+  m[k]
+}
+
+function fetch(m: map<int16, bytes>, k: int16) -> bytes {
+  let found = held(m, k)
+  let again = held(m, k)
+  found + again
+}
+
+function again(m: map<string, int64>) -> map<string, int64> {
+  keep_counts(m)
+}
+
+function keep_counts(m: map<string, int64>) -> map<string, int64> {
+  let out = m
+  out
+}
+
+function fallback(m: map<string, string>, k: string) -> string {
+  k in m ? m[k] : k + "?"
+}
+
+function listed(m: map<string, int64>, keys: list<string>) -> stream<int64> {
+  keys.map(k, m[k])
+}
+
+function spread(item: Item, names: list<string>) -> stream<int32> {
+  names.map(n, n in item.stock ? item.stock[n] : int32(0))
+}
+
+function ordered(tallies: list<Tally>, i: int64, x: int64) -> bool {
+  x + 1 in tallies[i].labels
+}
+
+function looked(tallies: list<Tally>, i: int64, x: int64) -> string {
+  tallies[i].labels[x + 1]
+}
+
+function swapped(f: bool, x: int64, m: map<string, int64>) -> int64 {
+  size(f ? {"a": 100 / x} : m)
+}
+
+function adopted(m: map<string, string>, a: list<string>) -> int64 {
+  size(reduce(a, x, acc, {}, x in m ? m : acc))
+}
+
+function early(s: string, m: map<string, int64>, xs: list<string>) -> int64 {
+  reduce(xs, x, acc, size({s: 1, "": 2}), acc + m[x])
+}

@@ -17,8 +17,8 @@ public static class X
 {
     public static double[] A(
         ReadOnlySpan<double> at,
-        ReadOnlySpan<long> len,
-        long min,
+        ReadOnlySpan<long> sizes,
+        long least,
         ulong concat,
         float f,
         ReadOnlySpan<P> ps,
@@ -43,8 +43,8 @@ public static class X
 
     public static long Bb(
         ReadOnlySpan<double> at,
-        ReadOnlySpan<long> len,
-        long min,
+        ReadOnlySpan<long> sizes,
+        long least,
         ulong concat,
         float f,
         ReadOnlySpan<P> ps,
@@ -57,12 +57,12 @@ public static class X
         ReadOnlySpan<long> result;
         if (flag)
         {
-            result = len;
+            result = sizes;
         }
         else
         {
             var results = new List<long>();
-            foreach (var x in len)
+            foreach (var x in sizes)
             {
                 if (x > 0)
                 {
@@ -72,21 +72,21 @@ public static class X
             result = results.ToArray();
         }
         long result1;
-        if (min > 0)
+        if (least > 0)
         {
-            result1 = min;
+            result1 = least;
         }
         else
         {
-            result1 = ElementAt(len, 0);
+            result1 = ElementAt(sizes, 0);
         }
-        return Add(Add(result.Length, result1), flag ? min / 2 : min < 0 ? min % 3 : 7);
+        return Add(Add(result.Length, result1), flag ? least / 2 : least < 0 ? least % 3 : 7);
     }
 
     public static bool C(
         ReadOnlySpan<double> at,
-        ReadOnlySpan<long> len,
-        long min,
+        ReadOnlySpan<long> sizes,
+        long least,
         ulong concat,
         float f,
         ReadOnlySpan<P> ps,
@@ -115,8 +115,8 @@ public static class X
 
     public static string Dd(
         ReadOnlySpan<double> at,
-        ReadOnlySpan<long> len,
-        long min,
+        ReadOnlySpan<long> sizes,
+        long least,
         ulong concat,
         float f,
         ReadOnlySpan<P> ps,
@@ -142,8 +142,8 @@ public static class X
 
     public static P E(
         ReadOnlySpan<double> at,
-        ReadOnlySpan<long> len,
-        long min,
+        ReadOnlySpan<long> sizes,
+        long least,
         ulong concat,
         float f,
         ReadOnlySpan<P> ps,
@@ -166,8 +166,8 @@ public static class X
 
     public static long[] Ff(
         ReadOnlySpan<double> at,
-        ReadOnlySpan<long> len,
-        long min,
+        ReadOnlySpan<long> sizes,
+        long least,
         ulong concat,
         float f,
         ReadOnlySpan<P> ps,
@@ -177,8 +177,8 @@ public static class X
         bool flag,
         ReadOnlySpan<bool> flags)
     {
-        var r = new long[len.Length];
-        for (var i = 0; i < len.Length; i++)
+        var r = new long[sizes.Length];
+        for (var i = 0; i < sizes.Length; i++)
         {
             r[i] = i;
         }
@@ -186,15 +186,15 @@ public static class X
         for (var i = 0; i < r.Length; i++)
         {
             var i1 = r[i];
-            results[i] = Add(ElementAt(len, i1), i1);
+            results[i] = Add(ElementAt(sizes, i1), i1);
         }
         return results;
     }
 
     public static ulong G(
         ReadOnlySpan<double> at,
-        ReadOnlySpan<long> len,
-        long min,
+        ReadOnlySpan<long> sizes,
+        long least,
         ulong concat,
         float f,
         ReadOnlySpan<P> ps,
@@ -209,8 +209,8 @@ public static class X
 
     public static float H(
         ReadOnlySpan<double> at,
-        ReadOnlySpan<long> len,
-        long min,
+        ReadOnlySpan<long> sizes,
+        long least,
         ulong concat,
         float f,
         ReadOnlySpan<P> ps,
@@ -225,8 +225,8 @@ public static class X
 
     public static float Hh(
         ReadOnlySpan<double> at,
-        ReadOnlySpan<long> len,
-        long min,
+        ReadOnlySpan<long> sizes,
+        long least,
         ulong concat,
         float f,
         ReadOnlySpan<P> ps,
@@ -241,8 +241,8 @@ public static class X
 
     public static long I2(
         ReadOnlySpan<double> at,
-        ReadOnlySpan<long> len,
-        long min,
+        ReadOnlySpan<long> sizes,
+        long least,
         ulong concat,
         float f,
         ReadOnlySpan<P> ps,
@@ -252,23 +252,23 @@ public static class X
         bool flag,
         ReadOnlySpan<bool> flags)
     {
-        var left = Abs(min);
-        if (len.Length == 0)
+        var left = Abs(least);
+        if (sizes.Length == 0)
         {
             throw new InvalidOperationException("empty list");
         }
-        var smallest = len[0];
-        for (var i = 1; i < len.Length; i++)
+        var smallest = sizes[0];
+        for (var i = 1; i < sizes.Length; i++)
         {
-            smallest = Math.Min(smallest, len[i]);
+            smallest = Math.Min(smallest, sizes[i]);
         }
-        return Add(Add(left, smallest), Math.Max(Math.Max(Math.Min(min, 3), 2), CodePointCount(s)));
+        return Add(Add(left, smallest), Math.Max(Math.Max(Math.Min(least, 3), 2), CodePointCount(s)));
     }
 
     public static double J(
         ReadOnlySpan<double> at,
-        ReadOnlySpan<long> len,
-        long min,
+        ReadOnlySpan<long> sizes,
+        long least,
         ulong concat,
         float f,
         ReadOnlySpan<P> ps,
@@ -293,8 +293,8 @@ public static class X
 
     public static byte[] K(
         ReadOnlySpan<double> at,
-        ReadOnlySpan<long> len,
-        long min,
+        ReadOnlySpan<long> sizes,
+        long least,
         ulong concat,
         float f,
         ReadOnlySpan<P> ps,
@@ -313,8 +313,8 @@ public static class X
 
     public static byte[][] Ll(
         ReadOnlySpan<double> at,
-        ReadOnlySpan<long> len,
-        long min,
+        ReadOnlySpan<long> sizes,
+        long least,
         ulong concat,
         float f,
         ReadOnlySpan<P> ps,
@@ -335,8 +335,8 @@ public static class X
 
     public static P[] M(
         ReadOnlySpan<double> at,
-        ReadOnlySpan<long> len,
-        long min,
+        ReadOnlySpan<long> sizes,
+        long least,
         ulong concat,
         float f,
         ReadOnlySpan<P> ps,
@@ -359,8 +359,8 @@ public static class X
 
     public static bool N(
         ReadOnlySpan<double> at,
-        ReadOnlySpan<long> len,
-        long min,
+        ReadOnlySpan<long> sizes,
+        long least,
         ulong concat,
         float f,
         ReadOnlySpan<P> ps,
@@ -381,13 +381,13 @@ public static class X
                 throw new ArgumentException("requirement failed: lists.range(size(ps)).all(i, at[i] == ps[i].type)");
             }
         }
-        return !(flag && !(min > 0)) && (s == "a" || CodePointCount(s) > 1 && CompareCodePoints(s, "m") < 0);
+        return !(flag && !(least > 0)) && (s == "a" || CodePointCount(s) > 1 && CompareCodePoints(s, "m") < 0);
     }
 
     public static long O(
         ReadOnlySpan<double> at,
-        ReadOnlySpan<long> len,
-        long min,
+        ReadOnlySpan<long> sizes,
+        long least,
         ulong concat,
         float f,
         ReadOnlySpan<P> ps,
@@ -407,10 +407,10 @@ public static class X
         {
             results1.Add(y);
         }
-        var results2 = new long[len.Length];
-        for (var i = 0; i < len.Length; i++)
+        var results2 = new long[sizes.Length];
+        for (var i = 0; i < sizes.Length; i++)
         {
-            var x = len[i];
+            var x = sizes[i];
             results2[i] = Multiply(x, 2);
         }
         var acc = 0L;
@@ -419,8 +419,8 @@ public static class X
 
     public static long Pp(
         ReadOnlySpan<double> at,
-        ReadOnlySpan<long> len,
-        long min,
+        ReadOnlySpan<long> sizes,
+        long least,
         ulong concat,
         float f,
         ReadOnlySpan<P> ps,
@@ -430,11 +430,11 @@ public static class X
         bool flag,
         ReadOnlySpan<bool> flags)
     {
-        var results = new long[len.Length];
-        for (var i = 0; i < len.Length; i++)
+        var results = new long[sizes.Length];
+        for (var i = 0; i < sizes.Length; i++)
         {
-            var x = len[i];
-            results[i] = Add(x, min);
+            var x = sizes[i];
+            results[i] = Add(x, least);
         }
         var acc = 0L;
         foreach (var y in results)
@@ -446,8 +446,8 @@ public static class X
 
     public static long Q(
         ReadOnlySpan<double> at,
-        ReadOnlySpan<long> len,
-        long min,
+        ReadOnlySpan<long> sizes,
+        long least,
         ulong concat,
         float f,
         ReadOnlySpan<P> ps,
@@ -458,17 +458,17 @@ public static class X
         ReadOnlySpan<bool> flags)
     {
         var t = 0L;
-        foreach (var x in len)
+        foreach (var x in sizes)
         {
             t = Add(t, x);
         }
-        return Add(Add(Multiply(t, t), (long)ElementAt(b, CodePointCount(s))), Negate(min));
+        return Add(Add(Multiply(t, t), (long)ElementAt(b, CodePointCount(s))), Negate(least));
     }
 
     public static bool Rr(
         ReadOnlySpan<double> at,
-        ReadOnlySpan<long> len,
-        long min,
+        ReadOnlySpan<long> sizes,
+        long least,
         ulong concat,
         float f,
         ReadOnlySpan<P> ps,
@@ -492,9 +492,9 @@ public static class X
         {
             return false;
         }
-        for (var i = 0; i < len.Length; i++)
+        for (var i = 0; i < sizes.Length; i++)
         {
-            if (len[i] >= len.Length)
+            if (sizes[i] >= sizes.Length)
             {
                 return false;
             }

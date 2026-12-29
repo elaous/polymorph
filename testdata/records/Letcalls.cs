@@ -90,7 +90,7 @@ public static class Letcalls
         return r;
     }
 
-    public static long Arguments(long a, long b)
+    public static long Quotients(long a, long b)
     {
         var one = Quotient(a, 1);
         var arg = Add(a, Step);

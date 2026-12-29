@@ -64,6 +64,8 @@ type File struct {
 	Hosts    []*ir.HostService
 	// Constants are in the order declared.
 	Constants []*Constant
+	// NativeImports are the imports of function blocks, by language.
+	NativeImports map[string][]ir.Code
 	// Functions holds those without problems.
 	Functions []*Function
 	Problems  Problems
@@ -75,8 +77,13 @@ type Function struct {
 	Private bool
 	Params  []Param
 	Result  ir.Type
+	// Stream marks stream<T>; Result is then list(T).
+	Stream bool
+	// Natives holds the blocks by language.
+	Natives map[string]ir.Code
 	// Constants are those its CEL can name.
 	Constants []*Constant
+	named     map[string]*Constant
 	// Statements are in the order they run.
 	Statements []Statement
 	Body       *cel.Ast
@@ -420,7 +427,7 @@ func (l *loader) host(service protoreflect.ServiceDescriptor) *ir.HostService {
 			l.report(m, "%s: a host method cannot also be a function", m.Name())
 			continue
 		}
-		params, result, ok := l.signature(m)
+		params, result, ok := l.signature(m, false)
 		if !ok {
 			continue
 		}
@@ -452,9 +459,10 @@ var builtins = sync.OnceValue(func() map[string]bool {
 func builtin(name string) bool { return builtins()[name] }
 
 // signature reads the request fields and the one response field.
-func (l *loader) signature(m protoreflect.MethodDescriptor) (params []Param, result ir.Type, ok bool) {
-	if m.IsStreamingClient() || m.IsStreamingServer() {
-		l.report(m, "%s: a function cannot stream", m.Name())
+// A server stream is allowed only for a function.
+func (l *loader) signature(m protoreflect.MethodDescriptor, function bool) (params []Param, result ir.Type, ok bool) {
+	if m.IsStreamingClient() || m.IsStreamingServer() && !function {
+		l.report(m, "%s: a function cannot stream its input, nor a host method anything", m.Name())
 		return nil, result, false
 	}
 	before := len(l.file.Problems)
@@ -469,10 +477,22 @@ func (l *loader) signature(m protoreflect.MethodDescriptor) (params []Param, res
 			params = append(params, Param{string(f.Name()), t})
 		}
 	}
-	switch results := m.Output().Fields(); results.Len() {
-	case 0:
+	switch results := m.Output().Fields(); {
+	case m.IsStreamingServer():
+		if results.Len() != 1 {
+			l.report(m, "%s: the response message of a stream has one field", m.Name())
+		} else if t, ok := l.fieldType(results.Get(0), false); ok {
+			switch t.Kind {
+			case ir.List:
+				l.report(m, "%s: a stream of lists is not supported", m.Name())
+			case ir.Map:
+				l.report(m, "%s: a stream of maps is not supported", m.Name())
+			}
+			result = ir.ListOf(t)
+		}
+	case results.Len() == 0:
 		l.report(m, "%s: the response message %s has no field", m.Name(), m.Output().Name())
-	case 1:
+	case results.Len() == 1:
 		if t, ok := l.fieldType(results.Get(0), false); ok {
 			result = t
 		}
@@ -503,11 +523,11 @@ func (l *loader) declaration(m protoreflect.MethodDescriptor, host *ir.HostServi
 			return problemAt(m, "%s: %s", m.Name(), message)
 		},
 	}
-	params, result, ok := l.signature(m)
+	params, result, ok := l.signature(m, true)
 	if !ok {
 		return nil
 	}
-	fn.Params, fn.Result = params, result
+	fn.Params, fn.Result, fn.Stream = params, result, m.IsStreamingServer()
 	return fn
 }
 
@@ -564,7 +584,7 @@ func (l *loader) define(fn *Function, m protoreflect.MethodDescriptor, option pr
 		fn.Statements = append(fn.Statements, Statement{Source: source, Message: message, AST: ast})
 	}
 	if ast := l.compile(fn, env, "body", field(option, "body").String(), Position{}); ast != nil {
-		if got, want := ast.OutputType().String(), CELType(fn.Result).String(); got != want && !emptyList(got, want) {
+		if got, want := ast.OutputType().String(), CELType(fn.Result).String(); got != want && !emptyValue(got, want) {
 			what := "the response field is"
 			if fn.Result.Kind == ir.Record && m.Output().Fields().Len() > 1 {
 				what = "the response is"
@@ -575,9 +595,11 @@ func (l *loader) define(fn *Function, m protoreflect.MethodDescriptor, option pr
 	}
 }
 
-// emptyList reports a [] that only lowering can type.
-func emptyList(got, want string) bool {
-	return got == "list(dyn)" && strings.HasPrefix(want, "list(")
+// emptyValue reports a [] or {} that only lowering can type.
+func emptyValue(got, want string) bool {
+	return got == "list(dyn)" && strings.HasPrefix(want, "list(") ||
+		got == "set(dyn)" && strings.HasPrefix(want, "set(") ||
+		got == "map(dyn, dyn)" && strings.HasPrefix(want, "map(")
 }
 
 var (
@@ -659,12 +681,10 @@ func newEnv(p *provider, fn *Function, sources []string, extra ...cel.EnvOption)
 			}
 		}
 	}
-	for _, c := range fn.Constants {
-		if mentioned[c.Name] {
+	for _, name := range names {
+		if c := fn.named[name]; c != nil {
 			opts = append(opts, cel.Variable(c.Name, CELType(c.Type)))
 		}
-	}
-	for _, name := range names {
 		if peer := fn.Peers[name]; peer != nil {
 			opts = append(opts, peer.Declare())
 		}
@@ -699,14 +719,15 @@ func (l *loader) fieldType(f protoreflect.FieldDescriptor, member bool) (ir.Type
 		return t, false
 	}
 	switch {
-	case f.IsMap():
-		return fail("a map")
 	case f.HasOptionalKeyword() && !member:
 		return fail("an optional field")
 	case f.HasOptionalKeyword() && (f.Kind() == protoreflect.MessageKind || f.Kind() == protoreflect.BytesKind):
 		return fail("an optional " + f.Kind().String())
 	case f.ContainingOneof() != nil && !f.HasOptionalKeyword():
 		return fail("a oneof")
+	}
+	if f.IsMap() {
+		return l.mapType(f, member)
 	}
 	kind, scalar := scalars[f.Kind()]
 	option, ok, err := l.option(f.Options(), "polymorph.v1.type")
@@ -736,6 +757,21 @@ func (l *loader) fieldType(f protoreflect.FieldDescriptor, member bool) (ir.Type
 		t = ir.ListOf(t)
 	}
 	return t, true
+}
+
+// mapType reads a map field, whose key is a string or an integer.
+func (l *loader) mapType(f protoreflect.FieldDescriptor, member bool) (ir.Type, bool) {
+	if _, ok, _ := l.option(f.Options(), "polymorph.v1.type"); ok {
+		l.report(f, "field %s: (polymorph.v1.type) is not supported on a map", f.FullName())
+		return ir.Type{}, false
+	}
+	if f.MapKey().Kind() == protoreflect.BoolKind {
+		l.report(f, "field %s: a map with bool keys is not supported", f.FullName())
+		return ir.Type{}, false
+	}
+	key, found := l.fieldType(f.MapKey(), member)
+	value, ok := l.fieldType(f.MapValue(), member)
+	return ir.MapOf(key, value), ok && found
 }
 
 func (l *loader) message(from protoreflect.Descriptor, d protoreflect.MessageDescriptor) (*ir.Message, bool) {

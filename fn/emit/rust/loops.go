@@ -56,6 +56,8 @@ func changing(body []ir.Stmt) map[*ir.Var]bool {
 			out[s.Var] = true
 		case *ir.Append:
 			out[s.Var] = true
+		case *ir.Insert:
+			out[s.Var] = true
 		case *ir.ForEach:
 			if s.Item != nil {
 				out[s.Item] = true
@@ -151,9 +153,17 @@ func (b *body) forEach(s *ir.ForEach) {
 	b.end()
 }
 
+// emptyRange allows the 0..0 that lists.range(0) asks for.
+func (b *body) emptyRange(s *ir.ForRange) {
+	if c, ok := s.Count.(*ir.Const); ok && c.Value == int64(0) {
+		b.allow("clippy::reversed_empty_ranges")
+	}
+}
+
 func (b *body) forRange(s *ir.ForRange) {
 	p := b.loops[s]
 	if len(p.lists) == 0 {
+		b.emptyRange(s)
 		b.hoist(s.Count)
 		count := b.value(s.Count)
 		b.open()
@@ -263,6 +273,10 @@ func (b *body) analyze() {
 			switch s := s.(type) {
 			case *ir.ForRange:
 				p := planLoop(s)
+				// The items of a stream are not walked by a for loop.
+				if yields(s) {
+					p = &plan{counter: true}
+				}
 				b.loops[s] = p
 				if replaced = len(p.lists) > 0; replaced && !p.counter {
 					walked = s
@@ -274,6 +288,8 @@ func (b *body) analyze() {
 				}
 				b.assigned[s.Var] = true
 			case *ir.Append:
+				b.assigned[s.Var] = true
+			case *ir.Insert:
 				b.assigned[s.Var] = true
 			}
 			if !replaced {
@@ -290,8 +306,8 @@ func (b *body) analyze() {
 			}
 		}
 	}
-	reading(b.fn.Body)
-	ir.Walk(b.fn.Body, func(ir.Stmt) {}, func(e ir.Expr) {
+	reading(b.fn.All())
+	ir.Walk(b.fn.All(), func(ir.Stmt) {}, func(e ir.Expr) {
 		var x ir.Expr
 		switch e := e.(type) {
 		case *ir.Call:
@@ -325,7 +341,7 @@ func (b *body) ownership() {
 				mark(b.ownedVars, v)
 			}
 		}
-		ir.Walk(b.fn.Body, func(s ir.Stmt) {
+		ir.Walk(b.fn.All(), func(s ir.Stmt) {
 			switch s := s.(type) {
 			case *ir.Let:
 				give(s.Var, s.Value)
@@ -360,6 +376,8 @@ func (b *body) borrowable(e ir.Expr) bool {
 	case *ir.At:
 		return b.borrowable(e.X)
 	case *ir.CheckedAt:
+		return b.borrowable(e.X)
+	case *ir.Lookup:
 		return b.borrowable(e.X)
 	case *ir.Cond:
 		return b.borrowable(e.Then) && b.borrowable(e.Else)

@@ -150,8 +150,8 @@ T CheckedSub(T a, T b) {
 }  // namespace
 
 std::vector<double> A(std::span<const double> at,
-                      std::span<const std::int64_t> /*len*/,
-                      std::int64_t /*min*/, std::uint64_t /*concat*/,
+                      std::span<const std::int64_t> /*sizes*/,
+                      std::int64_t /*least*/, std::uint64_t /*concat*/,
                       float /*f*/, std::span<const P> /*ps*/, const P& /*p*/,
                       std::span<const std::uint8_t> /*b*/,
                       std::string_view /*s*/, bool flag,
@@ -168,17 +168,17 @@ std::vector<double> A(std::span<const double> at,
 }
 
 std::int64_t Bb(std::span<const double> /*at*/,
-                std::span<const std::int64_t> len, std::int64_t min,
+                std::span<const std::int64_t> sizes, std::int64_t least,
                 std::uint64_t /*concat*/, float /*f*/,
                 std::span<const P> /*ps*/, const P& /*p*/,
                 std::span<const std::uint8_t> /*b*/, std::string_view /*s*/,
                 bool flag, std::span<const bool> /*flags*/) {
   std::vector<std::int64_t> result;
   if (flag) {
-    result.assign(len.begin(), len.end());
+    result.assign(sizes.begin(), sizes.end());
   } else {
     std::vector<std::int64_t> out;
-    for (std::int64_t x : len) {
+    for (std::int64_t x : sizes) {
       if (x > 0) {
         out.push_back(x);
       }
@@ -186,18 +186,18 @@ std::int64_t Bb(std::span<const double> /*at*/,
     result = out;
   }
   std::int64_t result1;
-  if (min > 0) {
-    result1 = min;
+  if (least > 0) {
+    result1 = least;
   } else {
-    result1 = CheckedAt(len, 0);
+    result1 = CheckedAt(sizes, 0);
   }
   return CheckedAdd(
           CheckedAdd(static_cast<std::int64_t>(result.size()), result1), flag ?
-          min / 2 : min < 0 ? min % 3 : std::int64_t{7});
+          least / 2 : least < 0 ? least % 3 : std::int64_t{7});
 }
 
-bool C(std::span<const double> at, std::span<const std::int64_t> /*len*/,
-       std::int64_t /*min*/, std::uint64_t /*concat*/, float /*f*/,
+bool C(std::span<const double> at, std::span<const std::int64_t> /*sizes*/,
+       std::int64_t /*least*/, std::uint64_t /*concat*/, float /*f*/,
        std::span<const P> /*ps*/, const P& /*p*/,
        std::span<const std::uint8_t> /*b*/, std::string_view /*s*/, bool flag,
        std::span<const bool> flags) noexcept {
@@ -216,7 +216,7 @@ bool C(std::span<const double> at, std::span<const std::int64_t> /*len*/,
 }
 
 std::string Dd(std::span<const double> /*at*/,
-               std::span<const std::int64_t> /*len*/, std::int64_t /*min*/,
+               std::span<const std::int64_t> /*sizes*/, std::int64_t /*least*/,
                std::uint64_t /*concat*/, float /*f*/, std::span<const P> ps,
                const P& /*p*/, std::span<const std::uint8_t> b,
                std::string_view /*s*/, bool /*flag*/,
@@ -230,8 +230,8 @@ std::string Dd(std::span<const double> /*at*/,
   return DecodeUtf8(acc);
 }
 
-P E(std::span<const double> /*at*/, std::span<const std::int64_t> /*len*/,
-    std::int64_t /*min*/, std::uint64_t /*concat*/, float /*f*/,
+P E(std::span<const double> /*at*/, std::span<const std::int64_t> /*sizes*/,
+    std::int64_t /*least*/, std::uint64_t /*concat*/, float /*f*/,
     std::span<const P> ps, const P& p, std::span<const std::uint8_t> /*b*/,
     std::string_view /*s*/, bool /*flag*/, std::span<const bool> /*flags*/) {
   const P* best = &p;
@@ -244,28 +244,28 @@ P E(std::span<const double> /*at*/, std::span<const std::int64_t> /*len*/,
 }
 
 std::vector<std::int64_t> Ff(std::span<const double> /*at*/,
-                             std::span<const std::int64_t> len,
-                             std::int64_t /*min*/, std::uint64_t /*concat*/,
+                             std::span<const std::int64_t> sizes,
+                             std::int64_t /*least*/, std::uint64_t /*concat*/,
                              float /*f*/, std::span<const P> /*ps*/,
                              const P& /*p*/,
                              std::span<const std::uint8_t> /*b*/,
                              std::string_view /*s*/, bool /*flag*/,
                              std::span<const bool> /*flags*/) {
   std::vector<std::int64_t> r;
-  r.reserve(len.size());
-  for (std::size_t i = 0; i < len.size(); ++i) {
+  r.reserve(sizes.size());
+  for (std::size_t i = 0; i < sizes.size(); ++i) {
     r.push_back(static_cast<std::int64_t>(i));
   }
   std::vector<std::int64_t> out;
   out.reserve(r.size());
   for (std::int64_t i1 : r) {
-    out.push_back(CheckedAdd(CheckedAt(len, i1), i1));
+    out.push_back(CheckedAdd(CheckedAt(sizes, i1), i1));
   }
   return out;
 }
 
 std::uint64_t G(std::span<const double> /*at*/,
-                std::span<const std::int64_t> /*len*/, std::int64_t /*min*/,
+                std::span<const std::int64_t> /*sizes*/, std::int64_t /*least*/,
                 std::uint64_t concat, float /*f*/, std::span<const P> /*ps*/,
                 const P& /*p*/, std::span<const std::uint8_t> /*b*/,
                 std::string_view /*s*/, bool flag,
@@ -276,43 +276,44 @@ std::uint64_t G(std::span<const double> /*at*/,
           std::uint64_t{1u} : std::uint64_t{2u});
 }
 
-float H(std::span<const double> /*at*/, std::span<const std::int64_t> /*len*/,
-        std::int64_t /*min*/, std::uint64_t /*concat*/, float f,
+float H(std::span<const double> /*at*/, std::span<const std::int64_t> /*sizes*/,
+        std::int64_t /*least*/, std::uint64_t /*concat*/, float f,
         std::span<const P> /*ps*/, const P& /*p*/,
         std::span<const std::uint8_t> /*b*/, std::string_view /*s*/,
         bool /*flag*/, std::span<const bool> /*flags*/) {
   return CheckedGreatest(std::numeric_limits<float>::quiet_NaN(), 1.0f) + f;
 }
 
-float Hh(std::span<const double> /*at*/, std::span<const std::int64_t> /*len*/,
-         std::int64_t /*min*/, std::uint64_t /*concat*/, float f,
-         std::span<const P> /*ps*/, const P& /*p*/,
-         std::span<const std::uint8_t> /*b*/, std::string_view /*s*/, bool flag,
+float Hh(std::span<const double> /*at*/,
+         std::span<const std::int64_t> /*sizes*/, std::int64_t /*least*/,
+         std::uint64_t /*concat*/, float f, std::span<const P> /*ps*/,
+         const P& /*p*/, std::span<const std::uint8_t> /*b*/,
+         std::string_view /*s*/, bool flag,
          std::span<const bool> /*flags*/) noexcept {
   return (flag ? -0.0f * f : std::numeric_limits<float>::infinity() - f) / 0.0f;
 }
 
 std::int64_t I2(std::span<const double> /*at*/,
-                std::span<const std::int64_t> len, std::int64_t min,
+                std::span<const std::int64_t> sizes, std::int64_t least,
                 std::uint64_t /*concat*/, float /*f*/,
                 std::span<const P> /*ps*/, const P& /*p*/,
                 std::span<const std::uint8_t> /*b*/, std::string_view s,
                 bool /*flag*/, std::span<const bool> /*flags*/) {
-  const std::int64_t left = CheckedAbs(min);
-  if (len.empty()) {
+  const std::int64_t left = CheckedAbs(least);
+  if (sizes.empty()) {
     throw std::invalid_argument("empty list");
   }
-  std::int64_t smallest = len[0];
-  for (std::size_t i = 1; i < len.size(); ++i) {
-    smallest = std::min(smallest, len[i]);
+  std::int64_t smallest = sizes[0];
+  for (std::size_t i = 1; i < sizes.size(); ++i) {
+    smallest = std::min(smallest, sizes[i]);
   }
   return CheckedAdd(CheckedAdd(left, smallest),
-          std::max(std::max(std::min(min, std::int64_t{3}), std::int64_t{2}),
+          std::max(std::max(std::min(least, std::int64_t{3}), std::int64_t{2}),
               static_cast<std::int64_t>(CodePointCount(s))));
 }
 
-double J(std::span<const double> at, std::span<const std::int64_t> /*len*/,
-         std::int64_t /*min*/, std::uint64_t /*concat*/, float /*f*/,
+double J(std::span<const double> at, std::span<const std::int64_t> /*sizes*/,
+         std::int64_t /*least*/, std::uint64_t /*concat*/, float /*f*/,
          std::span<const P> /*ps*/, const P& /*p*/,
          std::span<const std::uint8_t> /*b*/, std::string_view /*s*/,
          bool /*flag*/, std::span<const bool> /*flags*/) {
@@ -328,8 +329,8 @@ double J(std::span<const double> at, std::span<const std::int64_t> /*len*/,
 }
 
 std::vector<std::uint8_t> K(std::span<const double> /*at*/,
-                            std::span<const std::int64_t> /*len*/,
-                            std::int64_t /*min*/, std::uint64_t /*concat*/,
+                            std::span<const std::int64_t> /*sizes*/,
+                            std::int64_t /*least*/, std::uint64_t /*concat*/,
                             float /*f*/, std::span<const P> /*ps*/, const P& p,
                             std::span<const std::uint8_t> b,
                             std::string_view /*s*/, bool flag,
@@ -340,14 +341,11 @@ std::vector<std::uint8_t> K(std::span<const double> /*at*/,
   return Concat(p.err, b);
 }
 
-std::vector<std::vector<std::uint8_t>> Ll(std::span<const double> /*at*/,
-                                          std::span<const std::int64_t> /*len*/,
-                                          std::int64_t /*min*/,
-                                          std::uint64_t /*concat*/, float /*f*/,
-                                          std::span<const P> ps, const P& /*p*/,
-                                          std::span<const std::uint8_t> b,
-                                          std::string_view /*s*/, bool flag,
-                                          std::span<const bool> /*flags*/) {
+std::vector<std::vector<std::uint8_t>> Ll(
+    std::span<const double> /*at*/, std::span<const std::int64_t> /*sizes*/,
+    std::int64_t /*least*/, std::uint64_t /*concat*/, float /*f*/,
+    std::span<const P> ps, const P& /*p*/, std::span<const std::uint8_t> b,
+    std::string_view /*s*/, bool flag, std::span<const bool> /*flags*/) {
   std::vector<std::vector<std::uint8_t>> out;
   out.reserve(ps.size());
   for (const P& q : ps) {
@@ -357,11 +355,11 @@ std::vector<std::vector<std::uint8_t>> Ll(std::span<const double> /*at*/,
 }
 
 std::vector<P> M(std::span<const double> /*at*/,
-                 std::span<const std::int64_t> /*len*/, std::int64_t /*min*/,
-                 std::uint64_t /*concat*/, float /*f*/, std::span<const P> ps,
-                 const P& /*p*/, std::span<const std::uint8_t> /*b*/,
-                 std::string_view /*s*/, bool /*flag*/,
-                 std::span<const bool> /*flags*/) {
+                 std::span<const std::int64_t> /*sizes*/,
+                 std::int64_t /*least*/, std::uint64_t /*concat*/, float /*f*/,
+                 std::span<const P> ps, const P& /*p*/,
+                 std::span<const std::uint8_t> /*b*/, std::string_view /*s*/,
+                 bool /*flag*/, std::span<const bool> /*flags*/) {
   std::vector<P> out;
   for (const P& q : ps) {
     if (q.type > 0.0 && q.func != 0) {
@@ -371,8 +369,8 @@ std::vector<P> M(std::span<const double> /*at*/,
   return out;
 }
 
-bool N(std::span<const double> at, std::span<const std::int64_t> /*len*/,
-       std::int64_t min, std::uint64_t /*concat*/, float /*f*/,
+bool N(std::span<const double> at, std::span<const std::int64_t> /*sizes*/,
+       std::int64_t least, std::uint64_t /*concat*/, float /*f*/,
        std::span<const P> ps, const P& /*p*/,
        std::span<const std::uint8_t> /*b*/, std::string_view s, bool flag,
        std::span<const bool> /*flags*/) {
@@ -385,12 +383,12 @@ bool N(std::span<const double> at, std::span<const std::int64_t> /*len*/,
               "requirement failed: lists.range(size(ps)).all(i, at[i] == ps[i].type)");
     }
   }
-  return !(flag && !(min > 0)) &&
+  return !(flag && !(least > 0)) &&
       (s == "a" || (CodePointCount(s) > 1 && s < "m"));
 }
 
-std::int64_t O(std::span<const double> at, std::span<const std::int64_t> len,
-               std::int64_t /*min*/, std::uint64_t /*concat*/, float /*f*/,
+std::int64_t O(std::span<const double> at, std::span<const std::int64_t> sizes,
+               std::int64_t /*least*/, std::uint64_t /*concat*/, float /*f*/,
                std::span<const P> /*ps*/, const P& /*p*/,
                std::span<const std::uint8_t> /*b*/, std::string_view /*s*/,
                bool /*flag*/, std::span<const bool> /*flags*/) {
@@ -404,8 +402,8 @@ std::int64_t O(std::span<const double> at, std::span<const std::int64_t> len,
     out1.push_back(y);
   }
   std::vector<std::int64_t> out2;
-  out2.reserve(len.size());
-  for (std::int64_t x : len) {
+  out2.reserve(sizes.size());
+  for (std::int64_t x : sizes) {
     out2.push_back(CheckedMul(x, std::int64_t{2}));
   }
   const std::int64_t acc = 0;
@@ -414,15 +412,15 @@ std::int64_t O(std::span<const double> at, std::span<const std::int64_t> len,
 }
 
 std::int64_t Pp(std::span<const double> /*at*/,
-                std::span<const std::int64_t> len, std::int64_t min,
+                std::span<const std::int64_t> sizes, std::int64_t least,
                 std::uint64_t /*concat*/, float /*f*/,
                 std::span<const P> /*ps*/, const P& /*p*/,
                 std::span<const std::uint8_t> /*b*/, std::string_view /*s*/,
                 bool /*flag*/, std::span<const bool> /*flags*/) {
   std::vector<std::int64_t> out;
-  out.reserve(len.size());
-  for (std::int64_t x : len) {
-    out.push_back(CheckedAdd(x, min));
+  out.reserve(sizes.size());
+  for (std::int64_t x : sizes) {
+    out.push_back(CheckedAdd(x, least));
   }
   std::int64_t acc = 0;
   for (std::int64_t y : out) {
@@ -432,13 +430,13 @@ std::int64_t Pp(std::span<const double> /*at*/,
 }
 
 std::int64_t Q(std::span<const double> /*at*/,
-               std::span<const std::int64_t> len, std::int64_t min,
+               std::span<const std::int64_t> sizes, std::int64_t least,
                std::uint64_t /*concat*/, float /*f*/, std::span<const P> /*ps*/,
                const P& /*p*/, std::span<const std::uint8_t> b,
                std::string_view s, bool /*flag*/,
                std::span<const bool> /*flags*/) {
   std::int64_t t = 0;
-  for (std::int64_t x : len) {
+  for (std::int64_t x : sizes) {
     t = CheckedAdd(t, x);
   }
   const std::int64_t product = CheckedMul(t, t);
@@ -446,11 +444,11 @@ std::int64_t Q(std::span<const double> /*at*/,
       CheckedAdd(product,
           static_cast<std::int64_t>(
               CheckedAt(b, static_cast<std::int64_t>(CodePointCount(s)))));
-  return CheckedAdd(sum, CheckedNeg(min));
+  return CheckedAdd(sum, CheckedNeg(least));
 }
 
-bool Rr(std::span<const double> /*at*/, std::span<const std::int64_t> len,
-        std::int64_t /*min*/, std::uint64_t /*concat*/, float /*f*/,
+bool Rr(std::span<const double> /*at*/, std::span<const std::int64_t> sizes,
+        std::int64_t /*least*/, std::uint64_t /*concat*/, float /*f*/,
         std::span<const P> /*ps*/, const P& /*p*/,
         std::span<const std::uint8_t> b, std::string_view /*s*/, bool /*flag*/,
         std::span<const bool> /*flags*/) noexcept {
@@ -465,8 +463,8 @@ bool Rr(std::span<const double> /*at*/, std::span<const std::int64_t> len,
   if (!found) {
     return false;
   }
-  for (std::size_t i1 = 0; i1 < len.size(); ++i1) {
-    if (len[i1] >= static_cast<std::int64_t>(len.size())) {
+  for (std::size_t i1 = 0; i1 < sizes.size(); ++i1) {
+    if (sizes[i1] >= static_cast<std::int64_t>(sizes.size())) {
       return false;
     }
   }

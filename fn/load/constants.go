@@ -224,30 +224,34 @@ func scalarType(t *types.Type) (ir.Type, bool) {
 // unused rejects private constants that no function or public constant reads.
 func (p *polyLoader) unused(functions []*polyFunction, constants map[*polyFile][]*Constant) {
 	read := map[*Constant]bool{}
-	mark := func(visible []*Constant, a *cel.Ast) {
+	mark := func(visible map[string]*Constant, a *cel.Ast) {
 		if a == nil {
 			return
 		}
 		root := ast.NavigateAST(a.NativeRep())
 		for _, e := range ast.MatchDescendants(root, ast.KindMatcher(ast.IdentKind)) {
-			for _, c := range visible {
-				if c.Name == e.AsIdent() {
-					read[c] = true
-				}
+			if c := visible[e.AsIdent()]; c != nil {
+				read[c] = true
 			}
 		}
 	}
 	for _, fn := range functions {
-		mark(fn.Constants, fn.Body)
+		mark(fn.named, fn.Body)
 		for _, s := range fn.Statements {
-			mark(fn.Constants, s.AST)
-			mark(fn.Constants, s.MessageAST)
+			mark(fn.named, s.AST)
+			mark(fn.named, s.MessageAST)
 		}
 	}
 	// Later constants come first, so one pass follows the chains.
 	for i := len(p.file.Constants) - 1; i >= 0; i-- {
 		if c := p.file.Constants[i]; !c.Private || read[c] {
-			mark(c.Earlier, c.AST)
+			earlier := map[string]*Constant{}
+			for _, e := range ast.MatchDescendants(ast.NavigateAST(c.AST.NativeRep()), ast.KindMatcher(ast.IdentKind)) {
+				if j := slices.IndexFunc(c.Earlier, func(o *Constant) bool { return o.Name == e.AsIdent() }); j >= 0 {
+					earlier[e.AsIdent()] = c.Earlier[j]
+				}
+			}
+			mark(earlier, c.AST)
 		}
 	}
 	for _, c := range p.file.Constants {

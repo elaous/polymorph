@@ -22,6 +22,7 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
+#[rustfmt::skip]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Item {
     pub name: String,
@@ -29,6 +30,7 @@ pub struct Item {
 }
 
 /// Returns `(quotient, remainder)`.
+#[rustfmt::skip]
 pub fn divided(a: i64, b: i64) -> Result<(i64, i64), Error> {
     let arg = div_i64(a, b)?;
     let remainder = rem_i64(a, b)?;
@@ -36,6 +38,7 @@ pub fn divided(a: i64, b: i64) -> Result<(i64, i64), Error> {
 }
 
 /// Returns `(low, high)`.
+#[rustfmt::skip]
 #[must_use]
 pub fn pair(a: i64) -> (i64, i64) {
     if a > 0 {
@@ -45,6 +48,7 @@ pub fn pair(a: i64) -> (i64, i64) {
 }
 
 /// Returns `(label, raw, doubled, item, flags)`.
+#[rustfmt::skip]
 #[allow(clippy::type_complexity)]
 pub fn parts(
     name: &str,
@@ -71,11 +75,13 @@ pub fn parts(
     ))
 }
 
+#[rustfmt::skip]
 pub fn digits(n: i64) -> Result<i64, Error> {
     let (quotient, remainder) = divided(n, 10)?;
     quotient.checked_add(remainder).ok_or(Error::Overflow)
 }
 
+#[rustfmt::skip]
 pub fn renamed(a: i64, b: i64) -> Result<i64, Error> {
     let (q, r) = divided(a, b)?;
     let (quotient, _) = divided(q, b)?;
@@ -85,6 +91,7 @@ pub fn renamed(a: i64, b: i64) -> Result<i64, Error> {
     quotient.checked_sub(r).ok_or(Error::Overflow)
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn one(a: i64) -> i64 {
     let (_, high) = pair(a);
@@ -92,6 +99,7 @@ pub fn one(a: i64) -> i64 {
 }
 
 /// Returns `(high, low)`.
+#[rustfmt::skip]
 #[must_use]
 pub fn swapped(a: i64) -> (i64, i64) {
     let (low, high) = pair(a);
@@ -99,6 +107,7 @@ pub fn swapped(a: i64) -> (i64, i64) {
 }
 
 /// Returns `(quotient, remainder)`.
+#[rustfmt::skip]
 pub fn again(a: i64, b: i64) -> Result<(i64, i64), Error> {
     let (quotient, remainder) = divided(a, b)?;
     if quotient < 0 {
@@ -108,12 +117,14 @@ pub fn again(a: i64, b: i64) -> Result<(i64, i64), Error> {
 }
 
 /// Returns `(quotient, remainder)`.
+#[rustfmt::skip]
 pub fn partly(a: i64, b: i64) -> Result<(i64, i64), Error> {
     let (quotient, _) = divided(a, b)?;
     Ok((quotient, b))
 }
 
 /// Returns `(label, raw, doubled, item, flags)`.
+#[rustfmt::skip]
 #[allow(clippy::type_complexity)]
 pub fn everything(
     name: &str,
@@ -133,6 +144,7 @@ pub fn everything(
     ))
 }
 
+#[rustfmt::skip]
 pub fn measured(name: &str, data: &[u8], values: &[i64]) -> Result<i64, Error> {
     let (title, raw, twice, item, flags) = parts(name, data, values)?;
     let mut acc = 0_i64;
@@ -152,6 +164,7 @@ pub fn measured(name: &str, data: &[u8], values: &[i64]) -> Result<i64, Error> {
     sum1.checked_add(out.len() as i64).ok_or(Error::Overflow)
 }
 
+#[rustfmt::skip]
 pub fn looped(values: &[i64]) -> Result<Vec<i64>, Error> {
     let (_, _, doubled, _, _) = parts("n", b"", values)?;
     let mut out = Vec::with_capacity(doubled.len());
@@ -162,27 +175,32 @@ pub fn looped(values: &[i64]) -> Result<Vec<i64>, Error> {
 }
 
 /// Returns `(first, second)`.
+#[rustfmt::skip]
 #[allow(clippy::type_complexity)]
 pub fn repeated(values: &[i64]) -> Result<(Vec<i64>, Vec<i64>), Error> {
     let (_, _, doubled, _, _) = parts("n", b"", values)?;
     Ok((doubled.clone(), doubled.clone()))
 }
 
+#[rustfmt::skip]
 pub fn folded(a: i64, b: i64) -> Result<i64, Error> {
     let (quotient, _) = divided(a, b)?;
     Ok(quotient)
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn quiet(_a: i64) -> i64 {
     1
 }
 
 /// Returns `(first_result_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx, second_result_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx, third)`.
+#[rustfmt::skip]
 fn wide(x: i64) -> (i64, i64, i64) {
     (x, x, x)
 }
 
+#[rustfmt::skip]
 pub fn unpacked(x: i64) -> Result<i64, Error> {
     let (
         first_result_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx,
@@ -195,10 +213,12 @@ pub fn unpacked(x: i64) -> Result<i64, Error> {
 }
 
 /// Returns `(low, high)`.
+#[rustfmt::skip]
 fn a_callee_with_a_name_long_enough_to_move_below(x: i64) -> (i64, i64) {
     (x, x)
 }
 
+#[rustfmt::skip]
 pub fn moved(x: i64) -> Result<i64, Error> {
     let (lowest_value_found, highest_value_found) =
         a_callee_with_a_name_long_enough_to_move_below(x);

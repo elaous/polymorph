@@ -1,0 +1,11 @@
+package itinerary.v1
+
+// round_trip returns the stops of a tour that starts and ends at home.
+function round_trip(home: string, stops: list<string>) -> list<string> {
+  [home] + stops + [home]
+}
+
+// day_plan returns the visits of a day with lunch between the two halves.
+function day_plan(morning: list<string>, lunch: string, afternoon: list<string>) -> list<string> {
+  morning + [lunch] + afternoon
+}

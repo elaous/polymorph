@@ -23,65 +23,95 @@ impl std::fmt::Display for Error {
 impl std::error::Error for Error {}
 
 /// MAX_ITEMS is the largest order.
+#[rustfmt::skip]
 pub const MAX_ITEMS: i64 = 100;
 
+#[rustfmt::skip]
 pub const RETRIES: i32 = 3;
 
+#[rustfmt::skip]
 pub const HOUR: i64 = 3600000;
 
+#[rustfmt::skip]
 pub const INT64_LOW: i64 = i64::MIN;
 
+#[rustfmt::skip]
 pub const INT64_HIGH: i64 = i64::MAX;
 
+#[rustfmt::skip]
 pub const BIG: u64 = u64::MAX;
 
+#[rustfmt::skip]
 pub const SMALL_U: i64 = 5;
 
+#[rustfmt::skip]
 pub const NEG: i8 = -5;
 
+#[rustfmt::skip]
 pub const SMALL: i8 = 100;
 
+#[rustfmt::skip]
 pub const RATIO: f32 = 0.1;
 
+#[rustfmt::skip]
 pub const WHOLE: f32 = 16777216.0;
 
+#[rustfmt::skip]
 #[allow(clippy::approx_constant)]
 pub const PI: f64 = 3.14159265358979;
 
+#[rustfmt::skip]
 pub const HALF: f64 = 0.5;
 
+#[rustfmt::skip]
 pub const ZERO: i64 = 0;
 
+#[rustfmt::skip]
 pub const ON: bool = true;
 
+#[rustfmt::skip]
 pub const GREETING: &str = "hi ";
 
+#[rustfmt::skip]
 pub const ODD: &str = "a\0b😀";
 
+#[rustfmt::skip]
 pub const WIDE: i32 = 3600;
 
+#[rustfmt::skip]
 pub const TEXT: &str = "x";
 
+#[rustfmt::skip]
 pub const TEXT_PATTERN: &str = "^a+$";
 
+#[rustfmt::skip]
 pub const ERR: &str = "err";
 
+#[rustfmt::skip]
 pub const LEN: i64 = 3;
 
-pub const MATH: i64 = 2;
+#[rustfmt::skip]
+const MATH: i64 = 2;
 
+#[rustfmt::skip]
 pub const STRING: &str = "s";
 
+#[rustfmt::skip]
 pub const JSON: i64 = 7;
 
+#[rustfmt::skip]
 pub const EOF: i64 = -1;
 
+#[rustfmt::skip]
 pub const NULL: i64 = 0;
 
+#[rustfmt::skip]
 const LIMIT: i64 = 10;
 
+#[rustfmt::skip]
 pub const BELOW: f64 = -1e-300;
 
+#[rustfmt::skip]
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Limits {
     pub items: i64,
@@ -98,6 +128,7 @@ const S_PATTERN: &[Atom] = &[
     (|c| c == 'a', 0, usize::MAX),
 ];
 
+#[rustfmt::skip]
 #[must_use]
 pub fn get_limits() -> Limits {
     Limits {
@@ -111,16 +142,19 @@ pub fn get_limits() -> Limits {
     }
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn get_greeting() -> String {
     GREETING.to_string()
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn get_odd() -> String {
     ODD.to_string()
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn get_widths(which: i32) -> i64 {
     if which == ZERO as i32 {
@@ -144,6 +178,7 @@ pub fn get_widths(which: i32) -> i64 {
     11
 }
 
+#[rustfmt::skip]
 #[allow(clippy::manual_range_contains)]
 pub fn arithmetic(a: i64, b: i32) -> Result<i64, Error> {
     if a >= 100000 || a <= -100 {
@@ -163,6 +198,7 @@ pub fn arithmetic(a: i64, b: i32) -> Result<i64, Error> {
     sum4.checked_add(2).ok_or(Error::Overflow)
 }
 
+#[rustfmt::skip]
 pub fn divide_by_zero(a: i64) -> Result<i64, Error> {
     if a > ZERO {
         return div_i64(a, ZERO);
@@ -170,19 +206,23 @@ pub fn divide_by_zero(a: i64) -> Result<i64, Error> {
     Ok(a / MATH)
 }
 
+#[rustfmt::skip]
 pub fn overflow(a: i8) -> Result<i8, Error> {
     a.checked_add(SMALL).ok_or(Error::Overflow)
 }
 
+#[rustfmt::skip]
 pub fn unsigned(a: u64) -> Result<u64, Error> {
     a.checked_add(SMALL_U as u64).ok_or(Error::Overflow)
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn top(a: u64) -> bool {
     a == BIG
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn floats(x: f32, y: f64) -> f64 {
     f64::from(x + RATIO)
@@ -194,6 +234,7 @@ pub fn floats(x: f32, y: f64) -> f64 {
         + y / HALF
 }
 
+#[rustfmt::skip]
 pub fn texts(s: &str) -> Result<String, Error> {
     if !matches_pattern(s, S_PATTERN) && s == ODD {
         return Err(Error::RequirementFailed("err"));
@@ -210,11 +251,13 @@ pub fn texts(s: &str) -> Result<String, Error> {
     .concat())
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn trimmed(s: &str) -> String {
     ["a\0b😀", s, GREETING].concat()
 }
 
+#[rustfmt::skip]
 pub fn split_up(s: &str) -> Result<Vec<String>, Error> {
     if !s.contains(ODD) {
         return Err(Error::RequirementFailed("nothing to split"));
@@ -222,6 +265,7 @@ pub fn split_up(s: &str) -> Result<Vec<String>, Error> {
     Ok(s.split(',').map(str::to_string).collect::<Vec<_>>())
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn each(values: &[String]) -> Vec<String> {
     let mut out = Vec::with_capacity(values.len());
@@ -235,6 +279,7 @@ pub fn each(values: &[String]) -> Vec<String> {
     out
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn search(s: &str) -> i32 {
     if s.contains('x') {
@@ -258,6 +303,7 @@ pub fn search(s: &str) -> i32 {
     7
 }
 
+#[rustfmt::skip]
 pub fn pick(values: &[i64]) -> Result<i64, Error> {
     if (values.len() as i64) <= LEN {
         return Err(Error::RequirementFailed("too few"));
@@ -272,6 +318,7 @@ pub fn pick(values: &[i64]) -> Result<i64, Error> {
     left.checked_add(out.len() as i64).ok_or(Error::Overflow)
 }
 
+#[rustfmt::skip]
 #[must_use]
 pub fn underflow() -> f32 {
     -0.0

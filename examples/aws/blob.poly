@@ -1,0 +1,65 @@
+package blob.v1
+
+host BlobStore {
+  native go client *s3.Client
+  native typescript client S3Client
+  native python client Any
+  native rust client aws_sdk_s3::Client
+  native csharp client IAmazonS3
+
+  native go imports {
+    import "bytes"
+    import "github.com/aws/aws-sdk-go-v2/aws"
+    import "github.com/aws/aws-sdk-go-v2/service/s3"
+  }
+  native typescript imports {
+    import { PutObjectCommand, type S3Client } from "@aws-sdk/client-s3";
+  }
+  native python imports {
+    from typing import Any
+  }
+  native rust imports {
+    use aws_sdk_s3::primitives::ByteStream;
+  }
+  native csharp imports {
+    using System.IO;
+    using Amazon.S3;
+    using Amazon.S3.Model;
+  }
+
+  // put_object stores body and returns its ETag.
+  function put_object(bucket: string, key: string, body: bytes) -> string {
+    native go {
+      out, err := h.client.PutObject(ctx, &s3.PutObjectInput{
+        Bucket: &bucket, Key: &key, Body: bytes.NewReader(body),
+      })
+      if err != nil {
+        return "", err
+      }
+      return aws.ToString(out.ETag), nil
+    }
+    native typescript {
+      const out = await this.client.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: body }));
+      return out.ETag ?? "";
+    }
+    native python {
+      return self.client.put_object(Bucket=bucket, Key=key, Body=body)["ETag"]
+    }
+    native rust {
+      let out = self.client.put_object().bucket(bucket).key(key).body(ByteStream::from(body.to_vec())).send().await?;
+      Ok(out.e_tag().unwrap_or_default().to_string())
+    }
+    native csharp {
+      using var stream = new MemoryStream(body);
+      var request = new PutObjectRequest { BucketName = bucket, Key = key, InputStream = stream };
+      var response = await client.PutObjectAsync(request, cancellationToken);
+      return response.ETag;
+    }
+  }
+}
+
+// upload checks the bucket name, then stores body.
+function upload(bucket: string, key: string, body: bytes) -> string {
+  require size(bucket) >= 3 && size(bucket) <= 63, "a bucket name has 3 to 63 characters"
+  put_object(bucket, key, body)
+}

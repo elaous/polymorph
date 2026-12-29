@@ -111,11 +111,11 @@ bool Same(const Options& a, const Options& b) noexcept {
 }
 
 std::string Pick(const Group& g, std::int64_t i) {
-  if (!g.main_.name.has_value() && g.rest.empty()) {
-    throw RequirementError(StrCat({"no name under ", g.main_.label}));
+  if (!g.primary.name.has_value() && g.rest.empty()) {
+    throw RequirementError(StrCat({"no name under ", g.primary.label}));
   }
-  if (g.main_.name.has_value()) {
-    return OrEmpty(g.main_.name);
+  if (g.primary.name.has_value()) {
+    return OrEmpty(g.primary.name);
   }
   return OrEmpty(CheckedAt(g.rest, i).name);
 }

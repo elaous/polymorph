@@ -12,3 +12,38 @@ updates:
     directory: /editors/vscode
     schedule:
       interval: weekly
+  - package-ecosystem: gomod
+    directory: /examples/aws/go
+    schedule:
+      interval: weekly
+    groups:
+      aws-example:
+        patterns: ["*"]
+  - package-ecosystem: npm
+    directory: /examples/aws/typescript
+    schedule:
+      interval: weekly
+    groups:
+      aws-example:
+        patterns: ["*"]
+  - package-ecosystem: pip
+    directory: /examples/aws/python
+    schedule:
+      interval: weekly
+    groups:
+      aws-example:
+        patterns: ["*"]
+  - package-ecosystem: cargo
+    directory: /examples/aws/rust
+    schedule:
+      interval: weekly
+    groups:
+      aws-example:
+        patterns: ["*"]
+  - package-ecosystem: nuget
+    directory: /examples/aws/csharp
+    schedule:
+      interval: weekly
+    groups:
+      aws-example:
+        patterns: ["*"]

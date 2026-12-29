@@ -15,15 +15,15 @@ var predeclared = strings.Fields(`any append bool byte cap clear close comparabl
 	panic print println real recover rune string true uint uint8 uint16 uint32 uint64 uintptr
 	break case chan const continue default defer else fallthrough for func go goto if import interface
 	map package range return select struct switch type var _ init main
-	bytes errors math slices utf8 err`)
+	bytes cmp errors maps math slices utf8 err`)
 
 var helperNames = strings.Fields(`addInt subInt mulInt divInt remInt negInt absInt addUint subUint mulUint
-	divUint remUint convert toInt8 toInt16 toInt32 toInt64 toUint8 toUint16 toUint32 toUint64 decode concat join
-	at rangeLen least greatest orZero ref lowerASCII signed unsigned integer
-	errOverflow errDivisionByZero errModulusByZero errIndex errRange errConversion errNaN errUTF8`)
+	divUint remUint convert toInt8 toInt16 toInt32 toInt64 toUint8 toUint16 toUint32 toUint64 decode concat join sortedKeys toSet
+	at lookup hasKey rangeLen least greatest orZero ref lowerASCII signed unsigned integer
+	errOverflow errDivisionByZero errModulusByZero errIndex errKey errDuplicate errRange errConversion errNaN errUTF8`)
 
 // privateReserved are imports and the fixed parameters of host calls.
-var privateReserved = strings.Fields(`context ctx host regexp strings`)
+var privateReserved = strings.Fields(`context ctx host iter regexp strings`)
 
 var initialisms = map[string]string{"api": "API", "id": "ID", "url": "URL", "uri": "URI", "http": "HTTP", "json": "JSON"}
 
@@ -71,7 +71,7 @@ func packageName(pkg, base string) string {
 
 func (g *generator) declareNames() {
 	// Private functions are unexported, so they share the lower-case names.
-	top := emit.NewNamer(slices.Concat(helperNames, predeclared, privateReserved)...)
+	top := emit.NewNamer(slices.Concat(helperNames, predeclared, privateReserved, nativePackages(g.file))...)
 	for _, m := range g.file.Messages {
 		if m.Results {
 			continue
@@ -99,9 +99,17 @@ func (g *generator) declareNames() {
 	for _, c := range g.file.Constants {
 		g.consts[c] = top.Unique(camel(c.Name, !c.Private))
 	}
+	for _, f := range g.file.Functions {
+		if _, ok := f.Natives["go"]; ok {
+			g.blocks[f] = top.Unique(camel(f.Name, false) + "Native")
+		}
+	}
 	for _, p := range emit.Patterns(g.file) {
 		g.patterns[p.Source] = top.Unique(camel(p.Subject, false) + "Pattern")
 		g.packages = []string{"regexp"}
+	}
+	if slices.Contains(g.file.Features, ir.Streams) {
+		g.packages = append(g.packages, "iter")
 	}
 	if usesText(g.file) {
 		g.packages = append(g.packages, "strings")
@@ -112,6 +120,9 @@ func (g *generator) declareNames() {
 		for _, m := range h.Methods {
 			g.methods[m] = methods.Unique(camel(m.Name, true))
 		}
+	}
+	for _, h := range emit.Natives(g.file, "go") {
+		g.natives[h] = top.Unique(camel(h.Service, true) + "Native")
 	}
 }
 
@@ -135,6 +146,9 @@ func (g *generator) namer() *emit.Namer {
 	for _, n := range g.hosts {
 		reserved = append(reserved, n)
 	}
+	for _, n := range g.blocks {
+		reserved = append(reserved, n)
+	}
 	g.reserved = emit.NewNamer(reserved...)
 	return g.reserved.Fork()
 }
@@ -153,7 +167,7 @@ func FunctionNames(file *ir.File) []string {
 func usesText(file *ir.File) bool {
 	found := emit.Computed(file)
 	for _, f := range file.Functions {
-		ir.Walk(f.Body, func(ir.Stmt) {}, func(e ir.Expr) {
+		ir.Walk(f.All(), func(ir.Stmt) {}, func(e ir.Expr) {
 			switch e := e.(type) {
 			case *ir.FuncCall:
 				found = true

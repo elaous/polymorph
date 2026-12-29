@@ -54,7 +54,7 @@ service Folds {
       body: "math.greatest(x, y, values[n])"
     };
   }
-  rpc Any(Samples) returns (Flag) {
+  rpc AnyOf(Samples) returns (Flag) {
     option (polymorph.v1.function) = {
       body: "values.exists(v, true)"
     };

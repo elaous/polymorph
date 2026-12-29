@@ -5,10 +5,13 @@ package conformance
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -25,6 +28,8 @@ type Program struct {
 	// Build commands run once, in the directory, before Run.
 	Build [][]string
 	Run   []string
+	// Also holds further builds of the driver, which must answer alike.
+	Also map[string][]string
 	// Env is added to the environment of every command.
 	Env []string
 }
@@ -51,11 +56,22 @@ type Result struct {
 	// Succeeded counts each function's non-failing reference cases.
 	Succeeded  map[string]int
 	Mismatches []string
+	// Skipped names the private functions that no checked one calls.
+	Skipped []string
 }
 
-// Check builds once and runs every case in one process.
+// Tested reports whether fn is run: private ones are tested through their
+// callers, and nothing stands in for a host.
+func Tested(fn *ir.Function) bool { return !fn.Private && fn.Host == nil }
+
+// Check builds once and runs every case of the files in one process.
 func Check(path string, runner Runner, seed uint64, dir string) (*Result, error) {
-	loaded, err := load.Load(path)
+	return CheckFiles(context.Background(), []string{path}, runner, seed, dir)
+}
+
+// CheckFiles checks files that compile together.
+func CheckFiles(ctx context.Context, paths []string, runner Runner, seed uint64, dir string) (*Result, error) {
+	loaded, err := load.Load(paths...)
 	if err != nil {
 		return nil, err
 	}
@@ -63,16 +79,17 @@ func Check(path string, runner Runner, seed uint64, dir string) (*Result, error)
 	if err != nil {
 		return nil, err
 	}
+	// Hosts are not run, so their implementations are not built.
+	defer emit.WithoutHostBlocks(file)()
 	generated, err := emit.Translate(runner.Language(), file)
 	if err != nil {
 		return nil, err
 	}
-	// Private functions are tested through their callers.
 	public := *file
 	public.Functions = nil
 	var index []int
 	for i, fn := range file.Functions {
-		if !fn.Private {
+		if Tested(fn) {
 			public.Functions = append(public.Functions, fn)
 			index = append(index, i)
 		}
@@ -81,82 +98,235 @@ func Check(path string, runner Runner, seed uint64, dir string) (*Result, error)
 	if err != nil {
 		return nil, err
 	}
+	for name, content := range generated {
+		if program.Files[name] != content {
+			return nil, fmt.Errorf("the output %s has the name of a driver file; rename the .poly file", name)
+		}
+	}
 
-	cases := Cases(&public, seed)
-	result := &Result{Cases: len(cases), Succeeded: map[string]int{}}
+	labels := labels(public.Functions)
+	result := &Result{Succeeded: map[string]int{}}
+	for _, fn := range emit.Unchecked(file, runner.Language(), Tested) {
+		result.Skipped = append(result.Skipped, fn.Name)
+	}
 	var input strings.Builder
-	expected := make([]outcome, len(cases))
-	references, err := references(loaded)
+	var cases []Case
+	var expected []outcome
+	var takes []int
+	evaluating, cancel := context.WithTimeout(ctx, limit)
+	defer cancel()
+	references, err := references(evaluating, loaded)
 	if err != nil {
 		return nil, err
 	}
-	for _, fn := range public.Functions {
-		result.Succeeded[fn.Name] = 0
+	for _, label := range labels {
+		result.Succeeded[label] = 0
 	}
-	for i, c := range cases {
+	drained := map[int]bool{}
+	for _, c := range Cases(&public, seed) {
 		fn := public.Functions[c.Function]
 		tokens := []string{fmt.Sprint(c.Function)}
 		for j, p := range fn.Params {
 			tokens = encode(tokens, p.Type, c.Args[j])
 		}
-		input.WriteString(strings.Join(tokens, " ") + "\n")
-		expected[i] = references[index[c.Function]].eval(fn, c.Args)
-		if !expected[i].failed {
-			result.Succeeded[fn.Name]++
+		want := references[index[c.Function]].eval(fn, c.Args)
+		if err := halted(evaluating, "cel-go, in "+labels[c.Function]); err != nil {
+			return nil, err
+		}
+		if !want.failed && want.broken == nil {
+			result.Succeeded[labels[c.Function]]++
+		}
+		line := strings.Join(tokens, " ")
+		most := []int{-1}
+		if fn.Stream && !want.failed {
+			// Taking only what precedes a failure shows laziness.
+			if n := len(want.stream); want.broken != nil || n > 1 {
+				most = append(most, n)
+				if n > 1 {
+					most = append(most, n/2)
+				}
+			}
+			if !drained[c.Function] {
+				most, drained[c.Function] = append(most, 0), true
+			}
+		}
+		for _, m := range most {
+			cases, expected, takes = append(cases, c), append(expected, want), append(takes, m)
+			input.WriteString(line)
+			if fn.Stream {
+				fmt.Fprintf(&input, " %d", m)
+			}
+			input.WriteString("\n")
 		}
 	}
+	result.Cases = len(cases)
 
-	output, err := execute(program, dir, input.String())
+	runs, err := execute(ctx, program, dir, input.String())
 	if err != nil {
+		var died *driverError
+		if errors.As(err, &died) && died.answered < len(cases) {
+			return nil, fmt.Errorf("%w\nafter %d of %d answers, in %s", err, died.answered, len(cases),
+				labels[cases[died.answered].Function])
+		}
 		return nil, err
 	}
-	lines := strings.Split(strings.TrimSuffix(output, "\n"), "\n")
-	if len(lines) != len(cases) {
-		return nil, fmt.Errorf("the driver answered %d of %d cases", len(lines), len(cases))
-	}
-	for i, line := range lines {
-		c := cases[i]
-		fn := public.Functions[c.Function]
-		if problem := expected[i].compare(fn, line); problem != "" {
-			sent := strings.SplitN(input.String(), "\n", i+2)[i]
-			result.Mismatches = append(result.Mismatches, fmt.Sprintf("%s: %s\n  input: %.300s", fn.Name, problem, sent))
+	seen := map[string]bool{}
+	for _, run := range runs {
+		lines := strings.Split(strings.TrimSuffix(run.output, "\n"), "\n")
+		if len(lines) != len(cases) {
+			return nil, fmt.Errorf("the driver answered %d of %d cases", len(lines), len(cases))
+		}
+		for i, line := range lines {
+			c := cases[i]
+			fn := public.Functions[c.Function]
+			problem := expected[i].compare(fn, takes[i], line)
+			if problem == "" {
+				continue
+			}
+			if run.name != "" {
+				problem = run.name + " " + problem
+			}
+			mismatch := fmt.Sprintf("%s: %s\n  input: %.300s", labels[c.Function], problem, arguments(fn, c.Args))
+			if !seen[mismatch] {
+				seen[mismatch] = true
+				result.Mismatches = append(result.Mismatches, mismatch)
+			}
 		}
 	}
 	return result, nil
 }
 
-func execute(program Program, dir, input string) (string, error) {
+// labels names each function, with its service when the name repeats.
+func labels(functions []*ir.Function) []string {
+	count := map[string]int{}
+	for _, fn := range functions {
+		count[fn.Name]++
+	}
+	out := make([]string, len(functions))
+	for i, fn := range functions {
+		out[i] = fn.Name
+		if count[fn.Name] > 1 {
+			out[i] = fn.Service + "." + fn.Name
+		}
+	}
+	return out
+}
+
+// arguments shows the inputs of one case.
+func arguments(fn *ir.Function, args []any) string {
+	parts := make([]string, len(args))
+	for i, v := range args {
+		format := "%s=%v"
+		if _, ok := v.(string); ok {
+			format = "%s=%q"
+		}
+		parts[i] = fmt.Sprintf(format, fn.Params[i].Name, v)
+	}
+	return strings.Join(parts, ", ")
+}
+
+// copies reports a result whose maps and sets must be new ones.
+func copies(fn *ir.Function) bool {
+	container := func(t ir.Type) bool { return t.Kind == ir.Map || t.Kind == ir.Set }
+	if m := fn.Result.Message; m != nil && m.Results {
+		return slices.ContainsFunc(m.Fields, func(f *ir.Field) bool { return container(f.Type) })
+	}
+	return !fn.Stream && container(fn.Result)
+}
+
+// limit bounds cel-go and the toolchain of one language.
+const limit = 5 * time.Minute
+
+type driverRun struct{ name, output string }
+
+// driverError is a driver that ran and then failed.
+type driverError struct {
+	answered int
+	err      error
+}
+
+func (e *driverError) Error() string { return e.err.Error() }
+
+// halted says why ctx ended, or returns nil.
+func halted(ctx context.Context, what string) error {
+	switch {
+	case errors.Is(ctx.Err(), context.DeadlineExceeded):
+		return fmt.Errorf("%s: timed out after %s", what, limit)
+	case ctx.Err() != nil:
+		return fmt.Errorf("%s: interrupted", what)
+	}
+	return nil
+}
+
+func execute(ctx context.Context, program Program, dir, input string) ([]driverRun, error) {
+	dir, err := filepath.Abs(dir)
+	if err != nil {
+		return nil, err
+	}
 	for name, content := range program.Files {
 		path := filepath.Join(dir, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-			return "", err
+			return nil, err
 		}
 		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
-			return "", err
+			return nil, err
 		}
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	// Compilers leave their scratch files where the directory goes.
+	scratch := filepath.Join(dir, "polymorph_tmp")
+	if err := os.MkdirAll(scratch, 0o755); err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
-	run := func(args []string, stdin string) (string, error) {
+	run := func(args []string, stdin string, building bool) (string, error) {
 		name := args[0]
 		if strings.HasPrefix(name, "./") {
 			name = filepath.Join(dir, name)
 		}
 		cmd := exec.CommandContext(ctx, name, args[1:]...)
+		killTree(cmd)
+		cmd.WaitDelay = 10 * time.Second
 		cmd.Dir = dir
-		cmd.Env = append(os.Environ(), program.Env...)
+		cmd.Env = append(append(os.Environ(), "TMPDIR="+scratch), program.Env...)
 		cmd.Stdin = strings.NewReader(stdin)
 		var stdout, stderr bytes.Buffer
 		cmd.Stdout, cmd.Stderr = &stdout, &stderr
-		if err := cmd.Run(); err != nil {
-			return "", fmt.Errorf("%s: %w\n%s%s", strings.Join(args, " "), err, stdout.String(), stderr.String())
+		err := cmd.Run()
+		command := strings.Join(args, " ")
+		if err == nil {
+			return stdout.String(), nil
 		}
-		return stdout.String(), nil
+		if stop := halted(ctx, command); stop != nil {
+			return "", stop
+		}
+		// Some compilers report on stdout; a driver answers there.
+		if building {
+			return "", fmt.Errorf("%s: %w\n%s%s", command, err, stdout.String(), stderr.String())
+		}
+		answered := strings.Count(stdout.String(), "\n")
+		return "", &driverError{answered, fmt.Errorf("%s: %w\n%s", command, err, stderr.String())}
 	}
 	for _, step := range program.Build {
-		if _, err := run(step, ""); err != nil {
-			return "", err
+		if _, err := run(step, "", true); err != nil {
+			return nil, err
 		}
 	}
-	return run(program.Run, input)
+	output, err := run(program.Run, input, false)
+	if err != nil {
+		return nil, err
+	}
+	name := ""
+	if len(program.Also) > 0 {
+		name = filepath.Base(program.Run[0]) + ":"
+	}
+	out := []driverRun{{name, output}}
+	for _, other := range slices.Sorted(maps.Keys(program.Also)) {
+		output, err := run(program.Also[other], input, false)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, driverRun{other + ":", output})
+	}
+	return out, nil
 }

@@ -130,8 +130,8 @@ function choose(x: float64, low: float64, high: float64, values: list<float64>) 
 }
 
 // Keywords and predeclared names as parameters and locals.
-function names(type: float64, len: float64, range: list<float64>, math: float64, errors: float64) -> float64 {
-  cel.bind(err, type + len, reduce(range, float64, int, err, int + float64 * math + errors))
+function names(new: float64, func: float64, make: list<float64>, delete: float64, errors: float64) -> float64 {
+  cel.bind(err, new + func, reduce(make, float64, int, err, int + float64 * delete + errors))
 }
 
 function shadow(x: float64, low: float64, high: float64, values: list<float64>) -> float64 {

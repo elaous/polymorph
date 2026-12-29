@@ -1,0 +1,7 @@
+package feed.v1
+
+// squares gives the square of every number.
+function squares(values: list<int32>) -> stream<int32> {
+  require size(values) < 100, "too many values"
+  values.map(x, x * x)
+}

@@ -1,0 +1,17 @@
+package inventory.v1
+
+// shortages returns the products of an order that the stock cannot cover, sorted.
+function shortages(stock: map<string, int64>, order: map<string, int64>) -> list<string> {
+  order.filter(sku, !(sku in stock) || stock[sku] < order[sku])
+}
+
+// order_value returns the price of an order in cents.
+function order_value(order: map<string, int64>, prices: map<string, int64>) -> int64 {
+  require order.all(sku, sku in prices), "a product has no price"
+  reduce(order, sku, sum, 0, sum + order[sku] * prices[sku])
+}
+
+// stock_report returns the number of products and of units in stock.
+function stock_report(stock: map<string, int64>) -> map<string, int64> {
+  {"products": size(stock), "units": reduce(stock, sku, units, 0, units + stock[sku])}
+}

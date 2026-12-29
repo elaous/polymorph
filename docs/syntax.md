@@ -62,6 +62,8 @@ The package maps as the protobuf package does today. The file name is the unit n
 | `float32` `float64` | IEEE 754 |
 | `bool` `string` `bytes` | as in [functions.md](functions.md#strings-and-bytes) |
 | `list<T>` | `T` is a scalar, `string`, `bytes` or a struct |
+| `map<K, V>` | `K` is `string` or an integer, `V` as `T` above; see [functions.md](functions.md#maps) |
+| `set<T>` | `T` is `string` or an integer; see [functions.md](functions.md#sets) |
 | `Line` | a struct |
 
 A body builds a list with a value such as `[x + y, x]`; see [functions.md](functions.md#expressions).
@@ -91,8 +93,8 @@ struct Line {
 
 Optional fields and building a struct also work from `.proto`.
 
-Reserved, and rejected with "not supported yet": `map<K, V>`, `array<T, N>`, `enum`, `float16`, `list<list<T>>` and type
-parameters such as `function f<T>`. All fit the grammar later without changing old files.
+Reserved, and rejected with "not supported yet": `array<T, N>`, `enum`, `float16`, a list or map that holds a list,
+map or set, and type parameters such as `function f<T>`. All fit the grammar later without changing old files.
 
 ## 3. Functions
 
@@ -109,6 +111,8 @@ parameters such as `function f<T>`. All fit the grammar later without changing o
   ```
 
   The rules are in [functions.md](functions.md#named-results).
+
+- `-> stream<T>` gives a list item by item; see [functions.md](functions.md#streams).
 
 ## 4. Grammar
 
@@ -128,7 +132,8 @@ sep       = "," | NL ;
 
 host      = "host" UPPER "{" signature { NL signature } "}" ;
 function  = signature "{" { statement NL } X "}" ;
-signature = "function" name "(" [ param { "," param } [ "," ] ] ")" "->" ( type | results ) ;
+signature = "function" name "(" [ param { "," param } [ "," ] ] ")" "->" ( type | results | stream ) ;
+stream    = "stream" "<" type ">" ;                         (* not in a host block *)
 results   = "(" param "," param { "," param } [ "," ] ")" ;   (* not in a host block *)
 param     = name ":" type ;
 statement = "require" X [ "," X ]
@@ -136,7 +141,7 @@ statement = "require" X [ "," X ]
           | "let" "(" binding { "," binding } [ "," ] ")" "=" X ;
 binding   = name [ ":" name ] ;   (* result, then its local name *)
 
-type      = "list" "<" type ">" | UPPER | SCALAR ;
+type      = "list" "<" type ">" | "map" "<" type "," type ">" | "set" "<" type ">" | UPPER | SCALAR ;
 
 name      = lower { "_" ( letter | digit ) { letter | digit } } ;
 lower     = letter { letter | digit } ;                       (* a-z, 0-9 *)
@@ -157,7 +162,8 @@ cannot read it. `require` MUST NOT name a parameter, `let` or function. `struct`
 
 A parameter, `let`, function, host method or loop variable MUST NOT be `await`, `case`, `catch`, `defer`, `guard`,
 `match`, `mut`, `switch`, `throw`, `try` or `yield`. These are kept for later features. A function or host method
-MUST NOT be `list` or `set` either. Fields MAY use all of these words, and `.proto` files still accept them.
+MUST NOT be `list` or `set` either. Fields MAY use all of these words unless [section 6](#6-names) rejects the name,
+and `.proto` files still accept them.
 
 ### Finding and parsing the CEL
 
@@ -191,18 +197,20 @@ private const MINUTE = 60 * 1000
 const HOUR = 60 * MINUTE
 ```
 
-- A constant is a number, `bool` or `string`. `bytes`, lists, maps and structs MUST be rejected.
+- A constant is a number, `bool` or `string`. `bytes`, lists, maps, sets and structs MUST be rejected.
 - The value is CEL over literals and the constants declared above it in the same file. It is evaluated once, when the
   file is compiled; a failure is a compile error. NaN, infinities and `-0.0` MUST be rejected, and so is a string over
   1 MiB.
 - A written type wins. A single number literal takes it if it fits; any other value MUST already have that type. An
   integer literal is not a float.
-- Without a written type, an integer is `int64`, or `uint64` if it does not fit, so `5u` is `int64`. A float is
+- Without a written type, an integer is `int64`, so `5u` is `int64`. Only a value above the `int64` maximum is
+  `uint64`, and it needs the suffix: `18446744073709551615u`. A float is
   `float64`. A conversion or another constant keeps its type.
 - A body does not widen a constant: with `const SMALL: int8 = 100`, `x + SMALL` needs `x` to be `int8`.
 - A conversion that cannot fail keeps the name in the generated code.
 - A loop name MUST NOT repeat a constant. A `private const` that nothing reads MUST be rejected.
-- A constant MUST NOT stand where a literal is required, such as the pattern of `matches`.
+- A constant MAY stand wherever a literal is required, such as the pattern of `matches`. Its value MUST meet the same
+  rules; an expression such as `"a" + SEP` MUST NOT stand there.
 - `.proto` files have no constants.
 
 ## 5. Modifiers
@@ -235,7 +243,8 @@ The other modifiers:
 | `const&`, `ref`, `in`, `out` | generator | inputs are read-only views, results are new |
 | `throws`, `error`, `Result`, `noexcept` | generator | derived: the compiler knows if a function can fail. C++ gets `noexcept` today when nothing throws or allocates |
 | `async` | generator | derived: TypeScript functions that reach a host |
-| `inline`, `constexpr`, `[[nodiscard]]`, `#[must_use]`, `partial` | tuning, if ever | idiom or speed; none is emitted today |
+| `[[nodiscard]]`, `#[must_use]`, `partial` | generator | emitted where the language calls for it |
+| `inline`, `constexpr` | tuning, if ever | idiom or speed; emitted only for constants in C++ |
 | `unsafe`, `volatile`, `synchronized` | do not apply | no pointers, no shared state |
 | `deprecated` | source, later | a real API promise, but no one needs it yet |
 
@@ -256,22 +265,118 @@ The source has one style, and the compiler MUST reject others: `snake_case` for 
 | field `unit_cents` | `UnitCents` | `unit_cents` | `unitCents` | `unit_cents` | `unit_cents` | `UnitCents` |
 | `const MAX_ITEMS` | `MaxItems` | `MAX_ITEMS` | `MAX_ITEMS` | `MAX_ITEMS` | `kMaxItems` | `MaxItems` |
 | `private const MAX_ITEMS` | `maxItems` | `_MAX_ITEMS` | `MAX_ITEMS`, not exported | `MAX_ITEMS`, no `pub` | `kMaxItems`, in the `.cc` | `private const MaxItems` |
-| parameter `type` | `type1` | `type_` | `type` | `r#type` | `type` | `type` |
+| parameter `new` | `new1` | `new` | `new1` | `new` | `new_` | `@new` |
 
-- **Reserved words are the generator's problem.** Any valid source name MUST work in all six languages. The escapes
-  exist today: a number in Go and TypeScript, `_` in Python and C++, `r#` in Rust, `@` in C#.
+- **Public built-in names are errors.** A name in the public API that a target would have to rename or could not
+  compile, because a keyword, built-in or framework name has it, MUST be rejected in every target, whatever `--lang`
+  says. The error names the clash, and the author MUST rename. The tables below are what is enforced. `.proto` input
+  follows the same rule. A name that a target can write unchanged, such as `r#type` or `@class`, MUST NOT be rejected.
+- **Local and private names are the generator's problem.** They MAY be renamed: a number in Go and TypeScript, `_` in
+  Python and C++, `r#` in Rust, `@` in C#. A parameter is public only in Python and C#, where a caller can name it.
 - **Collisions between public names become errors.** Today they get a number without a warning: a message `Total` and a
   function `total` make Go's function `Total1`. A new declaration can then rename an existing API.
   Two names of constants, functions, structs and host interfaces (`<Name>Host`) in one output, two fields of one struct, or two
   methods of one host, MUST be rejected when they are equal after removing `_` and ignoring case, whatever `--lang` says. Local names keep getting numbers.
+
+The words of the targets, which the tables below name:
+
+| Name of the set | Words |
+| --- | --- |
+| Python keywords | `and`, `as`, `assert`, `async`, `await`, `break`, `class`, `continue`, `def`, `del`, `elif`, `else`, `except`, `finally`, `for`, `from`, `global`, `if`, `import`, `in`, `is`, `lambda`, `nonlocal`, `not`, `or`, `pass`, `raise`, `return`, `try`, `while`, `with`, `yield` |
+| Python built-ins | `abs`, `all`, `any`, `bin`, `bool`, `bytearray`, `bytes`, `chr`, `complex`, `ctypes`, `dataclass`, `dict`, `dir`, `divmod`, `enumerate`, `eval`, `exec`, `filter`, `float`, `format`, `hash`, `hex`, `id`, `input`, `int`, `isinstance`, `iter`, `len`, `list`, `map`, `math`, `max`, `memoryview`, `min`, `next`, `object`, `oct`, `open`, `operator`, `ord`, `pow`, `print`, `range`, `re`, `repr`, `reversed`, `round`, `set`, `slice`, `sorted`, `str`, `sum`, `super`, `tuple`, `type`, `vars`, `zip` |
+| C++ words | `alignas`, `alignof`, `and`, `and_eq`, `asm`, `assert`, `auto`, `bitand`, `bitor`, `bool`, `break`, `case`, `catch`, `char`, `char8_t`, `char16_t`, `char32_t`, `class`, `co_await`, `co_return`, `co_yield`, `compl`, `concept`, `const`, `const_cast`, `consteval`, `constexpr`, `constinit`, `continue`, `decltype`, `default`, `delete`, `do`, `double`, `dynamic_cast`, `else`, `enum`, `errno`, `explicit`, `export`, `extern`, `false`, `float`, `for`, `friend`, `goto`, `if`, `inline`, `int`, `long`, `main`, `mutable`, `namespace`, `new`, `noexcept`, `not`, `not_eq`, `nullptr`, `offsetof`, `operator`, `or`, `or_eq`, `private`, `protected`, `public`, `register`, `reinterpret_cast`, `requires`, `return`, `short`, `signed`, `sizeof`, `static`, `static_assert`, `static_cast`, `std`, `stderr`, `stdin`, `stdout`, `struct`, `switch`, `template`, `this`, `thread_local`, `throw`, `true`, `try`, `typedef`, `typeid`, `typename`, `union`, `unsigned`, `using`, `virtual`, `void`, `volatile`, `wchar_t`, `while`, `xor`, `xor_eq` |
+| TypeScript keywords | `arguments`, `await`, `break`, `case`, `catch`, `class`, `const`, `continue`, `debugger`, `default`, `delete`, `do`, `else`, `enum`, `eval`, `export`, `extends`, `false`, `finally`, `for`, `function`, `if`, `implements`, `import`, `in`, `instanceof`, `interface`, `let`, `new`, `null`, `package`, `private`, `protected`, `public`, `return`, `static`, `super`, `switch`, `this`, `throw`, `true`, `try`, `typeof`, `undefined`, `var`, `void`, `while`, `with`, `yield` |
+| C# framework types | `ArgumentException`, `ArgumentOutOfRangeException`, `ArithmeticException`, `ArrayBufferWriter`, `CancellationToken`, `DecoderFallbackException`, `DivideByZeroException`, `Encoding`, `Func`, `GeneratedRegex`, `IBinaryInteger`, `IEnumerable`, `IMinMaxValue`, `INumber`, `IReadOnlyList`, `IndexOutOfRangeException`, `InvalidOperationException`, `KeyNotFoundException`, `List`, `Math`, `MathF`, `OverflowException`, `ReadOnlyMemory`, `ReadOnlySpan`, `Regex`, `RegexOptions`, `Rune`, `StringBuilder`, `StringComparison`, `System`, `Task`, `Utf8` |
+
+**Structs**, and for C# also the class of a file or service:
+
+| Rejected | When | Target |
+| --- | --- | --- |
+| C# framework types | always; struct or class | C# |
+| `IReadOnlySet`, `SortedSet` | the file has sets; struct or class | C# |
+| `Deconstruct`, `Equals`, `GetHashCode`, `PrintMembers`, `ToString` | always; struct | C# |
+| `I<Name>Host` | the file has the host `<Name>` | C# |
+| `ArithmeticError`, `Exception`, `False`, `Final`, `IndexError`, `Iterator`, `LookupError`, `Mapping`, `NamedTuple`, `None`, `OverflowError`, `Protocol`, `Sequence`, `True`, `TypeVar`, `UnicodeDecodeError`, `ValueError`, `ZeroDivisionError` | always | Python |
+| `AbstractSet` | the file has sets | Python |
+| `Array`, `ArrayLike`, `BigInt`, `Error`, `Generator`, `Map`, `Math`, `Number`, `Promise`, `RangeError`, `ReadonlyMap`, `TextDecoder`, `TextEncoder`, `Uint8Array` | always | TypeScript |
+| `ReadonlySet`, `Set` | the file has sets | TypeScript |
+| `Box`, `Clone`, `Debug`, `Default`, `Eq`, `Err`, `Error`, `None`, `Ok`, `Option`, `PartialEq`, `Result`, `Self`, `Some`, `String`, `Vec` | always | Rust |
+| `Iterator`, `FnOnce` | the file has streams | Rust |
+| `BTreeMap` | the file has maps | Rust |
+| `BTreeSet` | the file has sets | Rust |
+| `Atom` | the file uses `matches` | Rust |
+| `From` | a function that calls a host can fail by itself | Rust |
+| `PartialOrd` | the file uses `math.least` or `math.greatest` | Rust |
+| `Stream` | the file has streams | C++ |
+| `RequirementError` | a `require` message is computed or holds a NUL | C++ |
+
+**Public functions:**
+
+| Rejected | When | Target |
+| --- | --- | --- |
+| Python keywords and built-ins | always | Python |
+| TypeScript keywords, such as `delete` | always | TypeScript |
+| the name of a helper the file needs, such as `lower_ascii` | the file needs the helper | TypeScript |
+| `self`, `super`, `crate` | always | Rust |
+| `item_at`, `range_len`, `matches_pattern`, `checked_min`, `checked_max` | always | Rust |
+| `to_i8` to `to_u64`, `div_i8` to `div_i64`, `rem_i8` to `rem_i64` | always, for 8, 16, 32 and 64 bits | Rust |
+| `started`, `until_error` | the file has streams | Rust |
+| `stream` | the file has streams | C++ |
+| `requirement_error` | as for the struct | C++ |
+
+**Parameters of public functions:**
+
+| Rejected | When | Target |
+| --- | --- | --- |
+| Python keywords and built-ins, such as `id`, `type`, `len`, `list` | always | Python |
+| `out`, `nameof`, `dynamic`, `nint`, `nuint`, `await`, `var` | always | C# |
+| `host` | the function calls a host | Python, C# |
+| `cancellation_token` | the function calls a host | C# |
+| the name of a public function that this function calls | always | Python |
+
+**Struct fields and named results:**
+
+| Rejected | When | Public name | Target |
+| --- | --- | --- | --- |
+| Python keywords and `bool`, `bytes`, `dataclass`, `dict`, `float`, `int`, `list`, `str` | always | both | Python |
+| `count`, `index` | always | result | Python |
+| `set` | the file has sets | both | Python |
+| C++ words | always | both | C++ |
+| `self`, `super`, `crate` | always | field | Rust |
+| `equals`, `get_hash_code`, `to_string`, `deconstruct` | always | both | C# |
+| `print_members`, the name of its own struct | always | field | C# |
+| `item1`, `item2`, ..., `rest`, `compare_to` | always | result | C# |
+
+**Host methods and their parameters:**
+
+| Rejected | When | Public name | Target |
+| --- | --- | --- | --- |
+| Python keywords and `bool`, `bytes`, `dataclass`, `dict`, `float`, `int`, `list`, `str` | always | method | Python |
+| `set` | the file has sets | method | Python |
+| `constructor` | always | method | TypeScript |
+| `self`, `super`, `crate` | always | method | Rust |
+| the name of a struct or of its host interface | always | method | C++ |
+| Python keywords and `self` | always | parameter | Python |
+| `cancellation_token` | always | parameter | C# |
+
+**Constants:** a C# framework type or a member of `object`, such as `MATH`, `TASK` or `TO_STRING`, MUST be rejected.
+
+**Packages and files:**
+
+| Rejected | Target |
+| --- | --- |
+| a package with a part that is one of the C++ words, such as `a.default.v1` | C++ |
+| a package, without dots and `_`, that is a Go keyword or `main` | Go |
+| a package or file name that is a Python keyword | Python |
+
 - **Package names** that C++ or Python cannot use are rejected for that target only: see
   [names that clash](functions.md#names-that-clash).
 - **CEL names.** A function cannot take the name of a CEL function or macro. With `snake_case` this bites more often:
-  `trim`, `join` and `split` are rejected today although CEL has them only as methods (`s.trim()`). In `.poly`, the rule SHOULD cover
-  only names that CEL calls without a receiver, such as `size`; a trial showed `trim(s)` and `s.trim()` can coexist. New
-  catalog functions SHOULD have a prefix, such as `strings.`, so they never take a name from a user.
+  In `.poly`, the rule covers only names that CEL calls without a receiver, such as `size`, so `split` is free. In
+  `.proto`, it covers `trim`, `join` and `split` too. New catalog functions SHOULD have a prefix, such as `strings.`,
+  so they never take a name from a user.
 - **Doc comments.** When the first word is the source name, each generator writes its own name there: `// dot returns`
-  becomes `// Dot returns` in Go and stays `dot returns` in Python, which prints `Dot returns` today.
+  becomes `// Dot returns` in Go and stays `dot returns` in Python.
 
 ## 7. Effect on what exists
 

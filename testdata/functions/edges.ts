@@ -8,15 +8,15 @@ export interface P {
 }
 
 /**
- * @param len int64 values, -(2^63) to 2^63 - 1
- * @param min int64, -(2^63) to 2^63 - 1
+ * @param sizes int64 values, -(2^63) to 2^63 - 1
+ * @param least int64, -(2^63) to 2^63 - 1
  * @param concat uint64, 0 to 2^64 - 1
  * @param f float32
  */
 export function a(
   at: ArrayLike<number>,
-  len: ArrayLike<bigint>,
-  min: bigint,
+  sizes: ArrayLike<bigint>,
+  least: bigint,
   concat: bigint,
   f: number,
   ps: readonly P[],
@@ -38,15 +38,15 @@ export function a(
 }
 
 /**
- * @param len int64 values, -(2^63) to 2^63 - 1
- * @param min int64, -(2^63) to 2^63 - 1
+ * @param sizes int64 values, -(2^63) to 2^63 - 1
+ * @param least int64, -(2^63) to 2^63 - 1
  * @param concat uint64, 0 to 2^64 - 1
  * @param f float32
  */
 export function bb(
   at: ArrayLike<number>,
-  len: ArrayLike<bigint>,
-  min: bigint,
+  sizes: ArrayLike<bigint>,
+  least: bigint,
   concat: bigint,
   f: number,
   ps: readonly P[],
@@ -58,11 +58,11 @@ export function bb(
 ): bigint {
   let result: ArrayLike<bigint>;
   if (flag) {
-    result = len;
+    result = sizes;
   } else {
     const out: bigint[] = [];
-    for (let i = 0; i < len.length; i++) {
-      const x = len[i]!;
+    for (let i = 0; i < sizes.length; i++) {
+      const x = sizes[i]!;
       if (x > 0n) {
         out.push(x);
       }
@@ -70,24 +70,24 @@ export function bb(
     result = out;
   }
   let result1: bigint;
-  if (min > 0n) {
-    result1 = min;
+  if (least > 0n) {
+    result1 = least;
   } else {
-    result1 = itemAt(len, 0n);
+    result1 = itemAt(sizes, 0n);
   }
-  return checkInt64(checkInt64(BigInt(result.length) + result1) + (flag ? min / 2n : min < 0n ? min % 3n : 7n));
+  return checkInt64(checkInt64(BigInt(result.length) + result1) + (flag ? least / 2n : least < 0n ? least % 3n : 7n));
 }
 
 /**
- * @param len int64 values, -(2^63) to 2^63 - 1
- * @param min int64, -(2^63) to 2^63 - 1
+ * @param sizes int64 values, -(2^63) to 2^63 - 1
+ * @param least int64, -(2^63) to 2^63 - 1
  * @param concat uint64, 0 to 2^64 - 1
  * @param f float32
  */
 export function c(
   at: ArrayLike<number>,
-  len: ArrayLike<bigint>,
-  min: bigint,
+  sizes: ArrayLike<bigint>,
+  least: bigint,
   concat: bigint,
   f: number,
   ps: readonly P[],
@@ -113,15 +113,15 @@ export function c(
 }
 
 /**
- * @param len int64 values, -(2^63) to 2^63 - 1
- * @param min int64, -(2^63) to 2^63 - 1
+ * @param sizes int64 values, -(2^63) to 2^63 - 1
+ * @param least int64, -(2^63) to 2^63 - 1
  * @param concat uint64, 0 to 2^64 - 1
  * @param f float32
  */
 export function dd(
   at: ArrayLike<number>,
-  len: ArrayLike<bigint>,
-  min: bigint,
+  sizes: ArrayLike<bigint>,
+  least: bigint,
   concat: bigint,
   f: number,
   ps: readonly P[],
@@ -141,15 +141,15 @@ export function dd(
 }
 
 /**
- * @param len int64 values, -(2^63) to 2^63 - 1
- * @param min int64, -(2^63) to 2^63 - 1
+ * @param sizes int64 values, -(2^63) to 2^63 - 1
+ * @param least int64, -(2^63) to 2^63 - 1
  * @param concat uint64, 0 to 2^64 - 1
  * @param f float32
  */
 export function e(
   at: ArrayLike<number>,
-  len: ArrayLike<bigint>,
-  min: bigint,
+  sizes: ArrayLike<bigint>,
+  least: bigint,
   concat: bigint,
   f: number,
   ps: readonly P[],
@@ -169,15 +169,15 @@ export function e(
 }
 
 /**
- * @param len int64 values, -(2^63) to 2^63 - 1
- * @param min int64, -(2^63) to 2^63 - 1
+ * @param sizes int64 values, -(2^63) to 2^63 - 1
+ * @param least int64, -(2^63) to 2^63 - 1
  * @param concat uint64, 0 to 2^64 - 1
  * @param f float32
  */
 export function ff(
   at: ArrayLike<number>,
-  len: ArrayLike<bigint>,
-  min: bigint,
+  sizes: ArrayLike<bigint>,
+  least: bigint,
   concat: bigint,
   f: number,
   ps: readonly P[],
@@ -188,26 +188,26 @@ export function ff(
   flags: readonly boolean[],
 ): bigint[] {
   const r: bigint[] = [];
-  for (let i = 0; i < len.length; i++) {
+  for (let i = 0; i < sizes.length; i++) {
     r.push(BigInt(i));
   }
   const out: bigint[] = [];
   for (const i of r) {
-    out.push(checkInt64(itemAt(len, i) + i));
+    out.push(checkInt64(itemAt(sizes, i) + i));
   }
   return out;
 }
 
 /**
- * @param len int64 values, -(2^63) to 2^63 - 1
- * @param min int64, -(2^63) to 2^63 - 1
+ * @param sizes int64 values, -(2^63) to 2^63 - 1
+ * @param least int64, -(2^63) to 2^63 - 1
  * @param concat uint64, 0 to 2^64 - 1
  * @param f float32
  */
 export function g(
   at: ArrayLike<number>,
-  len: ArrayLike<bigint>,
-  min: bigint,
+  sizes: ArrayLike<bigint>,
+  least: bigint,
   concat: bigint,
   f: number,
   ps: readonly P[],
@@ -221,15 +221,15 @@ export function g(
 }
 
 /**
- * @param len int64 values, -(2^63) to 2^63 - 1
- * @param min int64, -(2^63) to 2^63 - 1
+ * @param sizes int64 values, -(2^63) to 2^63 - 1
+ * @param least int64, -(2^63) to 2^63 - 1
  * @param concat uint64, 0 to 2^64 - 1
  * @param f float32
  */
 export function h(
   at: ArrayLike<number>,
-  len: ArrayLike<bigint>,
-  min: bigint,
+  sizes: ArrayLike<bigint>,
+  least: bigint,
   concat: bigint,
   f: number,
   ps: readonly P[],
@@ -243,15 +243,15 @@ export function h(
 }
 
 /**
- * @param len int64 values, -(2^63) to 2^63 - 1
- * @param min int64, -(2^63) to 2^63 - 1
+ * @param sizes int64 values, -(2^63) to 2^63 - 1
+ * @param least int64, -(2^63) to 2^63 - 1
  * @param concat uint64, 0 to 2^64 - 1
  * @param f float32
  */
 export function hh(
   at: ArrayLike<number>,
-  len: ArrayLike<bigint>,
-  min: bigint,
+  sizes: ArrayLike<bigint>,
+  least: bigint,
   concat: bigint,
   f: number,
   ps: readonly P[],
@@ -265,15 +265,15 @@ export function hh(
 }
 
 /**
- * @param len int64 values, -(2^63) to 2^63 - 1
- * @param min int64, -(2^63) to 2^63 - 1
+ * @param sizes int64 values, -(2^63) to 2^63 - 1
+ * @param least int64, -(2^63) to 2^63 - 1
  * @param concat uint64, 0 to 2^64 - 1
  * @param f float32
  */
 export function i2(
   at: ArrayLike<number>,
-  len: ArrayLike<bigint>,
-  min: bigint,
+  sizes: ArrayLike<bigint>,
+  least: bigint,
   concat: bigint,
   f: number,
   ps: readonly P[],
@@ -283,27 +283,27 @@ export function i2(
   flag: boolean,
   flags: readonly boolean[],
 ): bigint {
-  const left = checkInt64(absBigInt(min));
-  if (len.length === 0) {
+  const left = checkInt64(absBigInt(least));
+  if (sizes.length === 0) {
     throw new Error("empty list");
   }
-  let smallest = len[0]!;
-  for (let i = 1; i < len.length; i++) {
-    smallest = leastBigInt(smallest, len[i]!);
+  let smallest = sizes[0]!;
+  for (let i = 1; i < sizes.length; i++) {
+    smallest = leastBigInt(smallest, sizes[i]!);
   }
-  return checkInt64(checkInt64(left + smallest) + greatestBigInt(greatestBigInt(leastBigInt(min, 3n), 2n), BigInt(countCodePoints(s))));
+  return checkInt64(checkInt64(left + smallest) + greatestBigInt(greatestBigInt(leastBigInt(least, 3n), 2n), BigInt(countCodePoints(s))));
 }
 
 /**
- * @param len int64 values, -(2^63) to 2^63 - 1
- * @param min int64, -(2^63) to 2^63 - 1
+ * @param sizes int64 values, -(2^63) to 2^63 - 1
+ * @param least int64, -(2^63) to 2^63 - 1
  * @param concat uint64, 0 to 2^64 - 1
  * @param f float32
  */
 export function j(
   at: ArrayLike<number>,
-  len: ArrayLike<bigint>,
-  min: bigint,
+  sizes: ArrayLike<bigint>,
+  least: bigint,
   concat: bigint,
   f: number,
   ps: readonly P[],
@@ -325,15 +325,15 @@ export function j(
 }
 
 /**
- * @param len int64 values, -(2^63) to 2^63 - 1
- * @param min int64, -(2^63) to 2^63 - 1
+ * @param sizes int64 values, -(2^63) to 2^63 - 1
+ * @param least int64, -(2^63) to 2^63 - 1
  * @param concat uint64, 0 to 2^64 - 1
  * @param f float32
  */
 export function k(
   at: ArrayLike<number>,
-  len: ArrayLike<bigint>,
-  min: bigint,
+  sizes: ArrayLike<bigint>,
+  least: bigint,
   concat: bigint,
   f: number,
   ps: readonly P[],
@@ -350,15 +350,15 @@ export function k(
 }
 
 /**
- * @param len int64 values, -(2^63) to 2^63 - 1
- * @param min int64, -(2^63) to 2^63 - 1
+ * @param sizes int64 values, -(2^63) to 2^63 - 1
+ * @param least int64, -(2^63) to 2^63 - 1
  * @param concat uint64, 0 to 2^64 - 1
  * @param f float32
  */
 export function ll(
   at: ArrayLike<number>,
-  len: ArrayLike<bigint>,
-  min: bigint,
+  sizes: ArrayLike<bigint>,
+  least: bigint,
   concat: bigint,
   f: number,
   ps: readonly P[],
@@ -376,15 +376,15 @@ export function ll(
 }
 
 /**
- * @param len int64 values, -(2^63) to 2^63 - 1
- * @param min int64, -(2^63) to 2^63 - 1
+ * @param sizes int64 values, -(2^63) to 2^63 - 1
+ * @param least int64, -(2^63) to 2^63 - 1
  * @param concat uint64, 0 to 2^64 - 1
  * @param f float32
  */
 export function m(
   at: ArrayLike<number>,
-  len: ArrayLike<bigint>,
-  min: bigint,
+  sizes: ArrayLike<bigint>,
+  least: bigint,
   concat: bigint,
   f: number,
   ps: readonly P[],
@@ -404,15 +404,15 @@ export function m(
 }
 
 /**
- * @param len int64 values, -(2^63) to 2^63 - 1
- * @param min int64, -(2^63) to 2^63 - 1
+ * @param sizes int64 values, -(2^63) to 2^63 - 1
+ * @param least int64, -(2^63) to 2^63 - 1
  * @param concat uint64, 0 to 2^64 - 1
  * @param f float32
  */
 export function n(
   at: ArrayLike<number>,
-  len: ArrayLike<bigint>,
-  min: bigint,
+  sizes: ArrayLike<bigint>,
+  least: bigint,
   concat: bigint,
   f: number,
   ps: readonly P[],
@@ -430,19 +430,19 @@ export function n(
       throw new Error("requirement failed: lists.range(size(ps)).all(i, at[i] == ps[i].type)");
     }
   }
-  return !(flag && !(min > 0n)) && (s === "a" || countCodePoints(s) > 1 && compareStrings(s, "m") < 0);
+  return !(flag && !(least > 0n)) && (s === "a" || countCodePoints(s) > 1 && compareStrings(s, "m") < 0);
 }
 
 /**
- * @param len int64 values, -(2^63) to 2^63 - 1
- * @param min int64, -(2^63) to 2^63 - 1
+ * @param sizes int64 values, -(2^63) to 2^63 - 1
+ * @param least int64, -(2^63) to 2^63 - 1
  * @param concat uint64, 0 to 2^64 - 1
  * @param f float32
  */
 export function o(
   at: ArrayLike<number>,
-  len: ArrayLike<bigint>,
-  min: bigint,
+  sizes: ArrayLike<bigint>,
+  least: bigint,
   concat: bigint,
   f: number,
   ps: readonly P[],
@@ -461,8 +461,8 @@ export function o(
     out1.push(y);
   }
   const out2: bigint[] = [];
-  for (let i = 0; i < len.length; i++) {
-    const x = len[i]!;
+  for (let i = 0; i < sizes.length; i++) {
+    const x = sizes[i]!;
     out2.push(checkInt64(x * 2n));
   }
   const acc = 0n;
@@ -470,15 +470,15 @@ export function o(
 }
 
 /**
- * @param len int64 values, -(2^63) to 2^63 - 1
- * @param min int64, -(2^63) to 2^63 - 1
+ * @param sizes int64 values, -(2^63) to 2^63 - 1
+ * @param least int64, -(2^63) to 2^63 - 1
  * @param concat uint64, 0 to 2^64 - 1
  * @param f float32
  */
 export function pp(
   at: ArrayLike<number>,
-  len: ArrayLike<bigint>,
-  min: bigint,
+  sizes: ArrayLike<bigint>,
+  least: bigint,
   concat: bigint,
   f: number,
   ps: readonly P[],
@@ -489,9 +489,9 @@ export function pp(
   flags: readonly boolean[],
 ): bigint {
   const out: bigint[] = [];
-  for (let i = 0; i < len.length; i++) {
-    const x = len[i]!;
-    out.push(checkInt64(x + min));
+  for (let i = 0; i < sizes.length; i++) {
+    const x = sizes[i]!;
+    out.push(checkInt64(x + least));
   }
   let acc = 0n;
   for (const y of out) {
@@ -501,15 +501,15 @@ export function pp(
 }
 
 /**
- * @param len int64 values, -(2^63) to 2^63 - 1
- * @param min int64, -(2^63) to 2^63 - 1
+ * @param sizes int64 values, -(2^63) to 2^63 - 1
+ * @param least int64, -(2^63) to 2^63 - 1
  * @param concat uint64, 0 to 2^64 - 1
  * @param f float32
  */
 export function q(
   at: ArrayLike<number>,
-  len: ArrayLike<bigint>,
-  min: bigint,
+  sizes: ArrayLike<bigint>,
+  least: bigint,
   concat: bigint,
   f: number,
   ps: readonly P[],
@@ -520,23 +520,23 @@ export function q(
   flags: readonly boolean[],
 ): bigint {
   let t = 0n;
-  for (let i = 0; i < len.length; i++) {
-    const x = len[i]!;
+  for (let i = 0; i < sizes.length; i++) {
+    const x = sizes[i]!;
     t = checkInt64(t + x);
   }
-  return checkInt64(checkInt64(checkInt64(t * t) + BigInt(itemAt(b, BigInt(countCodePoints(s))))) + checkInt64(-min));
+  return checkInt64(checkInt64(checkInt64(t * t) + BigInt(itemAt(b, BigInt(countCodePoints(s))))) + checkInt64(-least));
 }
 
 /**
- * @param len int64 values, -(2^63) to 2^63 - 1
- * @param min int64, -(2^63) to 2^63 - 1
+ * @param sizes int64 values, -(2^63) to 2^63 - 1
+ * @param least int64, -(2^63) to 2^63 - 1
  * @param concat uint64, 0 to 2^64 - 1
  * @param f float32
  */
 export function rr(
   at: ArrayLike<number>,
-  len: ArrayLike<bigint>,
-  min: bigint,
+  sizes: ArrayLike<bigint>,
+  least: bigint,
   concat: bigint,
   f: number,
   ps: readonly P[],
@@ -557,8 +557,8 @@ export function rr(
   if (!found) {
     return false;
   }
-  for (let i = 0; i < len.length; i++) {
-    if (len[i]! >= BigInt(len.length)) {
+  for (let i = 0; i < sizes.length; i++) {
+    if (sizes[i]! >= BigInt(sizes.length)) {
       return false;
     }
   }

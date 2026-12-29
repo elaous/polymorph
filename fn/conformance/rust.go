@@ -63,7 +63,7 @@ func (rustRunner) Program(f *ir.File, generated map[string]string) (Program, err
 	main.WriteString("\nfn call(index: usize, tokens: &mut Tokens) -> String {\n    match index {\n")
 	public := 0
 	for i, fn := range f.Functions {
-		if fn.Private {
+		if !Tested(fn) {
 			continue
 		}
 		fmt.Fprintf(&main, "        %d => {\n", public)
@@ -73,7 +73,7 @@ func (rustRunner) Program(f *ir.File, generated map[string]string) (Program, err
 			fmt.Fprintf(&main, "            let p%d: %s = Token::decode(tokens);\n", j, rustType(names, p.Type))
 			args[j] = fmt.Sprintf("p%d", j)
 			switch p.Type.Kind {
-			case ir.String, ir.Bytes, ir.List, ir.Record:
+			case ir.String, ir.Bytes, ir.List, ir.Map, ir.Set, ir.Record:
 				args[j] = "&" + args[j]
 			}
 		}
@@ -81,14 +81,29 @@ func (rustRunner) Program(f *ir.File, generated map[string]string) (Program, err
 		if fn.Fails {
 			answer = "fallible"
 		}
+		if fn.Stream {
+			read := "values"
+			if fn.ItemsFail {
+				read = "results"
+			}
+			fmt.Fprintf(&main, "            let most: i64 = Token::decode(tokens);\n")
+			result := fmt.Sprintf("generated::%s(%s)", names.Functions[i], strings.Join(args, ", "))
+			if fn.Fails {
+				fmt.Fprintf(&main, "            let answer = match %s {\n                Ok(items) => %s(items, most),\n", result, read)
+				main.WriteString("                Err(error) => failure(error),\n            };\n            answer\n        }\n")
+				continue
+			}
+			fmt.Fprintf(&main, "            %s(%s, most)\n        }\n", read, result)
+			continue
+		}
 		fmt.Fprintf(&main, "            %s(generated::%s(%s))\n        }\n", answer, names.Functions[i], strings.Join(args, ", "))
 	}
 	main.WriteString("        _ => panic!(\"unknown function\"),\n    }\n}\n")
-	files["main.rs"] = main.String()
+	files["polymorph_main.rs"] = main.String()
 	return Program{
 		Files: files,
 		// Overflow checks stay on, so a wrong proof panics.
-		Build: [][]string{{"rustc", "--edition", "2021", "-D", "warnings", "-C", "debuginfo=0", "-C", "debug-assertions=on", "-o", "run", "main.rs"}},
+		Build: [][]string{{"rustc", "--edition", "2021", "-D", "warnings", "-C", "debuginfo=0", "-C", "debug-assertions=on", "-o", "run", "polymorph_main.rs"}},
 		Run:   []string{"./run"},
 	}, nil
 }
@@ -101,6 +116,10 @@ func rustType(names rust.Names, t ir.Type) string {
 		return "Vec<u8>"
 	case ir.List:
 		return "Vec<" + rustType(names, *t.Elem) + ">"
+	case ir.Map:
+		return "std::collections::BTreeMap<" + rustType(names, *t.Key) + ", " + rustType(names, *t.Elem) + ">"
+	case ir.Set:
+		return "std::collections::BTreeSet<" + rustType(names, *t.Elem) + ">"
 	case ir.Record:
 		return "generated::" + names.Types[t.Message]
 	case ir.Int8, ir.Int16, ir.Int32, ir.Int64:
