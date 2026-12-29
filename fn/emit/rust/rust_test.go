@@ -99,20 +99,24 @@ func unskipped(t *testing.T, sources []string) []string {
 		if err != nil {
 			t.Fatal(err)
 		}
-		lines := strings.Split(string(text), "\n")
-		var out []string
-		for n, line := range lines {
-			// Pattern tables keep their skip.
-			table := strings.Contains(strings.Join(lines[n:min(n+3, len(lines))], " "), ": &[Atom]")
-			if line != "#[rustfmt::skip]" || table {
-				out = append(out, line)
-			}
-		}
 		path := filepath.Join(dir, fmt.Sprintf("%d_%s", i, filepath.Base(source)))
-		if err := os.WriteFile(path, []byte(strings.Join(out, "\n")), 0o644); err != nil {
+		if err := os.WriteFile(path, []byte(unskip(string(text))), 0o644); err != nil {
 			t.Fatal(err)
 		}
 		copies = append(copies, path)
 	}
 	return copies
+}
+
+// unskip removes the skips of items, except those of pattern tables.
+func unskip(text string) string {
+	lines := strings.Split(text, "\n")
+	var out []string
+	for n, line := range lines {
+		table := strings.Contains(strings.Join(lines[n:min(n+3, len(lines))], " "), ": &[Atom]")
+		if line != "#[rustfmt::skip]" || table {
+			out = append(out, line)
+		}
+	}
+	return strings.Join(out, "\n")
 }

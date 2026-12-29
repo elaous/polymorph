@@ -2,7 +2,7 @@ package rust
 
 import "strings"
 
-// skipped exempts an item from rustfmt, whose layout is only emulated.
+// skipped exempts an item from rustfmt.
 func skipped(item string) string {
 	offset := 0
 	for _, line := range strings.SplitAfter(item, "\n") {

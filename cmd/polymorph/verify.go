@@ -111,6 +111,9 @@ func verifyIn(ctx context.Context, runner conformance.Runner, paths []string, se
 		return false, err
 	}
 	language := runner.Language()
+	if result.Note != "" {
+		fmt.Fprintf(stdout, "%s: %s\n", language, result.Note)
+	}
 	for _, name := range result.Skipped {
 		fmt.Fprintf(stdout, "%s: skipped %s: no checked function calls it\n", language, name)
 	}

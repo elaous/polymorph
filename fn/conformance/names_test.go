@@ -161,6 +161,16 @@ function occurrences(a: list<string>) -> string {
 function text_search(a: list<string>) -> string { occurrences(a) }
 function margins(a: list<string>) -> string { occurrences(a) }
 function pattern_run(a: list<string>) -> string { occurrences(a) }`,
+		"joined_types": `package joined_types.v1
+struct JoinedStart { name: string }
+struct JoinedFound { name: string }
+struct JoinedBytes { name: string }
+function x(a: list<string>, b: list<bytes>, m: JoinedStart, n: JoinedFound, o: JoinedBytes) -> string {
+  reduce(a, s, acc, '', cel.bind(t, acc + s, t == s || t.endsWith(s) || t.contains('a') || t < s ? acc + m.name : t + n.name + o.name))
+}
+function y(a: list<bytes>) -> bytes {
+  reduce(a, s, acc, b'', cel.bind(t, acc + s, t == s || t < s ? acc : t))
+}`,
 		"helper_types": `package helper_types.v1
 struct Occurrences { name: string }
 struct Margins { name: string }

@@ -2,7 +2,6 @@ package lower
 
 import (
 	"fmt"
-	"maps"
 	"math"
 	"reflect"
 	"slices"
@@ -19,7 +18,6 @@ import (
 func (l *lowerer) simplify(body []ir.Stmt) []ir.Stmt {
 	l.unsafeLocals = map[*ir.Var]bool{}
 	for {
-		l.reads = countReads(body)
 		body = l.prune(body)
 		dead := unread(body)
 		if len(dead) == 0 {
@@ -287,36 +285,34 @@ func unwrapped(e *ir.Binary) (ir.Expr, bool) {
 
 // record marks locals holding a value that can fail, or derived.
 func (l *lowerer) record(value ir.Expr, vars ...*ir.Var) {
-	if canFail(nil, value) || len(l.unsafeReads(value)) > 0 {
+	if canFail(nil, value) || l.reads(value) {
 		for _, v := range vars {
 			l.unsafeLocals[v] = true
 		}
 	}
 }
 
-func (l *lowerer) unsafeReads(e ir.Expr) map[*ir.Var]int {
-	if len(l.unsafeLocals) == 0 {
-		return nil
+// reads reports whether e reads a local marked unsafe.
+func (l *lowerer) reads(e ir.Expr) bool {
+	found := false
+	if len(l.unsafeLocals) > 0 {
+		ir.Walk([]ir.Stmt{&ir.Return{Value: e}}, func(ir.Stmt) {}, func(e ir.Expr) {
+			if r, ok := e.(*ir.Ref); ok && l.unsafeLocals[r.Var] {
+				found = true
+			}
+		})
 	}
-	found := countReads([]ir.Stmt{&ir.Return{Value: e}})
-	maps.DeleteFunc(found, func(v *ir.Var, _ int) bool { return !l.unsafeLocals[v] })
 	return found
 }
 
-func countReads(body []ir.Stmt) map[*ir.Var]int {
-	out := map[*ir.Var]int{}
-	ir.Walk(body, func(ir.Stmt) {}, func(e ir.Expr) {
-		if r, ok := e.(*ir.Ref); ok {
-			out[r.Var]++
-		}
-	})
-	return out
-}
+// keeps stops a fold dropping a read, on the second attempt.
+func (l *lowerer) keeps(e ir.Expr) bool { return l.careful && l.reads(e) }
 
-// keeps reports that e holds every read of an unsafe local.
-func (l *lowerer) keeps(e ir.Expr) bool {
-	for v, n := range l.unsafeReads(e) {
-		if n >= l.reads[v] {
+// stranded reports an unsafe local that folding left unread.
+func (l *lowerer) stranded(body []ir.Stmt) bool {
+	used := consumed(body)
+	for _, v := range declarations(body) {
+		if l.unsafeLocals[v] && !used[v] {
 			return true
 		}
 	}

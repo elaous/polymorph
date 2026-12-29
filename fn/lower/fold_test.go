@@ -44,6 +44,17 @@ func TestFoldsKeepTheOnlyReadOfAFallibleValue(t *testing.T) {
 		"mapped": `function f(xs: list<int64>) -> bool { let ys = xs.map(v, 100 / v)
 			let r = size(ys) > 0 ? true : true
 			r }`,
+		"two folds": `function f(xs: list<string>, i: int64) -> bool { let ys = xs[i]
+			let p = size(ys) > 0 && size(ys) == 0
+			let q = size(ys) > 0 && size(ys) == 0
+			p || q }`,
+		"after a constant condition": `function f(xs: list<string>, i: int64) -> bool { let ys = xs[i]
+			let a = false ? size(ys) : 0
+			a == 0 && size(ys) > 0 && size(ys) == 0 }`,
+		"two conditions": `function f(xs: list<bool>, i: int64) -> bool { let b = xs[i]
+			let p = b ? true : true
+			let q = b ? false : false
+			p || q }`,
 		"temporary": `function f(x: int64) -> bool { let v = x > 0 ? (x > 1 ? 100 / x : 0) : 0
 			let r = v == 1 ? true : true
 			r }`,

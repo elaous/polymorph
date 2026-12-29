@@ -99,5 +99,6 @@ func (cppRunner) Program(f *ir.File, generated map[string]string) (Program, erro
 		Build: [][]string{{"sh", "polymorph_build.sh"}},
 		Run:   []string{"./run-g++"},
 		Also:  map[string][]string{"clang++": {"./run-clang++"}},
+		Label: "g++",
 	}, nil
 }
