@@ -107,6 +107,17 @@ def nested(l: Sequence[int], a: int, b: int) -> int:
     return s
 
 
+def outside(x: float) -> bool:
+    x = float(x)
+    return x < 1.0 or x >= 5.0
+
+
+def outside_nothing(x: float) -> bool:
+    """x: float32."""
+    x = float(x)
+    return x < 1.0 or x >= 1.0
+
+
 _T = TypeVar("_T")
 
 

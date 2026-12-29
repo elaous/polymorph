@@ -116,6 +116,18 @@ pub fn nested(l: &[i64], a: i64, b: i64) -> Result<i64, Error> {
     Ok(s as i64)
 }
 
+#[allow(clippy::manual_range_contains)]
+#[must_use]
+pub fn outside(x: f64) -> bool {
+    x < 1.0 || x >= 5.0
+}
+
+#[allow(clippy::manual_range_contains)]
+#[must_use]
+pub fn outside_nothing(x: f32) -> bool {
+    x < 1.0 || x >= 1.0
+}
+
 fn div_i64(a: i64, b: i64) -> Result<i64, Error> {
     if b == 0 {
         return Err(Error::DivisionByZero);

@@ -151,6 +151,14 @@ func Nested(l []int64, a, b int64) (int64, error) {
 	return int64(s), nil
 }
 
+func Outside(x float64) bool {
+	return x < 1.0 || x >= 5.0
+}
+
+func OutsideNothing(x float32) bool {
+	return x < 1.0 || x >= 1.0
+}
+
 type signed interface {
 	~int8 | ~int16 | ~int32 | ~int64
 }
