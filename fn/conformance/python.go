@@ -21,8 +21,8 @@ func (pythonRunner) Language() string { return "python" }
 func (pythonRunner) Tools() []string { return []string{"python3"} }
 
 func (pythonRunner) Program(f *ir.File, generated map[string]string) (Program, error) {
-	files := map[string]string{"driver.py": pythonDriver}
-	compile := []string{"python3", "-W", "error", "-m", "py_compile", "driver.py", "functions.py"}
+	files := map[string]string{"polymorph_driver.py": pythonDriver}
+	compile := []string{"python3", "-W", "error", "-m", "py_compile", "polymorph_driver.py", "polymorph_functions.py"}
 	for name, content := range generated {
 		files[name] = content
 		compile = append(compile, name)
@@ -74,6 +74,6 @@ func (pythonRunner) Program(f *ir.File, generated map[string]string) (Program, e
 		fmt.Fprintf(&list, "    (generated.%s, (%s), %s, %s),\n", name, params.String(), describe(result), stream)
 	}
 	list.WriteString("]\n")
-	files["functions.py"] = list.String()
-	return Program{Files: files, Build: [][]string{compile}, Run: []string{"python3", "driver.py"}}, nil
+	files["polymorph_functions.py"] = list.String()
+	return Program{Files: files, Build: [][]string{compile}, Run: []string{"python3", "polymorph_driver.py"}}, nil
 }

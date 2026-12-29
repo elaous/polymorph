@@ -41,9 +41,9 @@ func (csharpRunner) Program(f *ir.File, generated map[string]string) (Program, e
 	files := map[string]string{
 		"driver.csproj": csharpProject,
 		// No package is needed, so restore stays offline.
-		"NuGet.config": "<configuration><packageSources><clear /></packageSources></configuration>\n",
-		"Driver.cs":    csharpDriver,
-		"Dispatch.cs":  csharpCalls(f),
+		"NuGet.config":         "<configuration><packageSources><clear /></packageSources></configuration>\n",
+		"PolymorphDriver.cs":   csharpDriver,
+		"PolymorphDispatch.cs": csharpCalls(f),
 	}
 	for name, content := range generated {
 		files[name] = content
@@ -158,7 +158,7 @@ func csharpCalls(f *ir.File) string {
 	message(ir.DuplicateKey.Message())
 
 	var out strings.Builder
-	out.WriteString("internal static partial class Driver\n{\n")
+	out.WriteString("internal static partial class PolymorphDriver\n{\n")
 	out.WriteString("    private static void Call(int function)\n    {\n        switch (function)\n        {\n")
 	public := 0
 	var computed []string
