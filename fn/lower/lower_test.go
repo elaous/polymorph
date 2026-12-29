@@ -123,8 +123,14 @@ func TestRejectedBodies(t *testing.T) {
 		{"double", "reduce(a, x, acc, 0.0, x > 0.0 ? acc : a[0])", "its step does not always use acc"},
 		{"int64", "reduce(a, x, acc, 1 / n, 1 % n + acc)", "the initial value of reduce can fail"},
 		{"int64", `reduce([s], x, acc, {s: 1, "": 2}["q"], {"a": 1}[x] + acc)`, "the initial value of reduce can fail"},
-		{"int64", "reduce(a, x, acc, 1 / n, cel.bind(t, acc * 2, 1 % n + t))", "the initial value of reduce can fail"},
+		{"int64", "reduce(a, x, acc, 1 / n, cel.bind(t, acc * 2, 1 % n + t))", "can its body before it reads t"},
+		{"int64", "reduce(a, x, acc, 1 / n, cel.bind(t, acc > 0, 1 % n + (t ? 1 : 0)))", "the initial value of reduce can fail"},
 		{"int64", "reduce(a, x, acc, 1 / n, (acc > 0 && n > 0 ? 1 : 1 % n) + acc)", "the initial value of reduce can fail"},
+		{"int64", "cel.bind(q, 1 / n, int64(a[n]) + q)", "can its body before it reads q"},
+		{"int64", "cel.bind(q, 1 / n, cel.bind(r, int64(a[n]), r + q))", "can its body before it reads q"},
+		{"int64", "cel.bind(q, 1 / n, cel.bind(r, q, int64(a[n]) + r))", "can its body before it reads q"},
+		{"int64", "cel.bind(q, 1 / n, [int64(a[n]), q][0])", "can its body before it reads q"},
+		{"int64", "cel.bind(q, int64(a[n]), size(a.map(x, 1 / n)) + q)", "can its body before it reads q"},
 		{"int64", "cel.bind(q, 1 / n, 5)", "does not always use it"},
 		{"int64", "cel.bind(q, 1 / n, n > 0 ? q : 0)", "does not always use it"},
 		{"bool", "cel.bind(q, 1 / n, q > 0 && false)", "does not always use it"},
@@ -145,6 +151,21 @@ func TestRejectedBodies(t *testing.T) {
 			t.Errorf("%s: accepted", c.body)
 		case !strings.Contains(err.Error(), c.want):
 			t.Errorf("%s: got %v, want %q", c.body, err, c.want)
+		}
+	}
+}
+
+func TestAcceptedBindOrders(t *testing.T) {
+	for _, body := range []string{
+		"cel.bind(q, 1 / n, q + int64(a[n]))",
+		"cel.bind(q, 1 / n, 1 / n + q)",
+		"cel.bind(q, 1 / n, cel.bind(r, int64(a[n]), q + r))",
+		"cel.bind(q, int64(a[n]), cel.bind(r, 1 / q, r))",
+		"cel.bind(q, n, int64(a[n]) + q)",
+		"cel.bind(q, 1 / n, q > 0 ? int64(a[q]) : q)",
+	} {
+		if _, err := compile(t, function("int64", body)); err != nil {
+			t.Errorf("%s: %v", body, err)
 		}
 	}
 }

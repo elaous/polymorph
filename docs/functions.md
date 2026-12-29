@@ -450,6 +450,8 @@ The reference is `cel-go`. Every backend MUST give the same value, or fail where
 - an `all` or `exists` predicate that can fail, because another element may decide;
 - a `reduce` whose initial value or step can fail, unless the step always uses the accumulator;
 - a `cel.bind` whose value can fail, unless the body always uses the variable;
+- a `cel.bind` whose value can fail, when its body can fail in another way before it first reads the variable.
+  `cel-go` evaluates the value at that read, so write `q + a[n]`, not `a[n] + q`;
 - a `reduce` whose initial value can fail, when its step can fail in another way before it reads the accumulator.
   `cel-go` evaluates the initial value at the first read, so write `acc + m[x]`, not `m[x] + acc`.
 
@@ -461,16 +463,13 @@ A backend MUST report the first failure in left-to-right order, with the same me
 A `map` or `filter` is complete before the next operation reads it, and every argument of `math.least` and
 `math.greatest` is evaluated before any is compared.
 
-`cel-go` reports a different failure in two cases, both only when two operations of different kinds would fail:
+`cel-go` reports a different failure in one case, only when two operations of different kinds would fail. A
+comprehension keeps running after a failure, and a later element can replace it. This happens when the part
+that fails later is evaluated before the accumulator: the predicate of a filtering `map`, the condition of a
+`?:` step, or `t` in a step `t + acc`. In `a.map(x, 100 / x > 0, x + n)`, an overflow at one element followed
+by a zero gives a division failure in `cel-go` and an overflow in generated code.
 
-- `cel.bind` evaluates its value at the first use, not at the binding. In
-  `cel.bind(q, 100 / n, a[n] + q)` with `n = 0`, `cel-go` reports the index and generated code the division.
-- A comprehension keeps running after a failure, and a later element can replace it. This happens when the
-  part that fails later is evaluated before the accumulator: the predicate of a filtering `map`, the condition
-  of a `?:` step, or `t` in a step `t + acc`. In `a.map(x, 100 / x > 0, x + n)`, an overflow at one element
-  followed by a zero gives a division failure in `cel-go` and an overflow in generated code.
-
-Conformance does not accept these. A test file MUST NOT depend on them.
+Conformance does not accept this. A test file MUST NOT depend on it.
 
 `cel-go` words a NaN inside a list given to `math.least` or `math.greatest` as `no such overload`; it means
 `NaN values cannot be ordered`.

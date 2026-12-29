@@ -270,6 +270,8 @@ type lowerer struct {
 	borrowed map[*ir.Var]bool
 	// fallibleStages remembers which fused loops can fail.
 	fallibleStages map[node]bool
+	// lazy holds the statements of bound values that can fail.
+	lazy map[*ir.Var][]ir.Stmt
 }
 
 type node struct {
@@ -281,7 +283,7 @@ func newLowerer(p *program) *lowerer {
 	return &lowerer{
 		ranges: map[*ir.Var]interval{}, sizeVars: map[*ir.Var]ir.Expr{}, counters: map[*ir.Var]string{},
 		sizes: map[string]string{}, keys: map[*ir.Var]ir.Expr{}, present: map[string]bool{}, fresh: map[*ir.Var]bool{}, borrowed: map[*ir.Var]bool{},
-		results: map[int64]ir.Type{}, fallibleStages: map[node]bool{},
+		results: map[int64]ir.Type{}, fallibleStages: map[node]bool{}, lazy: map[*ir.Var][]ir.Stmt{},
 		splits: map[*ir.Var]bool{}, program: p,
 	}
 }
@@ -636,7 +638,10 @@ func (l *lowerer) tail(e ast.Expr, env *scope) {
 	case ast.ComprehensionKind:
 		c := e.AsComprehension()
 		if isBind(c) {
-			l.tail(c.Result(), l.bind(c, env))
+			l.bind(c, env, func(env *scope) ir.Expr {
+				l.tail(c.Result(), env)
+				return nil
+			})
 			return
 		}
 		if q := quantifier(c); q != "" {
@@ -1646,8 +1651,7 @@ func (l *lowerer) quantify(c ast.ComprehensionExpr, env *scope, decided ...ir.St
 func (l *lowerer) comprehension(c ast.ComprehensionExpr, env *scope) ir.Expr {
 	switch {
 	case isBind(c):
-		env = l.bind(c, env)
-		return l.lower(c.Result(), env)
+		return l.bind(c, env, func(env *scope) ir.Expr { return l.lower(c.Result(), env) })
 	case isReduce(c):
 		return l.reduce(c, env)
 	}
@@ -1664,18 +1668,39 @@ func (l *lowerer) comprehension(c ast.ComprehensionExpr, env *scope) ir.Expr {
 	return l.transform(c, env)
 }
 
-func (l *lowerer) bind(c ast.ComprehensionExpr, env *scope) *scope {
+// bind lowers the result of a cel.bind where its name is known.
+func (l *lowerer) bind(c ast.ComprehensionExpr, env *scope, result func(*scope) ir.Expr) ir.Expr {
 	name, body := c.AccuVar(), c.Result()
 	stmts, x := l.captured(c.AccuInit(), env)
-	if canFail(stmts, x) && !strict(body, name) {
+	fails := canFail(stmts, x)
+	if fails && !strict(body, name) {
 		l.at = c.AccuInit().ID()
 		l.fail("cel.bind of %s can fail but the body does not always use it, and CEL would ignore that failure", name)
 	}
 	if !refs(body, name) {
-		return env
+		return result(env)
 	}
+	value := failures(append(slices.Clip(stmts), &ir.Return{Value: x}))
+	before := len(l.out)
 	l.emit(stmts...)
-	return l.named(name, x, env)
+	env = l.named(name, x, env)
+	bound := boundVar(env, name)
+	if !fails || bound == nil {
+		return result(env)
+	}
+	// cel-go evaluates the value at its first read.
+	l.lazy[bound] = slices.Clone(l.out[before:])
+	start := len(l.out)
+	out := result(env)
+	after := slices.Clone(l.out[start:])
+	if out != nil {
+		after = append(after, &ir.Return{Value: out})
+	}
+	if l.precedes(value, after, bound) {
+		l.at = c.AccuInit().ID()
+		l.fail("cel.bind of %s can fail, and so can its body before it reads %s: CEL would report only one, so read %s first", name, name, name)
+	}
+	return out
 }
 
 // named gives a value the name that env looks up.
