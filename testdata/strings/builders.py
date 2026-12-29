@@ -102,7 +102,7 @@ def blocks(head: bytes, parts: Sequence[bytes]) -> list[bytes]:
     return out
 
 
-def capped(items: Sequence[str]) -> str:
+def capped_text(items: Sequence[str]) -> str:
     acc = ""
     for x in items:
         if len(acc) < 5:
@@ -474,6 +474,68 @@ def listed_self(items: Sequence[str]) -> str:
             items1 = [inner, y]
             inner += _at(items1, 1)
         acc = inner
+    return acc
+
+
+def stopped(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        if acc == "stop" or x != acc:
+            acc += x
+        else:
+            acc += ";"
+    return acc
+
+
+def matched_parts(items: Sequence[str]) -> str:
+    acc = "😀"
+    for x in items:
+        if x + "a" == acc or acc != x + x:
+            acc += x
+        else:
+            acc += "é"
+    return acc
+
+
+def capped_csv(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        if len(acc + "," + x) <= 6:
+            acc += "," + x
+    return acc
+
+
+def capped_bound(items: Sequence[str]) -> str:
+    acc = "😀"
+    for x in items:
+        a = acc + x
+        if len(a) <= 6:
+            acc = a
+    return acc
+
+
+def capped_joined(parts: Sequence[bytes]) -> bytes:
+    acc = b""
+    for p in map(_bytes, parts):
+        if len(acc + b"," + p) <= 6:
+            acc = acc + b"," + p
+    return acc
+
+
+def capped_named(parts: Sequence[bytes]) -> bytes:
+    acc = b"\xc3\xa9"
+    for p in map(_bytes, parts):
+        a = acc + p
+        if len(a) <= 6:
+            acc = a
+    return acc
+
+
+def failing_size(parts: Sequence[bytes]) -> str:
+    acc = ""
+    for p in map(_bytes, parts):
+        if len(acc + _decode(p) + "é") <= 6:
+            acc += _decode(p)
     return acc
 
 

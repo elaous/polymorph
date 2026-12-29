@@ -44,7 +44,7 @@ function blocks(head: bytes, parts: list<bytes>) -> list<bytes> {
   parts.map(q, reduce(parts, p, acc, q, p != head ? acc + p : acc))
 }
 
-function capped(items: list<string>) -> string {
+function capped_text(items: list<string>) -> string {
   reduce(items, x, acc, '', size(acc) < 5 ? acc + x : acc)
 }
 
@@ -194,4 +194,32 @@ function sized_alias_loop(parts: list<bytes>) -> bytes {
 
 function listed_self(items: list<string>) -> string {
   reduce(items, x, acc, '', reduce(items, y, inner, acc, inner + [inner, y][1]))
+}
+
+function stopped(items: list<string>) -> string {
+  reduce(items, x, acc, '', acc == 'stop' || x != acc ? acc + x : acc + ';')
+}
+
+function matched_parts(items: list<string>) -> string {
+  reduce(items, x, acc, '😀', x + 'a' == acc || acc != x + x ? acc + x : acc + 'é')
+}
+
+function capped_csv(items: list<string>) -> string {
+  reduce(items, x, acc, '', size(acc + ',' + x) > 6 ? acc : acc + ',' + x)
+}
+
+function capped_bound(items: list<string>) -> string {
+  reduce(items, x, acc, '😀', cel.bind(a, acc + x, size(a) <= 6 ? a : acc))
+}
+
+function capped_joined(parts: list<bytes>) -> bytes {
+  reduce(parts, p, acc, b'', size(acc + b',' + p) > 6 ? acc : acc + b',' + p)
+}
+
+function capped_named(parts: list<bytes>) -> bytes {
+  reduce(parts, p, acc, b'é', cel.bind(a, acc + p, size(a) > 6 ? acc : a))
+}
+
+function failing_size(parts: list<bytes>) -> string {
+  reduce(parts, p, acc, '', size(acc + string(p) + 'é') > 6 ? acc : acc + string(p))
 }
