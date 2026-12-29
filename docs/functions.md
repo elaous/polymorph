@@ -374,8 +374,12 @@ A name that a target cannot use MUST be rejected for that target; nothing is ren
 never changes without an error.
 
 - C++: the first segment of a package is a global namespace. It MUST NOT be a name that the C, POSIX or glibc
-  headers declare, such as `log`, `system`, `abs`, `exit` or `div`, or the macros `linux` and `unix`. Names with
-  `_` are not checked. A C++ keyword gets a trailing `_` as before.
+  headers declare, such as `log`, `system`, `abs`, `exit`, `div` or `size_t`, or a macro such as `linux` or
+  `st_mtime`. A C++ keyword gets a trailing `_` as before.
+- C++: the header path, such as `math.h` for `math.proto` without a package, MUST NOT be that of a C or POSIX
+  system header, nor lie in `bits/`: with `-I` on the output directory it would be found first.
+- Go: the file name MUST NOT start with `_` or `.`, nor end in `_test`, `_<os>` or `_<arch>`, such as
+  `x_linux.poly`: `go build` would leave the generated file out on some or all platforms.
 - Python: the top-level module, `math` for `package math` and `math_v1` for `package math.v1`, MUST NOT be a
   standard library module of Python 3.9 to 3.14, which also covers the modules that generated code imports.
 

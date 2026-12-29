@@ -7,6 +7,13 @@ import (
 
 const half = " function half(a: float64) -> float64 { a / 2.0 }\n"
 
+// bare declares no package.
+const bare = `syntax = "proto3";
+import "polymorph/v1/function.proto";
+service S { rpc F(M) returns (M) { option (polymorph.v1.function) = { body: "value" }; } }
+message M { int64 value = 1; }
+`
+
 func TestPackageNamesThatClashAreRejected(t *testing.T) {
 	for _, c := range []struct{ language, name, source, want string }{
 		{"cpp", "a.poly", "package log.v1\n" + half, "cpp: package log.v1: namespace log"},
@@ -25,11 +32,18 @@ func TestPackageNamesThatClashAreRejected(t *testing.T) {
 		{"python", "a.poly", "package operator\n" + half, "module operator"},
 		{"python", "a.poly", "package unicode.data\n" + half, ""},
 		{"python", "a.poly", "package sre.compile\n" + half, "module sre_compile"},
-		{"python", "math.proto", `syntax = "proto3";
-import "polymorph/v1/function.proto";
-service S { rpc F(M) returns (M) { option (polymorph.v1.function) = { body: "value" }; } }
-message M { int64 value = 1; }
-`, "python: file math.proto: module math"},
+		{"python", "math.proto", bare, "python: file math.proto: module math"},
+		{"cpp", "a.poly", "package size_t.v1\n" + half, "namespace size_t"},
+		{"cpp", "a.poly", "package st_mtime\n" + half, "namespace st_mtime"},
+		{"cpp", "a.poly", "package pthread_self.v1\n" + half, "namespace pthread_self"},
+		{"cpp", "math.proto", bare, "cpp: file math.proto: math.h would shadow"},
+		{"cpp", "features.proto", bare, "features.h would shadow"},
+		{"cpp", "a.poly", "package bits\n" + half, "bits/a.h would shadow"},
+		{"cpp", "vector.proto", bare, ""},
+		{"go", "x_test.poly", "package a.v1\n" + half, "go: file x_test.poly: go build would skip x_test.go"},
+		{"go", "x_linux.poly", "package a.v1\n" + half, "x_linux.go"},
+		{"cpp,python,typescript,rust,csharp", "x_test.poly", "package a.v1\n" + half, ""},
+		{"cpp", "a.poly", "package my_log.v1\n" + half, ""},
 		{"cpp", "a.poly", "package logs.v1\n" + half, ""},
 		{"cpp", "a.poly", "package vector.log\n" + half, ""},
 		{"python", "a.poly", "package math.v1\n" + half, ""},
