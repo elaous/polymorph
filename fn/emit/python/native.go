@@ -63,6 +63,22 @@ func (g *generator) nativeSource(hosts []*ir.HostService) string {
 	return out.String()
 }
 
+// blockHelper returns the helper whose body is the block of f.
+func (g *generator) blockHelper(f *ir.Function, code ir.Code) string {
+	taken := emit.NewNamer()
+	var params []string
+	for _, p := range f.Params {
+		params = append(params, taken.Unique(escape(snake(p.Name), keywords))+": "+g.typeName(p.Type, true))
+	}
+	name, result := g.blocks[f], g.typeName(f.Result, false)
+	signature := fmt.Sprintf("def %s(%s) -> %s:", name, strings.Join(params, ", "), result)
+	if len(signature) > lineWidth {
+		signature = fmt.Sprintf("def %s(\n    %s,\n) -> %s:", name, strings.Join(params, ",\n    "), result)
+	}
+	doc := fmt.Sprintf("    \"\"\"%s is the Python block of %s.\"\"\"", name, g.funcs[f])
+	return signature + "\n" + doc + "\n" + emit.Indent(code.Text, "    ") + "\n"
+}
+
 func lines(code string) []string { return strings.Split(code, "\n") }
 
 // importKey names a one-line import that is not inside another statement.

@@ -61,6 +61,13 @@ func (g *generator) function(out *strings.Builder, f *ir.Function) {
 	default:
 		b.stmts(f.Body)
 	}
+	if helper, ok := g.blocks[f]; ok {
+		var args []string
+		for _, p := range f.Params {
+			args = append(args, b.vars[p])
+		}
+		b.line("return %s(%s);", helper, strings.Join(args, ", "))
+	}
 
 	out.WriteString("\n")
 	doc := f.Doc

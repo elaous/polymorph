@@ -19,8 +19,11 @@ import (
 )
 
 // nativeReserved are the keywords, the receiver and the context.
-var nativeReserved = strings.Fields(`break case chan const continue default defer else fallthrough for func go
-	goto if import interface map package range return select struct switch type var _ ctx h`)
+var nativeReserved = append(slices.Clip(blockReserved), "ctx", "h")
+
+// blockReserved are the names a block cannot take as parameters.
+var blockReserved = strings.Fields(`break case chan const continue default defer else fallthrough for func go
+	goto if import interface map package range return select struct switch type var _`)
 
 // nativeSource writes the file that implements hosts with their Go blocks.
 func (g *generator) nativeSource(pkg string, hosts []*ir.HostService) (string, error) {
@@ -145,19 +148,37 @@ func merged(specs []importSpec) []string {
 	return slices.Compact(out)
 }
 
+// blockHelper writes the helper whose body is the block of f.
+func (g *generator) blockHelper(out *strings.Builder, f *ir.Function, code ir.Code) error {
+	if err := checkBody(code); err != nil {
+		return err
+	}
+	names := emit.NewNamer(blockReserved...)
+	var params []string
+	for _, p := range f.Params {
+		params = append(params, names.Unique(camel(p.Name, false))+" "+g.typeName(p.Type))
+	}
+	out.WriteString("\n")
+	comment(out, fmt.Sprintf("%s is the Go block of %s.", g.blocks[f], g.funcs[f]))
+	fmt.Fprintf(out, "func %s(%s) %s {\n%s\n}\n", g.blocks[f], strings.Join(params, ", "), g.typeName(f.Result), code.Text)
+	return nil
+}
+
 // nativePackages are the names that the Go imports of blocks take.
 func nativePackages(file *ir.File) []string {
 	var out []string
+	blocks := slices.Clone(file.NativeImports["go"])
 	for _, h := range emit.Natives(file, "go") {
-		for _, block := range h.Natives["go"].Imports {
-			// A bad block is reported when its file is written.
-			specs, _ := importSpecs(block)
-			for _, s := range specs {
-				if s.name == "" {
-					s.name = localName(s.path)
-				}
-				out = append(out, s.name)
+		blocks = append(blocks, h.Natives["go"].Imports...)
+	}
+	for _, block := range blocks {
+		// A bad block is reported when its file is written.
+		specs, _ := importSpecs(block)
+		for _, s := range specs {
+			if s.name == "" {
+				s.name = localName(s.path)
 			}
+			out = append(out, s.name)
 		}
 	}
 	return out

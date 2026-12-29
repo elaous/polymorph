@@ -4,7 +4,6 @@ package golang
 import (
 	"fmt"
 	"go/format"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -27,6 +26,8 @@ type generator struct {
 	hosts   map[*ir.HostService]string
 	methods map[*ir.HostMethod]string
 	natives map[*ir.HostService]string
+	// blocks names the helper of each function that has a block.
+	blocks map[*ir.Function]string
 	// patterns names the variable of each regular expression.
 	patterns map[string]string
 	consts   map[*ir.Constant]string
@@ -58,6 +59,11 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 	}
 	for _, f := range file.Functions {
 		g.function(&funcs, f)
+		if code, ok := f.Natives["go"]; ok {
+			if err := g.blockHelper(&funcs, f, code); err != nil {
+				return nil, err
+			}
+		}
 	}
 	helpers := g.helperSource()
 
@@ -67,13 +73,19 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 	constants := g.constantSource()
 	errs := g.errorSource()
 	patterns := g.patternSource()
-	if len(g.imports) > 0 {
-		var paths []string
-		for p := range g.imports {
-			paths = append(paths, strconv.Quote(p))
+	var specs []importSpec
+	for p := range g.imports {
+		specs = append(specs, importSpec{path: p})
+	}
+	for _, block := range file.NativeImports["go"] {
+		user, err := importSpecs(block)
+		if err != nil {
+			return nil, err
 		}
-		slices.Sort(paths)
-		fmt.Fprintf(&out, "\nimport (\n%s\n)\n", strings.Join(paths, "\n"))
+		specs = append(specs, user...)
+	}
+	if len(specs) > 0 {
+		fmt.Fprintf(&out, "\nimport (\n%s\n)\n", strings.Join(merged(specs), "\n"))
 	}
 	out.WriteString(errs)
 	out.WriteString(constants)
@@ -102,6 +114,7 @@ func newGenerator(file *ir.File) *generator {
 		types: map[*ir.Message]string{}, fields: map[*ir.Field]string{}, funcs: map[*ir.Function]string{},
 		hosts: map[*ir.HostService]string{}, methods: map[*ir.HostMethod]string{},
 		natives:  map[*ir.HostService]string{},
+		blocks:   map[*ir.Function]string{},
 		patterns: map[string]string{},
 		consts:   map[*ir.Constant]string{}, named: map[*ir.Constant]bool{},
 	}

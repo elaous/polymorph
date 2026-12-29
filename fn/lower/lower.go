@@ -17,7 +17,7 @@ import (
 
 // The error is load.Problems, including loading problems.
 func File(f *load.File) (*ir.File, error) {
-	out := &ir.File{Source: f.Source, Name: f.Name, Package: f.Package, Messages: f.Messages, Hosts: f.Hosts}
+	out := &ir.File{Source: f.Source, Name: f.Name, Package: f.Package, Messages: f.Messages, Hosts: f.Hosts, NativeImports: f.NativeImports}
 	problems := slices.Clone(f.Problems)
 	p := &program{
 		file: out, functions: map[*load.Function]*ir.Function{}, done: map[*load.Function]bool{},
@@ -101,6 +101,7 @@ func (p *program) function(fn *load.Function) *ir.Function {
 	if out == nil {
 		out = &ir.Function{
 			Service: fn.Service, Name: fn.Name, Doc: fn.Doc, Result: fn.Result, Private: fn.Private, Stream: fn.Stream,
+			Natives: fn.Natives,
 		}
 		for _, param := range fn.Params {
 			out.Params = append(out.Params, &ir.Var{Name: param.Name, Type: param.Type})
@@ -124,6 +125,29 @@ func (p *program) lower(fn *load.Function) {
 		p.lower(callee)
 	}
 	p.failures[fn] = p.define(fn)
+	if p.failures[fn] == nil && fn.Natives != nil {
+		p.failures[fn] = p.guard(fn)
+	}
+}
+
+// guard lowers what a function with blocks runs before them.
+func (p *program) guard(fn *load.Function) (failed *rejection) {
+	l := newLowerer(p)
+	l.peers, l.locate = fn.Peers, fn.Locate
+	defer l.recover(&failed)
+
+	out := p.function(fn)
+	env := p.constants(fn.Constants)
+	for _, v := range out.Params {
+		l.borrowed[v] = true
+		env = env.with(v.Name, &ir.Ref{Var: v})
+	}
+	for i, s := range fn.Statements {
+		l.ast, l.label = s.AST.NativeRep(), fmt.Sprintf("require %d", i+1)
+		l.requirement(l.ast.Expr(), env, s.MessageAST == nil, l.failure(s, env, l.label))
+	}
+	out.Guard = l.simplify(l.out)
+	return nil
 }
 
 func callees(fn *load.Function) []*load.Function {
@@ -376,6 +400,7 @@ func (p *program) define(fn *load.Function) (failed *rejection) {
 		l.replaced(l.ast.Expr())
 	}
 	l.ast, l.label = fn.Body.NativeRep(), "body"
+	guarded := len(l.out)
 	l.result = out.Result
 	resultIDs(l.ast.Expr(), out.Result, l.results)
 	if fn.Stream {
@@ -389,6 +414,10 @@ func (p *program) define(fn *load.Function) (failed *rejection) {
 		}
 	} else {
 		l.tail(l.ast.Expr(), env)
+		if fn.Natives != nil && ir.CanFail(l.out[guarded:]) {
+			l.at = l.ast.Expr().ID()
+			l.fail("a function with native blocks cannot fail outside require")
+		}
 		out.Body = l.simplify(l.out)
 	}
 	l.replaced(l.ast.Expr())
@@ -410,6 +439,10 @@ func (p *program) define(fn *load.Function) (failed *rejection) {
 			}
 		}
 	})
+	if fn.Natives != nil && out.Host != nil {
+		l.at = l.ast.Expr().ID()
+		l.fail("a function with native blocks cannot reach a host method")
+	}
 	if out.Stream && out.Host != nil {
 		l.at = l.ast.Expr().ID()
 		l.fail("a stream function cannot reach a host method yet")

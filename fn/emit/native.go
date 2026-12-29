@@ -2,6 +2,7 @@ package emit
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/elaous/polymorph/fn/ir"
@@ -19,6 +20,32 @@ func Natives(f *ir.File, language string) []*ir.HostService {
 		}
 	}
 	return out
+}
+
+// writesNatives reports whether f has hand-written code for language.
+func writesNatives(f *ir.File, language string) bool {
+	return len(Natives(f, language)) > 0 || len(f.NativeImports[language]) > 0 ||
+		slices.ContainsFunc(f.Functions, func(fn *ir.Function) bool {
+			_, ok := fn.Natives[language]
+			return ok
+		})
+}
+
+// guarded cuts each body that has a block down to its guard, until restored.
+func guarded(f *ir.File, language string) (restore func()) {
+	var undo []func()
+	for _, fn := range f.Functions {
+		if _, ok := fn.Natives[language]; ok {
+			body := fn.Body
+			fn.Body = fn.Guard
+			undo = append(undo, func() { fn.Body = body })
+		}
+	}
+	return func() {
+		for _, u := range undo {
+			u()
+		}
+	}
 }
 
 // complete rejects a host with blocks for only some methods.
