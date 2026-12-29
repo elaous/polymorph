@@ -148,3 +148,13 @@ function field_bounds_on_itself(p: Nest) -> bool {
 function parameter_compared_with_itself(n: int64, s: string) -> bool {
   n == n && s <= s
 }
+
+function same_branches_after_folding(x: int64, f: bool) -> bool {
+  let r = x == 1 ? f != f : false
+  r
+}
+
+function fallible_local_compared_with_itself(xs: list<bool>, i: int64) -> bool {
+  let b = xs[i]
+  b == b
+}

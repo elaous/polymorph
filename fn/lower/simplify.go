@@ -16,6 +16,7 @@ import (
 
 // simplify never removes what could run and fail.
 func (l *lowerer) simplify(body []ir.Stmt) []ir.Stmt {
+	l.unsafeLocals = map[*ir.Var]bool{}
 	for {
 		body = l.prune(body)
 		dead := unread(body)
@@ -80,14 +81,17 @@ func (l *lowerer) prune(stmts []ir.Stmt) []ir.Stmt {
 		switch s := s.(type) {
 		case *ir.Let:
 			if s.Value != nil {
-				s.Value = fold(s.Value)
+				s.Value = l.fold(s.Value)
+				l.record(s.Value, s.Var)
 			}
 		case *ir.LetResults:
 			for i, a := range s.Value.Args {
-				s.Value.Args[i] = fold(a)
+				s.Value.Args[i] = l.fold(a)
 			}
+			l.record(s.Value, s.Vars...)
 		case *ir.Assign:
-			s.Value = fold(s.Value)
+			s.Value = l.fold(s.Value)
+			l.record(s.Value, s.Var)
 			if len(out) > 0 {
 				if let, ok := out[len(out)-1].(*ir.Let); ok && let.Var == s.Var && let.Value == nil {
 					let.Value = s.Value
@@ -95,15 +99,15 @@ func (l *lowerer) prune(stmts []ir.Stmt) []ir.Stmt {
 				}
 			}
 		case *ir.Append:
-			s.Value = fold(s.Value)
+			s.Value = l.fold(s.Value)
 		case *ir.Return:
-			s.Value = fold(s.Value)
+			s.Value = l.fold(s.Value)
 		case *ir.Fail:
 			if s.Text != nil {
-				s.Text = fold(s.Text)
+				s.Text = l.fold(s.Text)
 			}
 		case *ir.If:
-			s.Cond = fold(s.Cond)
+			s.Cond = l.fold(s.Cond)
 			s.Then, s.Else = l.prune(s.Then), l.prune(s.Else)
 			if c, ok := s.Cond.(*ir.Const); ok {
 				taken := s.Else
@@ -154,10 +158,10 @@ func (l *lowerer) prune(stmts []ir.Stmt) []ir.Stmt {
 	return out
 }
 
-func fold(e ir.Expr) ir.Expr {
+func (l *lowerer) fold(e ir.Expr) ir.Expr {
 	switch e := e.(type) {
 	case *ir.Unary:
-		e.X = fold(e.X)
+		e.X = l.fold(e.X)
 		if c, ok := e.X.(*ir.Const); ok && e.Op == ir.Not {
 			return boolConst(!c.Value.(bool))
 		}
@@ -167,58 +171,61 @@ func fold(e ir.Expr) ir.Expr {
 		return evaluate(e)
 	case *ir.Binary:
 		if e.Op == ir.And || e.Op == ir.Or {
-			return reduced(e)
+			return l.reduced(e)
 		}
-		e.X, e.Y = fold(e.X), fold(e.Y)
+		e.X, e.Y = l.fold(e.X), l.fold(e.Y)
 		if e.Op == ir.Eq || e.Op == ir.Ne {
 			if x, ok := unwrapped(e); ok {
 				return x
 			}
 		}
-		if same, ok := itself(e); ok {
+		if same, ok := l.itself(e); ok {
 			return same
 		}
 		return evaluate(e)
 	case *ir.FuncCall:
 		for i := range e.Args {
-			e.Args[i] = fold(e.Args[i])
+			e.Args[i] = l.fold(e.Args[i])
 		}
 	case *ir.HostCall:
 		for i := range e.Args {
-			e.Args[i] = fold(e.Args[i])
+			e.Args[i] = l.fold(e.Args[i])
 		}
 	case *ir.Cond:
-		e.If, e.Then, e.Else = fold(e.If), fold(e.Then), fold(e.Else)
+		e.If, e.Then, e.Else = l.fold(e.If), l.fold(e.Then), l.fold(e.Else)
 		if c, ok := e.If.(*ir.Const); ok {
 			if c.Value.(bool) {
 				return e.Then
 			}
 			return e.Else
 		}
+		if identical(e.Then, e.Else) && !canFail(nil, e.If) && !l.keeps(e.If) {
+			return e.Then
+		}
 	case *ir.Select:
-		e.X = fold(e.X)
+		e.X = l.fold(e.X)
 	case *ir.Has:
-		e.X = fold(e.X)
+		e.X = l.fold(e.X)
 	case *ir.NewRecord:
 		for i, f := range e.Fields {
 			if f != nil {
-				e.Fields[i] = fold(f)
+				e.Fields[i] = l.fold(f)
 			}
 		}
 	case *ir.ListValue:
 		for i, x := range e.Items {
-			e.Items[i] = fold(x)
+			e.Items[i] = l.fold(x)
 		}
 	case *ir.CheckedAt:
-		e.X, e.Index = fold(e.X), fold(e.Index)
+		e.X, e.Index = l.fold(e.X), l.fold(e.Index)
 	case *ir.Count:
-		e.X = fold(e.X)
+		e.X = l.fold(e.X)
 	case *ir.Convert:
-		e.X = fold(e.X)
+		e.X = l.fold(e.X)
 		return evaluate(e)
 	case *ir.Call:
 		for i, a := range e.Args {
-			e.Args[i] = fold(a)
+			e.Args[i] = l.fold(a)
 		}
 	}
 	return e
@@ -243,14 +250,33 @@ func unwrapped(e *ir.Binary) (ir.Expr, bool) {
 	return (*lowerer)(nil).not(x), true
 }
 
+func (l *lowerer) record(value ir.Expr, vars ...*ir.Var) {
+	if canFail(nil, value) {
+		for _, v := range vars {
+			l.unsafeLocals[v] = true
+		}
+	}
+}
+
+// keeps reports a read that stops an unused local failing compilation.
+func (l *lowerer) keeps(e ir.Expr) bool {
+	found := false
+	ir.Walk([]ir.Stmt{&ir.Return{Value: e}}, func(ir.Stmt) {}, func(e ir.Expr) {
+		if r, ok := e.(*ir.Ref); ok && l.unsafeLocals[r.Var] {
+			found = true
+		}
+	})
+	return found
+}
+
 // itself decides a bool compared with itself.
-func itself(e *ir.Binary) (ir.Expr, bool) {
+func (l *lowerer) itself(e *ir.Binary) (ir.Expr, bool) {
 	switch e.X.(type) {
 	case *ir.Ref, *ir.Select:
 	default:
 		return nil, false
 	}
-	if !e.Op.Comparison() || e.X.Type().Kind != ir.Bool || canFail(nil, e.X) || !identical(e.X, e.Y) {
+	if !e.Op.Comparison() || e.X.Type().Kind != ir.Bool || canFail(nil, e.X) || l.keeps(e.X) || !identical(e.X, e.Y) {
 		return nil, false
 	}
 	return boolConst(e.Op == ir.Eq || e.Op == ir.Le || e.Op == ir.Ge), true
@@ -291,7 +317,7 @@ func fingerprint(e ir.Expr) string {
 }
 
 // reduced folds a whole chain of && or ||, dropping decided operands.
-func reduced(e *ir.Binary) ir.Expr {
+func (l *lowerer) reduced(e *ir.Binary) ir.Expr {
 	var all []ir.Expr
 	changed := false
 	var flatten func(x ir.Expr, folded bool)
@@ -305,7 +331,7 @@ func reduced(e *ir.Binary) ir.Expr {
 			all = append(all, x)
 			return
 		}
-		out := fold(x)
+		out := l.fold(x)
 		changed = changed || out != x
 		flatten(out, true)
 	}
@@ -317,7 +343,7 @@ func reduced(e *ir.Binary) ir.Expr {
 	if e.Op == ir.Or {
 		want = ir.Ne
 	}
-	seen, compared := operands{}, operands{}
+	seen, negated, compared := operands{}, operands{}, operands{}
 	var kept []ir.Expr
 	fails := false
 	for _, x := range all {
@@ -333,7 +359,9 @@ func reduced(e *ir.Binary) ir.Expr {
 			continue
 		}
 		unsafe := canFail(nil, x)
-		decided := seen.has((*lowerer)(nil).not(x))
+		opposite := (*lowerer)(nil).not(x)
+		// not() is not symmetric for sizes.
+		decided := seen.has(opposite) || negated.has(x)
 		if side, c := against(want, x); c != nil {
 			// x == 1 && x == 2, or x != 1 || x != 2.
 			decided = decided || slices.ContainsFunc(compared.find(side), func(k ir.Expr) bool {
@@ -347,6 +375,7 @@ func reduced(e *ir.Binary) ir.Expr {
 		}
 		fails = fails || unsafe
 		seen.add(x, x)
+		negated.add(opposite, opposite)
 		kept = append(kept, x)
 	}
 	switch {

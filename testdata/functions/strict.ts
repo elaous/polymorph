@@ -176,6 +176,18 @@ export function parameterComparedWithItself(n: bigint, s: string): boolean {
   return n === n && compareStrings(s, s) <= 0;
 }
 
+/** @param x int64, -(2^63) to 2^63 - 1 */
+export function sameBranchesAfterFolding(x: bigint, f: boolean): boolean {
+  const r = false;
+  return r;
+}
+
+/** @param i int64, -(2^63) to 2^63 - 1 */
+export function fallibleLocalComparedWithItself(xs: readonly boolean[], i: bigint): boolean {
+  const b = itemAt(xs, i);
+  return b === b;
+}
+
 /** Orders by code point, unlike the < operator. */
 function compareStrings(a: string, b: string): number {
   const length = Math.min(a.length, b.length);

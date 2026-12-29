@@ -223,6 +223,19 @@ func ParameterComparedWithItself(n int64, s string) bool {
 	return n == n && s <= s
 }
 
+func SameBranchesAfterFolding(x int64, f bool) bool {
+	r := false
+	return r
+}
+
+func FallibleLocalComparedWithItself(xs []bool, i int64) (bool, error) {
+	b, err := at(xs, i)
+	if err != nil {
+		return false, err
+	}
+	return b == b, nil
+}
+
 func at[T any](s []T, i int64) (T, error) {
 	if i < 0 || i >= int64(len(s)) {
 		var zero T

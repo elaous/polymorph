@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <functional>
 #include <initializer_list>
 #include <stdexcept>
 #include <utility>
@@ -216,6 +217,16 @@ bool FieldBoundsOnItself(const Nest& p) noexcept {
 
 bool ParameterComparedWithItself(std::int64_t n, std::string_view s) noexcept {
   return std::cmp_equal(n, n) && s <= s;
+}
+
+bool SameBranchesAfterFolding(std::int64_t /*x*/, bool /*f*/) noexcept {
+  const bool r = false;
+  return r;
+}
+
+bool FallibleLocalComparedWithItself(std::span<const bool> xs, std::int64_t i) {
+  const bool b = CheckedAt(xs, i);
+  return std::equal_to<>{}(b, b);
 }
 
 }  // namespace strict::v1

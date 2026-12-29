@@ -101,6 +101,11 @@ struct Nest {
 [[nodiscard]] bool ParameterComparedWithItself(std::int64_t n,
                                                std::string_view s) noexcept;
 
+[[nodiscard]] bool SameBranchesAfterFolding(std::int64_t x, bool f) noexcept;
+
+[[nodiscard]] bool FallibleLocalComparedWithItself(std::span<const bool> xs,
+                                                   std::int64_t i);
+
 }  // namespace strict::v1
 
 #endif  // STRICT_V1_STRICT_H_

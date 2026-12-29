@@ -235,6 +235,17 @@ pub fn parameter_compared_with_itself(n: i64, s: &str) -> bool {
     n == n && s <= s
 }
 
+#[must_use]
+pub fn same_branches_after_folding(_x: i64, _f: bool) -> bool {
+    false
+}
+
+#[allow(clippy::eq_op)]
+pub fn fallible_local_compared_with_itself(xs: &[bool], i: i64) -> Result<bool, Error> {
+    let b = *item_at(xs, i)?;
+    Ok(b == b)
+}
+
 fn item_at<T>(items: &[T], index: i64) -> Result<&T, Error> {
     usize::try_from(index)
         .ok()

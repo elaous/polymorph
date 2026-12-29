@@ -192,6 +192,18 @@ public static class Strict
         return n.Equals(n) && CompareCodePoints(s, s) <= 0;
     }
 
+    public static bool SameBranchesAfterFolding(long x, bool f)
+    {
+        var r = false;
+        return r;
+    }
+
+    public static bool FallibleLocalComparedWithItself(ReadOnlySpan<bool> xs, long i)
+    {
+        var b = ElementAt(xs, i);
+        return b.Equals(b);
+    }
+
     private static int CodePointCount(string s)
     {
         var count = 0;

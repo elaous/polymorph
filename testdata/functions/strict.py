@@ -220,6 +220,19 @@ def parameter_compared_with_itself(n: int, s: str) -> bool:
     return bool(operator.eq(n, n)) and bool(operator.le(s, s))
 
 
+def same_branches_after_folding(x: int, f: bool) -> bool:
+    """x: int64, -2**63 to 2**63 - 1."""
+    r = False
+    return r
+
+
+def fallible_local_compared_with_itself(xs: Sequence[bool], i: int) -> bool:
+    """i: int64, -2**63 to 2**63 - 1."""
+    i = operator.index(i)
+    b = _at(xs, i)
+    return bool(operator.eq(b, b))
+
+
 _T = TypeVar("_T")
 
 
