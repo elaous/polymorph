@@ -305,7 +305,7 @@ func (l *lowerer) reads(e ir.Expr) bool {
 	return found
 }
 
-// keeps stops a fold dropping a read, on the second attempt.
+// keeps stops a fold dropping a read, on a careful attempt.
 func (l *lowerer) keeps(e ir.Expr) bool { return l.careful && l.reads(e) }
 
 // stranded reports an unsafe local that folding left unread.

@@ -4,6 +4,8 @@
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Error {
     RequirementFailed(&'static str),
+    Overflow,
+    DivisionByZero,
     IndexOutOfRange,
 }
 
@@ -11,6 +13,8 @@ impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(match self {
             Error::RequirementFailed(message) => message,
+            Error::Overflow => "integer overflow",
+            Error::DivisionByZero => "division by zero",
             Error::IndexOutOfRange => "index out of range",
         })
     }
@@ -292,23 +296,22 @@ pub fn same_branches_after_folding(_x: i64, _f: bool) -> bool {
 }
 
 #[rustfmt::skip]
-#[allow(clippy::eq_op)]
 pub fn fallible_local_compared_with_itself(xs: &[bool], i: i64) -> Result<bool, Error> {
-    let b = *item_at(xs, i)?;
-    Ok(b == b)
+    let _b = *item_at(xs, i)?;
+    Ok(true)
 }
 
 #[rustfmt::skip]
 pub fn fallible_list_with_a_contradiction(xs: &[Row], i: i64) -> Result<bool, Error> {
     let item = item_at(xs, i)?;
-    let ys = item.items.as_slice();
-    Ok(!ys.is_empty() && ys.is_empty())
+    let _ys = item.items.as_slice();
+    Ok(false)
 }
 
 #[rustfmt::skip]
 pub fn fallible_local_before_a_constant(xs: &[bool], i: i64) -> Result<bool, Error> {
-    let b = *item_at(xs, i)?;
-    Ok(b && false)
+    let _b = *item_at(xs, i)?;
+    Ok(false)
 }
 
 #[rustfmt::skip]
@@ -317,18 +320,39 @@ pub fn fallible_local_read_elsewhere(xs: &[bool], i: i64) -> Result<bool, Error>
 }
 
 #[rustfmt::skip]
-#[allow(clippy::if_same_then_else, clippy::needless_bool)]
+pub fn bound_and_contradicted(xs: &[bool], i: i64) -> Result<bool, Error> {
+    let _v = *item_at(xs, i)?;
+    Ok(false)
+}
+
+#[rustfmt::skip]
+pub fn excluded_values(xs: &[i64], i: i64) -> Result<bool, Error> {
+    let _v = *item_at(xs, i)?;
+    Ok(false)
+}
+
+/// Returns `(quotient, ok)`.
+#[rustfmt::skip]
+pub fn divided_flags(a: i64, b: i64) -> Result<(i64, bool), Error> {
+    let quotient = div_i64(a, b)?;
+    Ok((quotient, a > b))
+}
+
+#[rustfmt::skip]
+pub fn results_contradicted(a: i64, b: i64) -> Result<bool, Error> {
+    let (quotient, _) = divided_flags(a, b)?;
+    Ok(!(quotient < 0) && quotient < 0)
+}
+
+#[rustfmt::skip]
 pub fn same_branches_behind_a_failure(xs: &[bool], i: i64) -> Result<bool, Error> {
-    let a = *item_at(xs, i)?;
-    let _ = a;
+    let _a = *item_at(xs, i)?;
     Ok(true)
 }
 
 #[rustfmt::skip]
-#[allow(clippy::if_same_then_else, clippy::needless_bool)]
 pub fn same_values_behind_a_failure(xs: &[bool], i: i64) -> Result<i64, Error> {
-    let a = *item_at(xs, i)?;
-    let _ = a;
+    let _a = *item_at(xs, i)?;
     Ok(1)
 }
 
@@ -379,6 +403,13 @@ pub fn narrowed_through_a_constant(a: bool, p: &Flags) -> i64 {
 #[must_use]
 pub fn constant_comparisons_compared(n: i64, p: &Flags) -> bool {
     (n < 1) == (n < 1) && (p.n < 1) != (p.n < 1)
+}
+
+fn div_i64(a: i64, b: i64) -> Result<i64, Error> {
+    if b == 0 {
+        return Err(Error::DivisionByZero);
+    }
+    a.checked_div(b).ok_or(Error::Overflow)
 }
 
 fn item_at<T>(items: &[T], index: i64) -> Result<&T, Error> {
