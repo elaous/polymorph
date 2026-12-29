@@ -79,6 +79,12 @@ func (g *generator) newStream(f *ir.Function, held map[*ir.Var]bool) *body {
 		b.host = b.names.Unique("host")
 	}
 	b.analyze()
+	if _, native := f.Natives["cpp"]; native {
+		// The call of the helper reads every parameter.
+		for _, p := range f.Params {
+			b.reads[p] = true
+		}
+	}
 	return b
 }
 
@@ -143,6 +149,9 @@ func (b *body) calls(f *ir.Function) bool {
 }
 
 func (b *body) inspect() bool {
+	if _, native := b.fn.Natives["cpp"]; native {
+		return false
+	}
 	if b.fn.Stream || b.fn.Fails || allocates(b.fn.Result) {
 		return false
 	}

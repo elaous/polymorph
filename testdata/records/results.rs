@@ -24,8 +24,10 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
+#[rustfmt::skip]
 pub const UNIT: f64 = 1.0;
 
+#[rustfmt::skip]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Span {
     pub low: i64,
@@ -35,6 +37,7 @@ pub struct Span {
 /// summarize returns the mean and the variance of a.
 ///
 /// Returns `(mean, variance)`.
+#[rustfmt::skip]
 pub fn summarize(a: &[f64]) -> Result<(f64, f64), Error> {
     if a.is_empty() {
         return Err(Error::RequirementFailed("a is empty"));
@@ -52,6 +55,7 @@ pub fn summarize(a: &[f64]) -> Result<(f64, f64), Error> {
 }
 
 /// Returns `(mean, variance)`.
+#[rustfmt::skip]
 pub fn forwarded(a: &[f64], b: bool) -> Result<(f64, f64), Error> {
     if b {
         return summarize(a);
@@ -60,11 +64,13 @@ pub fn forwarded(a: &[f64], b: bool) -> Result<(f64, f64), Error> {
 }
 
 /// Returns `(mean, variance)`.
+#[rustfmt::skip]
 fn zero_one() -> (f64, f64) {
     (0.0, UNIT)
 }
 
 /// Returns `(mean, variance)`.
+#[rustfmt::skip]
 pub fn fallback(n: i64) -> Result<(f64, f64), Error> {
     if n == 0 {
         return Err(Error::RequirementFailed("n is zero"));
@@ -76,6 +82,7 @@ pub fn fallback(n: i64) -> Result<(f64, f64), Error> {
 }
 
 /// Returns `(mean, variance)`.
+#[rustfmt::skip]
 #[must_use]
 pub fn plain(flip: bool) -> (f64, f64) {
     if flip {
@@ -85,6 +92,7 @@ pub fn plain(flip: bool) -> (f64, f64) {
 }
 
 /// Returns `(label, raw, values, span, ok, n)`.
+#[rustfmt::skip]
 #[allow(clippy::type_complexity)]
 pub fn mixed(
     name: &str,
@@ -106,6 +114,7 @@ pub fn mixed(
 }
 
 /// Returns `(first, second, spans)`.
+#[rustfmt::skip]
 #[allow(clippy::type_complexity)]
 pub fn lists(a: &[i64], spans: &[Span]) -> Result<(Vec<i64>, Vec<i64>, Vec<Span>), Error> {
     let mut first = Vec::with_capacity(a.len());
@@ -122,6 +131,7 @@ pub fn lists(a: &[i64], spans: &[Span]) -> Result<(Vec<i64>, Vec<i64>, Vec<Span>
 }
 
 /// Returns `(quotient, remainder)`.
+#[rustfmt::skip]
 pub fn divided(a: i64, b: i64) -> Result<(i64, i64), Error> {
     let arg = div_i64(a, b)?;
     let remainder = rem_i64(a, b)?;
@@ -129,6 +139,7 @@ pub fn divided(a: i64, b: i64) -> Result<(i64, i64), Error> {
 }
 
 /// Returns `(quotient, remainder)`.
+#[rustfmt::skip]
 pub fn chosen(a: i64, b: i64) -> Result<(i64, i64), Error> {
     if a > b {
         if b == 0 {
@@ -143,6 +154,7 @@ pub fn chosen(a: i64, b: i64) -> Result<(i64, i64), Error> {
 }
 
 /// Returns `(total, tally)`.
+#[rustfmt::skip]
 pub fn shadow(total: i64, a: &[i64]) -> Result<(i64, i64), Error> {
     let mut count = 0_i64;
     for &x in a {
@@ -152,6 +164,7 @@ pub fn shadow(total: i64, a: &[i64]) -> Result<(i64, i64), Error> {
 }
 
 /// Returns `(size_of, sum)`.
+#[rustfmt::skip]
 pub fn typed(a: &[i64]) -> Result<(String, i64), Error> {
     let mut sum = Vec::with_capacity(a.len());
     for &x in a {
@@ -163,6 +176,7 @@ pub fn typed(a: &[i64]) -> Result<(String, i64), Error> {
 }
 
 /// Returns `(errors, math, len, position)`.
+#[rustfmt::skip]
 #[allow(clippy::type_complexity)]
 pub fn hidden(err: i64, ctx: i64) -> Result<(i64, i64, i64, i64), Error> {
     let len = err.checked_add(ctx).ok_or(Error::Overflow)?;
@@ -172,11 +186,13 @@ pub fn hidden(err: i64, ctx: i64) -> Result<(i64, i64, i64, i64), Error> {
 }
 
 /// Returns `(item1, rest, equals, to_string, item3, count)`.
+#[rustfmt::skip]
 #[allow(clippy::type_complexity)]
 fn members(a: i64) -> (i64, i64, i64, String, i64, i64) {
     (a, a, a, "x".to_string(), a, a)
 }
 
+#[rustfmt::skip]
 pub fn member_sum(a: i64) -> Result<i64, Error> {
     let (item1, rest, equals, to_string, item3, count) = members(a);
     let sum = item1.checked_add(rest).ok_or(Error::Overflow)?;
@@ -189,11 +205,13 @@ pub fn member_sum(a: i64) -> Result<i64, Error> {
 }
 
 /// Returns `(from, type, int, class)`.
+#[rustfmt::skip]
 #[allow(clippy::type_complexity)]
 fn keywords(a: i64) -> (i64, i64, i64, i64) {
     (a, a, a, a)
 }
 
+#[rustfmt::skip]
 pub fn keyword_sum(a: i64) -> Result<i64, Error> {
     let (from, r#type, whole, class) = keywords(a);
     let sum = from.checked_add(r#type).ok_or(Error::Overflow)?;
@@ -202,6 +220,7 @@ pub fn keyword_sum(a: i64) -> Result<i64, Error> {
 }
 
 /// Returns `(acc, out)`.
+#[rustfmt::skip]
 pub fn accumulate(a: &[i64]) -> Result<(i64, i64), Error> {
     let mut out = Vec::with_capacity(a.len());
     for &x in a {
@@ -215,6 +234,7 @@ pub fn accumulate(a: &[i64]) -> Result<(i64, i64), Error> {
 }
 
 /// Returns `(value, ok)`.
+#[rustfmt::skip]
 pub fn guarded(a: i64) -> Result<(i64, bool), Error> {
     let value = if a > 0 { div_i64(100, a)? } else { 0_i64 };
     let mut ok = a > 0;
@@ -226,6 +246,7 @@ pub fn guarded(a: i64) -> Result<(i64, bool), Error> {
 }
 
 /// Returns `(arg, sum, acc, out)`.
+#[rustfmt::skip]
 #[allow(clippy::type_complexity)]
 pub fn hoisted(a: i64) -> Result<(i64, i64, i64, i64), Error> {
     let arg = a.checked_add(1).ok_or(Error::Overflow)?;
@@ -236,6 +257,7 @@ pub fn hoisted(a: i64) -> Result<(i64, i64, i64, i64), Error> {
 }
 
 /// Returns `(total, tally)`.
+#[rustfmt::skip]
 pub fn rebound(a: i64) -> Result<(i64, i64), Error> {
     let total = a.checked_add(1).ok_or(Error::Overflow)?;
     let total1 = a.checked_mul(2).ok_or(Error::Overflow)?;
@@ -245,6 +267,7 @@ pub fn rebound(a: i64) -> Result<(i64, i64), Error> {
 }
 
 /// Returns `(b, c, d, e, f, g, h, j, k, l, m, n, o)`.
+#[rustfmt::skip]
 #[allow(clippy::type_complexity)]
 #[must_use]
 pub fn many(

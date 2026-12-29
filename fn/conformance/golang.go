@@ -37,14 +37,14 @@ func (goRunner) Program(f *ir.File, generated map[string]string) (Program, error
 	var list strings.Builder
 	fmt.Fprintf(&list, "package main\n\nimport generated \"driver/%s\"\n\nvar functions = []any{\n", pkg)
 	for i, name := range names {
-		if f.Functions[i].Private {
+		if !Tested(f.Functions[i]) {
 			continue
 		}
 		fmt.Fprintf(&list, "generated.%s,\n", name)
 	}
 	list.WriteString("}\n\nvar copies = []bool{\n")
 	for _, fn := range f.Functions {
-		if !fn.Private {
+		if Tested(fn) {
 			fmt.Fprintf(&list, "%t,\n", copies(fn))
 		}
 	}
@@ -54,6 +54,7 @@ func (goRunner) Program(f *ir.File, generated map[string]string) (Program, error
 		Files: files,
 		Build: [][]string{{"go", "vet", "./..."}, {"go", "build", "-o", "run", "."}},
 		Run:   []string{"./run"},
-		Env:   []string{"GOFLAGS=-mod=mod", "GOWORK=off"},
+		// Nothing is downloaded: blocks have the standard library.
+		Env: []string{"GOFLAGS=-mod=mod", "GOWORK=off", "GOPROXY=off"},
 	}, nil
 }

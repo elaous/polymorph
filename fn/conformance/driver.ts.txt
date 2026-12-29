@@ -1,4 +1,4 @@
-import { functions } from "./functions.js";
+import { functions } from "./polymorph_functions.js";
 
 declare const process: {
   getBuiltinModule(name: "node:fs"): { readFileSync(fd: number, encoding: "utf8"): string };

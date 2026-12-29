@@ -64,6 +64,8 @@ type File struct {
 	Hosts    []*ir.HostService
 	// Constants are in the order declared.
 	Constants []*Constant
+	// NativeImports are the imports of function blocks, by language.
+	NativeImports map[string][]ir.Code
 	// Functions holds those without problems.
 	Functions []*Function
 	Problems  Problems
@@ -77,6 +79,8 @@ type Function struct {
 	Result  ir.Type
 	// Stream marks stream<T>; Result is then list(T).
 	Stream bool
+	// Natives holds the blocks by language.
+	Natives map[string]ir.Code
 	// Constants are those its CEL can name.
 	Constants []*Constant
 	named     map[string]*Constant

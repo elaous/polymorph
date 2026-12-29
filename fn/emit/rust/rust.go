@@ -12,7 +12,7 @@ import (
 	"github.com/elaous/polymorph/fn/ir"
 )
 
-func init() { emit.Register("rust", Emitter{}, ir.Streams, ir.Maps, ir.Sets) }
+func init() { emit.Register("rust", Emitter{}, ir.Streams, ir.Maps, ir.Sets, emit.NativeBlocks) }
 
 type Emitter struct{}
 
@@ -47,6 +47,9 @@ type generator struct {
 	// patterns names the constant of each regular expression.
 	patterns map[string]string
 	consts   map[*ir.Constant]string
+	natives  map[*ir.HostService]string
+	// blocks names the helper of each function that has a block.
+	blocks map[*ir.Function]string
 	// owned names the variants that take their arguments by value.
 	owned map[*ir.Function]string
 	// wanted lists the variants of streams that calls reach.
@@ -58,6 +61,8 @@ type generator struct {
 	computed bool
 	// mapped and setted say a map or set type was written.
 	mapped, setted bool
+	// failed is the first item that could not be laid out.
+	failed error
 }
 
 // Emit writes one module, <source>.rs.
@@ -68,13 +73,20 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 		if m.Results {
 			continue
 		}
-		g.message(&types, m)
+		var out strings.Builder
+		g.message(&out, m)
+		types.WriteString(g.item(out.String()))
 	}
 	printed := map[variant]string{}
 	print := func(v variant) {
 		var out strings.Builder
 		g.function(&out, v.f, v.owned)
-		printed[v] = out.String()
+		printed[v] = g.item(out.String())
+		if code, ok := v.f.Natives["rust"]; ok {
+			var helper strings.Builder
+			g.blockHelper(&helper, v.f, code)
+			printed[v] += helper.String()
+		}
 	}
 	for _, f := range file.Functions {
 		if !f.Private || !f.Stream {
@@ -92,7 +104,9 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 	helpers := g.helperSource()
 	var hosts strings.Builder
 	for _, h := range file.Hosts {
-		g.host(&hosts, h)
+		var out strings.Builder
+		g.host(&out, h)
+		hosts.WriteString(g.item(out.String()))
 	}
 
 	var out strings.Builder
@@ -108,8 +122,13 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 	if len(imports) > 0 {
 		out.WriteString("\n")
 	}
+	var written []string
 	for _, name := range imports {
+		written = append(written, "use std::collections::"+name+";")
 		fmt.Fprintf(&out, "use std::collections::%s;\n", name)
+	}
+	if user := emit.ImportLines(file.NativeImports["rust"], written, importStatements, importKey); len(user) > 0 {
+		out.WriteString("\n" + strings.Join(user, "\n") + "\n")
 	}
 	out.WriteString(g.errorSource())
 	out.WriteString(constants)
@@ -118,21 +137,31 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 	out.WriteString(g.patternSource())
 	out.WriteString(funcs.String())
 	out.WriteString(helpers)
-	source, err := format.Source(out.String())
-	if err != nil {
-		return nil, fmt.Errorf("lay out %s: %w", file.Source, err)
+	files := map[string]string{moduleName(file.Base()) + ".rs": out.String()}
+	if natives := emit.Natives(file, "rust"); len(natives) > 0 {
+		files[moduleName(file.Base())+"_native.rs"] = g.nativeSource(natives)
 	}
-	return map[string]string{moduleName(file.Base()) + ".rs": source}, nil
+	return files, g.failed
+}
+
+// item lays out an item and exempts it from rustfmt.
+func (g *generator) item(text string) string {
+	out, err := format.Source(text)
+	if err != nil && g.failed == nil {
+		g.failed = fmt.Errorf("lay out %s: %w", g.file.Source, err)
+	}
+	return skipped(out)
 }
 
 func (g *generator) constantSource() string {
 	var out strings.Builder
 	b := &body{generator: g}
 	for _, c := range emit.Declared(g.file, g.named) {
-		out.WriteString("\n")
-		docComment(&out, emit.Doc(c.Doc, c.Name, g.consts[c]), "")
+		var item strings.Builder
+		item.WriteString("\n")
+		docComment(&item, emit.Doc(c.Doc, c.Name, g.consts[c]), "")
 		if x, ok := c.Value.(float64); ok && nearNamed(x) {
-			out.WriteString("#[allow(clippy::approx_constant)]\n")
+			item.WriteString("#[allow(clippy::approx_constant)]\n")
 		}
 		kind, visibility := typeName(c.Type.Kind), "pub "
 		if c.Type.Kind == ir.String {
@@ -147,7 +176,8 @@ func (g *generator) constantSource() string {
 		} else {
 			value = b.constant(emit.Literally(c), false).flat()
 		}
-		fmt.Fprintf(&out, "%sconst %s: %s = %s;\n", visibility, g.consts[c], kind, value)
+		fmt.Fprintf(&item, "%sconst %s: %s = %s;\n", visibility, g.consts[c], kind, value)
+		out.WriteString(g.item(item.String()))
 	}
 	return out.String()
 }
@@ -199,6 +229,7 @@ func newGenerator(file *ir.File) *generator {
 		patterns: map[string]string{}, computed: emit.Computed(file),
 		consts: map[*ir.Constant]string{}, named: map[*ir.Constant]bool{},
 		owned: map[*ir.Function]string{}, seen: map[variant]bool{},
+		natives: map[*ir.HostService]string{}, blocks: map[*ir.Function]string{},
 	}
 	g.declareNames()
 	g.declarePatterns()
@@ -236,6 +267,9 @@ func (g *generator) declareNames() {
 			g.methods[m] = methods.Unique(ident(snake(m.Name)))
 		}
 	}
+	for _, h := range emit.Natives(g.file, "rust") {
+		g.natives[h] = types.Unique(camel(h.Service) + "Native")
+	}
 	g.generic = types.Unique("H")
 	count := map[string]int{}
 	for _, f := range g.file.Functions {
@@ -256,6 +290,11 @@ func (g *generator) declareNames() {
 	}
 	for _, c := range g.file.Constants {
 		g.consts[c] = funcs.Unique(c.Name)
+	}
+	for _, f := range g.file.Functions {
+		if _, ok := f.Natives["rust"]; ok {
+			g.blocks[f] = funcs.Unique(snake(f.Name) + "_native")
+		}
 	}
 	for _, f := range g.file.Functions {
 		if f.Stream {

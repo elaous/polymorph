@@ -12,7 +12,10 @@ import (
 const usage = `usage:
   polymorph compile --lang <language,...> --out <dir> <file.poly|file.proto>...
       compile the portable functions of one package to <dir>/<language>/
-      (go, python, typescript, rust, cpp, csharp)`
+      (go, python, typescript, rust, cpp, csharp)
+  polymorph verify --lang <language,...> [--seed <n>] <file.poly|file.proto>...
+      run the generated functions against cel-go on the same inputs; needs
+      the toolchain of each language`
 
 func main() {
 	if err := run(os.Args[1:], os.Stdout); err != nil {
@@ -26,6 +29,8 @@ func run(args []string, stdout io.Writer) error {
 		switch args[0] {
 		case "compile":
 			return compile(args[1:], stdout)
+		case "verify":
+			return verify(args[1:], stdout)
 		case "-h", "-help", "--help", "help":
 			return printUsage(stdout)
 		}

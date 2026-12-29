@@ -1,0 +1,222 @@
+package text.v1
+
+native go imports {
+  import "strings"
+  import "unicode/utf8"
+}
+
+native python imports {
+  import itertools
+}
+
+native csharp imports {
+  using System;
+}
+
+struct Item {
+  name: string
+  count: int64
+}
+
+// has_prefix reports whether s starts with prefix.
+function has_prefix(s: string, prefix: string) -> bool {
+  native go {
+    return strings.HasPrefix(s, prefix)
+  }
+  native typescript {
+    return s.startsWith(prefix);
+  }
+  native python {
+    return s.startswith(prefix)
+  }
+  native rust {
+    s.starts_with(prefix)
+  }
+  native cpp {
+    return s.starts_with(prefix);
+  }
+  native csharp {
+    return s.StartsWith(prefix, StringComparison.Ordinal);
+  }
+  s.startsWith(prefix)
+}
+
+// code_points counts the characters of a short text.
+function code_points(s: string) -> int64 {
+  require size(s) < 6, "the text is too long"
+  native go {
+    return int64(utf8.RuneCountInString(s))
+  }
+  native typescript {
+    return BigInt([...s].length);
+  }
+  native python {
+    return len(s)
+  }
+  native rust {
+    s.chars().count() as i64
+  }
+  native cpp {
+    std::int64_t count = 0;
+    for (const char c : s) {
+      count += (static_cast<unsigned char>(c) & 0xC0) != 0x80 ? 1 : 0;
+    }
+    return count;
+  }
+  native csharp {
+    long count = 0;
+    foreach (var _ in s.EnumerateRunes())
+    {
+        count++;
+    }
+    return count;
+  }
+  int64(size(s))
+}
+
+private function halve(n: int64) -> int64 {
+  native go {
+    return n / 2
+  }
+  native typescript {
+    return n / 2n;
+  }
+  native python {
+    return n // 2 if n >= 0 else -(-n // 2)
+  }
+  native rust {
+    n / 2
+  }
+  native cpp {
+    return n / 2;
+  }
+  native csharp {
+    return n / 2;
+  }
+  n / 2
+}
+
+function half_of(a: int64) -> int64 { halve(a) }
+
+function positive(a: list<int64>) -> list<int64> {
+  native go {
+    out := make([]int64, 0, len(a))
+    for _, x := range a {
+      if x > 0 {
+        out = append(out, x)
+      }
+    }
+    return out
+  }
+  native typescript {
+    return Array.from(a).filter((x) => x > 0n);
+  }
+  native python {
+    return list(itertools.compress(a, [x > 0 for x in a]))
+  }
+  native rust {
+    a.iter().copied().filter(|x| *x > 0).collect()
+  }
+  native cpp {
+    std::vector<std::int64_t> out;
+    for (const auto x : a) {
+      if (x > 0) {
+        out.push_back(x);
+      }
+    }
+    return out;
+  }
+  native csharp {
+    var kept = new System.Collections.Generic.List<long>();
+    foreach (var x in a)
+    {
+        if (x > 0)
+        {
+            kept.Add(x);
+        }
+    }
+    return kept.ToArray();
+  }
+  a.filter(x, x > 0)
+}
+
+function twice(data: bytes) -> bytes {
+  native go {
+    return append(append([]byte{}, data...), data...)
+  }
+  native typescript {
+    const out = new Uint8Array(data.length * 2);
+    out.set(data);
+    out.set(data, data.length);
+    return out;
+  }
+  native python {
+    return bytes(data) * 2
+  }
+  native rust {
+    data.repeat(2)
+  }
+  native cpp {
+    std::vector<std::uint8_t> out(data.begin(), data.end());
+    out.insert(out.end(), data.begin(), data.end());
+    return out;
+  }
+  native csharp {
+    var both = new byte[data.Length * 2];
+    data.CopyTo(both);
+    data.CopyTo(both.AsSpan(data.Length));
+    return both;
+  }
+  data + data
+}
+
+function halved(item: Item) -> Item {
+  native go {
+    return Item{Name: item.Name, Count: item.Count / 2}
+  }
+  native typescript {
+    return { name: item.name, count: item.count / 2n };
+  }
+  native python {
+    count = item.count // 2 if item.count >= 0 else -(-item.count // 2)
+    return Item(name=item.name, count=count)
+  }
+  native rust {
+    Item {
+        name: item.name.clone(),
+        count: item.count / 2,
+    }
+  }
+  native cpp {
+    return Item{item.name, item.count / 2};
+  }
+  native csharp {
+    return new Item(item.Name, item.Count / 2);
+  }
+  Item{name: item.name, count: item.count / 2}
+}
+
+// Only the CEL body of padded calls this.
+private function spaced(s: string) -> string { s + " " }
+
+function padded(s: string) -> string {
+  native go {
+    return s + " "
+  }
+  native typescript {
+    return s + " ";
+  }
+  native python {
+    return s + " "
+  }
+  native rust {
+    format!("{s} ")
+  }
+  native cpp {
+    return std::string(s) + " ";
+  }
+  native csharp {
+    return s + " ";
+  }
+  spaced(s)
+}

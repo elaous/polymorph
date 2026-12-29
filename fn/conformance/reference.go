@@ -1,6 +1,7 @@
 package conformance
 
 import (
+	"context"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -16,6 +17,8 @@ import (
 )
 
 type reference struct {
+	// ctx stops an evaluation that runs too long.
+	ctx        context.Context
 	params     []load.Param
 	constants  []*load.Constant
 	statements []statement
@@ -39,11 +42,11 @@ type requireError struct{ message string }
 
 func (e requireError) Error() string { return e.message }
 
-func references(f *load.File) ([]*reference, error) {
+func references(ctx context.Context, f *load.File) ([]*reference, error) {
 	out := make([]*reference, len(f.Functions))
 	byFunction := map[*load.Function]*reference{}
 	for i, fn := range f.Functions {
-		out[i] = &reference{params: fn.Params, constants: fn.Constants}
+		out[i] = &reference{ctx: ctx, params: fn.Params, constants: fn.Constants}
 		byFunction[fn] = out[i]
 	}
 	for i, fn := range f.Functions {
@@ -93,7 +96,7 @@ func program(env *cel.Env, a *cel.Ast) (cel.Program, error) {
 	if err != nil {
 		return nil, err
 	}
-	return env.Program(a)
+	return env.Program(a, cel.InterruptCheckFrequency(1000))
 }
 
 func (r *reference) call(args ...ref.Val) ref.Val {
@@ -112,7 +115,7 @@ func (r *reference) run(activation map[string]any) (ref.Val, error) {
 	if err := r.prepare(activation); err != nil {
 		return nil, err
 	}
-	v, _, err := r.body.Eval(activation)
+	v, _, err := r.body.ContextEval(r.ctx, activation)
 	return v, err
 }
 
@@ -122,7 +125,7 @@ func (r *reference) prepare(activation map[string]any) error {
 		activation[c.Name] = load.Value(c.Type.Kind, c.Value)
 	}
 	for _, s := range r.statements {
-		v, _, err := s.value.Eval(activation)
+		v, _, err := s.value.ContextEval(r.ctx, activation)
 		if err != nil {
 			return err
 		}
@@ -143,7 +146,7 @@ func (r *reference) prepare(activation map[string]any) error {
 		if s.text == nil {
 			return requireError{s.message}
 		}
-		text, _, err := s.text.Eval(activation)
+		text, _, err := s.text.ContextEval(r.ctx, activation)
 		if err != nil {
 			return fmt.Errorf("the failure message failed: %w", err)
 		}
