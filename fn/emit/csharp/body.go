@@ -122,6 +122,13 @@ func (c *class) function(out *strings.Builder, f *ir.Function) {
 		params = append(params, token)
 	}
 	b.stmts(code)
+	if helper := c.blocks[f]; helper != "" {
+		var args []string
+		for _, p := range f.Params {
+			args = append(args, b.vars[p])
+		}
+		b.line("return %s(%s);", helper, strings.Join(args, ", "))
+	}
 
 	doc := f.Doc
 	var sequence string

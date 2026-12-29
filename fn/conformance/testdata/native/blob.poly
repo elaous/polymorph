@@ -9,10 +9,23 @@ host BlobStore {
   native go client map[string][]byte
   native typescript client Map<string, Uint8Array>
   native python client dict[str, bytes]
+  native rust client std::sync::Mutex<HashMap<String, Vec<u8>>>
+  native cpp client std::map<std::string, std::vector<std::uint8_t>, std::less<>>
+  native csharp client Dictionary<string, byte[]>
 
   native go imports {
     import "errors"
     import "slices"
+  }
+  native rust imports {
+    use std::collections::HashMap;
+  }
+  native cpp imports {
+    #include <map>
+    #include <stdexcept>
+  }
+  native csharp imports {
+    using System.Collections.Generic;
   }
 
   // put stores body and returns what it stored.
@@ -28,6 +41,18 @@ host BlobStore {
     native python {
       self.client[key] = bytes(body)
       return Item(key, len(body))
+    }
+    native rust {
+      self.client.lock().unwrap().insert(key.to_string(), body.to_vec());
+      Ok(Item { key: key.to_string(), size: body.len() as i64 })
+    }
+    native cpp {
+      client_[std::string(key)] = std::vector<std::uint8_t>(body.begin(), body.end());
+      return Item{std::string(key), static_cast<std::int64_t>(body.size())};
+    }
+    native csharp {
+      client[key] = (byte[])body.Clone();
+      return new Item(key, body.Length);
     }
   }
 
@@ -51,6 +76,26 @@ host BlobStore {
           raise LookupError("no object " + key)
       return self.client[key]
     }
+    native rust {
+      match self.client.lock().unwrap().get(key) {
+          Some(body) => Ok(body.clone()),
+          None => Err(format!("no object {key}").into()),
+      }
+    }
+    native cpp {
+      const auto found = client_.find(key);
+      if (found == client_.end()) {
+        throw std::runtime_error("no object " + std::string(key));
+      }
+      return found->second;
+    }
+    native csharp {
+      if (!client.TryGetValue(key, out var body))
+      {
+          throw new KeyNotFoundException("no object " + key);
+      }
+      return (byte[])body.Clone();
+    }
   }
 }
 
@@ -65,6 +110,18 @@ host Label {
     }
     native python {
       return [type, *default]
+    }
+    native rust {
+      Ok(std::iter::once(r#type.to_string()).chain(default.iter().cloned()).collect())
+    }
+    native cpp {
+      std::vector<std::string> all{std::string(type)};
+      all.insert(all.end(), default_.begin(), default_.end());
+      return all;
+    }
+    native csharp {
+      string[] all = [type, .. @default];
+      return all;
     }
   }
 }

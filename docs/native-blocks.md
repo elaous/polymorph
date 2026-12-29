@@ -1,9 +1,9 @@
 # Native blocks
 
-Status: steps 1 to 4 of [section 9](#9-order-of-work) are built: blocks in host methods and in functions compile to
-Go, TypeScript and Python, and `polymorph verify` checks function blocks. Rust, C++ and C# are not built. Examples
-are in [fn/conformance/testdata/native](../fn/conformance/testdata/native/blob.poly): `blob.poly` for hosts, with
-its output, and `text.poly` for functions. The choices still open are in
+Status: the steps of [section 9](#9-order-of-work) are built: blocks in host methods and in functions compile to all
+six languages, and `polymorph verify` checks function blocks. Examples are in
+[fn/conformance/testdata/native](../fn/conformance/testdata/native/blob.poly): `blob.poly` for hosts, with its
+output, and `text.poly` for functions. The choices still open are in
 [section 10](#10-choices-still-open).
 
 A native block is code in one target language, written inside a `.poly` file. polymorph copies it into that
@@ -124,8 +124,8 @@ function has_prefix(s: string, prefix: string) -> bool {
 - A block MUST NOT change a parameter, or return one or a view of one. Results are new, as
   [functions.md](functions.md#strings-and-bytes) requires.
 - `let`, named results and `stream` results MUST be rejected together with blocks, for now.
-- A method of the generated output calls the helper after the `require` checks. The helper is `<name>Native` in Go
-  and TypeScript and `_<name>_native` in Python, and joins the collision check.
+- The generated function calls the helper after the `require` checks. The helper is `<name>Native` in Go and
+  TypeScript, `<Name>Native` in C++ and C#, `<name>_native` in Rust and `_<name>_native` in Python.
 - `polymorph verify` builds the helper with that language's standard library only. A block that imports anything
   else cannot be verified. Host implementations are left out of that build.
 - A block can name public constants. A private constant is written only where CEL reads it.
@@ -233,9 +233,9 @@ A host block is the body of a generated method. A function block is the body of 
 [section 2](#in-a-function).
 
 - Parameters have the casing of [syntax.md, section 6](syntax.md#6-names): `min_cents` is `minCents` in Go and
-  TypeScript. A block's signature escapes a name only when the language cannot use it, a keyword or Go's `h` and
-  `ctx`, with the escape of that section: `type` is `type1` in Go. Built-in names such as `id` in Python stay, and
-  the imports of a file rename nothing there.
+  TypeScript. A block's signature escapes a name only when the language cannot use it: a keyword, Go's `h` and
+  `ctx`, or `cancellationToken` in a C# host method, with the escape of that section: `type` is `type1` in Go.
+  Built-in names such as `id` in Python stay, and the imports of a file rename nothing there.
 - `<Name>Native`, and `New<Name>Native` in Go, join the collision check of that section, whatever `--lang` says.
 - Types are those of the generated signature. A block builds structs with the generated types.
 - A host block returns as its language does:

@@ -11,7 +11,7 @@ import (
 	"github.com/elaous/polymorph/fn/ir"
 )
 
-func init() { emit.Register("rust", Emitter{}, ir.Streams, ir.Maps, ir.Sets) }
+func init() { emit.Register("rust", Emitter{}, ir.Streams, ir.Maps, ir.Sets, emit.NativeBlocks) }
 
 type Emitter struct{}
 
@@ -46,6 +46,9 @@ type generator struct {
 	// patterns names the constant of each regular expression.
 	patterns map[string]string
 	consts   map[*ir.Constant]string
+	natives  map[*ir.HostService]string
+	// blocks names the helper of each function that has a block.
+	blocks map[*ir.Function]string
 	// owned names the variants that take their arguments by value.
 	owned map[*ir.Function]string
 	// wanted lists the variants of streams that calls reach.
@@ -76,6 +79,11 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 		var out strings.Builder
 		g.function(&out, v.f, v.owned)
 		printed[v] = out.String()
+		if code, ok := v.f.Natives["rust"]; ok {
+			var helper strings.Builder
+			g.blockHelper(&helper, v.f, code)
+			printed[v] += helper.String()
+		}
 	}
 	for _, f := range file.Functions {
 		if !f.Private || !f.Stream {
@@ -111,8 +119,13 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 	if len(imports) > 0 {
 		out.WriteString("\n")
 	}
+	var written []string
 	for _, name := range imports {
+		written = append(written, "use std::collections::"+name+";")
 		fmt.Fprintf(&out, "use std::collections::%s;\n", name)
+	}
+	if user := emit.ImportLines(file.NativeImports["rust"], written, importStatements, importKey); len(user) > 0 {
+		out.WriteString("\n" + strings.Join(user, "\n") + "\n")
 	}
 	out.WriteString(g.errorSource())
 	out.WriteString(constants)
@@ -121,7 +134,11 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 	out.WriteString(g.patternSource())
 	out.WriteString(funcs.String())
 	out.WriteString(helpers)
-	return map[string]string{moduleName(file.Base()) + ".rs": out.String()}, nil
+	files := map[string]string{moduleName(file.Base()) + ".rs": out.String()}
+	if natives := emit.Natives(file, "rust"); len(natives) > 0 {
+		files[moduleName(file.Base())+"_native.rs"] = g.nativeSource(natives)
+	}
+	return files, nil
 }
 
 func (g *generator) constantSource() string {
@@ -200,6 +217,7 @@ func newGenerator(file *ir.File) *generator {
 		patterns: map[string]string{}, computed: emit.Computed(file),
 		consts: map[*ir.Constant]string{}, named: map[*ir.Constant]bool{},
 		owned: map[*ir.Function]string{}, seen: map[variant]bool{},
+		natives: map[*ir.HostService]string{}, blocks: map[*ir.Function]string{},
 	}
 	g.declareNames()
 	g.declarePatterns()
@@ -237,6 +255,9 @@ func (g *generator) declareNames() {
 			g.methods[m] = methods.Unique(ident(snake(m.Name)))
 		}
 	}
+	for _, h := range emit.Natives(g.file, "rust") {
+		g.natives[h] = types.Unique(camel(h.Service) + "Native")
+	}
 	g.generic = types.Unique("H")
 	count := map[string]int{}
 	for _, f := range g.file.Functions {
@@ -257,6 +278,11 @@ func (g *generator) declareNames() {
 	}
 	for _, c := range g.file.Constants {
 		g.consts[c] = funcs.Unique(c.Name)
+	}
+	for _, f := range g.file.Functions {
+		if _, ok := f.Natives["rust"]; ok {
+			g.blocks[f] = funcs.Unique(snake(f.Name) + "_native")
+		}
 	}
 	for _, f := range g.file.Functions {
 		if f.Stream {
