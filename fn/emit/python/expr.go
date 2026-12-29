@@ -68,6 +68,12 @@ func (b *body) call(name string, args ...ir.Expr) (string, int) {
 	for i, a := range args {
 		out[i] = b.expr(a)
 	}
+	// ruff rejects a call whose only argument is parenthesized.
+	if len(args) == 1 {
+		if _, ok := args[0].(*ir.Select); ok && strings.HasPrefix(out[0], "(") {
+			out[0] = out[0][1 : len(out[0])-1]
+		}
+	}
 	return name + "(" + strings.Join(out, ", ") + ")", precAtom
 }
 
@@ -175,7 +181,12 @@ func (b *body) print(e ir.Expr) (string, int) {
 					return b.match(inner) + " is None", precCompare
 				}
 			}
-			return "not " + b.operand(e.X, precNot), precNot
+			x := b.operand(e.X, precNot)
+			// A negated NaN test prints its own "not".
+			if rest, ok := strings.CutPrefix(x, "not "); ok {
+				return rest, precNot
+			}
+			return "not " + x, precNot
 		}
 		x := b.operand(e.X, precUnary)
 		if strings.HasPrefix(x, "-") {
@@ -228,11 +239,26 @@ func (b *body) print(e ir.Expr) (string, int) {
 			return b.copied(e.X), precAtom
 		}
 		if e.Type().Kind == ir.Set {
-			return "set(" + b.narrowed(e.X) + ")", precAtom
+			items := b.narrowed(e.X)
+			if displayed(e.X) && items != "[]" {
+				return "{" + items[1:len(items)-1] + "}", precAtom
+			}
+			return "set(" + items + ")", precAtom
 		}
 		return "list(" + b.each(b.expr(e.X), e.X) + ")", precAtom
 	}
 	panic(fmt.Sprintf("python: expression %T", e))
+}
+
+// displayed reports a list that prints as one display.
+func displayed(e ir.Expr) bool {
+	switch e := e.(type) {
+	case *ir.ListValue:
+		return true
+	case *ir.Binary:
+		return e.Op == ir.Add && e.Type().Kind == ir.List
+	}
+	return false
 }
 
 // newSet writes a display for listed items, else set().
@@ -243,7 +269,11 @@ func (b *body) newSet(e *ir.NewSet) string {
 		}
 		return "{" + strings.Join(b.elements(list), ", ") + "}"
 	}
-	return "set(" + b.each(b.expr(e.X), e.X) + ")"
+	items := b.each(b.expr(e.X), e.X)
+	if displayed(e.X) && items != "[]" {
+		return "{" + items[1:len(items)-1] + "}"
+	}
+	return "set(" + items + ")"
 }
 
 func (b *body) elements(list *ir.ListValue) []string {
@@ -477,6 +507,9 @@ func (b *body) library(c *ir.Call) (string, int) {
 	case ir.LowerASCII:
 		return b.call(b.helper("_ascii_lower"), c.Args[0])
 	case ir.StartsWith, ir.EndsWith, ir.Split, ir.Strip, ir.Rstrip:
+		if items, ok := literalSplit(c); ok {
+			return items, precAtom
+		}
 		return b.method(stringMethods[c.Func], c), precAtom
 	case ir.Replace:
 		x := b.operand(c.Args[0], precAtom)
@@ -641,4 +674,21 @@ func (b *body) each(iterable string, list ir.Expr) string {
 		}
 	}
 	return iterable
+}
+
+// literalSplit writes the result of splitting one constant by another.
+func literalSplit(c *ir.Call) (string, bool) {
+	if c.Func != ir.Split || len(c.Args) != 2 {
+		return "", false
+	}
+	text, first := c.Args[0].(*ir.Const)
+	sep, second := c.Args[1].(*ir.Const)
+	if !first || !second || sep.Value == "" {
+		return "", false
+	}
+	parts := strings.Split(text.Value.(string), sep.Value.(string))
+	for i, part := range parts {
+		parts[i] = strconv.Quote(part)
+	}
+	return "[" + strings.Join(parts, ", ") + "]", true
 }

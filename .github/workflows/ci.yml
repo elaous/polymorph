@@ -35,6 +35,8 @@ jobs:
         run: |
           rustup toolchain install 1.97.0 --profile minimal --component clippy,rustfmt
           rustup default 1.97.0
+      - name: Python linters
+        run: pip install ruff==0.16.9 mypy==2.3.1
       - name: C++ compilers
         run: |
           g++ --version

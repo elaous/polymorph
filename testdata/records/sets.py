@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 import operator
-from collections.abc import Iterator
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from typing import Final, NamedTuple
@@ -126,8 +125,7 @@ def lazily(s: AbstractSet[int]) -> Iterator[int]:
 
     def items() -> Iterator[int]:
         items1 = sorted(map(operator.index, s))
-        for item in items1:
-            yield item
+        yield from items1
 
     return items()
 

@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import operator
-from collections.abc import Iterator
-from collections.abc import Mapping
-from collections.abc import Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from typing import TypeVar
@@ -132,11 +130,9 @@ def copied(a: Sequence[int], flag: bool) -> Iterator[int]:
 
     def items() -> Iterator[int]:
         if flag:
-            for v in map(operator.index, a):
-                yield v
+            yield from map(operator.index, a)
         else:
-            for item in map(operator.index, a):
-                yield item
+            yield from map(operator.index, a)
 
     return items()
 
@@ -151,11 +147,9 @@ def lazy(a: Sequence[str], n: int) -> Iterator[str]:
     def items() -> Iterator[str]:
         yield ""
         if _int64(_quotient(10, n)) > 0:
-            for v in a:
-                yield v
+            yield from a
         else:
-            for item in a:
-                yield item
+            yield from a
 
     return items()
 
@@ -170,12 +164,10 @@ def split(s: str, n: int) -> Iterator[str]:
     def items() -> Iterator[str]:
         if _int64(_quotient(10, n)) > 0:
             parts = s.split(",")
-            for item in parts:
-                yield item
+            yield from parts
         else:
             parts = s.split(",")
-            for item in parts:
-                yield item
+            yield from parts
 
     return items()
 
@@ -262,8 +254,7 @@ def measured(
 
     def items() -> Iterator[int]:
         if len(a_with_a_very_long_name_that_goes_on_and_on) > 0:
-            for item in map(operator.index, a_with_a_very_long_name_that_goes_on_and_on):
-                yield item
+            yield from map(operator.index, a_with_a_very_long_name_that_goes_on_and_on)
         else:
             yield (
                 _int64(operator.index(_at(b, 1)) + len(a_with_a_very_long_name_that_goes_on_and_on))

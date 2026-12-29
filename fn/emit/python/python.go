@@ -160,13 +160,13 @@ func rawString(s string) string {
 }
 
 func (g *generator) importSource() string {
-	var plain, from, typed []string
+	var plain, from, typed, abstract []string
 	for name := range g.imports {
 		switch name {
 		case "AbstractSet":
 			from = append(from, "from collections.abc import Set as AbstractSet")
 		case "Iterator", "Mapping", "Sequence":
-			from = append(from, "from collections.abc import "+name)
+			abstract = append(abstract, name)
 		case "dataclass":
 			from = append(from, "from dataclasses import dataclass")
 		case "Final", "NamedTuple", "Protocol", "TypeVar":
@@ -174,6 +174,10 @@ func (g *generator) importSource() string {
 		default:
 			plain = append(plain, "import "+name)
 		}
+	}
+	if len(abstract) > 0 {
+		slices.Sort(abstract)
+		from = append(from, "from collections.abc import "+strings.Join(abstract, ", "))
 	}
 	if len(typed) > 0 {
 		slices.Sort(typed)

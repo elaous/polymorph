@@ -2,6 +2,7 @@ package python
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -49,6 +50,47 @@ func TestGoldenFiles(t *testing.T) {
 					t.Errorf("generated code differs from %s; rerun with UPDATE_GOLDEN=1 if the change is intended", golden)
 				}
 			}
+		})
+	}
+}
+
+// Golden files and examples are checked where the tools are installed.
+func TestToolsAccept(t *testing.T) {
+	required := os.Getenv("POLYMORPH_REQUIRE_TOOLCHAINS") == "1"
+	run := func(t *testing.T, tool string, args ...string) {
+		if _, err := exec.LookPath(tool); err != nil {
+			if required {
+				t.Fatal(err)
+			}
+			t.Skipf("%s is not on the path", tool)
+		}
+		if out, err := exec.Command(tool, args...).CombinedOutput(); err != nil {
+			t.Errorf("%v\n%s", err, out)
+		}
+	}
+	t.Run("ruff", func(t *testing.T) {
+		run(t, "ruff", "check", "--isolated", "--no-cache", "--output-format", "concise", "../../../testdata", "../../../examples")
+	})
+	var dirs []string
+	for _, pattern := range []string{"../../../testdata/*", "../../../examples/functions/*/python/*"} {
+		found, err := filepath.Glob(pattern)
+		if err != nil {
+			t.Fatal(err)
+		}
+		dirs = append(dirs, found...)
+	}
+	for _, dir := range dirs {
+		sources, err := filepath.Glob(dir + "/*.py")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(sources) == 0 {
+			continue
+		}
+		// Module names repeat between directories.
+		t.Run("mypy "+dir[len("../../../"):], func(t *testing.T) {
+			t.Parallel()
+			run(t, "mypy", append([]string{"--strict", "--cache-dir", t.TempDir()}, sources...)...)
 		})
 	}
 }
