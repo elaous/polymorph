@@ -2,6 +2,9 @@
 # Runs the generated SDK code against a local stand-in for S3.
 set -eu
 cd "$(dirname "$0")"
+# The caller's AWS settings stay out of the clients.
+unset AWS_PROFILE AWS_DEFAULT_PROFILE
+export AWS_CONFIG_FILE=/dev/null AWS_SHARED_CREDENTIALS_FILE=/dev/null
 
 go run ../../cmd/polymorph compile --lang go,python,typescript,rust,csharp --out . blob.poly
 
@@ -9,6 +12,8 @@ port_file=$(mktemp)
 python3 -I fake_s3.py >"$port_file" &
 server=$!
 trap 'kill "$server"; rm -f "$port_file"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 while [ ! -s "$port_file" ]; do
   kill -0 "$server"
   sleep 0.1

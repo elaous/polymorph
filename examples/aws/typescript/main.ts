@@ -6,6 +6,9 @@ import { S3Client } from "@aws-sdk/client-s3";
 import { upload } from "./blob.js";
 import { BlobStoreNative } from "./blob_native.js";
 
+// Without it the SDK would call AWS.
+assert.ok(process.env.S3_ENDPOINT, "S3_ENDPOINT is not set");
+
 const store = new BlobStoreNative(
   new S3Client({
     region: "us-east-1",

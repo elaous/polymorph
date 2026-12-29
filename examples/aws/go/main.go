@@ -18,6 +18,10 @@ import (
 )
 
 func main() {
+	// Without it the SDK would call AWS.
+	if os.Getenv("S3_ENDPOINT") == "" {
+		log.Fatal("S3_ENDPOINT is not set")
+	}
 	store := blobv1.NewBlobStoreNative(s3.New(s3.Options{
 		Region:       "us-east-1",
 		BaseEndpoint: aws.String(os.Getenv("S3_ENDPOINT")),

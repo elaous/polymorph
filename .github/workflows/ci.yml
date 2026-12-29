@@ -56,8 +56,10 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@v7
         with:
-          go-version-file: examples/aws/go/go.mod
-          cache-dependency-path: examples/aws/go/go.sum
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.sum
+            examples/aws/go/go.sum
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
@@ -74,7 +76,9 @@ jobs:
       - name: Run the SDK blocks against a local S3 stand-in
         run: examples/aws/test.sh
       - name: Generated code is current
-        run: git diff --exit-code examples/aws
+        run: |
+          git status --porcelain examples/aws
+          test -z "$(git status --porcelain examples/aws)"
 
   vscode:
     runs-on: ubuntu-24.04
