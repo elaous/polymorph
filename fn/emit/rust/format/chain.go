@@ -192,6 +192,8 @@ func closes(n *node, text string) bool {
 			n = n.x
 		case binary, index:
 			n = n.y
+		case literal:
+			return !single(text) && width(strings.TrimSpace(lastLine(text))) <= tab
 		default:
 			return false
 		}

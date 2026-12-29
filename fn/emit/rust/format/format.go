@@ -226,11 +226,13 @@ func (m *module) function(from int, prefix string, indent int) {
 		m.replace(from, text+";", ok)
 		return
 	}
-	open := m.peek().from
+	start, open := m.at, m.peek().from
 	body := m.parser.block()
 	block, _ := m.printer.block(body, indented(indent, 0))
 	if !ok {
-		m.keep(open)
+		// rustfmt keeps the signature but not the space after it.
+		m.keep(m.toks[start-1].to)
+		m.copied = open
 		m.replace(open, block, true)
 		return
 	}

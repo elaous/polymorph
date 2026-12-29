@@ -149,7 +149,7 @@ func (b *body) mapValue(e *ir.MapValue) *node {
 				parts[j] = b.owned(x)
 			}
 		}
-		list.kids = append(list.kids, &node{shape: entry, prec: precAtom, kids: parts})
+		list.kids = append(list.kids, &node{shape: tuple, prec: precAtom, kids: parts})
 	}
 	return callOf("BTreeMap::from", list)
 }

@@ -145,7 +145,7 @@ func TestLayoutAtEveryLength(t *testing.T) {
 					t.Fatal(err)
 				}
 				for _, text := range generated {
-					out.WriteString(text + "\n")
+					out.WriteString(unskip(text) + "\n")
 				}
 			}
 			path := filepath.Join(dir, fmt.Sprintf("%s_%s_%d.rs", name, role, by))

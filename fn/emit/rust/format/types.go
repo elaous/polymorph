@@ -155,6 +155,9 @@ func (p *printer) pattern(n *node, s shape) (string, bool) {
 	}
 	switch n.kind {
 	case mutable:
+		if name, ok := strings.CutPrefix(n.text, "mut "); ok && len(n.text) > s.width {
+			return "mut" + s.newline() + name, true
+		}
 		return n.text, true
 	case literal:
 		return n.text, s.fits(n.text)

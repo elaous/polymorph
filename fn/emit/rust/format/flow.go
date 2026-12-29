@@ -1,6 +1,9 @@
 package format
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // block prints statements on lines of their own between braces.
 func (p *printer) block(n *node, s shape) (string, bool) {
@@ -18,17 +21,53 @@ func (p *printer) block(n *node, s shape) (string, bool) {
 		text, ok := p.statement(x, at)
 		if !ok {
 			// rustfmt also keeps a statement it cannot lay out.
-			text = x.text
+			text = nest(x.text, at)
 		}
 		out.WriteString(text)
 	}
 	return out.String() + s.newline() + "}", true
 }
 
+// nest indents the lines of source that keeps its line breaks, if they still fit.
+func nest(source string, s shape) string {
+	toks, err := lex(source)
+	if err != nil || single(source) {
+		return source
+	}
+	before := strings.Split(source, "\n")
+	text := slices.Clone(before)
+	line, end := 0, len(before[0])
+	var open []int
+	starts := true
+	for _, t := range toks {
+		for t.from > end {
+			line++
+			end += 1 + len(before[line])
+			starts = true
+		}
+		opens := t.class == punctuation && strings.Contains("([{", t.text)
+		if t.class == punctuation && strings.Contains(")]}", t.text) && len(open) > 0 {
+			open = open[:len(open)-1]
+		}
+		if starts && line > 0 {
+			levels := len(slices.Compact(slices.Clone(open)))
+			text[line] = strings.Repeat(" ", s.block+s.align+tab*levels) + strings.TrimLeft(text[line], " ")
+			if width(text[line]) > maxWidth {
+				return source
+			}
+		}
+		starts = false
+		if opens {
+			open = append(open, line)
+		}
+	}
+	return strings.Join(text, "\n")
+}
+
 func (p *printer) inlineBlock(n *node, s shape) (string, bool) {
 	text, ok := p.block(n, s)
 	if x := sole(n); ok && x != nil && lines(text) <= 3 {
-		if inner, ok := p.expr(x, s); ok && single(inner) && len(inner)+4 <= s.width {
+		if inner, ok := p.print(x, s, true); ok && single(inner) && len(inner)+4 <= s.width {
 			return "{ " + inner + " }", true
 		}
 	}
@@ -144,8 +183,8 @@ func (p *printer) inlineBranch(n *node, cond string, room int) (string, bool) {
 		return "", false
 	}
 	room -= len(cond) + len("if  {  } else {  }")
-	then, okThen := p.expr(x, shape{width: room})
-	other, okOther := p.expr(y, shape{width: room - len(then)})
+	then, okThen := p.print(x, shape{width: room}, true)
+	other, okOther := p.print(y, shape{width: room - len(then)}, true)
 	if !okThen || !okOther || !single(then) || !single(other) {
 		return "", false
 	}

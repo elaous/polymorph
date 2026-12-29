@@ -104,7 +104,7 @@ func (p *printer) inlineBody(x *node, s shape) (string, bool) {
 func (p *printer) braced(head string, x stmt, s shape) (string, bool) {
 	switch x.value.kind {
 	case call, binary, cast, assign, member, index, between, try:
-		if !blockLike(leftmost(x.value)) {
+		if blockLike(leftmost(x.value)) {
 			return "", false
 		}
 	}

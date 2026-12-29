@@ -483,19 +483,7 @@ func (g *generator) host(out *strings.Builder, h *ir.HostService) {
 			params = append(params, names.Unique(ident(snake(p.Name)))+": "+g.borrowedType(p.Type))
 		}
 		result := "impl std::future::Future<Output = Result<" + g.typeName(m.Result) + ", Self::Error>>"
-		head := pad(tab) + "fn " + g.methods[m] + "("
-		line := head + strings.Join(params, ", ") + ") -> " + result + ";"
-		if width(line) > maxWidth {
-			line = head + "\n"
-			for _, p := range params {
-				line += pad(2*tab) + p + ",\n"
-			}
-			line += pad(tab) + ") -> " + result + ";"
-		} else if width(line) == maxWidth {
-			// rustfmt moves only the result at exactly the limit.
-			line = head + strings.Join(params, ", ") + ")\n" + pad(2*tab) + "-> " + result + ";"
-		}
-		out.WriteString(line + "\n")
+		fmt.Fprintf(out, "    fn %s(%s) -> %s;\n", g.methods[m], strings.Join(params, ", "), result)
 	}
 	out.WriteString("}\n")
 }
