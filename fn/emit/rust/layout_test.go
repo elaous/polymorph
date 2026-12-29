@@ -8,12 +8,11 @@ import (
 	"reflect"
 	"regexp"
 	"runtime"
-	"slices"
 	"strings"
-	"sync"
 	"testing"
 
 	"github.com/elaous/polymorph/fn/emit"
+	"github.com/elaous/polymorph/fn/emit/rust/format"
 	"github.com/elaous/polymorph/fn/internal/testfiles"
 	"github.com/elaous/polymorph/fn/ir"
 	"github.com/elaous/polymorph/fn/load"
@@ -85,17 +84,23 @@ func identifiers(file *ir.File) []identifier {
 	return out
 }
 
-// lengthen pads the names of one role, or of all.
+// lengthen pads the names of one role, of all, or each by its own length.
 func lengthen(names []identifier, role string, by int) {
-	for _, n := range names {
+	for i, n := range names {
 		*n.at = n.base
-		if role == "all" || role == n.role {
-			pad := "q"
-			if strings.ToUpper(n.base) == n.base {
-				pad = "Q"
-			}
-			*n.at += strings.Repeat(pad, by)
+		length := by
+		switch role {
+		case n.role, "all":
+		case "mixed":
+			length = (by + 37*i) % longest
+		default:
+			continue
 		}
+		pad := "q"
+		if strings.ToUpper(n.base) == n.base {
+			pad = "Q"
+		}
+		*n.at += strings.Repeat(pad, length)
 	}
 }
 
@@ -114,6 +119,7 @@ func lowered(t *testing.T, source string) *ir.File {
 
 // TestLayoutAtEveryLength compares the layout with rustfmt as names grow.
 func TestLayoutAtEveryLength(t *testing.T) {
+	t.Parallel()
 	if _, err := exec.LookPath("rustfmt"); err != nil {
 		if os.Getenv("POLYMORPH_REQUIRE_TOOLCHAINS") == "1" {
 			t.Fatal("rustfmt is required", err)
@@ -124,71 +130,99 @@ func TestLayoutAtEveryLength(t *testing.T) {
 	if err != nil || len(goldens) == 0 {
 		t.Fatal("no test files", err)
 	}
+	shapes := []string{"testdata/shapes.poly"}
+	matrix := map[string]struct{ sources, roles []string }{
+		"shapes":  {shapes, []string{"all", "mixed", "function", "param", "local", "type"}},
+		"goldens": {goldens, []string{"all", "mixed"}},
+	}
 	dir := t.TempDir()
-	var written []string
-	// matrix writes the sources at each length into one file.
-	matrix := func(name, role string, sources []string) {
-		var files []*ir.File
-		var names [][]identifier
-		for _, source := range sources {
-			file := lowered(t, source)
-			if emit.Missing("rust", file) == "" {
-				files, names = append(files, file), append(names, identifiers(file))
-			}
-		}
-		for by := range longest {
-			var out strings.Builder
-			for i, file := range files {
-				lengthen(names[i], role, by)
-				generated, err := Emitter{}.Emit(file)
-				if err != nil {
-					t.Fatal(err)
+	workers := runtime.NumCPU()
+	for name, m := range matrix {
+		for worker := range workers {
+			t.Run(fmt.Sprintf("%s_%d", name, worker), func(t *testing.T) {
+				t.Parallel()
+				// Each worker renames its own copy.
+				var files []*ir.File
+				var names [][]identifier
+				for _, source := range m.sources {
+					file := lowered(t, source)
+					if emit.Missing("rust", file) == "" && len(emit.Natives(file, "rust")) == 0 {
+						files, names = append(files, file), append(names, identifiers(file))
+					}
 				}
-				for _, text := range generated {
-					out.WriteString(unskip(text) + "\n")
+				for by := worker; by < longest; by += workers {
+					var out strings.Builder
+					for i, file := range files {
+						for _, role := range m.roles {
+							lengthen(names[i], role, by)
+							generated, err := Emitter{}.Emit(file)
+							if err != nil {
+								t.Fatal(err)
+							}
+							for _, text := range generated {
+								out.WriteString(unskip(text) + "\n")
+							}
+						}
+					}
+					path := filepath.Join(dir, fmt.Sprintf("%s_%d.rs", name, by))
+					if err := os.WriteFile(path, []byte(strings.TrimSuffix(out.String(), "\n")), 0o644); err != nil {
+						t.Fatal(err)
+					}
+					differ(t, path)
 				}
-			}
-			path := filepath.Join(dir, fmt.Sprintf("%s_%s_%d.rs", name, role, by))
-			if err := os.WriteFile(path, []byte(strings.TrimSuffix(out.String(), "\n")), 0o644); err != nil {
-				t.Fatal(err)
-			}
-			written = append(written, path)
+			})
 		}
 	}
-	for _, role := range []string{"all", "function", "param", "local", "type"} {
-		matrix("shapes", role, []string{"testdata/shapes.poly"})
+}
+
+// differ fails if rustfmt would change a file.
+func differ(t *testing.T, path string) {
+	t.Helper()
+	out, err := exec.Command("rustfmt", "--edition", "2021", "--check", path).CombinedOutput()
+	if err != nil {
+		t.Errorf("%s: %v in %d places\n%.3000s", filepath.Base(path), err, len(hunk.FindAll(out, -1)), out)
 	}
-	matrix("goldens", "all", goldens)
-	differ(t, written)
 }
 
 var hunk = regexp.MustCompile(`(?m)^Diff in `)
 
-// differ reports the files that rustfmt would change.
-func differ(t *testing.T, files []string) {
-	t.Helper()
-	var wait sync.WaitGroup
-	var lock sync.Mutex
-	var failed []string
-	hunks, total := 0, len(files)
-	for batch := range slices.Chunk(files, (total+runtime.NumCPU()-1)/runtime.NumCPU()) {
-		wait.Go(func() {
-			for _, file := range batch {
-				out, err := exec.Command("rustfmt", "--edition", "2021", "--check", file).CombinedOutput()
-				if err == nil {
-					continue
-				}
-				lock.Lock()
-				failed, hunks = append(failed, string(out)), hunks+len(hunk.FindAll(out, -1))
-				lock.Unlock()
-			}
-		})
+// TestLayoutIgnoresLineBreaks restores the golden files from joined lines.
+func TestLayoutIgnoresLineBreaks(t *testing.T) {
+	goldens, err := filepath.Glob("../../../testdata/*/*.rs")
+	if err != nil || len(goldens) == 0 {
+		t.Fatal("no golden files", err)
 	}
-	wait.Wait()
-	for _, out := range failed[:min(len(failed), 5)] {
-		t.Errorf("%.3000s", out)
+	for _, golden := range goldens {
+		data, err := os.ReadFile(golden)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Native blocks are arbitrary Rust.
+		if strings.Contains(string(data), "_native") || strings.HasSuffix(golden, "_native.rs") {
+			continue
+		}
+		want := unskip(string(data))
+		got, err := format.Source(join(want))
+		if err != nil {
+			t.Errorf("%s: %v", golden, err)
+		} else if got != want {
+			t.Errorf("%s: the layout depends on line breaks", golden)
+		}
 	}
-	if len(failed) > 0 {
-		t.Errorf("rustfmt changes %d of %d files in %d places", len(failed), total, hunks)
+}
+
+// join puts each function body on the line that opens it.
+func join(text string) string {
+	var out strings.Builder
+	inside := false
+	for line := range strings.SplitSeq(text, "\n") {
+		plain := strings.Contains(line, "fn ") && !strings.HasPrefix(line, " ") && !strings.HasPrefix(line, "/")
+		inside = inside && line != "}" || plain
+		if inside {
+			out.WriteString(strings.TrimSpace(line) + " ")
+			continue
+		}
+		out.WriteString(line + "\n")
 	}
+	return strings.TrimSuffix(out.String(), "\n")
 }

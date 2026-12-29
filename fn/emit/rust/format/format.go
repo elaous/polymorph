@@ -4,6 +4,8 @@
 package format
 
 import (
+	"errors"
+	"slices"
 	"strings"
 )
 
@@ -12,14 +14,33 @@ const rounds = 4
 
 // Source lays out a module.
 func Source(src string) (string, error) {
+	out := src
 	for range rounds {
-		out, err := once(src)
-		if err != nil || out == src {
-			return out, err
+		next, err := once(out)
+		if err != nil {
+			return "", err
 		}
-		src = out
+		if next == out {
+			break
+		}
+		out = next
 	}
-	return src, nil
+	if !slices.Equal(essence(src), essence(out)) {
+		return "", errors.New("the layout changes the code")
+	}
+	return out, nil
+}
+
+// essence is the tokens of a source without those that a layout may add.
+func essence(src string) []string {
+	toks, _ := lex(src)
+	var out []string
+	for _, t := range toks {
+		if t.class != punctuation || !strings.Contains(",{}", t.text) {
+			out = append(out, t.text)
+		}
+	}
+	return out
 }
 
 func once(src string) (out string, err error) {

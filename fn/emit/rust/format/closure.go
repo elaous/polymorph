@@ -22,7 +22,7 @@ func (p *printer) closure(n *node, s shape) (string, bool) {
 		return head + " " + text, ok
 	}
 	if n.result == nil {
-		inner := stmt{value: n.x}
+		inner := stmt{value: n.x, text: n.source}
 		for single(head) && sole(inner.value) != nil {
 			inner = inner.value.stmts[0]
 		}
@@ -144,7 +144,7 @@ func loops(x *node) bool {
 
 // lastClosure prints a closure on the line of the call that takes it.
 func (p *printer) lastClosure(n *node, s shape) (string, bool) {
-	body := stmt{value: n.x}
+	body := stmt{value: n.x, text: n.source}
 	if sole(n.x) != nil {
 		body = n.x.stmts[0]
 	}
