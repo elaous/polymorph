@@ -43,5 +43,7 @@ var isSystemHeader = func() map[string]bool {
 
 // shadows reports a header that -I would find before the system's.
 func shadows(name string) bool {
-	return isSystemHeader[name] || path.Dir(name) == "bits"
+	dir := path.Dir(name)
+	// Their contents differ by architecture.
+	return isSystemHeader[name] || dir == "bits" || dir == "asm"
 }

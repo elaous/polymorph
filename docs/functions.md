@@ -377,7 +377,8 @@ never changes without an error.
   headers declare, such as `log`, `system`, `abs`, `exit`, `div` or `size_t`, or a macro such as `linux` or
   `st_mtime`. A C++ keyword gets a trailing `_` as before.
 - C++: the header path, such as `math.h` for `math.proto` without a package, MUST NOT be that of a C or POSIX
-  system header, nor lie in `bits/`: with `-I` on the output directory it would be found first.
+  system header, nor lie in `bits/` or `asm/`: with `-I` on the output directory it would be found first. The whole
+  path counts, so `sys/stat.h` is rejected and `a/math.h` is not.
 - Go: the file name MUST NOT start with `_` or `.`, nor end in `_test`, `_<os>` or `_<arch>`, such as
   `x_linux.poly`: `go build` would leave the generated file out on some or all platforms.
 - Python: the top-level module, `math` for `package math` and `math_v1` for `package math.v1`, MUST NOT be a

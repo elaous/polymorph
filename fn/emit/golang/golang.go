@@ -41,7 +41,7 @@ type generator struct {
 func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 	base := file.Base()
 	if excludedByGo(base) {
-		return nil, fmt.Errorf("file %s: go build would skip %s.go on some or all platforms; rename the file",
+		return nil, fmt.Errorf("file %s: go build would skip %s.go on some or all platforms; rename the file, or the package when several files compile together",
 			file.Source, base)
 	}
 	g := newGenerator(file)
