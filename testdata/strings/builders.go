@@ -5,6 +5,7 @@ package buildersv1
 import (
 	"bytes"
 	"errors"
+	"regexp"
 	"strings"
 	"unicode/utf8"
 )
@@ -12,6 +13,11 @@ import (
 var (
 	errIndex = errors.New("index out of range")
 	errUTF8  = errors.New("invalid UTF-8")
+)
+
+var (
+	accPattern  = regexp.MustCompile(`^[a-c]*,?[^,]{0,3}x?$`)
+	accPattern1 = regexp.MustCompile(`^[^,]+a{2,}[😀é]?$`)
 )
 
 func Listed(items []string) string {
@@ -760,6 +766,299 @@ func FailingSize(parts [][]byte) (string, error) {
 	return acc, nil
 }
 
+func PartlyUsed(items []string) string {
+	acc := ""
+	for _, x := range items {
+		t := acc
+		for _, y := range items {
+			t += y
+		}
+		if !(x == "") {
+			acc = t
+		}
+	}
+	return acc
+}
+
+func PartlySuffixed(items []string) string {
+	acc := "é"
+	for _, x := range items {
+		t := acc + ","
+		for _, y := range items {
+			t += y
+		}
+		if x == "a" {
+			acc += ";"
+		} else {
+			acc = t + "."
+		}
+	}
+	return acc
+}
+
+func PartlySized(items []string) string {
+	acc := ""
+	for _, x := range items {
+		t := acc + x
+		for _, y := range items {
+			t += y
+		}
+		if !(utf8.RuneCountInString(t) > 8) {
+			acc = t
+		}
+	}
+	return acc
+}
+
+func PartlyBytes(parts [][]byte) []byte {
+	acc := []byte("")
+	for _, x := range parts {
+		t := acc
+		for _, y := range parts {
+			t = concat(concat(t, y), []byte("."))
+		}
+		if !bytes.Equal(x, []byte("")) {
+			acc = t
+		}
+	}
+	return acc
+}
+
+func PartlyNested(items []string) string {
+	acc := ""
+	for _, x := range items {
+		t := acc
+		for range items {
+			deep := t
+			for _, z := range items {
+				deep += z
+			}
+			t = deep
+		}
+		if !(x == "") {
+			acc = t
+		}
+	}
+	return acc
+}
+
+func HasMark(items []string) string {
+	acc := ""
+	for _, x := range items {
+		if strings.Contains(acc, "aa") || strings.Contains(acc, "😀") {
+			acc += x + ";"
+		} else {
+			acc += x
+		}
+	}
+	return acc
+}
+
+func HasItem(items []string) string {
+	acc := "ab"
+	for _, x := range items {
+		if strings.Contains(acc, x) {
+			acc += "."
+		} else {
+			acc += x
+		}
+	}
+	return acc
+}
+
+func HasPart(items []string) string {
+	acc := ""
+	for _, x := range items {
+		if strings.Contains(acc, x+"a") || strings.Contains(acc, x+x) {
+			acc += ";"
+		} else {
+			acc += x + "a"
+		}
+	}
+	return acc
+}
+
+func HasNothing(items []string) string {
+	acc := ""
+	for _, x := range items {
+		if strings.Contains(acc, "") {
+			acc += x
+		} else {
+			acc += ";"
+		}
+	}
+	return acc
+}
+
+func StillMatching(items []string) string {
+	acc := ""
+	for _, x := range items {
+		if accPattern.MatchString(acc) {
+			acc += x
+		} else {
+			acc += ";"
+		}
+	}
+	return acc
+}
+
+func MatchingWide(items []string) string {
+	acc := ""
+	for _, x := range items {
+		if accPattern1.MatchString(acc) {
+			acc += ","
+		} else {
+			acc += x
+		}
+	}
+	return acc
+}
+
+func FieldCount(items []string) string {
+	acc := ""
+	for _, x := range items {
+		if len(strings.Split(acc, ",")) > 3 {
+			acc += x
+		} else {
+			acc += "," + x
+		}
+	}
+	return acc
+}
+
+func PairCount(items []string) string {
+	acc := "aaa"
+	for _, x := range items {
+		if len(strings.Split(acc, "aa")) < 4 {
+			acc += x + "a"
+		} else {
+			acc += x
+		}
+	}
+	return acc
+}
+
+func ReplacedSize(items []string) string {
+	acc := ""
+	for _, x := range items {
+		if utf8.RuneCountInString(strings.ReplaceAll(acc, "aa", "é")) > 6 || utf8.RuneCountInString(strings.ReplaceAll(acc, "a", "😀b")) < 3 {
+			acc += "a"
+		} else {
+			acc += x
+		}
+	}
+	return acc
+}
+
+func ReplacedSame(items []string) string {
+	acc := ""
+	for _, x := range items {
+		if utf8.RuneCountInString(strings.ReplaceAll(acc, "a", "b")) > 4 {
+			acc += ";"
+		} else {
+			acc += x
+		}
+	}
+	return acc
+}
+
+func StrippedSize(items []string) string {
+	acc := " "
+	for _, x := range items {
+		if utf8.RuneCountInString(strings.Trim(acc, " a")) > 3 {
+			acc += " " + x
+		} else {
+			acc += x + "a"
+		}
+	}
+	return acc
+}
+
+func TrimmedEndSize(items []string) string {
+	acc := ""
+	for _, x := range items {
+		if utf8.RuneCountInString(strings.TrimRight(acc, "😀,")) > 2 {
+			acc += x
+		} else {
+			acc += "é😀,"
+		}
+	}
+	return acc
+}
+
+func LowerSize(items []string) string {
+	acc := ""
+	for _, x := range items {
+		if utf8.RuneCountInString(lowerASCII(acc)) > 5 {
+			acc += "L"
+		} else {
+			acc += x
+		}
+	}
+	return acc
+}
+
+func LowerEqual(items []string) string {
+	acc := "A"
+	for _, x := range items {
+		if lowerASCII(acc) == x || x+"a" != lowerASCII(acc) {
+			acc += x
+		} else {
+			acc += "B"
+		}
+	}
+	return acc
+}
+
+func LowerEnds(items []string) string {
+	acc := ""
+	for _, x := range items {
+		if strings.HasSuffix(lowerASCII(acc), x) || strings.HasPrefix(lowerASCII(acc), x+"a") {
+			acc += "Q"
+		} else {
+			acc += x + "A"
+		}
+	}
+	return acc
+}
+
+func LowerSearched(items []string) string {
+	acc := "AB"
+	for _, x := range items {
+		if strings.Contains(lowerASCII(acc), x) || len(strings.Split(lowerASCII(acc), "q")) > 2 {
+			acc += "Q"
+		} else {
+			acc += x
+		}
+	}
+	return acc
+}
+
+func LowerTwice(items []string) string {
+	acc := ""
+	for _, x := range items {
+		if utf8.RuneCountInString(lowerASCII(lowerASCII(acc))) > 3 && !strings.Contains(lowerASCII(lowerASCII(acc)), x) {
+			acc += "a"
+		} else {
+			acc += x
+		}
+	}
+	return acc
+}
+
+func BoundNeedle(items []string) string {
+	acc := ""
+	for _, x := range items {
+		n := x + "a"
+		if strings.Contains(acc, n) || acc == n {
+			acc += "b"
+		} else {
+			acc += n
+		}
+	}
+	return acc
+}
+
 func at[T any](s []T, i int64) (T, error) {
 	if i < 0 || i >= int64(len(s)) {
 		var zero T
@@ -777,4 +1076,14 @@ func decode(b []byte) (string, error) {
 		return "", errUTF8
 	}
 	return string(b), nil
+}
+
+// lowerASCII lowers A to Z alone.
+func lowerASCII(s string) string {
+	return strings.Map(func(r rune) rune {
+		if 'A' <= r && r <= 'Z' {
+			return r + 'a' - 'A'
+		}
+		return r
+	}, s)
 }

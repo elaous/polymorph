@@ -18,6 +18,9 @@ func (b *body) loop(s ir.Stmt, write func()) {
 			b.counts[v] = b.unique(strings.TrimPrefix(b.vars[v], "@") + "Length")
 			b.line("var %s = %s(%s);", b.counts[v], b.use(codePointCount), b.vars[v])
 		}
+		for _, w := range watches(s, v) {
+			b.startWatch(v, w)
+		}
 		// Reads in the loop see the buffer as a span.
 		if v.Type.Kind == ir.Bytes {
 			reps[v], b.reps[v] = b.reps[v], repSpan
@@ -29,6 +32,7 @@ func (b *body) loop(s ir.Stmt, write func()) {
 			b.reps[v] = held
 		}
 		delete(b.counts, v)
+		delete(b.watched, v)
 		b.finishBuilder(v)
 	}
 }
@@ -62,8 +66,9 @@ func onlyAppended(loop ir.Stmt, v *ir.Var) bool {
 	appends := 0
 	changing := map[*ir.Var]bool{}
 	ir.Walk([]ir.Stmt{loop}, func(s ir.Stmt) {
-		target, _ := assigned(s)
-		changing[target] = true
+		if a, ok := s.(*ir.Assign); ok {
+			changing[a.Var] = true
+		}
 	}, func(ir.Expr) {})
 	var served func(stmts []ir.Stmt) bool
 	served = func(stmts []ir.Stmt) bool {
@@ -100,6 +105,12 @@ func answers(e ir.Expr, v *ir.Var, changing map[*ir.Var]bool) bool {
 	}
 	if empty, _, ok := emptiness(e); ok && empty == v {
 		return true
+	}
+	if r, ok := readOf(e, v); ok {
+		return !slices.ContainsFunc(r.operands, func(o ir.Expr) bool {
+			return slices.ContainsFunc(mentioned(o), func(u *ir.Var) bool { return changing[u] }) ||
+				!answers(o, v, changing)
+		})
 	}
 	operands := ir.Operands(e)
 	switch e := e.(type) {
@@ -171,6 +182,9 @@ func counted(loop ir.Stmt, v *ir.Var) bool {
 		if empty, _, ok := emptiness(e); ok && empty == v {
 			return false
 		}
+		if r, ok := readOf(e, v); ok && r.count {
+			return true
+		}
 		if n, ok := e.(*ir.RuneCount); ok {
 			if _, ok := measured(n.X, v); ok {
 				return true
@@ -229,7 +243,7 @@ func (b *body) finishBuilder(v *ir.Var) {
 func (b *body) append(v *ir.Var, parts []ir.Expr) {
 	builder, count := b.builders[v], b.counts[v]
 	// Later parts must not see earlier appends.
-	save := count != "" || slices.ContainsFunc(parts[1:], func(p ir.Expr) bool { return reads(p, v) })
+	save := count != "" || b.watched[v] != nil || slices.ContainsFunc(parts[1:], func(p ir.Expr) bool { return reads(p, v) })
 	texts := make([]string, len(parts))
 	var counts []string
 	for i, part := range parts {
@@ -266,10 +280,16 @@ func (b *body) append(v *ir.Var, parts []ir.Expr) {
 	if count != "" {
 		b.line("%s += %s;", count, strings.Join(counts, " + "))
 	}
+	b.feed(v, texts)
 }
 
 // size is the size of a built value plus what follows it.
 func (b *body) size(e ir.Expr) (string, bool) {
+	if x := unlowered(e); x != e {
+		if r, ok := x.(*ir.Ref); ok && b.counts[r.Var] != "" {
+			return b.counts[r.Var], true
+		}
+	}
 	head, parts := chain(e)
 	r, ok := head.(*ir.Ref)
 	if !ok || b.builders[r.Var] == "" {
@@ -307,6 +327,12 @@ func (b *body) size(e ir.Expr) (string, bool) {
 
 // built is the builder holding the string that e reads.
 func (b *body) built(e ir.Expr) (string, bool) {
+	for v, states := range b.watched {
+		if lowered, ok := viewOf(e, v); ok && lowered {
+			name, ok := states[watch{kind: watchLower, lowered: true}]
+			return name, ok
+		}
+	}
 	r, ok := e.(*ir.Ref)
 	if !ok || r.Var.Type.Kind != ir.String || b.builders[r.Var] == "" {
 		return "", false

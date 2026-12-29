@@ -144,6 +144,53 @@ namespace builders::v1 {
 [[nodiscard]] std::string FailingSize(
     std::span<const std::vector<std::uint8_t>> parts);
 
+[[nodiscard]] std::string PartlyUsed(std::span<const std::string> items);
+
+[[nodiscard]] std::string PartlySuffixed(std::span<const std::string> items);
+
+[[nodiscard]] std::string PartlySized(std::span<const std::string> items);
+
+[[nodiscard]] std::vector<std::uint8_t> PartlyBytes(
+    std::span<const std::vector<std::uint8_t>> parts);
+
+[[nodiscard]] std::string PartlyNested(std::span<const std::string> items);
+
+[[nodiscard]] std::string HasMark(std::span<const std::string> items);
+
+[[nodiscard]] std::string HasItem(std::span<const std::string> items);
+
+[[nodiscard]] std::string HasPart(std::span<const std::string> items);
+
+[[nodiscard]] std::string HasNothing(std::span<const std::string> items);
+
+[[nodiscard]] std::string StillMatching(std::span<const std::string> items);
+
+[[nodiscard]] std::string MatchingWide(std::span<const std::string> items);
+
+[[nodiscard]] std::string FieldCount(std::span<const std::string> items);
+
+[[nodiscard]] std::string PairCount(std::span<const std::string> items);
+
+[[nodiscard]] std::string ReplacedSize(std::span<const std::string> items);
+
+[[nodiscard]] std::string ReplacedSame(std::span<const std::string> items);
+
+[[nodiscard]] std::string StrippedSize(std::span<const std::string> items);
+
+[[nodiscard]] std::string TrimmedEndSize(std::span<const std::string> items);
+
+[[nodiscard]] std::string LowerSize(std::span<const std::string> items);
+
+[[nodiscard]] std::string LowerEqual(std::span<const std::string> items);
+
+[[nodiscard]] std::string LowerEnds(std::span<const std::string> items);
+
+[[nodiscard]] std::string LowerSearched(std::span<const std::string> items);
+
+[[nodiscard]] std::string LowerTwice(std::span<const std::string> items);
+
+[[nodiscard]] std::string BoundNeedle(std::span<const std::string> items);
+
 }  // namespace builders::v1
 
 #endif  // BUILDERS_V1_BUILDERS_H_
