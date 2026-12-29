@@ -5,10 +5,12 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/elaous/polymorph/fn/compile"
+	"github.com/elaous/polymorph/fn/conformance"
 )
 
 const nativeOutput = `a 2
@@ -169,5 +171,39 @@ func golden(t *testing.T, sources map[string]string) {
 	}
 	if found != 3 {
 		t.Errorf("%d host implementations", found)
+	}
+}
+
+// Blocks in functions must answer as their CEL bodies do in cel-go.
+func TestNativeFunctionBlocksMatchCEL(t *testing.T) {
+	for _, runner := range conformance.Runners() {
+		if !slices.Contains([]string{"go", "python", "typescript"}, runner.Language()) {
+			continue
+		}
+		t.Run(runner.Language(), func(t *testing.T) {
+			for _, tool := range runner.Tools() {
+				if _, err := exec.LookPath(tool); err != nil {
+					if os.Getenv("POLYMORPH_REQUIRE_TOOLCHAINS") == "1" {
+						t.Fatalf("%s is required: %v", tool, err)
+					}
+					t.Skipf("%s is not on the path", tool)
+				}
+			}
+			result, err := conformance.Check("testdata/native/text.poly", runner, 1, t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			for i, m := range result.Mismatches {
+				if i == 10 {
+					break
+				}
+				t.Error(m)
+			}
+			for name, succeeded := range result.Succeeded {
+				if succeeded == 0 {
+					t.Errorf("no input of %s succeeded", name)
+				}
+			}
+		})
 	}
 }

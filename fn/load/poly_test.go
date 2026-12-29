@@ -546,15 +546,22 @@ func TestPolyNamedResults(t *testing.T) {
 	}
 }
 
-func TestPolyRejectsNativeBlocks(t *testing.T) {
-	_, err := one(t, `function f() -> bool {
+func TestPolyLoadsFunctionBlocks(t *testing.T) {
+	file, err := one(t, `native go imports {
+  import "strings"
+}
+
+function f() -> bool {
   native go {
     return true
   }
   true
 }
 `)
-	if err == nil || !strings.Contains(err.Error(), "t.poly:3:3: native blocks in a function are not supported yet") {
-		t.Errorf("got %v", err)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(file.NativeImports["go"]) != 1 || file.Functions[0].Natives["go"].Text != "return true" {
+		t.Errorf("got %v and %v", file.NativeImports, file.Functions[0].Natives)
 	}
 }

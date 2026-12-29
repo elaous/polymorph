@@ -1,0 +1,108 @@
+package text.v1
+
+native go imports {
+  import "strings"
+  import "unicode/utf8"
+}
+
+native python imports {
+  import itertools
+}
+
+struct Item {
+  name: string
+  count: int64
+}
+
+// has_prefix reports whether s starts with prefix.
+function has_prefix(s: string, prefix: string) -> bool {
+  native go {
+    return strings.HasPrefix(s, prefix)
+  }
+  native typescript {
+    return s.startsWith(prefix);
+  }
+  native python {
+    return s.startswith(prefix)
+  }
+  s.startsWith(prefix)
+}
+
+// code_points counts the characters of a short text.
+function code_points(s: string) -> int64 {
+  require size(s) < 6, "the text is too long"
+  native go {
+    return int64(utf8.RuneCountInString(s))
+  }
+  native typescript {
+    return BigInt([...s].length);
+  }
+  native python {
+    return len(s)
+  }
+  int64(size(s))
+}
+
+private function halve(n: int64) -> int64 {
+  native go {
+    return n / 2
+  }
+  native typescript {
+    return n / 2n;
+  }
+  native python {
+    return n // 2 if n >= 0 else -(-n // 2)
+  }
+  n / 2
+}
+
+function half_of(a: int64) -> int64 { halve(a) }
+
+function positive(a: list<int64>) -> list<int64> {
+  native go {
+    out := make([]int64, 0, len(a))
+    for _, x := range a {
+      if x > 0 {
+        out = append(out, x)
+      }
+    }
+    return out
+  }
+  native typescript {
+    return Array.from(a).filter((x) => x > 0n);
+  }
+  native python {
+    return list(itertools.compress(a, [x > 0 for x in a]))
+  }
+  a.filter(x, x > 0)
+}
+
+function twice(data: bytes) -> bytes {
+  native go {
+    return append(append([]byte{}, data...), data...)
+  }
+  native typescript {
+    const out = new Uint8Array(data.length * 2);
+    out.set(data);
+    out.set(data, data.length);
+    return out;
+  }
+  native python {
+    return bytes(data) * 2
+  }
+  data + data
+}
+
+function halved(item: Item) -> Item {
+  native go {
+    return Item{Name: item.Name, Count: item.Count / 2}
+  }
+  native typescript {
+    return { name: item.name, count: item.count / 2n };
+  }
+  native python {
+    count = item.count // 2 if item.count >= 0 else -(-item.count // 2)
+    return Item(name=item.name, count=count)
+  }
+  Item{name: item.name, count: item.count / 2}
+}

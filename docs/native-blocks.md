@@ -1,8 +1,9 @@
 # Native blocks
 
-Status: steps 1 and 2 of [section 9](#9-order-of-work) are built: host blocks compile to Go, TypeScript and Python.
-Blocks in functions, `polymorph verify` and the other languages are not built. An example with its output is in
-[fn/conformance/testdata/native](../fn/conformance/testdata/native/blob.poly). The choices still open are in
+Status: steps 1 to 4 of [section 9](#9-order-of-work) are built: blocks in host methods and in functions compile to
+Go, TypeScript and Python, and `polymorph verify` checks function blocks. Rust, C++ and C# are not built. Examples
+are in [fn/conformance/testdata/native](../fn/conformance/testdata/native/blob.poly): `blob.poly` for hosts, with
+its output, and `text.poly` for functions. The choices still open are in
 [section 10](#10-choices-still-open).
 
 A native block is code in one target language, written inside a `.poly` file. polymorph copies it into that
@@ -123,6 +124,10 @@ function has_prefix(s: string, prefix: string) -> bool {
 - A block MUST NOT change a parameter, or return one or a view of one. Results are new, as
   [functions.md](functions.md#strings-and-bytes) requires.
 - `let`, named results and `stream` results MUST be rejected together with blocks, for now.
+- A method of the generated output calls the helper after the `require` checks. The helper is `<name>Native` in Go
+  and TypeScript and `_<name>_native` in Python, and joins the collision check.
+- `polymorph verify` builds the helper with that language's standard library only. A block that imports anything
+  else cannot be verified.
 
 ## 3. A language without a block
 

@@ -13,6 +13,9 @@ func TestNativeProblems(t *testing.T) {
 	host := func(body string) string {
 		return "package t.v1\nhost H {\n" + body + "\n}\n"
 	}
+	function := func(params, result, body string) string {
+		return "package t.v1\nfunction f(" + params + ") -> " + result + " {\n  native go {\n    return 0\n  }\n  " + body + "\n}\n"
+	}
 	method := host("  function f() -> int64 {\n    native go {\n      return 1, nil\n    }\n  }")
 	for _, c := range []struct {
 		source, language, want string
@@ -30,10 +33,16 @@ func TestNativeProblems(t *testing.T) {
 			`"a b" is not a Go type`},
 		{method + "struct HNative { a: int8 }\n", "go", "the same name as"},
 		{method + "function new_h_native() -> bool { true }\n", "go", "the same name as"},
-		{"package t.v1\nfunction f() -> bool {\n  native go {\n    return true\n  }\n  true\n}\n", "go",
-			"t.poly:3:3: native blocks in a function are not supported yet"},
-		{"package t.v1\nnative go imports {\n  import \"os\"\n}\nfunction f() -> bool { true }\n", "go",
-			"t.poly:2:1: native blocks in a function are not supported yet"},
+		{strings.ReplaceAll(function("a: int64", "int64", "a / 2"), "native go", "native rust"), "rust", "rust: native blocks is not supported yet"},
+		{function("a: int64", "int64", "a + 1"), "go", "a function with native blocks cannot fail outside require"},
+		{function("s: list<int64>", "int64", "s[0]"), "go", "a function with native blocks cannot fail outside require"},
+		{function("a: int64", "int64", "let b = a / 2\n  b"), "go", "let comes before the native blocks"},
+		{function("a: int64", "stream<int64>", "[a]"), "go", "a function with native blocks cannot return a stream"},
+		{function("a: int64", "(x: int64, y: int64)", "(a, a)"), "go", "a function with native blocks cannot name its results"},
+		{"package t.v1\nhost H { function g() -> bool }\n" + strings.TrimPrefix(function("", "bool", "g()"), "package t.v1\n"), "go",
+			"a function with native blocks cannot"},
+		{function("a: int64", "int64", "a") + "function f_native() -> bool { true }\n", "go", "the same name as"},
+		{"package t.v1\nfunction f() -> bool {\n  native go {\n    return +\n  }\n  true\n}\n", "go", "go: t.poly:4:"},
 	} {
 		path := filepath.Join(t.TempDir(), "t.poly")
 		if err := os.WriteFile(path, []byte(c.source), 0o600); err != nil {
@@ -231,5 +240,51 @@ host H {
 		if !strings.Contains(out, "from collections.abc import "+name+"\n") {
 			t.Errorf("missing import of %s in:\n%s", name, out)
 		}
+	}
+}
+
+func TestNativeFunctionOutput(t *testing.T) {
+	const source = `package t.v1
+
+native go imports {
+  import "strings"
+}
+
+private function inner(s: string) -> string {
+  native go {
+    return strings.ToLower(s)
+  }
+  s.lowerAscii()
+}
+
+function outer(s: string, n: uint8) -> string {
+  require size(s) < 10, "too long"
+  native go {
+    return strings.Repeat(inner(s), int(n)/int(n))
+  }
+  inner(s)
+}
+`
+	path := filepath.Join(t.TempDir(), "t.poly")
+	if err := os.WriteFile(path, []byte(source), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	sources, err := compile.Files([]string{path}, "go", "python")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for language, wants := range map[string][]string{
+		// Go has blocks; Python keeps the CEL bodies.
+		"go/tv1/t.go":      {`"strings"`, "func innerNative(s string) string {\n\treturn strings.ToLower(s)", "return outerNative(s, n)"},
+		"python/t_v1/t.py": {"def outer("},
+	} {
+		for _, want := range wants {
+			if !strings.Contains(sources[language], want) {
+				t.Errorf("no %q in %s:\n%s", want, language, sources[language])
+			}
+		}
+	}
+	if strings.Contains(sources["python/t_v1/t.py"], "_native") {
+		t.Errorf("Python has a helper:\n%s", sources["python/t_v1/t.py"])
 	}
 }
