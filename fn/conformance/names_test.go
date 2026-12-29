@@ -141,6 +141,12 @@ function x(a: string) -> bool { a.matches("^x*$") }`,
 		"cancellation_token": `package cancellation_token.v1
 host Echo { function echo(a: string) -> string }
 function x(a: string) -> string { echo(a) }`,
+		"host_reads": `package host_reads.v1
+host Echo { function echo(a: string, b: bytes) -> string }
+function x(a: list<string>, b: list<bytes>) -> string {
+  echo(reduce(a, s, acc, '', acc + (size(acc) > 3 && !acc.endsWith(s) ? ',' : '') + s),
+    reduce(b, s, acc, b'', size(acc) > 3 && acc != s ? acc + s + acc + s : acc + s))
+}`,
 		"host_loops": `package host_loops.v1
 host Echo { function echo(a: string, b: bytes) -> string }
 function x(a: list<string>, b: list<bytes>) -> string {
