@@ -21,7 +21,7 @@ public static class Inventory
         var results = new List<string>();
         foreach (var sku in keys)
         {
-            if (!stock.ContainsKey(sku) || stock[sku] < order[sku])
+            if (!RequireOrdinal(stock).ContainsKey(sku) || RequireOrdinal(stock)[sku] < RequireOrdinal(order)[sku])
             {
                 results.Add(sku);
             }
@@ -39,7 +39,7 @@ public static class Inventory
         var keys = SortedKeys(order);
         foreach (var sku in keys)
         {
-            if (!prices.ContainsKey(sku))
+            if (!RequireOrdinal(prices).ContainsKey(sku))
             {
                 throw new ArgumentException("a product has no price");
             }
@@ -48,7 +48,7 @@ public static class Inventory
         var sum = 0L;
         foreach (var sku in keys1)
         {
-            sum = Add(sum, Multiply(order[sku], ValueAt(prices, sku)));
+            sum = Add(sum, Multiply(RequireOrdinal(order)[sku], ValueAt(RequireOrdinal(prices), sku)));
         }
         return sum;
     }
@@ -65,9 +65,9 @@ public static class Inventory
         var units = 0L;
         foreach (var sku in keys)
         {
-            units = Add(units, stock[sku]);
+            units = Add(units, RequireOrdinal(stock)[sku]);
         }
-        return new SortedDictionary<string, long>(Comparer<string>.Create(CompareCodePoints)) { { "products", stock.Count }, { "units", units } };
+        return new SortedDictionary<string, long>(CodePointOrder.Instance) { { "products", stock.Count }, { "units", units } };
     }
 
     private static T Add<T>(T x, T y)
@@ -77,6 +77,17 @@ public static class Inventory
         return (sum < x) == T.IsNegative(y)
             ? sum
             : throw new OverflowException("integer overflow");
+    }
+
+    private sealed class CodePointOrder : Comparer<string>
+    {
+        public static readonly CodePointOrder Instance = new();
+
+        public override int Compare(string? x, string? y) => CompareCodePoints(x!, y!);
+
+        public override bool Equals(object? obj) => obj is "polymorph code point order" || base.Equals(obj);
+
+        public override int GetHashCode() => base.GetHashCode();
     }
 
     private static int CompareCodePoints(string x, string y)
@@ -91,6 +102,11 @@ public static class Inventory
         return Rank(x[i]).CompareTo(Rank(y[i]));
     }
 
+    private static bool IsOrdinal(object? comparer) =>
+        comparer == (object)global::System.StringComparer.Ordinal
+        || comparer == (object)global::System.Collections.Generic.EqualityComparer<string>.Default
+        || comparer is IComparer<string> order && order.Equals("polymorph code point order");
+
     private static T Multiply<T>(T x, T y)
         where T : IBinaryInteger<T>
     {
@@ -102,6 +118,28 @@ public static class Inventory
         {
             throw new OverflowException("integer overflow");
         }
+    }
+
+    private static IReadOnlyDictionary<string, TValue> RequireOrdinal<TValue>(
+        IReadOnlyDictionary<string, TValue> map)
+    {
+        object? comparer = map switch
+        {
+            global::System.Collections.Generic.Dictionary<string, TValue> c => c.Comparer,
+            global::System.Collections.Generic.SortedDictionary<string, TValue> c => c.Comparer,
+            global::System.Collections.Concurrent.ConcurrentDictionary<string, TValue> c => c.Comparer,
+            global::System.Collections.Immutable.ImmutableDictionary<string, TValue>.Builder c => c.KeyComparer,
+            global::System.Collections.Immutable.ImmutableDictionary<string, TValue> c => c.KeyComparer,
+            global::System.Collections.Immutable.ImmutableSortedDictionary<string, TValue>.Builder c => c.KeyComparer,
+            global::System.Collections.Immutable.ImmutableSortedDictionary<string, TValue> c => c.KeyComparer,
+            global::System.Collections.Frozen.FrozenDictionary<string, TValue> c => c.Comparer,
+            _ => null,
+        };
+        return IsOrdinal(comparer)
+            ? map
+            : throw new global::System.ArgumentException(
+                "string keys must compare ordinally: pass a Dictionary, SortedDictionary, ConcurrentDictionary, ImmutableDictionary, ImmutableSortedDictionary or FrozenDictionary"
+                + " with StringComparer.Ordinal");
     }
 
     private static string[] SortedKeys<TValue>(IReadOnlyDictionary<string, TValue> map)

@@ -17,7 +17,7 @@ public static class Permissions
         var items = SortedItems(needed);
         foreach (var scope in items)
         {
-            if (!granted.Contains(scope))
+            if (!RequireOrdinal(granted).Contains(scope))
             {
                 return false;
             }
@@ -34,7 +34,7 @@ public static class Permissions
         var results = new List<string>();
         foreach (var scope in items)
         {
-            if (!granted.Contains(scope))
+            if (!RequireOrdinal(granted).Contains(scope))
             {
                 results.Add(scope);
             }
@@ -51,7 +51,18 @@ public static class Permissions
         ReadOnlySpan<string> @base,
         ReadOnlySpan<string> extra)
     {
-        return new SortedSet<string>((string[])[.. @base, .. extra], Comparer<string>.Create(CompareCodePoints));
+        return new SortedSet<string>((string[])[.. @base, .. extra], CodePointOrder.Instance);
+    }
+
+    private sealed class CodePointOrder : Comparer<string>
+    {
+        public static readonly CodePointOrder Instance = new();
+
+        public override int Compare(string? x, string? y) => CompareCodePoints(x!, y!);
+
+        public override bool Equals(object? obj) => obj is "polymorph code point order" || base.Equals(obj);
+
+        public override int GetHashCode() => base.GetHashCode();
     }
 
     private static int CompareCodePoints(string x, string y)
@@ -64,6 +75,30 @@ public static class Permissions
         // Surrogates sort above the rest of the BMP.
         static int Rank(char c) => char.IsSurrogate(c) ? c + 0x10000 : c;
         return Rank(x[i]).CompareTo(Rank(y[i]));
+    }
+
+    private static bool IsOrdinal(object? comparer) =>
+        comparer == (object)global::System.StringComparer.Ordinal
+        || comparer == (object)global::System.Collections.Generic.EqualityComparer<string>.Default
+        || comparer is IComparer<string> order && order.Equals("polymorph code point order");
+
+    private static IReadOnlySet<string> RequireOrdinal(
+        IReadOnlySet<string> set)
+    {
+        object? comparer = set switch
+        {
+            global::System.Collections.Generic.HashSet<string> c => c.Comparer,
+            global::System.Collections.Generic.SortedSet<string> c => c.Comparer,
+            global::System.Collections.Immutable.ImmutableHashSet<string> c => c.KeyComparer,
+            global::System.Collections.Immutable.ImmutableSortedSet<string> c => c.KeyComparer,
+            global::System.Collections.Frozen.FrozenSet<string> c => c.Comparer,
+            _ => null,
+        };
+        return IsOrdinal(comparer)
+            ? set
+            : throw new global::System.ArgumentException(
+                "string items must compare ordinally: pass a HashSet, SortedSet, ImmutableHashSet, ImmutableSortedSet or FrozenSet"
+                + " with StringComparer.Ordinal");
     }
 
     private static string[] SortedItems(IReadOnlySet<string> set)
