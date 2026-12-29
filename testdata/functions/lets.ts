@@ -134,6 +134,15 @@ export function nested(l: ArrayLike<bigint>, a: bigint, b: bigint): bigint {
   return BigInt(s);
 }
 
+export function outside(x: number): boolean {
+  return x < 1 || x >= 5;
+}
+
+/** @param x float32 */
+export function outsideNothing(x: number): boolean {
+  return x < 1 || x >= 1;
+}
+
 function checkInt32(value: number): number {
   if (value < -2147483648 || value > 2147483647) {
     throw new RangeError("integer overflow");
