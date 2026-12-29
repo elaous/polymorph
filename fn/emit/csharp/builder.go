@@ -2,19 +2,33 @@ package csharp
 
 import (
 	"slices"
+	"strconv"
 	"strings"
+	"unicode/utf8"
 
-	"github.com/elaous/polymorph/fn/emit"
 	"github.com/elaous/polymorph/fn/ir"
 )
 
 func (b *body) loop(s ir.Stmt, write func()) {
 	grown := b.grown(s)
+	reps := map[*ir.Var]rep{}
 	for _, v := range grown {
 		b.startBuilder(v)
+		if counted(s, v) {
+			b.counts[v] = b.unique(strings.TrimPrefix(b.vars[v], "@") + "Length")
+			b.line("var %s = %s(%s);", b.counts[v], b.use(codePointCount), b.vars[v])
+		}
+		// Reads in the loop see the buffer as a span.
+		if v.Type.Kind == ir.Bytes {
+			reps[v], b.reps[v] = b.reps[v], repSpan
+		}
 	}
 	write()
 	for _, v := range grown {
+		if held, ok := reps[v]; ok {
+			b.reps[v] = held
+		}
+		delete(b.counts, v)
 		b.finishBuilder(v)
 	}
 }
@@ -43,26 +57,87 @@ func (b *body) grown(loop ir.Stmt) []*ir.Var {
 	return out
 }
 
+// onlyAppended reports whether a builder can serve every use of v.
 func onlyAppended(loop ir.Stmt, v *ir.Var) bool {
-	appends, own, reads, other := 0, 0, 0, false
+	appends := 0
+	var served func(stmts []ir.Stmt) bool
+	served = func(stmts []ir.Stmt) bool {
+		for _, s := range stmts {
+			exprs := ir.Exprs(s)
+			if a, ok := s.(*ir.Assign); ok && a.Var == v {
+				if parts, ok := appendsTo(a.Value, v); ok {
+					appends++
+					exprs = parts
+				} else if c := unchanged(a); c != nil {
+					exprs = []ir.Expr{c}
+				} else {
+					return false
+				}
+			}
+			if slices.ContainsFunc(exprs, func(e ir.Expr) bool { return !answers(e, v) }) {
+				return false
+			}
+			for _, block := range ir.Blocks(s) {
+				if !served(block) {
+					return false
+				}
+			}
+		}
+		return true
+	}
+	return served([]ir.Stmt{loop}) && appends > 0
+}
+
+// answers reports whether reading v in e costs no copy.
+func answers(e ir.Expr, v *ir.Var) bool {
+	if v.Type.Kind == ir.Bytes {
+		return true
+	}
+	if empty, _, ok := emptiness(e); ok && empty == v {
+		return true
+	}
+	operands := ir.Operands(e)
+	switch e := e.(type) {
+	case *ir.Ref:
+		return e.Var != v
+	case *ir.RuneCount:
+		if isRef(e.X, v) {
+			return true
+		}
+	case *ir.Call:
+		if (e.Func == ir.StartsWith || e.Func == ir.EndsWith) && isRef(e.Args[0], v) {
+			operands = e.Args[1:]
+		}
+	}
+	return !slices.ContainsFunc(operands, func(o ir.Expr) bool { return !answers(o, v) })
+}
+
+// appendsTo returns what an assignment adds to v.
+func appendsTo(value ir.Expr, v *ir.Var) ([]ir.Expr, bool) {
+	head, parts := chain(value)
+	return parts, isRef(head, v) && len(parts) > 0
+}
+
+// counted reports whether the loop needs the code point count of v.
+func counted(loop ir.Stmt, v *ir.Var) bool {
+	if v.Type.Kind != ir.String {
+		return false
+	}
+	var needs func(e ir.Expr) bool
+	needs = func(e ir.Expr) bool {
+		if empty, _, ok := emptiness(e); ok && empty == v {
+			return false
+		}
+		if n, ok := e.(*ir.RuneCount); ok && isRef(n.X, v) {
+			return true
+		}
+		return slices.ContainsFunc(ir.Operands(e), needs)
+	}
+	found := false
 	ir.Walk([]ir.Stmt{loop}, func(s ir.Stmt) {
-		a, ok := s.(*ir.Assign)
-		if !ok || a.Var != v {
-			return
-		}
-		if _, ok := emit.Appended(a.Value, v); ok {
-			appends, own = appends+1, own+1
-		} else if unchanged(a) != nil {
-			own += 2
-		} else {
-			other = true
-		}
-	}, func(e ir.Expr) {
-		if r, ok := e.(*ir.Ref); ok && r.Var == v {
-			reads++
-		}
-	})
-	return appends > 0 && reads == own && !other
+		found = found || slices.ContainsFunc(ir.Exprs(s), needs)
+	}, func(ir.Expr) {})
+	return found
 }
 
 func unchanged(a *ir.Assign) ir.Expr {
@@ -107,15 +182,52 @@ func (b *body) finishBuilder(v *ir.Var) {
 }
 
 func (b *body) append(v *ir.Var, parts []ir.Expr) {
-	builder := b.builders[v]
+	builder, count := b.builders[v], b.counts[v]
+	// Later parts must not see earlier appends.
+	save := count != "" || slices.ContainsFunc(parts[1:], func(p ir.Expr) bool { return reads(p, v) })
+	texts := make([]string, len(parts))
+	var counts []string
+	for i, part := range parts {
+		c, constant := part.(*ir.Const)
+		switch {
+		case constant && count != "":
+			texts[i] = b.expr(part)
+			counts = append(counts, strconv.Itoa(utf8.RuneCountInString(c.Value.(string))))
+		case constant || !save:
+			texts[i] = b.expr(part)
+		default:
+			value := b.expr(part)
+			// Async methods cannot hold spans.
+			if v.Type.Kind == ir.Bytes && b.host != "" {
+				value = b.value(part, repArray)
+			}
+			texts[i] = b.unique("part")
+			b.line("var %s = %s;", texts[i], value)
+			if count != "" {
+				counts = append(counts, b.use(codePointCount)+"("+texts[i]+")")
+			}
+		}
+	}
 	if v.Type.Kind == ir.Bytes {
-		for _, part := range parts {
-			b.line("%s.Write(%s);", builder, b.expr(part))
+		for _, text := range texts {
+			b.line("%s.Write(%s);", builder, text)
 		}
 		return
 	}
-	for _, part := range parts {
-		builder += ".Append(" + b.expr(part) + ")"
+	for _, text := range texts {
+		builder += ".Append(" + text + ")"
 	}
 	b.line("%s;", builder)
+	if count != "" {
+		b.line("%s += %s;", count, strings.Join(counts, " + "))
+	}
+}
+
+// built is the builder holding the string that e reads.
+func (b *body) built(e ir.Expr) (string, bool) {
+	r, ok := e.(*ir.Ref)
+	if !ok || r.Var.Type.Kind != ir.String || b.builders[r.Var] == "" {
+		return "", false
+	}
+	return b.builders[r.Var], true
 }
