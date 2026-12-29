@@ -120,3 +120,32 @@ func TestVerifyAllowsAnyFileName(t *testing.T) {
 		}
 	}
 }
+
+func TestVerifyChecksBlocks(t *testing.T) {
+	if _, err := exec.LookPath("python3"); err != nil {
+		if os.Getenv("POLYMORPH_REQUIRE_TOOLCHAINS") == "1" {
+			t.Fatal(err)
+		}
+		t.Skip("python3 is not on the path")
+	}
+	// Floor division differs from CEL for negative numbers.
+	source := `package sums.v1
+
+function halve(n: int64) -> int64 {
+  native python {
+    return n // 2
+  }
+  n / 2
+}
+`
+	var out strings.Builder
+	err := run([]string{"verify", "--lang", "python", write(t, source)}, &out)
+	if err == nil || !strings.Contains(err.Error(), "differs from cel-go in python") {
+		t.Fatal(err, out.String())
+	}
+	for _, want := range []string{"python: halve: ", "input: n=-", " cases differ\n"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("no %q in:\n%s", want, out.String())
+		}
+	}
+}
