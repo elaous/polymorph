@@ -27,7 +27,7 @@ var languages = map[string]bool{
 
 var (
 	// nativeLine starts anything meant as a block or client.
-	nativeLine   = regexp.MustCompile(`^native[ \t]+([A-Za-z0-9_+#]+)[ \t]*(\{|imports\b|client\b)`)
+	nativeLine   = regexp.MustCompile(`^native[ \t]+([A-Za-z0-9_+#]+)(?:[ \t]*\{|[ \t]+(imports|client)\b)`)
 	blockOpening = regexp.MustCompile(`^native[ \t]+([a-z0-9]+)([ \t]+imports)?[ \t]*\{[ \t\r]*$`)
 	clientLine   = regexp.MustCompile(`^native[ \t]+[A-Za-z0-9_+#]+[ \t]+client\b(.*)$`)
 	resumes      = regexp.MustCompile(`\n(struct|host|function|private|const)[ \t]`)
