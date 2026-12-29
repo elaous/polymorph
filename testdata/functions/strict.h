@@ -141,6 +141,9 @@ struct Flags {
 [[nodiscard]] std::int64_t NarrowedThroughAConstant(bool a,
                                                     const Flags& p) noexcept;
 
+[[nodiscard]] bool ConstantComparisonsCompared(std::int64_t n,
+                                               const Flags& p) noexcept;
+
 }  // namespace strict::v1
 
 #endif  // STRICT_V1_STRICT_H_

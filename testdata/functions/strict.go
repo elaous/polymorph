@@ -327,6 +327,10 @@ func NarrowedThroughAConstant(a bool, p Flags) int64 {
 	return 4
 }
 
+func ConstantComparisonsCompared(n int64, p Flags) bool {
+	return (n < 1) == (n < 1) && (p.N < 1) != (p.N < 1)
+}
+
 func at[T any](s []T, i int64) (T, error) {
 	if i < 0 || i >= int64(len(s)) {
 		var zero T

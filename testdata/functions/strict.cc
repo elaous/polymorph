@@ -288,4 +288,9 @@ std::int64_t NarrowedThroughAConstant(bool a, const Flags& p) noexcept {
   return 4;
 }
 
+bool ConstantComparisonsCompared(std::int64_t n, const Flags& p) noexcept {
+  return std::equal_to<>{}(n < 1, n < 1) &&
+      std::not_equal_to<>{}(p.n < 1, p.n < 1);
+}
+
 }  // namespace strict::v1

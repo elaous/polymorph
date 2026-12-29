@@ -279,6 +279,11 @@ public static class Strict
         return 4;
     }
 
+    public static bool ConstantComparisonsCompared(long n, Flags p)
+    {
+        return (n < 1).Equals(n < 1) && !(p.N < 1).Equals(p.N < 1);
+    }
+
     private static int CodePointCount(string s)
     {
         var count = 0;
