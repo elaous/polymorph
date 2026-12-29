@@ -12,7 +12,7 @@ import (
 	"github.com/elaous/polymorph/fn/ir"
 )
 
-func init() { emit.Register("cpp", Emitter{}, ir.Streams, ir.Maps, ir.Sets) }
+func init() { emit.Register("cpp", Emitter{}, ir.Streams, ir.Maps, ir.Sets, emit.NativeBlocks) }
 
 type Emitter struct{}
 
@@ -37,6 +37,9 @@ type generator struct {
 	// patterns names the constant of each regular expression.
 	patterns map[string]string
 	consts   map[*ir.Constant]string
+	natives  map[*ir.HostService]string
+	// blocks names the helper of each function that has a block.
+	blocks map[*ir.Function]string
 	// named holds the constants that code reads by name.
 	named map[*ir.Constant]bool
 }
@@ -129,11 +132,16 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 		} else if b.holdsItems && !ir.Yields(b.fn.Body) {
 			b.line("co_return;")
 		}
+		helper := ""
+		if code, ok := b.fn.Natives["cpp"]; ok {
+			b.line("return %s(%s);", g.blocks[b.fn], strings.Join(b.params, ", "))
+			helper = "\n" + g.blockHelper(b.fn, code)
+		}
 		definition := fmt.Sprintf("%s {\n%s}\n", b.signature(true), b.out.String())
 		if b.fn.Private || b.fn.Name == "" {
 			definition = "namespace {\n\n" + definition + "\n}  // namespace\n"
 		}
-		funcs.WriteString("\n" + definition)
+		funcs.WriteString(helper + "\n" + definition)
 		floatProduct = floatProduct || multipliesFloats(b.fn.All())
 	}
 	var hidden strings.Builder
@@ -169,7 +177,7 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 	if computesFloats(file) {
 		source.WriteString(fastMathGuard)
 	}
-	fmt.Fprintf(&source, "\n#include \"%s.h\"\n%s", base, includes(defined))
+	fmt.Fprintf(&source, "\n#include \"%s.h\"\n%s%s", base, includes(defined), userIncludes(file))
 	if floatProduct {
 		source.WriteString(contractionGuard)
 	}
@@ -193,7 +201,12 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 		fmt.Fprintf(&source, "\n}  // namespace %s\n", namespace)
 	}
 	fmt.Fprintf(&header, "\n#endif  // %s\n", guard)
-	return map[string]string{name + ".h": header.String(), name + ".cc": source.String()}, nil
+	files := map[string]string{name + ".h": header.String(), name + ".cc": source.String()}
+	if hosts := emit.Natives(file, "cpp"); len(hosts) > 0 {
+		files[name+"_native.h"], files[name+"_native.cc"] =
+			g.nativeSource(base, namespace, strings.TrimSuffix(guard, "H_")+"NATIVE_H_", hosts)
+	}
+	return files, nil
 }
 
 func (g *generator) constantDecl(out *strings.Builder, c *ir.Constant, specifiers string) {
@@ -270,6 +283,7 @@ func newGenerator(file *ir.File) *generator {
 		renamed: map[string]string{}, patterns: map[string]string{}, quiet: map[*ir.Function]bool{},
 		hosts: map[*ir.HostService]string{}, methods: map[*ir.HostMethod]string{},
 		consts: map[*ir.Constant]string{}, named: map[*ir.Constant]bool{},
+		natives: map[*ir.HostService]string{}, blocks: map[*ir.Function]string{},
 	}
 	g.declareNames()
 	g.declarePatterns()
@@ -465,6 +479,14 @@ func (g *generator) declareNames() {
 	for _, name := range helperNames {
 		g.renamed[name] = top.Unique(name)
 	}
+	for _, f := range g.file.Functions {
+		if _, ok := f.Natives["cpp"]; ok {
+			g.blocks[f] = top.Unique(pascal(f.Name) + "Native")
+		}
+	}
+	for _, h := range emit.Natives(g.file, "cpp") {
+		g.natives[h] = top.Unique(pascal(h.Service) + "Native")
+	}
 	for _, h := range g.file.Hosts {
 		g.hosts[h] = top.Unique(pascal(h.Service) + "Host")
 		// A method named like a type would hide it.
@@ -494,6 +516,9 @@ func (g *generator) namer() *emit.Namer {
 		reserved = append(reserved, n)
 	}
 	for _, n := range g.funcs {
+		reserved = append(reserved, n)
+	}
+	for _, n := range g.blocks {
 		reserved = append(reserved, n)
 	}
 	g.reserved = emit.NewNamer(reserved...)

@@ -20,8 +20,6 @@ func TestNativeProblems(t *testing.T) {
 	for _, c := range []struct {
 		source, language, want string
 	}{
-		{strings.ReplaceAll(method, "native go", "native rust"), "rust", "rust: native blocks is not supported yet"},
-		{strings.ReplaceAll(method, "native go", "native csharp"), "csharp", "csharp: native blocks is not supported yet"},
 		{host("  function f() -> int64 {\n    native go {\n      return 1, nil\n    }\n  }\n  function g() -> int64"), "go",
 			"go: host H: g has no go block"},
 		{host("  function f() -> int64 {\n    native go {\n      return 1, +, nil\n    }\n  }"), "go",
@@ -33,7 +31,6 @@ func TestNativeProblems(t *testing.T) {
 			`"a b" is not a Go type`},
 		{method + "struct HNative { a: int8 }\n", "go", "the same name as"},
 		{method + "function new_h_native() -> bool { true }\n", "go", "the same name as"},
-		{strings.ReplaceAll(function("a: int64", "int64", "a / 2"), "native go", "native rust"), "rust", "rust: native blocks is not supported yet"},
 		{function("a: int64", "int64", "a + 1"), "go", "a function with native blocks cannot fail outside require"},
 		{function("s: list<int64>", "int64", "s[0]"), "go", "a function with native blocks cannot fail outside require"},
 		{function("a: int64", "int64", "let b = a / 2\n  b"), "go", "let comes before the native blocks"},

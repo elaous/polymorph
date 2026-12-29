@@ -89,8 +89,105 @@ for call in (lambda: read(store, "b"), lambda: upload(store, "", b"")):
 print(*label(LabelNative(), "k", ["x", "y"]))
 `
 
+const rustNativeDriver = `mod blob;
+mod blob_native;
+
+use std::future::Future;
+use std::task::{Context, Poll, Waker};
+
+fn wait<F: Future>(future: F) -> F::Output {
+    let mut context = Context::from_waker(Waker::noop());
+    let mut future = std::pin::pin!(future);
+    loop {
+        if let Poll::Ready(value) = future.as_mut().poll(&mut context) {
+            return value;
+        }
+    }
+}
+
+fn main() {
+    let store = blob_native::BlobStoreNative::new(Default::default());
+    let item = wait(blob::upload(&store, "a", b"hi")).unwrap();
+    println!("{} {}", item.key, item.size);
+    let body = wait(blob::read(&store, "a")).unwrap();
+    println!("{}", String::from_utf8(body).unwrap());
+    println!("{}", wait(blob::read(&store, "b")).unwrap_err());
+    println!("{}", wait(blob::upload(&store, "", b"")).unwrap_err());
+    let rest = ["x".to_string(), "y".to_string()];
+    let labels = wait(blob::label(&blob_native::LabelNative::new(), "k", &rest)).unwrap();
+    println!("{}", labels.join(" "));
+}
+`
+
+const cppNativeDriver = `#include <iostream>
+
+#include "blob/v1/blob_native.h"
+
+int main() {
+  blob::v1::BlobStoreNative store({});
+  const std::vector<std::uint8_t> hi{'h', 'i'};
+  const auto item = blob::v1::Upload(store, "a", hi);
+  std::cout << item.key << ' ' << item.size << '\n';
+  const auto body = blob::v1::Read(store, "a");
+  std::cout << std::string(body.begin(), body.end()) << '\n';
+  try {
+    static_cast<void>(blob::v1::Read(store, "b"));
+  } catch (const std::exception& error) {
+    std::cout << error.what() << '\n';
+  }
+  try {
+    static_cast<void>(blob::v1::Upload(store, "", {}));
+  } catch (const std::exception& error) {
+    std::cout << error.what() << '\n';
+  }
+  blob::v1::LabelNative label;
+  const std::vector<std::string> rest{"x", "y"};
+  const auto labels = blob::v1::Label(label, "k", rest);
+  std::cout << labels[0] << ' ' << labels[1] << ' ' << labels[2] << '\n';
+}
+`
+
+const csharpNativeDriver = `using System;
+using System.Collections.Generic;
+using System.Text;
+using Blob.V1;
+using Functions = Blob.V1.Blob;
+
+var store = new BlobStoreNative(new Dictionary<string, byte[]>());
+var item = await Functions.UploadAsync(store, "a", Encoding.UTF8.GetBytes("hi"));
+Console.WriteLine($"{item.Key} {item.Size}");
+Console.WriteLine(Encoding.UTF8.GetString(await Functions.ReadAsync(store, "a")));
+foreach (var call in new Func<System.Threading.Tasks.Task>[]
+{
+    () => Functions.ReadAsync(store, "b"),
+    () => Functions.UploadAsync(store, "", []),
+})
+{
+    try
+    {
+        await call();
+    }
+    catch (Exception error)
+    {
+        Console.WriteLine(error.Message);
+    }
+}
+Console.WriteLine(string.Join(" ", await Functions.LabelAsync(new LabelNative(), "k", ["x", "y"])));
+`
+
+const csharpNativeProject = `<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <UseAppHost>false</UseAppHost>
+  </PropertyGroup>
+</Project>
+`
+
 func TestNativeHosts(t *testing.T) {
-	sources, err := compile.File("testdata/native/blob.poly", "go", "typescript", "python")
+	sources, err := compile.File("testdata/native/blob.poly", "go", "typescript", "python", "rust", "cpp", "csharp")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,6 +203,15 @@ func TestNativeHosts(t *testing.T) {
 			[][]string{{"tsc", "--strict", "--noUncheckedIndexedAccess", "--noUnusedLocals", "--target", "es2022",
 				"--module", "nodenext", "--lib", "es2022,dom", "--outDir", "out", "driver.ts"}, {"node", "out/driver.js"}}},
 		{"python", map[string]string{"main.py": pythonNativeDriver}, [][]string{{"python3", "main.py"}}},
+		{"rust", map[string]string{"main.rs": rustNativeDriver},
+			[][]string{{"rustc", "--edition", "2021", "-D", "warnings", "-o", "run", "main.rs"}, {"./run"}}},
+		{"cpp", map[string]string{"main.cc": cppNativeDriver},
+			[][]string{{"g++", "-std=c++20", "-Wall", "-Wextra", "-Werror", "-I.", "-o", "run", "main.cc",
+				"blob/v1/blob.cc", "blob/v1/blob_native.cc"}, {"./run"}}},
+		{"csharp", map[string]string{"driver.csproj": csharpNativeProject, "Program.cs": csharpNativeDriver,
+			"NuGet.config": "<configuration><packageSources><clear /></packageSources></configuration>\n"},
+			[][]string{{"dotnet", "build", "-warnaserror", "-c", "Release", "-o", "out", "-nodeReuse:false",
+				"-p:UseSharedCompilation=false"}, {"dotnet", "out/driver.dll"}}},
 	} {
 		t.Run(c.language, func(t *testing.T) {
 			if _, err := exec.LookPath(c.commands[0][0]); err != nil {
@@ -132,7 +238,11 @@ func TestNativeHosts(t *testing.T) {
 			}
 			var out []byte
 			for _, command := range c.commands {
-				cmd := exec.Command(command[0], command[1:]...)
+				name := command[0]
+				if name == "./run" {
+					name = filepath.Join(dir, name)
+				}
+				cmd := exec.Command(name, command[1:]...)
 				cmd.Dir = dir
 				cmd.Env = append(os.Environ(), "GOWORK=off", "GOFLAGS=-mod=mod")
 				if out, err = cmd.CombinedOutput(); err != nil {
@@ -151,7 +261,8 @@ func golden(t *testing.T, sources map[string]string) {
 	t.Helper()
 	found := 0
 	for name, source := range sources {
-		if !strings.Contains(path.Base(name), "_native.") {
+		base := path.Base(name)
+		if !strings.Contains(base, "_native.") && !strings.HasSuffix(base, "Native.cs") {
 			continue
 		}
 		found++
@@ -169,7 +280,7 @@ func golden(t *testing.T, sources map[string]string) {
 			t.Errorf("%s differs:\n%s", file, source)
 		}
 	}
-	if found != 3 {
+	if found != 7 {
 		t.Errorf("%d host implementations", found)
 	}
 }
@@ -177,7 +288,7 @@ func golden(t *testing.T, sources map[string]string) {
 // Blocks in functions must answer as their CEL bodies do in cel-go.
 func TestNativeFunctionBlocksMatchCEL(t *testing.T) {
 	for _, runner := range conformance.Runners() {
-		if !slices.Contains([]string{"go", "python", "typescript"}, runner.Language()) {
+		if !slices.Contains([]string{"go", "python", "typescript", "rust", "cpp", "csharp"}, runner.Language()) {
 			continue
 		}
 		t.Run(runner.Language(), func(t *testing.T) {
