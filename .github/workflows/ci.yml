@@ -46,3 +46,23 @@ jobs:
         run: go test -count=1 -timeout 20m ./...
         env:
           POLYMORPH_REQUIRE_TOOLCHAINS: "1"
+
+  vscode:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: editors/vscode
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci
+      - run: npm test
+      - run: npm run package
