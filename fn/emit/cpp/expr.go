@@ -573,10 +573,8 @@ func (b *body) emptiness(e *ir.Binary) (string, bool) {
 
 // tautology reports comparisons that compilers reject as always true or false.
 func (b *body) tautology(e *ir.Binary) bool {
-	if x, ok := e.X.(*ir.Ref); ok {
-		if y, ok := e.Y.(*ir.Ref); ok && x.Var == y.Var {
-			return true
-		}
+	if emit.SameRead(e.X, e.Y) {
+		return true
 	}
 	limit := func(x ir.Expr, low, high bool) bool {
 		c, ok := x.(*ir.Const)

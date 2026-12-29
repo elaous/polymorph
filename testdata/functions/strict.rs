@@ -25,6 +25,18 @@ pub struct Cell {
     pub b: bool,
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Pair {
+    pub n: i64,
+    pub u: u32,
+    pub s: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Nest {
+    pub inner: Pair,
+}
+
 /// Cases whose output once failed a formatter or linter.
 #[must_use]
 pub fn long_chain(alpha: f64, beta: f64, gamma: f64, delta: f64) -> f64 {
@@ -203,6 +215,24 @@ pub fn failing_float_greater(xs: &[Cell], i: i64) -> Result<bool, Error> {
     let item = item_at(xs, i)?;
     let item1 = item_at(xs, i)?;
     Ok(item.f > item1.f)
+}
+
+#[allow(clippy::eq_op)]
+#[must_use]
+pub fn field_compared_with_itself(p: &Pair) -> bool {
+    p.n == p.n && p.u < p.u || p.s != p.s
+}
+
+#[allow(clippy::double_comparisons, clippy::eq_op)]
+#[must_use]
+pub fn field_bounds_on_itself(p: &Nest) -> bool {
+    p.inner.n <= p.inner.n && p.inner.n >= p.inner.n && p.inner.n != p.inner.n
+}
+
+#[allow(clippy::eq_op)]
+#[must_use]
+pub fn parameter_compared_with_itself(n: i64, s: &str) -> bool {
+    n == n && s <= s
 }
 
 fn item_at<T>(items: &[T], index: i64) -> Result<&T, Error> {
