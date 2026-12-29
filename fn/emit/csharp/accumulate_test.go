@@ -164,3 +164,27 @@ func TestPartlyUsedInnerReduceAppendsOnlyItsSuffix(t *testing.T) {
 		})
 	}
 }
+
+func TestAccumulatorsThatAreSearchedGrowInPlace(t *testing.T) {
+	for name, body := range map[string]string{
+		"containsConstant": `reduce(xs, x, acc, '', acc.contains('#') ? acc + x : acc + ';')`,
+		"containsItem":     `reduce(xs, x, acc, '', acc.contains(x) ? acc : acc + x)`,
+		"matches":          `reduce(xs, x, acc, '', acc.matches('^[a-z]*$') ? acc + x : acc + ';')`,
+		"split":            `reduce(xs, x, acc, '', size(acc.split(',')) > 3 ? acc : acc + ',' + x)`,
+		"replace":          `reduce(xs, x, acc, '', size(acc.replace('aa', 'b')) > 3 ? acc + ';' : acc + x)`,
+		"strip":            `reduce(xs, x, acc, '', size(acc.strip(' ')) > 3 ? acc + ';' : acc + x)`,
+		"rstrip":           `reduce(xs, x, acc, '', size(acc.rstrip(' ')) > 3 ? acc + ';' : acc + x)`,
+		"lowerSize":        `reduce(xs, x, acc, '', size(acc.lowerAscii()) > 3 ? acc + ';' : acc + x)`,
+		"lowerEquals":      `reduce(xs, x, acc, '', acc.lowerAscii() == x ? acc + ';' : acc + x)`,
+		"lowerContains":    `reduce(xs, x, acc, '', acc.lowerAscii().contains(x) ? acc : acc + x)`,
+		"lowerEnds":        `reduce(xs, x, acc, '', acc.lowerAscii().endsWith(x) ? acc : acc + x)`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			code := emitted(t, "string", body)
+			copies := strings.Contains(code, "acc + ") || strings.Contains(code, "acc += ")
+			if !strings.Contains(code, ".Append(") || copies {
+				t.Errorf("accumulator is copied:\n%s", code)
+			}
+		})
+	}
+}

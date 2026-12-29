@@ -245,3 +245,67 @@ function partly_nested(items: list<string>) -> string {
     reduce(items, y, inner, acc, reduce(items, z, deep, inner, deep + z)),
     x == '' ? acc : t))
 }
+
+function has_mark(items: list<string>) -> string {
+  reduce(items, x, acc, '', acc.contains('aa') || acc.contains('😀') ? acc + x + ';' : acc + x)
+}
+
+function has_item(items: list<string>) -> string {
+  reduce(items, x, acc, 'ab', acc.contains(x) ? acc + '.' : acc + x)
+}
+
+function has_part(items: list<string>) -> string {
+  reduce(items, x, acc, '', acc.contains(x + 'a') || acc.contains(x + x) ? acc + ';' : acc + x + 'a')
+}
+
+function has_nothing(items: list<string>) -> string {
+  reduce(items, x, acc, '', acc.contains('') ? acc + x : acc + ';')
+}
+
+function still_matching(items: list<string>) -> string {
+  reduce(items, x, acc, '', acc.matches('^[a-c]*,?[^,]{0,3}x?$') ? acc + x : acc + ';')
+}
+
+function matching_wide(items: list<string>) -> string {
+  reduce(items, x, acc, '', acc.matches('^[^,]+a{2,}[😀é]?$') ? acc + ',' : acc + x)
+}
+
+function field_count(items: list<string>) -> string {
+  reduce(items, x, acc, '', size(acc.split(',')) > 3 ? acc + x : acc + ',' + x)
+}
+
+function pair_count(items: list<string>) -> string {
+  reduce(items, x, acc, 'aaa', size(acc.split('aa')) < 4 ? acc + x + 'a' : acc + x)
+}
+
+function replaced_size(items: list<string>) -> string {
+  reduce(items, x, acc, '', size(acc.replace('aa', 'é')) > 6 || size(acc.replace('a', '😀b')) < 3 ? acc + 'a' : acc + x)
+}
+
+function replaced_same(items: list<string>) -> string {
+  reduce(items, x, acc, '', size(acc.replace('a', 'b')) > 4 ? acc + ';' : acc + x)
+}
+
+function stripped_size(items: list<string>) -> string {
+  reduce(items, x, acc, ' ', size(acc.strip(' a')) > 3 ? acc + ' ' + x : acc + x + 'a')
+}
+
+function trimmed_end_size(items: list<string>) -> string {
+  reduce(items, x, acc, '', size(acc.rstrip('😀,')) > 2 ? acc + x : acc + 'é😀,')
+}
+
+function lower_size(items: list<string>) -> string {
+  reduce(items, x, acc, '', size(acc.lowerAscii()) > 5 ? acc + 'L' : acc + x)
+}
+
+function lower_equal(items: list<string>) -> string {
+  reduce(items, x, acc, 'A', acc.lowerAscii() == x || x + 'a' != acc.lowerAscii() ? acc + x : acc + 'B')
+}
+
+function lower_ends(items: list<string>) -> string {
+  reduce(items, x, acc, '', acc.lowerAscii().endsWith(x) || acc.lowerAscii().startsWith(x + 'a') ? acc + 'Q' : acc + x + 'A')
+}
+
+function lower_searched(items: list<string>) -> string {
+  reduce(items, x, acc, 'AB', acc.lowerAscii().contains(x) || size(acc.lowerAscii().split('q')) > 2 ? acc + 'Q' : acc + x)
+}

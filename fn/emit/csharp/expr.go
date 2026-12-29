@@ -308,11 +308,17 @@ func (b *body) print(e ir.Expr) (string, int) {
 	case *ir.Has:
 		return b.operand(e.X, precAtom) + "." + b.fields[e.Field] + " is not null", precRelational
 	case *ir.Len:
+		if s, prec, ok := b.answered(e); ok {
+			return s, prec
+		}
 		if sum, ok := b.size(e.X); ok {
 			return sum, precAdd
 		}
 		return b.operand(e.X, precAtom) + "." + b.length(e.X), precAtom
 	case *ir.RuneCount:
+		if s, prec, ok := b.answered(e); ok {
+			return s, prec
+		}
 		if sum, ok := b.size(e.X); ok {
 			if _, grown := e.X.(*ir.Binary); grown {
 				return sum, precAdd

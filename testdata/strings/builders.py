@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 import operator
+import re
 from collections.abc import Sequence
 from typing import TypeVar
+
+_ACC_PATTERN = re.compile(r"[a-c]*,?[^,]{0,3}x?")
+_ACC_PATTERN1 = re.compile(r"[^,]+a{2,}[😀é]?")
 
 
 def listed(items: Sequence[str]) -> str:
@@ -594,6 +598,171 @@ def partly_nested(items: Sequence[str]) -> str:
         if x != "":
             acc = t
     return acc
+
+
+def has_mark(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        if "aa" in acc or "😀" in acc:
+            acc += x + ";"
+        else:
+            acc += x
+    return acc
+
+
+def has_item(items: Sequence[str]) -> str:
+    acc = "ab"
+    for x in items:
+        if x in acc:
+            acc += "."
+        else:
+            acc += x
+    return acc
+
+
+def has_part(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        if x + "a" in acc or x + x in acc:
+            acc += ";"
+        else:
+            acc += x + "a"
+    return acc
+
+
+def has_nothing(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        if "" in acc:
+            acc += x
+        else:
+            acc += ";"
+    return acc
+
+
+def still_matching(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        if _ACC_PATTERN.fullmatch(acc) is not None:
+            acc += x
+        else:
+            acc += ";"
+    return acc
+
+
+def matching_wide(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        if _ACC_PATTERN1.fullmatch(acc) is not None:
+            acc += ","
+        else:
+            acc += x
+    return acc
+
+
+def field_count(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        if len(acc.split(",")) > 3:
+            acc += x
+        else:
+            acc += "," + x
+    return acc
+
+
+def pair_count(items: Sequence[str]) -> str:
+    acc = "aaa"
+    for x in items:
+        if len(acc.split("aa")) < 4:
+            acc += x + "a"
+        else:
+            acc += x
+    return acc
+
+
+def replaced_size(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        if len(acc.replace("aa", "é")) > 6 or len(acc.replace("a", "😀b")) < 3:
+            acc += "a"
+        else:
+            acc += x
+    return acc
+
+
+def replaced_same(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        if len(acc.replace("a", "b")) > 4:
+            acc += ";"
+        else:
+            acc += x
+    return acc
+
+
+def stripped_size(items: Sequence[str]) -> str:
+    acc = " "
+    for x in items:
+        if len(acc.strip(" a")) > 3:
+            acc += " " + x
+        else:
+            acc += x + "a"
+    return acc
+
+
+def trimmed_end_size(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        if len(acc.rstrip("😀,")) > 2:
+            acc += x
+        else:
+            acc += "é😀,"
+    return acc
+
+
+def lower_size(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        if len(_ascii_lower(acc)) > 5:
+            acc += "L"
+        else:
+            acc += x
+    return acc
+
+
+def lower_equal(items: Sequence[str]) -> str:
+    acc = "A"
+    for x in items:
+        if _ascii_lower(acc) == x or x + "a" != _ascii_lower(acc):
+            acc += x
+        else:
+            acc += "B"
+    return acc
+
+
+def lower_ends(items: Sequence[str]) -> str:
+    acc = ""
+    for x in items:
+        if _ascii_lower(acc).endswith(x) or _ascii_lower(acc).startswith(x + "a"):
+            acc += "Q"
+        else:
+            acc += x + "A"
+    return acc
+
+
+def lower_searched(items: Sequence[str]) -> str:
+    acc = "AB"
+    for x in items:
+        if x in _ascii_lower(acc) or len(_ascii_lower(acc).split("q")) > 2:
+            acc += "Q"
+        else:
+            acc += x
+    return acc
+
+
+def _ascii_lower(text: str) -> str:
+    """Lower A to Z alone."""
+    return "".join(c.lower() if "A" <= c <= "Z" else c for c in text)
 
 
 _T = TypeVar("_T")

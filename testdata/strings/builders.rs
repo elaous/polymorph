@@ -18,6 +18,21 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
+#[rustfmt::skip]
+const ACC_PATTERN: &[Atom] = &[
+    (|c| matches!(c, 'a'..='c'), 0, usize::MAX),
+    (|c| c == ',', 0, 1),
+    (|c| c != ',', 0, 3),
+    (|c| c == 'x', 0, 1),
+];
+
+#[rustfmt::skip]
+const ACC_PATTERN1: &[Atom] = &[
+    (|c| c != ',', 1, usize::MAX),
+    (|c| c == 'a', 2, usize::MAX),
+    (|c| matches!(c, '\u{e9}' | '\u{1f600}'), 0, 1),
+];
+
 #[must_use]
 pub fn listed(items: &[String]) -> String {
     let mut acc = "<".to_string();
@@ -844,9 +859,264 @@ pub fn partly_nested(items: &[String]) -> String {
     acc
 }
 
+#[must_use]
+pub fn has_mark(items: &[String]) -> String {
+    let mut acc = "".to_string();
+    for x in items {
+        if acc.contains("aa") || acc.contains('\u{1f600}') {
+            acc.push_str(x);
+            acc.push(';');
+        } else {
+            acc.push_str(x);
+        }
+    }
+    acc
+}
+
+#[must_use]
+pub fn has_item(items: &[String]) -> String {
+    let mut acc = "ab".to_string();
+    for x in items {
+        if acc.contains(x) {
+            acc.push('.');
+        } else {
+            acc.push_str(x);
+        }
+    }
+    acc
+}
+
+#[must_use]
+pub fn has_part(items: &[String]) -> String {
+    let mut acc = "".to_string();
+    for x in items {
+        if acc.contains(&[x.as_str(), "a"].concat()) || acc.contains(&[x.as_str(), x].concat()) {
+            acc.push(';');
+        } else {
+            acc.push_str(x);
+            acc.push('a');
+        }
+    }
+    acc
+}
+
+#[must_use]
+pub fn has_nothing(items: &[String]) -> String {
+    let mut acc = "".to_string();
+    for x in items {
+        if acc.contains("") {
+            acc.push_str(x);
+        } else {
+            acc.push(';');
+        }
+    }
+    acc
+}
+
+#[must_use]
+pub fn still_matching(items: &[String]) -> String {
+    let mut acc = "".to_string();
+    for x in items {
+        if matches_pattern(&acc, ACC_PATTERN) {
+            acc.push_str(x);
+        } else {
+            acc.push(';');
+        }
+    }
+    acc
+}
+
+#[must_use]
+pub fn matching_wide(items: &[String]) -> String {
+    let mut acc = "".to_string();
+    for x in items {
+        if matches_pattern(&acc, ACC_PATTERN1) {
+            acc.push(',');
+        } else {
+            acc.push_str(x);
+        }
+    }
+    acc
+}
+
+#[must_use]
+pub fn field_count(items: &[String]) -> String {
+    let mut acc = "".to_string();
+    for x in items {
+        let parts = acc.split(',').map(str::to_string).collect::<Vec<_>>();
+        if parts.len() > 3 {
+            acc.push_str(x);
+        } else {
+            acc.push(',');
+            acc.push_str(x);
+        }
+    }
+    acc
+}
+
+#[must_use]
+pub fn pair_count(items: &[String]) -> String {
+    let mut acc = "aaa".to_string();
+    for x in items {
+        let parts = acc.split("aa").map(str::to_string).collect::<Vec<_>>();
+        if parts.len() < 4 {
+            acc.push_str(x);
+            acc.push('a');
+        } else {
+            acc.push_str(x);
+        }
+    }
+    acc
+}
+
+#[must_use]
+pub fn replaced_size(items: &[String]) -> String {
+    let mut acc = "".to_string();
+    for x in items {
+        if acc.replace("aa", "é").chars().count() > 6 || acc.replace('a', "😀b").chars().count() < 3
+        {
+            acc.push('a');
+        } else {
+            acc.push_str(x);
+        }
+    }
+    acc
+}
+
+#[must_use]
+pub fn replaced_same(items: &[String]) -> String {
+    let mut acc = "".to_string();
+    for x in items {
+        if acc.replace('a', "b").chars().count() > 4 {
+            acc.push(';');
+        } else {
+            acc.push_str(x);
+        }
+    }
+    acc
+}
+
+#[must_use]
+pub fn stripped_size(items: &[String]) -> String {
+    let mut acc = " ".to_string();
+    for x in items {
+        if acc.trim_matches([' ', 'a']).chars().count() > 3 {
+            acc.push(' ');
+            acc.push_str(x);
+        } else {
+            acc.push_str(x);
+            acc.push('a');
+        }
+    }
+    acc
+}
+
+#[must_use]
+pub fn trimmed_end_size(items: &[String]) -> String {
+    let mut acc = "".to_string();
+    for x in items {
+        if acc.trim_end_matches(['\u{1f600}', ',']).chars().count() > 2 {
+            acc.push_str(x);
+        } else {
+            acc.push_str("é😀,");
+        }
+    }
+    acc
+}
+
+#[must_use]
+pub fn lower_size(items: &[String]) -> String {
+    let mut acc = "".to_string();
+    for x in items {
+        if acc.to_ascii_lowercase().chars().count() > 5 {
+            acc.push('L');
+        } else {
+            acc.push_str(x);
+        }
+    }
+    acc
+}
+
+#[must_use]
+pub fn lower_equal(items: &[String]) -> String {
+    let mut acc = "A".to_string();
+    for x in items {
+        if acc.to_ascii_lowercase().as_str() == x.as_str()
+            || [x.as_str(), "a"].concat() != acc.to_ascii_lowercase()
+        {
+            acc.push_str(x);
+        } else {
+            acc.push('B');
+        }
+    }
+    acc
+}
+
+#[must_use]
+pub fn lower_ends(items: &[String]) -> String {
+    let mut acc = "".to_string();
+    for x in items {
+        if acc.to_ascii_lowercase().ends_with(x)
+            || acc
+                .to_ascii_lowercase()
+                .starts_with(&[x.as_str(), "a"].concat())
+        {
+            acc.push('Q');
+        } else {
+            acc.push_str(x);
+            acc.push('A');
+        }
+    }
+    acc
+}
+
+#[must_use]
+pub fn lower_searched(items: &[String]) -> String {
+    let mut acc = "AB".to_string();
+    for x in items {
+        let parts = acc
+            .to_ascii_lowercase()
+            .split('q')
+            .map(str::to_string)
+            .collect::<Vec<_>>();
+        if acc.to_ascii_lowercase().contains(x) || parts.len() > 2 {
+            acc.push('Q');
+        } else {
+            acc.push_str(x);
+        }
+    }
+    acc
+}
+
 fn item_at<T>(items: &[T], index: i64) -> Result<&T, Error> {
     usize::try_from(index)
         .ok()
         .and_then(|i| items.get(i))
         .ok_or(Error::IndexOutOfRange)
+}
+
+/// A character set repeated min to max times.
+type Atom = (fn(char) -> bool, usize, usize);
+
+/// Whether the atoms match the whole text, in time linear in it.
+fn matches_pattern(text: &str, atoms: &[Atom]) -> bool {
+    let chars: Vec<char> = text.chars().collect();
+    let mut reached = vec![false; chars.len() + 1];
+    reached[0] = true;
+    for &(contains, min, max) in atoms {
+        let mut next = vec![false; reached.len()];
+        let mut run = 0;
+        let mut latest = None;
+        for (end, out) in next.iter_mut().enumerate() {
+            if end > 0 && !contains(chars[end - 1]) {
+                run = end;
+            }
+            if end >= min && reached[end - min] {
+                latest = Some(end - min);
+            }
+            *out = latest.is_some_and(|start| start >= run && end - start <= max);
+        }
+        reached = next;
+    }
+    reached[chars.len()]
 }

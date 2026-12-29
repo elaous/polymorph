@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <initializer_list>
+#include <optional>
 #include <stdexcept>
 #include <string_view>
 #include <utility>
@@ -76,6 +77,82 @@ std::string DecodeUtf8(std::span<const std::uint8_t> data) {
   return {data.begin(), data.end()};
 }
 
+std::string LowerAscii(std::string_view text) {
+  std::string out(text);
+  for (char& c : out) {
+    if (c >= 'A' && c <= 'Z') {
+      c = static_cast<char>(c - 'A' + 'a');
+    }
+  }
+  return out;
+}
+
+// A code point set repeated min to max times.
+struct PatternAtom {
+  bool (*contains)(char32_t);
+  std::size_t min;
+  std::size_t max;
+};
+
+// Matches the whole text, in time linear in it.
+bool MatchesPattern(std::string_view text, std::span<const PatternAtom> atoms) {
+  std::vector<char32_t> points;
+  for (std::size_t i = 0; i < text.size();) {
+    const unsigned lead = static_cast<unsigned char>(text[i]);
+    const std::size_t width =
+        lead < 0x80 ? 1 : lead < 0xE0 ? 2 : lead < 0xF0 ? 3 : 4;
+    char32_t point = width == 1 ? lead : lead & (0x7Fu >> width);
+    for (std::size_t j = 1; j < width && i + j < text.size(); ++j) {
+      point = (point << 6) | (static_cast<unsigned char>(text[i + j]) & 0x3Fu);
+    }
+    points.push_back(point);
+    i += width;
+  }
+  std::vector<bool> reached(points.size() + 1, false);
+  reached[0] = true;
+  for (const PatternAtom& atom : atoms) {
+    std::vector<bool> next(reached.size(), false);
+    std::size_t run = 0;
+    std::optional<std::size_t> latest;
+    for (std::size_t end = 0; end < next.size(); ++end) {
+      if (end > 0 && !atom.contains(points[end - 1])) {
+        run = end;
+      }
+      if (end >= atom.min && reached[end - atom.min]) {
+        latest = end - atom.min;
+      }
+      next[end] = latest && *latest >= run && end - *latest <= atom.max;
+    }
+    reached = next;
+  }
+  return reached[points.size()];
+}
+
+std::string ReplaceAll(std::string_view text, std::string_view from,
+                       std::string_view to) {
+  std::string out;
+  std::size_t start = 0;
+  for (std::size_t end = text.find(from); end != std::string_view::npos;
+       end = text.find(from, start)) {
+    out.append(text.substr(start, end - start)).append(to);
+    start = end + from.size();
+  }
+  return out.append(text.substr(start));
+}
+
+std::vector<std::string> Split(std::string_view text,
+                               std::string_view separator) {
+  std::vector<std::string> parts;
+  std::size_t start = 0;
+  for (std::size_t end = text.find(separator); end != std::string_view::npos;
+       end = text.find(separator, start)) {
+    parts.emplace_back(text.substr(start, end - start));
+    start = end + separator.size();
+  }
+  parts.emplace_back(text.substr(start));
+  return parts;
+}
+
 std::string StrCat(std::initializer_list<std::string_view> parts) {
   std::size_t size = 0;
   for (std::string_view part : parts) {
@@ -88,6 +165,48 @@ std::string StrCat(std::initializer_list<std::string_view> parts) {
   }
   return out;
 }
+
+std::string StripEnd(std::string_view text, std::string_view cutset) {
+  while (!text.empty()) {
+    std::size_t start = text.size() - 1;
+    while (start > 0 && (static_cast<unsigned char>(text[start]) & 0xC0) == 0x80) {
+      --start;
+    }
+    if (cutset.find(text.substr(start)) == std::string_view::npos) {
+      break;
+    }
+    text.remove_suffix(text.size() - start);
+  }
+  return std::string(text);
+}
+
+std::string Strip(std::string_view text, std::string_view cutset) {
+  while (!text.empty()) {
+    std::size_t width = 1;
+    while (width < text.size() &&
+           (static_cast<unsigned char>(text[width]) & 0xC0) == 0x80) {
+      ++width;
+    }
+    if (cutset.find(text.substr(0, width)) == std::string_view::npos) {
+      break;
+    }
+    text.remove_prefix(width);
+  }
+  return StripEnd(text, cutset);
+}
+
+constexpr PatternAtom kAccPattern[] = {
+    {[](char32_t c) { return c >= U'a' && c <= U'c'; }, 0, static_cast<std::size_t>(-1)},
+    {[](char32_t c) { return c == U','; }, 0, 1},
+    {[](char32_t c) { return !(c == U','); }, 0, 3},
+    {[](char32_t c) { return c == U'x'; }, 0, 1},
+};
+
+constexpr PatternAtom kAccPattern1[] = {
+    {[](char32_t c) { return !(c == U','); }, 1, static_cast<std::size_t>(-1)},
+    {[](char32_t c) { return c == U'a'; }, 2, static_cast<std::size_t>(-1)},
+    {[](char32_t c) { return c == U'\xE9' || c == U'\x1F600'; }, 0, 1},
+};
 
 }  // namespace
 
@@ -825,6 +944,210 @@ std::string PartlyNested(std::span<const std::string> items) {
       t = deep;
     }
     acc = x == "" ? acc : t;
+  }
+  return acc;
+}
+
+std::string HasMark(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    if (acc.find("aa") != std::string_view::npos || acc.find("😀") !=
+            std::string_view::npos) {
+      acc += x;
+      acc += ";";
+    } else {
+      acc += x;
+    }
+  }
+  return acc;
+}
+
+std::string HasItem(std::span<const std::string> items) {
+  std::string acc = "ab";
+  for (const std::string& x : items) {
+    if (acc.find(x) != std::string_view::npos) {
+      acc += ".";
+    } else {
+      acc += x;
+    }
+  }
+  return acc;
+}
+
+std::string HasPart(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    if (acc.find(StrCat({x, "a"})) != std::string_view::npos ||
+            acc.find(StrCat({x, x})) != std::string_view::npos) {
+      acc += ";";
+    } else {
+      acc += x;
+      acc += "a";
+    }
+  }
+  return acc;
+}
+
+std::string HasNothing(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    if (acc.find("") != std::string_view::npos) {
+      acc += x;
+    } else {
+      acc += ";";
+    }
+  }
+  return acc;
+}
+
+std::string StillMatching(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    if (MatchesPattern(acc, kAccPattern)) {
+      acc += x;
+    } else {
+      acc += ";";
+    }
+  }
+  return acc;
+}
+
+std::string MatchingWide(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    if (MatchesPattern(acc, kAccPattern1)) {
+      acc += ",";
+    } else {
+      acc += x;
+    }
+  }
+  return acc;
+}
+
+std::string FieldCount(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    if (Split(acc, ",").size() > 3) {
+      acc += x;
+    } else {
+      acc += ",";
+      acc += x;
+    }
+  }
+  return acc;
+}
+
+std::string PairCount(std::span<const std::string> items) {
+  std::string acc = "aaa";
+  for (const std::string& x : items) {
+    if (Split(acc, "aa").size() < 4) {
+      acc += x;
+      acc += "a";
+    } else {
+      acc += x;
+    }
+  }
+  return acc;
+}
+
+std::string ReplacedSize(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    if (CodePointCount(ReplaceAll(acc, "aa", "é")) > 6 ||
+            CodePointCount(ReplaceAll(acc, "a", "😀b")) < 3) {
+      acc += "a";
+    } else {
+      acc += x;
+    }
+  }
+  return acc;
+}
+
+std::string ReplacedSame(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    if (CodePointCount(ReplaceAll(acc, "a", "b")) > 4) {
+      acc += ";";
+    } else {
+      acc += x;
+    }
+  }
+  return acc;
+}
+
+std::string StrippedSize(std::span<const std::string> items) {
+  std::string acc = " ";
+  for (const std::string& x : items) {
+    if (CodePointCount(Strip(acc, " a")) > 3) {
+      acc += " ";
+      acc += x;
+    } else {
+      acc += x;
+      acc += "a";
+    }
+  }
+  return acc;
+}
+
+std::string TrimmedEndSize(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    if (CodePointCount(StripEnd(acc, "😀,")) > 2) {
+      acc += x;
+    } else {
+      acc += "é😀,";
+    }
+  }
+  return acc;
+}
+
+std::string LowerSize(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    if (CodePointCount(LowerAscii(acc)) > 5) {
+      acc += "L";
+    } else {
+      acc += x;
+    }
+  }
+  return acc;
+}
+
+std::string LowerEqual(std::span<const std::string> items) {
+  std::string acc = "A";
+  for (const std::string& x : items) {
+    if (LowerAscii(acc) == x || StrCat({x, "a"}) != LowerAscii(acc)) {
+      acc += x;
+    } else {
+      acc += "B";
+    }
+  }
+  return acc;
+}
+
+std::string LowerEnds(std::span<const std::string> items) {
+  std::string acc = "";
+  for (const std::string& x : items) {
+    if (LowerAscii(acc).ends_with(x) ||
+            LowerAscii(acc).starts_with(StrCat({x, "a"}))) {
+      acc += "Q";
+    } else {
+      acc += x;
+      acc += "A";
+    }
+  }
+  return acc;
+}
+
+std::string LowerSearched(std::span<const std::string> items) {
+  std::string acc = "AB";
+  for (const std::string& x : items) {
+    if (LowerAscii(acc).find(x) != std::string_view::npos ||
+            Split(LowerAscii(acc), "q").size() > 2) {
+      acc += "Q";
+    } else {
+      acc += x;
+    }
   }
   return acc;
 }
