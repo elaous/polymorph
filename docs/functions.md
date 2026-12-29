@@ -715,8 +715,8 @@ that language's toolchain, runs it on the edge cases and random inputs of the se
 with `cel-go`. It exits with an error when one differs. `verify` builds and runs the generated code on your
 machine, so run it only on files you trust.
 
-- A function that reaches a [host](#host-methods) is skipped. A private function is checked through the other
-  functions that call it, and is named as skipped when only skipped ones do.
+- A function that reaches a [host](#host-methods) is skipped, and host implementations are not built. A private
+  function is checked through the functions that call it, and is named as skipped when no checked one does.
 - Each language needs its tools on the path: `go`; `python3`; `tsc` and `node`; `rustc`; `g++`, `clang++` and
   `sh`; `dotnet`.
 - `cel-go` and each language's build and run have five minutes each. `cel-go` builds every list in memory, so a

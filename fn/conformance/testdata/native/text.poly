@@ -106,3 +106,19 @@ function halved(item: Item) -> Item {
   }
   Item{name: item.name, count: item.count / 2}
 }
+
+// Only the CEL body of padded calls this.
+private function spaced(s: string) -> string { s + " " }
+
+function padded(s: string) -> string {
+  native go {
+    return s + " "
+  }
+  native typescript {
+    return s + " ";
+  }
+  native python {
+    return s + " "
+  }
+  spaced(s)
+}

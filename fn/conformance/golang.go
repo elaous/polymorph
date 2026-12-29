@@ -54,6 +54,7 @@ func (goRunner) Program(f *ir.File, generated map[string]string) (Program, error
 		Files: files,
 		Build: [][]string{{"go", "vet", "./..."}, {"go", "build", "-o", "run", "."}},
 		Run:   []string{"./run"},
-		Env:   []string{"GOFLAGS=-mod=mod", "GOWORK=off"},
+		// Nothing is downloaded: blocks have the standard library.
+		Env: []string{"GOFLAGS=-mod=mod", "GOWORK=off", "GOPROXY=off"},
 	}, nil
 }

@@ -127,7 +127,11 @@ function has_prefix(s: string, prefix: string) -> bool {
 - A method of the generated output calls the helper after the `require` checks. The helper is `<name>Native` in Go
   and TypeScript and `_<name>_native` in Python, and joins the collision check.
 - `polymorph verify` builds the helper with that language's standard library only. A block that imports anything
-  else cannot be verified.
+  else cannot be verified. Host implementations are left out of that build.
+- A block can name public constants. A private constant is written only where CEL reads it.
+- A private function that only a replaced CEL body called is still written, and marked as used, so that a block can
+  call it. `verify` names it as skipped, because nothing compares it with `cel-go`.
+- A top-level `native <language> imports` needs at least one function block in that language.
 
 ## 3. A language without a block
 

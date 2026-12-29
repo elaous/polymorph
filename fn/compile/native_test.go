@@ -34,6 +34,8 @@ func TestNativeProblems(t *testing.T) {
 		{method + "struct HNative { a: int8 }\n", "go", "the same name as"},
 		{method + "function new_h_native() -> bool { true }\n", "go", "the same name as"},
 		{strings.ReplaceAll(function("a: int64", "int64", "a / 2"), "native go", "native rust"), "rust", "rust: native blocks is not supported yet"},
+		{"package t.v1\nnative go imports {\n  import \"os\"\n}\nfunction f() -> bool { true }\n", "go",
+			"t.poly:2:1: no function has a go block"},
 		{function("a: int64", "int64", "a + 1"), "go", "a function with native blocks cannot fail outside require"},
 		{function("s: list<int64>", "int64", "s[0]"), "go", "a function with native blocks cannot fail outside require"},
 		{function("a: int64", "int64", "let b = a / 2\n  b"), "go", "let comes before the native blocks"},

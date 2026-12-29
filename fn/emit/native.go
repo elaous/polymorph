@@ -41,6 +41,63 @@ func guarded(f *ir.File, language string) (restore func()) {
 			undo = append(undo, func() { fn.Body = body })
 		}
 	}
+	if len(undo) > 0 {
+		for _, fn := range Uncalled(f, func(fn *ir.Function) bool { return !fn.Private }) {
+			fn.Orphan = true
+			undo = append(undo, func() { fn.Orphan = false })
+		}
+	}
+	return func() {
+		for _, u := range undo {
+			u()
+		}
+	}
+}
+
+// Uncalled returns the private functions that no root reaches.
+func Uncalled(f *ir.File, root func(*ir.Function) bool) []*ir.Function {
+	seen := map[*ir.Function]bool{}
+	var visit func(*ir.Function)
+	visit = func(fn *ir.Function) {
+		if seen[fn] {
+			return
+		}
+		seen[fn] = true
+		ir.Walk(fn.All(), func(ir.Stmt) {}, func(e ir.Expr) {
+			if c, ok := e.(*ir.FuncCall); ok {
+				visit(c.Func)
+			}
+		})
+	}
+	for _, fn := range f.Functions {
+		if root(fn) {
+			visit(fn)
+		}
+	}
+	var out []*ir.Function
+	for _, fn := range f.Functions {
+		if fn.Private && !seen[fn] {
+			out = append(out, fn)
+		}
+	}
+	return out
+}
+
+// Unchecked returns the private functions that running the tested ones
+// against CEL does not reach in language.
+func Unchecked(f *ir.File, language string, tested func(*ir.Function) bool) []*ir.Function {
+	defer guarded(f, language)()
+	return Uncalled(f, tested)
+}
+
+// WithoutHostBlocks hides the blocks of hosts until restored.
+func WithoutHostBlocks(f *ir.File) (restore func()) {
+	var undo []func()
+	for _, h := range f.Hosts {
+		natives := h.Natives
+		h.Natives = nil
+		undo = append(undo, func() { h.Natives = natives })
+	}
 	return func() {
 		for _, u := range undo {
 			u()
