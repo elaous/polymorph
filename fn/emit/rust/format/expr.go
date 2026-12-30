@@ -1,6 +1,9 @@
 package format
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 type printer struct {
 	// oneLine refuses to break a chain of methods.
@@ -38,7 +41,7 @@ func (p *printer) print(n *node, s shape, statement bool) (string, bool) {
 func (p *printer) layout(n *node, s shape, statement bool) (string, bool) {
 	switch n.kind {
 	case literal:
-		return n.text, s.fits(n.text)
+		return n.text, s.fits(n.text) || overlong(n.text, s)
 	case path:
 		return p.path(n, "::", s)
 	case prefixed:
@@ -107,9 +110,14 @@ func (p *printer) layout(n *node, s shape, statement bool) (string, bool) {
 		l := p.arguments("vec!", n.list)
 		l.open, l.close, l.plain = "[", "]", false
 		if text, ok := p.overflow(l, s); ok {
+			if len(n.list) == 1 && (splits(n.list[0], text, s) || bare(text)) {
+				elements := &node{kind: array, list: n.list}
+				from := &node{kind: literal, text: "Vec::from"}
+				return p.expr(&node{kind: call, x: from, list: []*node{elements}}, s)
+			}
 			return text, true
 		}
-		return n.source, s.fits(n.source)
+		return gaveUp + n.source, s.fits(n.source)
 	case repeated:
 		return p.repeated(n, s)
 	case record:
@@ -261,6 +269,9 @@ func (p *printer) assigned(head string, x *node, print printing, s shape) (strin
 		return "", false
 	}
 	below, okBelow := print(x, under)
+	if x.kind == branch && disputed(x.x, s.block+s.align+lastWidth(head)+1) {
+		head = gaveUp + head
+	}
 	switch {
 	case !okSame && !okBelow:
 		return "", false
@@ -268,6 +279,19 @@ func (p *printer) assigned(head string, x *node, print printing, s shape) (strin
 		return head + " " + same, true
 	}
 	return head + under.newline() + below, true
+}
+
+// disputed says a condition has a string too long to follow the =.
+// Edition 2024 may keep the if there all the same.
+func disputed(x *node, column int) bool {
+	switch {
+	case x == nil:
+		return false
+	case x.kind == literal:
+		return strings.HasPrefix(x.text, `"`) && column+len("if ")+width(x.text) > maxWidth
+	}
+	return disputed(x.x, column) || disputed(x.y, column) ||
+		slices.ContainsFunc(x.list, func(item *node) bool { return disputed(item, column) })
 }
 
 // movesDown says the layout on the next line reads better.

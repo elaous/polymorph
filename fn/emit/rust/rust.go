@@ -128,7 +128,7 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 		fmt.Fprintf(&out, "use std::collections::%s;\n", name)
 	}
 	if user := emit.ImportLines(file.NativeImports["rust"], written, importStatements, importKey); len(user) > 0 {
-		out.WriteString("\n" + strings.Join(user, "\n") + "\n")
+		out.WriteString("\n" + keptImports(strings.Join(user, "\n")))
 	}
 	out.WriteString(g.errorSource())
 	out.WriteString(constants)
@@ -144,13 +144,13 @@ func (Emitter) Emit(file *ir.File) (map[string]string, error) {
 	return files, g.failed
 }
 
-// item lays out an item and exempts it from rustfmt.
+// item lays out an item as rustfmt does.
 func (g *generator) item(text string) string {
 	out, err := format.Source(text)
 	if err != nil && g.failed == nil {
 		g.failed = fmt.Errorf("lay out %s: %w", g.file.Source, err)
 	}
-	return skipped(out)
+	return out
 }
 
 func (g *generator) constantSource() string {

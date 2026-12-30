@@ -18,7 +18,6 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-#[rustfmt::skip]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct User {
     pub name: String,
@@ -120,14 +119,12 @@ const NAME_PATTERN1: &[Atom] = &[
 ];
 
 /// greeting joins text in order.
-#[rustfmt::skip]
 #[must_use]
 pub fn greeting(a: &str, b: &str) -> String {
     ["<", a, ", ", b, ">\n"].concat()
 }
 
 /// join_all appends every item to a prefix.
-#[rustfmt::skip]
 #[must_use]
 pub fn join_all(prefix: &str, items: &[String]) -> String {
     let mut joined = prefix.to_string();
@@ -138,26 +135,22 @@ pub fn join_all(prefix: &str, items: &[String]) -> String {
     joined
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn starts_with(a: &str, b: &str) -> bool {
     a.starts_with(b)
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn ends_with(a: &str, b: &str) -> bool {
     a.ends_with(b)
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn contains(a: &str, b: &str) -> bool {
     a.contains(b)
 }
 
 /// lacks negates tests whose operator form differs by language.
-#[rustfmt::skip]
 #[must_use]
 pub fn lacks(a: &str, b: &str) -> bool {
     !a.contains(b) && !a.starts_with('\u{e9}') && !a.ends_with('\n')
@@ -165,7 +158,6 @@ pub fn lacks(a: &str, b: &str) -> bool {
 }
 
 /// decoded reports the first operand that is not UTF-8.
-#[rustfmt::skip]
 pub fn decoded(x: &[Vec<u8>], y: &[u8]) -> Result<bool, Error> {
     let item = item_at(x, 0)?;
     let text = String::from_utf8(item.clone()).map_err(|_| Error::InvalidUtf8)?;
@@ -174,14 +166,12 @@ pub fn decoded(x: &[Vec<u8>], y: &[u8]) -> Result<bool, Error> {
 }
 
 /// fields splits on every comma.
-#[rustfmt::skip]
 #[must_use]
 pub fn fields(text: &str) -> Vec<String> {
     text.split(',').map(str::to_string).collect::<Vec<_>>()
 }
 
 /// overlapping splits on a separator that can overlap itself.
-#[rustfmt::skip]
 #[must_use]
 pub fn overlapping(text: &str) -> Vec<String> {
     let parts = text.split("--").map(str::to_string).collect::<Vec<_>>();
@@ -192,7 +182,6 @@ pub fn overlapping(text: &str) -> Vec<String> {
     out
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn emoji_parts(text: &str) -> i64 {
     let parts = text
@@ -203,14 +192,12 @@ pub fn emoji_parts(text: &str) -> i64 {
 }
 
 /// first needs no check: a split has at least one part.
-#[rustfmt::skip]
 #[must_use]
 pub fn first(text: &str) -> String {
     let parts = text.split(':').map(str::to_string).collect::<Vec<_>>();
     parts[0].clone()
 }
 
-#[rustfmt::skip]
 pub fn kept(prefix: &str, items: &[String]) -> Result<String, Error> {
     let mut acc = prefix.split(',').map(str::to_string).collect::<Vec<_>>();
     for x in items {
@@ -225,7 +212,6 @@ pub fn kept(prefix: &str, items: &[String]) -> Result<String, Error> {
     Ok(item_at(&acc, 0)?.clone())
 }
 
-#[rustfmt::skip]
 pub fn rotated(prefix: &str, items: &[String]) -> Result<String, Error> {
     let mut acc = prefix.split(',').map(str::to_string).collect::<Vec<_>>();
     for x in items {
@@ -237,14 +223,12 @@ pub fn rotated(prefix: &str, items: &[String]) -> Result<String, Error> {
     Ok(item_at(&acc, 0)?.clone())
 }
 
-#[rustfmt::skip]
 pub fn nth(text: &str, index: i64) -> Result<String, Error> {
     let parts = text.split(':').map(str::to_string).collect::<Vec<_>>();
     Ok(item_at(&parts, index)?.clone())
 }
 
 /// longest is the size of the longest line.
-#[rustfmt::skip]
 #[must_use]
 pub fn longest(text: &str) -> i64 {
     let lines = text.split('\n').map(str::to_string).collect::<Vec<_>>();
@@ -255,7 +239,6 @@ pub fn longest(text: &str) -> i64 {
     most
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn no_empty_part(text: &str) -> bool {
     let parts = text.split('/').map(str::to_string).collect::<Vec<_>>();
@@ -267,7 +250,6 @@ pub fn no_empty_part(text: &str) -> bool {
     true
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn any_label(text: &str) -> bool {
     let parts = text.split('.').map(str::to_string).collect::<Vec<_>>();
@@ -280,7 +262,6 @@ pub fn any_label(text: &str) -> bool {
 }
 
 /// cleaned drops the empty parts and the space around the others.
-#[rustfmt::skip]
 #[must_use]
 pub fn cleaned(text: &str) -> Vec<String> {
     let parts = text.split(',').map(str::to_string).collect::<Vec<_>>();
@@ -294,7 +275,6 @@ pub fn cleaned(text: &str) -> Vec<String> {
     out
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn strip(text: &str) -> String {
     text.trim_matches(['/', '\u{e9}', '\u{1f600}', '-', ']', '^', '\\'])
@@ -302,81 +282,68 @@ pub fn strip(text: &str) -> String {
 }
 
 /// folded calls have constant operands.
-#[rustfmt::skip]
 #[must_use]
 pub fn folded(_text: &str) -> String {
     "xy".to_string()
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn name(text: &str) -> bool {
     matches_pattern(text, TEXT_PATTERN)
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn empty(text: &str) -> bool {
     matches_pattern(text, TEXT_PATTERN1)
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn counts(text: &str) -> bool {
     matches_pattern(text, TEXT_PATTERN2)
 }
 
 /// negated classes match newlines and characters outside the BMP.
-#[rustfmt::skip]
 #[must_use]
 pub fn negated(text: &str) -> bool {
     matches_pattern(text, TEXT_PATTERN3)
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn any_but_slash(text: &str) -> bool {
     !matches_pattern(text, TEXT_PATTERN4)
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn punctuation(text: &str) -> bool {
     matches_pattern(text, TEXT_PATTERN5)
 }
 
 /// punctuation_class repeats members that some engines read as set operators.
-#[rustfmt::skip]
 #[must_use]
 pub fn punctuation_class(text: &str) -> bool {
     matches_pattern(text, TEXT_PATTERN6)
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn unprintable(text: &str) -> bool {
     matches_pattern(text, TEXT_PATTERN7)
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn wide(text: &str) -> bool {
     matches_pattern(text, TEXT_PATTERN8)
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn quotes(text: &str) -> bool {
     matches_pattern(text, TEXT_PATTERN9)
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn field(user: &User) -> bool {
     matches_pattern(&user.name, NAME_PATTERN) || matches_pattern(&user.name, NAME_PATTERN1)
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn escape(text: &str) -> String {
     [
@@ -390,7 +357,6 @@ pub fn escape(text: &str) -> String {
     .concat()
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn constant(text: &str) -> bool {
     "a-b-c" == text

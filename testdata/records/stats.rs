@@ -15,7 +15,6 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-#[rustfmt::skip]
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Stats {
     pub mean: f64,
@@ -23,7 +22,6 @@ pub struct Stats {
 }
 
 /// summarize returns the mean and variance of a.
-#[rustfmt::skip]
 pub fn summarize(a: &[f64]) -> Result<Stats, Error> {
     if a.is_empty() {
         return Err(Error::RequirementFailed("a is empty"));

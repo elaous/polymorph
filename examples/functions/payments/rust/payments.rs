@@ -25,7 +25,6 @@ impl std::fmt::Display for Error {
 impl std::error::Error for Error {}
 
 /// installments returns the payments that clear a debt, one at a time.
-#[rustfmt::skip]
 pub fn installments(
     debt_cents: i64,
     payment_cents: i64,
@@ -51,7 +50,6 @@ pub fn installments(
 }
 
 /// payment_plan returns a deposit followed by the installments for the remainder.
-#[rustfmt::skip]
 pub fn payment_plan(
     price_cents: i64,
     deposit_cents: i64,

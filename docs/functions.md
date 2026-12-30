@@ -686,8 +686,13 @@ Generated code is meant to be read and reviewed like handwritten code. It MUST:
 - mark results that a caller SHOULD NOT drop (`[[nodiscard]]` in C++, `#[must_use]` in Rust), except where the call
   has effects through a host, and enable nullable analysis in C#.
 
-Every generated Rust constant, struct, trait and function carries `#[rustfmt::skip]`, so `rustfmt --check`
-passes. Their layout follows `rustfmt` by emulation and MAY differ from it.
+The compiler lays out Rust itself, so that `rustfmt --check` passes with edition 2021 and with edition 2024.
+Where the editions disagree, it writes a form that both accept: a `match` on a condition for a short `if` that
+ends a block, `Vec::from([..])` for a `vec!` of one long chain, and a separate `use` where version sorting would
+reorder names. `#[rustfmt::skip]` marks pattern tables, which keep one atom per line, items that hold text from
+the source (native blocks, their imports and client types), and the functions and trait methods whose signature
+the editions indent differently: a broken return type after an empty parameter list, on a method of a host trait,
+or with several bounds.
 
 Index values stay `number` in TypeScript.
 Python writes one package directory, `vector_v1` for `vector.v1`: nested ones can be shadowed by the standard

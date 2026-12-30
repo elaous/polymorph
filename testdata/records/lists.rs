@@ -24,13 +24,10 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-#[rustfmt::skip]
 pub const LIMIT: i32 = 7;
 
-#[rustfmt::skip]
 pub const LIM: i64 = 123456789;
 
-#[rustfmt::skip]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Point {
     pub x: i32,
@@ -38,7 +35,6 @@ pub struct Point {
     pub data: Vec<u8>,
 }
 
-#[rustfmt::skip]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Bag {
     pub numbers: Vec<i32>,
@@ -48,13 +44,11 @@ pub struct Bag {
     pub flags: Vec<bool>,
 }
 
-#[rustfmt::skip]
 pub fn pair(x: i32, y: i32) -> Result<Vec<i32>, Error> {
     let sum = x.checked_add(y).ok_or(Error::Overflow)?;
     Ok(vec![sum, x])
 }
 
-#[rustfmt::skip]
 pub fn failing(x: i32, y: i32) -> Result<Vec<i32>, Error> {
     let arg = x.checked_mul(y).ok_or(Error::Overflow)?;
     let arg1 = div_i32(x, y)?;
@@ -62,31 +56,26 @@ pub fn failing(x: i32, y: i32) -> Result<Vec<i32>, Error> {
     Ok(vec![arg, arg1, remainder])
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn constants() -> Vec<i32> {
     vec![1_i32, 2, LIMIT]
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn floats(x: f32) -> Vec<f32> {
     vec![x, x * x, 0.5, 0.33333334]
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn doubles(x: f64) -> Vec<f64> {
     vec![x, -x, x * 2.0]
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn unsigned(x: u64) -> Vec<u64> {
     vec![x, u64::MAX]
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn words(s: &str) -> Vec<String> {
     vec![
@@ -97,25 +86,21 @@ pub fn words(s: &str) -> Vec<String> {
     ]
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn blobs(b: &[u8]) -> Vec<Vec<u8>> {
     vec![b.to_vec(), b"x".to_vec(), [b, b].concat()]
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn flags(a: bool, b: bool) -> Vec<bool> {
     vec![a, !a, a && !b]
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn empty() -> Vec<i64> {
     Vec::<i64>::new()
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn maybe(x: i64) -> Vec<i64> {
     if x > 0 {
@@ -124,7 +109,6 @@ pub fn maybe(x: i64) -> Vec<i64> {
     Vec::<i64>::new()
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn neither(x: bool) -> Vec<String> {
     if x {
@@ -133,7 +117,6 @@ pub fn neither(x: bool) -> Vec<String> {
     Vec::<String>::new()
 }
 
-#[rustfmt::skip]
 pub fn points(x: i32, name: &str, data: &[u8]) -> Result<Vec<Point>, Error> {
     let sum = x.checked_add(1).ok_or(Error::Overflow)?;
     Ok(vec![
@@ -150,7 +133,6 @@ pub fn points(x: i32, name: &str, data: &[u8]) -> Result<Vec<Point>, Error> {
     ])
 }
 
-#[rustfmt::skip]
 #[allow(clippy::useless_vec)]
 pub fn filled(_numbers: &[i32], words: &[String], point: &Point) -> Result<Bag, Error> {
     let converted = i32::try_from(words.len() as i64).map_err(|_| Error::ConversionOutOfRange)?;
@@ -164,7 +146,6 @@ pub fn filled(_numbers: &[i32], words: &[String], point: &Point) -> Result<Bag, 
     })
 }
 
-#[rustfmt::skip]
 #[allow(clippy::useless_vec)]
 #[must_use]
 pub fn rebuild(words: &[String], blobs: &[Vec<u8>], point: &Point) -> Bag {
@@ -178,7 +159,6 @@ pub fn rebuild(words: &[String], blobs: &[Vec<u8>], point: &Point) -> Bag {
     }
 }
 
-#[rustfmt::skip]
 #[allow(clippy::useless_vec)]
 pub fn each(x: i32, y: i32) -> Result<Vec<i32>, Error> {
     let items = vec![x, y];
@@ -189,7 +169,6 @@ pub fn each(x: i32, y: i32) -> Result<Vec<i32>, Error> {
     Ok(out)
 }
 
-#[rustfmt::skip]
 #[allow(clippy::useless_vec)]
 #[must_use]
 pub fn kept(s: &str) -> Vec<String> {
@@ -203,7 +182,6 @@ pub fn kept(s: &str) -> Vec<String> {
     out
 }
 
-#[rustfmt::skip]
 #[allow(clippy::useless_vec)]
 pub fn total(x: i64, y: i64) -> Result<i64, Error> {
     let items = vec![x, y, 1];
@@ -214,7 +192,6 @@ pub fn total(x: i64, y: i64) -> Result<i64, Error> {
     Ok(acc)
 }
 
-#[rustfmt::skip]
 #[allow(clippy::useless_vec)]
 #[must_use]
 pub fn every(x: i64) -> bool {
@@ -238,7 +215,6 @@ pub fn every(x: i64) -> bool {
     false
 }
 
-#[rustfmt::skip]
 #[allow(clippy::useless_vec)]
 pub fn at(x: i64, i: i64) -> Result<i64, Error> {
     let sum = x.checked_add(1).ok_or(Error::Overflow)?;
@@ -246,7 +222,6 @@ pub fn at(x: i64, i: i64) -> Result<i64, Error> {
     Ok(*item_at(&items, i)?)
 }
 
-#[rustfmt::skip]
 #[allow(clippy::useless_vec)]
 #[must_use]
 pub fn count(s: &str) -> i64 {
@@ -255,19 +230,16 @@ pub fn count(s: &str) -> i64 {
     items.len() as i64 + items1.len() as i64
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn greatest(x: i64, y: i64) -> i64 {
     x.max(y).max(3)
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn bound(a: &str, b: &str) -> Vec<String> {
     vec![a.to_string(), b.to_string()]
 }
 
-#[rustfmt::skip]
 #[allow(clippy::useless_vec)]
 pub fn twice(a: &[i64]) -> Result<Vec<i64>, Error> {
     let items = vec![a.len() as i64, a.len() as i64 * 2];
@@ -279,13 +251,11 @@ pub fn twice(a: &[i64]) -> Result<Vec<i64>, Error> {
     Ok(out)
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn odd(s: &str) -> Vec<String> {
     vec!["a\0😀".to_string(), [s, "😀"].concat(), "\0".to_string()]
 }
 
-#[rustfmt::skip]
 #[allow(clippy::useless_vec)]
 pub fn long(p0abcdefg0: i64, p11: i64) -> Result<Vec<i64>, Error> {
     let items = vec![p0abcdefg0];
@@ -299,7 +269,6 @@ pub fn long(p0abcdefg0: i64, p11: i64) -> Result<Vec<i64>, Error> {
     ])
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn started(a: &[i64]) -> Vec<i64> {
     let mut s = Vec::<i64>::new();
@@ -309,7 +278,6 @@ pub fn started(a: &[i64]) -> Vec<i64> {
     s
 }
 
-#[rustfmt::skip]
 #[allow(clippy::useless_vec)]
 #[must_use]
 pub fn seeded(a: &[i64]) -> Vec<i64> {
@@ -320,7 +288,6 @@ pub fn seeded(a: &[i64]) -> Vec<i64> {
     s
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn borrowed(a: &[String], b: &[String]) -> Vec<String> {
     let mut acc = Vec::<String>::new();
@@ -332,7 +299,6 @@ pub fn borrowed(a: &[String], b: &[String]) -> Vec<String> {
     acc
 }
 
-#[rustfmt::skip]
 pub fn offset(a: &[i64], n: i64) -> Result<i64, Error> {
     let mut acc = div_i64(1, n)?;
     for &x in a {

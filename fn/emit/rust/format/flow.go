@@ -21,7 +21,7 @@ func (p *printer) block(n *node, s shape) (string, bool) {
 		text, ok := p.statement(x, at)
 		if !ok {
 			// rustfmt also keeps a statement it cannot lay out.
-			text = nest(x.text, at)
+			text = gaveUp + nest(x.text, at)
 		}
 		out.WriteString(text)
 	}

@@ -18,7 +18,6 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-#[rustfmt::skip]
 #[must_use]
 pub fn kept_first(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -33,7 +32,6 @@ pub fn kept_first(items: &[String]) -> String {
     acc
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn kept_last(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -48,7 +46,6 @@ pub fn kept_last(items: &[String]) -> String {
     acc
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn kept_chained(items: &[String]) -> String {
     let mut acc = "".to_string();
@@ -65,21 +62,18 @@ pub fn kept_chained(items: &[String]) -> String {
     acc
 }
 
-#[rustfmt::skip]
 #[allow(clippy::eq_op)]
 #[must_use]
 pub fn same_sum(items: &[String]) -> bool {
     items.len() as i64 + 1 < items.len() as i64 + 1
 }
 
-#[rustfmt::skip]
 #[allow(clippy::eq_op)]
 #[must_use]
 pub fn same_negation(items: &[String]) -> bool {
     -(items.len() as i64) == -(items.len() as i64)
 }
 
-#[rustfmt::skip]
 #[allow(clippy::eq_op)]
 pub fn same_product(n: i64, f: f64) -> Result<bool, Error> {
     if f + 1.0 > f + 1.0 {
@@ -90,7 +84,6 @@ pub fn same_product(n: i64, f: f64) -> Result<bool, Error> {
     Ok(product != product1)
 }
 
-#[rustfmt::skip]
 #[allow(clippy::eq_op)]
 #[must_use]
 pub fn same_size(items: &[String]) -> bool {
@@ -98,7 +91,6 @@ pub fn same_size(items: &[String]) -> bool {
     n == n
 }
 
-#[rustfmt::skip]
 #[allow(clippy::double_comparisons, clippy::eq_op)]
 pub fn same_counter(k: i64) -> Result<i64, Error> {
     let count = range_len(k)?;

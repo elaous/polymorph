@@ -22,14 +22,12 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-#[rustfmt::skip]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Item {
     pub name: String,
     pub tags: BTreeMap<String, i32>,
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn joined(m: &BTreeMap<String, i64>) -> String {
     let keys = m.keys().cloned().collect::<Vec<_>>();
@@ -40,7 +38,6 @@ pub fn joined(m: &BTreeMap<String, i64>) -> String {
     out
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn values(m: &BTreeMap<String, i64>) -> Vec<i64> {
     let keys = m.keys().cloned().collect::<Vec<_>>();
@@ -51,7 +48,6 @@ pub fn values(m: &BTreeMap<String, i64>) -> Vec<i64> {
     out
 }
 
-#[rustfmt::skip]
 pub fn ratios(m: &BTreeMap<i64, i64>) -> Result<Vec<i64>, Error> {
     let keys = m.keys().copied().collect::<Vec<_>>();
     let mut out = Vec::with_capacity(keys.len());
@@ -62,7 +58,6 @@ pub fn ratios(m: &BTreeMap<i64, i64>) -> Result<Vec<i64>, Error> {
     Ok(out)
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn positive(m: &BTreeMap<i32, i64>) -> Vec<i32> {
     let keys = m.keys().copied().collect::<Vec<_>>();
@@ -75,7 +70,6 @@ pub fn positive(m: &BTreeMap<i32, i64>) -> Vec<i32> {
     out
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn every(m: &BTreeMap<u64, String>) -> bool {
     let keys = m.keys().copied().collect::<Vec<_>>();
@@ -87,7 +81,6 @@ pub fn every(m: &BTreeMap<u64, String>) -> bool {
     true
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn some(m: &BTreeMap<String, i64>, t: i64) -> bool {
     let keys = m.keys().cloned().collect::<Vec<_>>();
@@ -99,7 +92,6 @@ pub fn some(m: &BTreeMap<String, i64>, t: i64) -> bool {
     false
 }
 
-#[rustfmt::skip]
 pub fn total(m: &BTreeMap<u8, i8>) -> Result<i8, Error> {
     let keys = m.keys().copied().collect::<Vec<_>>();
     let mut sum = 0_i8;
@@ -109,7 +101,6 @@ pub fn total(m: &BTreeMap<u8, i8>) -> Result<i8, Error> {
     Ok(sum)
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn fields(i: &Item) -> Vec<String> {
     let keys = i.tags.keys().cloned().collect::<Vec<_>>();
@@ -122,7 +113,6 @@ pub fn fields(i: &Item) -> Vec<String> {
     out
 }
 
-#[rustfmt::skip]
 pub fn literal(a: &str, b: &str) -> Result<String, Error> {
     let mut entries = BTreeMap::new();
     if entries.insert(a.to_string(), 1_i64).is_some() {
@@ -139,14 +129,12 @@ pub fn literal(a: &str, b: &str) -> Result<String, Error> {
     Ok(out)
 }
 
-#[rustfmt::skip]
 pub fn lazily(m: &BTreeMap<i64, i64>) -> impl Iterator<Item = Result<i64, Error>> + '_ {
     let keys = m.keys().copied().collect::<Vec<_>>();
     let items = keys.into_iter().map(move |k| div_i64(100, m[&k]));
     until_error(items)
 }
 
-#[rustfmt::skip]
 #[allow(clippy::same_item_push)]
 #[must_use]
 pub fn counted(m: &BTreeMap<String, i64>) -> i64 {

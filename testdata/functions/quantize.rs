@@ -16,7 +16,6 @@ impl std::fmt::Display for Error {
 impl std::error::Error for Error {}
 
 /// scale returns the quantization step of v.
-#[rustfmt::skip]
 #[must_use]
 pub fn scale(v: &[f32]) -> f32 {
     let mut largest = 0.0_f32;
@@ -32,7 +31,6 @@ pub fn scale(v: &[f32]) -> f32 {
 }
 
 /// dequantize undoes the quantization of q.
-#[rustfmt::skip]
 #[must_use]
 pub fn dequantize(q: &[i8], scale: f32) -> Vec<f32> {
     let mut out = Vec::with_capacity(q.len());
@@ -43,7 +41,6 @@ pub fn dequantize(q: &[i8], scale: f32) -> Vec<f32> {
 }
 
 /// dot returns the dot product of a and b.
-#[rustfmt::skip]
 pub fn dot(a: &[i8], b: &[i8]) -> Result<i64, Error> {
     if a.len() != b.len() {
         return Err(Error::RequirementFailed(
@@ -58,7 +55,6 @@ pub fn dot(a: &[i8], b: &[i8]) -> Result<i64, Error> {
 }
 
 /// norm returns the Euclidean length of a.
-#[rustfmt::skip]
 #[must_use]
 pub fn norm(a: &[i8]) -> f32 {
     let mut acc = 0_i64;
@@ -69,7 +65,6 @@ pub fn norm(a: &[i8]) -> f32 {
 }
 
 /// cosine returns the cosine similarity of a and b.
-#[rustfmt::skip]
 pub fn cosine(a: &[i8], b: &[i8]) -> Result<f32, Error> {
     if a.len() != b.len() {
         return Err(Error::RequirementFailed(

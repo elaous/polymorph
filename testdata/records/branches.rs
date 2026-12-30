@@ -23,7 +23,6 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-#[rustfmt::skip]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Item {
     pub data: Vec<u8>,
@@ -31,7 +30,6 @@ pub struct Item {
     pub tags: Vec<String>,
 }
 
-#[rustfmt::skip]
 pub fn words(a: &[String], n: i64) -> Result<Vec<String>, Error> {
     let quotient = div_i64(10, n)?;
     if quotient > 0 {
@@ -44,7 +42,6 @@ pub fn words(a: &[String], n: i64) -> Result<Vec<String>, Error> {
     Ok(a.to_vec())
 }
 
-#[rustfmt::skip]
 pub fn text(a: &str, n: i64) -> Result<String, Error> {
     let quotient = div_i64(10, n)?;
     if quotient > 0 {
@@ -53,14 +50,12 @@ pub fn text(a: &str, n: i64) -> Result<String, Error> {
     Ok(a.to_string())
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn joined(a: &[u8], _n: i64) -> Vec<u8> {
     [a, a].concat()
 }
 
 /// The returned map has no guaranteed order.
-#[rustfmt::skip]
 pub fn entries(a: &BTreeMap<String, i64>, n: i64) -> Result<BTreeMap<String, i64>, Error> {
     let quotient = div_i64(10, n)?;
     if quotient > 0 {
@@ -69,7 +64,6 @@ pub fn entries(a: &BTreeMap<String, i64>, n: i64) -> Result<BTreeMap<String, i64
     Ok(a.clone())
 }
 
-#[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::needless_bool)]
 pub fn members(a: &BTreeSet<i64>, n: i64) -> Result<bool, Error> {
     let quotient = div_i64(10, n)?;
@@ -78,7 +72,6 @@ pub fn members(a: &BTreeSet<i64>, n: i64) -> Result<bool, Error> {
     Ok(result.contains(&1))
 }
 
-#[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::needless_bool)]
 #[must_use]
 pub fn fields(i: &Item, n: i64) -> Item {
@@ -93,22 +86,19 @@ pub fn fields(i: &Item, n: i64) -> Item {
     }
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn chained(a: &str, n: i64) -> bool {
     let result = if n > 0 {
         "x"
     } else {
-        if n > 1 {
-            "x"
-        } else {
-            a
+        match n > 1 {
+            true => "x",
+            false => a,
         }
     };
     result == "x"
 }
 
-#[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::needless_bool)]
 pub fn later(a: &[i64], n: i64) -> Result<i64, Error> {
     let result = if n > 0 {
@@ -120,7 +110,6 @@ pub fn later(a: &[i64], n: i64) -> Result<i64, Error> {
     result.checked_add(1).ok_or(Error::Overflow)
 }
 
-#[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::needless_bool)]
 pub fn lone(a: &[i64], n: i64) -> Result<i64, Error> {
     let quotient = div_i64(10, n)?;
@@ -129,7 +118,6 @@ pub fn lone(a: &[i64], n: i64) -> Result<i64, Error> {
     Ok(result.len() as i64)
 }
 
-#[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::needless_bool)]
 pub fn each(a: &[i64], n: i64) -> Result<Vec<i64>, Error> {
     let mut out = Vec::with_capacity(a.len());
@@ -141,7 +129,6 @@ pub fn each(a: &[i64], n: i64) -> Result<Vec<i64>, Error> {
     Ok(out)
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn kept(a: &[i64], _n: i64) -> Vec<i64> {
     let mut out = Vec::new();
@@ -153,13 +140,11 @@ pub fn kept(a: &[i64], _n: i64) -> Vec<i64> {
     out
 }
 
-#[rustfmt::skip]
 pub fn copied(a: &[i64], flag: bool) -> impl Iterator<Item = i64> + '_ {
     let _ = flag;
     a.iter().copied()
 }
 
-#[rustfmt::skip]
 pub fn lazy(a: &[String], n: i64) -> impl Iterator<Item = Result<String, Error>> + '_ {
     let part = std::iter::once_with(|| Ok("".to_string()));
     let part1 = started(move || -> Result<_, Error> {
@@ -170,7 +155,6 @@ pub fn lazy(a: &[String], n: i64) -> impl Iterator<Item = Result<String, Error>>
     until_error(part.chain(part1))
 }
 
-#[rustfmt::skip]
 fn lazy_owned(a: Vec<String>, n: i64) -> impl Iterator<Item = Result<String, Error>> {
     let part = std::iter::once_with(|| Ok("".to_string()));
     let part1 = started(move || -> Result<_, Error> {
@@ -181,7 +165,6 @@ fn lazy_owned(a: Vec<String>, n: i64) -> impl Iterator<Item = Result<String, Err
     until_error(part.chain(part1))
 }
 
-#[rustfmt::skip]
 pub fn split(s: &str, n: i64) -> impl Iterator<Item = Result<String, Error>> + '_ {
     let items = started(move || -> Result<_, Error> {
         let quotient = div_i64(10, n)?;
@@ -192,13 +175,11 @@ pub fn split(s: &str, n: i64) -> impl Iterator<Item = Result<String, Error>> + '
     until_error(items)
 }
 
-#[rustfmt::skip]
 pub fn doubled(a: &[String], n: i64) -> impl Iterator<Item = Result<String, Error>> + '_ {
     let items = Box::new(lazy_owned([a, a].concat(), n));
     until_error(items)
 }
 
-#[rustfmt::skip]
 pub fn picked(
     a: &[i64],
     first_long_parameter_name: i64,
@@ -217,7 +198,6 @@ pub fn picked(
     picked.checked_add(1).ok_or(Error::Overflow)
 }
 
-#[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::needless_bool)]
 pub fn stepped(a: &[i64]) -> Result<i64, Error> {
     let mut acc = 0_i64;
@@ -230,7 +210,6 @@ pub fn stepped(a: &[i64]) -> Result<i64, Error> {
     Ok(acc)
 }
 
-#[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::needless_bool)]
 pub fn nested(a: &[i64], flag: bool, n: i64) -> Result<i64, Error> {
     if flag {
@@ -242,7 +221,6 @@ pub fn nested(a: &[i64], flag: bool, n: i64) -> Result<i64, Error> {
     }
 }
 
-#[rustfmt::skip]
 pub fn repeated(a: &[i64], flag: bool) -> impl Iterator<Item = Result<i64, Error>> + '_ {
     let _ = flag;
     let items = std::iter::once_with(move || -> Result<i64, Error> {
@@ -252,7 +230,6 @@ pub fn repeated(a: &[i64], flag: bool) -> impl Iterator<Item = Result<i64, Error
     until_error(items)
 }
 
-#[rustfmt::skip]
 pub fn measured<'a>(
     a_with_a_very_long_name_that_goes_on_and_on: &'a [i64],
     b: &'a [i64],
@@ -275,7 +252,6 @@ pub fn measured<'a>(
     until_error(items)
 }
 
-#[rustfmt::skip]
 pub fn offset(a: &[i64]) -> impl Iterator<Item = Result<i64, Error>> + '_ {
     let items = a.iter().map(move |&item| -> Result<i64, Error> {
         let item1 = *item_at(a, 0)?;

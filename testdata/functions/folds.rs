@@ -26,7 +26,6 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-#[rustfmt::skip]
 #[must_use]
 pub fn energy(
     narrow: &[i8],
@@ -45,7 +44,6 @@ pub fn energy(
     acc
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn balance(
     narrow: &[i8],
@@ -67,7 +65,6 @@ pub fn balance(
     acc
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn nested(
     narrow: &[i8],
@@ -89,7 +86,6 @@ pub fn nested(
     acc
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn near_limit(
     narrow: &[i8],
@@ -107,7 +103,6 @@ pub fn near_limit(
     acc
 }
 
-#[rustfmt::skip]
 #[must_use]
 pub fn total(
     _narrow: &[i8],
@@ -125,7 +120,6 @@ pub fn total(
     acc
 }
 
-#[rustfmt::skip]
 pub fn steps(
     _narrow: &[i8],
     _levels: &[u8],
@@ -143,7 +137,6 @@ pub fn steps(
     Ok(acc)
 }
 
-#[rustfmt::skip]
 pub fn index_then_sum(
     _narrow: &[i8],
     _levels: &[u8],
@@ -161,7 +154,6 @@ pub fn index_then_sum(
     left.checked_add(acc).ok_or(Error::Overflow)
 }
 
-#[rustfmt::skip]
 pub fn sum_of_quotients(
     _narrow: &[i8],
     _levels: &[u8],
@@ -182,7 +174,6 @@ pub fn sum_of_quotients(
     Ok(acc)
 }
 
-#[rustfmt::skip]
 pub fn halves(
     _narrow: &[i8],
     _levels: &[u8],
@@ -206,7 +197,6 @@ pub fn halves(
     Ok(out1.len() as i64)
 }
 
-#[rustfmt::skip]
 pub fn peak(
     _narrow: &[i8],
     _levels: &[u8],
@@ -221,7 +211,6 @@ pub fn peak(
     checked_max(largest, value)
 }
 
-#[rustfmt::skip]
 #[allow(clippy::needless_bool)]
 #[must_use]
 pub fn any_of(
@@ -239,7 +228,6 @@ pub fn any_of(
     false
 }
 
-#[rustfmt::skip]
 #[allow(clippy::needless_bool)]
 pub fn none(
     _narrow: &[i8],

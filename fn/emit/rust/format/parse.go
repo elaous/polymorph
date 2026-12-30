@@ -64,6 +64,8 @@ type node struct {
 	// source is the text of a vec or of the body of a closure.
 	source string
 	stmts  []stmt
+	// from, open and to are byte offsets of an if.
+	from, open, to int
 }
 
 type segment struct {
@@ -89,6 +91,8 @@ type parser struct {
 	src  string
 	toks []token
 	at   int
+	// tails holds the rewrites of short ifs that end a block.
+	tails map[*node]edit
 }
 
 type syntaxError struct{ error }
@@ -375,12 +379,13 @@ func (p *parser) elements(k kind) *node {
 }
 
 func (p *parser) branch() *node {
-	n := &node{kind: branch, text: "if"}
+	n := &node{kind: branch, text: "if", from: p.toks[p.at-1].from}
 	if p.accept("let") {
 		n.pattern = p.pattern()
 		p.expect("=")
 	}
 	n.x = p.expr(true)
+	n.open = p.peek().from
 	n.list = []*node{p.block()}
 	if p.accept("else") {
 		if p.accept("if") {
@@ -389,6 +394,7 @@ func (p *parser) branch() *node {
 			n.y = p.block()
 		}
 	}
+	n.to = p.toks[p.at-1].to
 	return n
 }
 
@@ -402,6 +408,10 @@ func (p *parser) match() *node {
 		}
 		p.expect("=>")
 		a.body = p.expr(false)
+		if x := sole(a.body); x != nil {
+			// Both editions keep this one broken.
+			delete(p.tails, x)
+		}
 		if !p.accept(",") && !p.is("}") && a.body.kind != block {
 			p.fail("a comma")
 		}
@@ -462,6 +472,9 @@ func (p *parser) block() *node {
 		last = p.toks[p.at-1].to
 		s.text = p.src[from:last]
 		n.stmts = append(n.stmts, s)
+	}
+	if i := len(n.stmts) - 1; i >= 0 && n.stmts[i].name == nil && !n.stmts[i].ended {
+		p.tail(n.stmts[i].value)
 	}
 	return n
 }
