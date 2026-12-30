@@ -137,6 +137,10 @@ func TestUseNamesAtEveryLength(t *testing.T) {
 	}
 }
 
+func TestUseNamesInBothSortOrders(t *testing.T) {
+	passRustfmt(t, useNames("super::m", []string{"V10", "V9", "Z009s", "Z9", "Z09", "S3", "StoreHost", "A_b", "Ab"}))
+}
+
 func emitted(t *testing.T, text string) map[string]string {
 	t.Helper()
 	source := filepath.Join(t.TempDir(), "naming.poly")

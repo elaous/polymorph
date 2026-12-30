@@ -5,6 +5,7 @@ package format
 
 import (
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 )
@@ -14,18 +15,27 @@ const rounds = 4
 
 // Source lays out a module.
 func Source(src string) (string, error) {
-	out := src
-	for range rounds {
-		next, err := once(out)
+	out, before := src, src
+	for i := 0; i < rounds; i++ {
+		next, edits, err := once(out)
 		if err != nil {
 			return "", err
+		}
+		if len(edits) > 0 {
+			if !slices.Equal(essence(before), essence(out)) {
+				break
+			}
+			// A rewrite takes an if away, so this ends.
+			out = apply(out, edits)
+			before, i = out, -1
+			continue
 		}
 		if next == out {
 			break
 		}
 		out = next
 	}
-	if !slices.Equal(essence(src), essence(out)) {
+	if !slices.Equal(essence(before), essence(out)) {
 		return "", errors.New("the layout changes the code")
 	}
 	return out, nil
@@ -35,18 +45,24 @@ func Source(src string) (string, error) {
 func essence(src string) []string {
 	toks, _ := lex(src)
 	var out []string
-	for _, t := range toks {
-		if t.class != punctuation || !strings.Contains(",{}", t.text) {
-			out = append(out, t.text)
+	for _, t := range spelled(toks) {
+		if t != "," && t != "{" && t != "}" {
+			out = append(out, t)
+		}
+	}
+	skip := []string{"#", "[", "rustfmt", "::", "skip", "]"}
+	for i := 0; i+len(skip) <= len(out); i++ {
+		if slices.Equal(out[i:i+len(skip)], skip) {
+			out = slices.Delete(out, i, i+len(skip))
 		}
 	}
 	return out
 }
 
-func once(src string) (out string, err error) {
+func once(src string) (out string, edits []edit, err error) {
 	toks, err := lex(src)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	defer func() {
 		if r := recover(); r != nil {
@@ -62,7 +78,7 @@ func once(src string) (out string, err error) {
 		f.item()
 	}
 	f.keep(len(src))
-	return f.out.String(), nil
+	return f.out.String(), slices.Collect(maps.Values(f.tails)), nil
 }
 
 // module copies what lies between the items that it lays out.
@@ -242,7 +258,11 @@ func (m *module) function(from int, prefix string, indent int) {
 	if m.accept("->") {
 		returned = m.parser.typed()
 	}
-	text, ok := m.signature(head, name, generics, params, returned, indent, m.is(";"))
+	text, ok, differs := m.signature(head, name, generics, params, returned, indent, m.is(";"))
+	if differs {
+		m.keep(from)
+		m.out.WriteString("#[rustfmt::skip]\n" + strings.Repeat(" ", indent))
+	}
 	if m.accept(";") {
 		m.replace(from, text+";", ok)
 		return
@@ -281,7 +301,9 @@ func (m *module) param() *node {
 	return n
 }
 
-func (m *module) signature(head, name string, generics, params []*node, returned *node, indent int, required bool) (string, bool) {
+// signature also says whether editions 2021 and 2024 lay it out differently.
+func (m *module) signature(head, name string, generics, params []*node, returned *node, indent int,
+	required bool) (string, bool, bool) {
 	s := indented(indent, 0)
 	used := indent + len(head)
 	text := head + name
@@ -293,7 +315,7 @@ func (m *module) signature(head, name string, generics, params []*node, returned
 		at := shape{max(0, maxWidth-used-reserved), indent, 0, used}
 		list, ok := m.generics(name, generics, at)
 		if !ok {
-			return "", false
+			return "", false, false
 		}
 		text = head + list
 	}
@@ -306,8 +328,9 @@ func (m *module) signature(head, name string, generics, params []*node, returned
 	}
 	result, ok := arrow(s)
 	if !ok {
-		return "", false
+		return "", false, false
 	}
+	differs := false
 	size, room := 0, 0
 	if single(result) {
 		size = len(result)
@@ -338,11 +361,12 @@ func (m *module) signature(head, name string, generics, params []*node, returned
 		}
 		if len(params) == 0 && used+1 > maxWidth {
 			text += s.newline()
+			differs = returned != nil
 		}
 		text += ")"
 	}
 	if returned == nil {
-		return text, true
+		return text, true, false
 	}
 	move := false
 	if !apart && len(params) > 0 {
@@ -352,6 +376,7 @@ func (m *module) signature(head, name string, generics, params []*node, returned
 	if move {
 		at = s.nested()
 		text += at.newline()
+		differs = differs || required && !apart
 	} else {
 		text += " "
 		if next := s.left(lastWidth(text)); next.ok() {
@@ -360,10 +385,12 @@ func (m *module) signature(head, name string, generics, params []*node, returned
 	}
 	if move || !single(result) {
 		if result, ok = arrow(at); !ok {
-			return "", false
+			return "", false, false
 		}
 	}
-	return text + result, true
+	// Broken bounds are indented differently.
+	differs = differs || returned.kind == bounds && len(returned.list) > 1 && !single(result)
+	return text + result, true, differs
 }
 
 func (m *module) params(params []*node, room int, s shape) (string, bool) {

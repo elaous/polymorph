@@ -23,6 +23,7 @@ pub trait AuditLogHost {
     /// Writes one entry and returns its id.
     fn write(&self, entry: &str) -> impl std::future::Future<Output = Result<String, Self::Error>>;
 
+    #[rustfmt::skip]
     fn append(&self, entry: &str)
         -> impl std::future::Future<Output = Result<String, Self::Error>>;
 }

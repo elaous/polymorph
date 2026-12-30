@@ -62,24 +62,26 @@ func TestToolsAccept(t *testing.T) {
 		t.Fatal("no golden files", err)
 	}
 	checks := map[string][]string{
-		"rustfmt":       {"--edition", "2021", "--check"},
-		"clippy-driver": {"--edition", "2021", "--crate-type", "lib", "--emit", "metadata", "-D", "warnings"},
+		"rustfmt":       {"--check"},
+		"clippy-driver": {"--crate-type", "lib", "--emit", "metadata", "-D", "warnings"},
 	}
 	for tool, args := range checks {
-		t.Run(tool, func(t *testing.T) {
-			t.Parallel()
-			if _, err := exec.LookPath(tool); err != nil {
-				t.Skipf("%s is not on the path", tool)
-			}
-			for _, source := range sources {
-				command := append(slices.Clone(args), source)
-				if tool == "clippy-driver" {
-					command = append(command, "--out-dir", t.TempDir())
+		for _, edition := range editions {
+			t.Run(tool+"_"+edition, func(t *testing.T) {
+				t.Parallel()
+				if _, err := exec.LookPath(tool); err != nil {
+					t.Skipf("%s is not on the path", tool)
 				}
-				if out, err := exec.Command(tool, command...).CombinedOutput(); err != nil {
-					t.Errorf("%s: %v\n%s", source, err, out)
+				for _, source := range sources {
+					command := append(slices.Clone(args), "--edition", edition, source)
+					if tool == "clippy-driver" {
+						command = append(command, "--out-dir", t.TempDir())
+					}
+					if out, err := exec.Command(tool, command...).CombinedOutput(); err != nil {
+						t.Errorf("%s: %v\n%s", source, err, out)
+					}
 				}
-			}
-		})
+			})
+		}
 	}
 }

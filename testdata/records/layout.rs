@@ -178,10 +178,9 @@ pub fn looked_up_twice(r: &Entry, k: &str) -> Result<bool, Error> {
 /// The returned set has no guaranteed order.
 #[must_use]
 pub fn returned_local(flag: bool, s: &BTreeSet<i64>, k: i64) -> BTreeSet<i64> {
-    if flag {
-        s.clone()
-    } else {
-        BTreeSet::from([k])
+    match flag {
+        true => s.clone(),
+        false => BTreeSet::from([k]),
     }
 }
 

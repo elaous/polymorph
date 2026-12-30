@@ -21,6 +21,27 @@ func TestSource(t *testing.T) {
 			"fn f() { " + long + "." + long + "(1,2); g( 1 ) }",
 			"fn f() {\n    " + long + "." + long + "(1,2);\n    g(1)\n}",
 		},
+		"short if at the end of a block": {
+			"fn f(a: bool) -> i64 { if a { 1 } else { 2 } }",
+			"fn f(a: bool) -> i64 {\n    match a {\n        true => 1,\n        false => 2,\n    }\n}",
+		},
+		"short if that returns its condition": {
+			"fn f(a: i64) -> bool { if a > 0 { true } else { false } }",
+			"fn f(a: i64) -> bool {\n    a > 0\n}",
+		},
+		"short if let at the end of a block": {
+			"fn f(a: Option<i64>) -> i64 { if let Some(x) = a { x } else { 2 } }",
+			"fn f(a: Option<i64>) -> i64 {\n    match a {\n        Some(x) => x,\n        _ => 2,\n    }\n}",
+		},
+		"vec of a broken chain": {
+			"fn f() { g(S { a: vec![" + long[:30] + "." + long[:30] + ".clone()] }) }",
+			"fn f() {\n    g(S {\n        a: Vec::from([" + long[:30] + "\n            ." + long[:30] +
+				"\n            .clone()]),\n    })\n}",
+		},
+		"signature without parameters": {
+			"fn " + long[:60] + "() -> " + long[:40] + " { g() }",
+			"#[rustfmt::skip]\nfn " + long[:60] + "(\n) -> " + long[:40] + " {\n    g()\n}",
+		},
 		"skipped": {
 			"#[rustfmt::skip]\nfn f( ) { }",
 			"#[rustfmt::skip]\nfn f( ) { }",

@@ -107,6 +107,11 @@ func (p *printer) layout(n *node, s shape, statement bool) (string, bool) {
 		l := p.arguments("vec!", n.list)
 		l.open, l.close, l.plain = "[", "]", false
 		if text, ok := p.overflow(l, s); ok {
+			if len(n.list) == 1 && splits(text) {
+				elements := &node{kind: array, list: n.list}
+				from := &node{kind: literal, text: "Vec::from"}
+				return p.expr(&node{kind: call, x: from, list: []*node{elements}}, s)
+			}
 			return text, true
 		}
 		return n.source, s.fits(n.source)

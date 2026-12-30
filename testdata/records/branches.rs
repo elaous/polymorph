@@ -93,10 +93,9 @@ pub fn chained(a: &str, n: i64) -> bool {
     let result = if n > 0 {
         "x"
     } else {
-        if n > 1 {
-            "x"
-        } else {
-            a
+        match n > 1 {
+            true => "x",
+            false => a,
         }
     };
     result == "x"

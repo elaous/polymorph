@@ -47,10 +47,9 @@ pub fn wide_branches_compared(p: bool) -> bool {
 
 pub fn wide_branch_behind_a_failure(xs: &[i64], p: bool) -> Result<bool, Error> {
     let result = if p {
-        if *item_at(xs, 0)? > 0 {
-            1_i64
-        } else {
-            2_i64
+        match *item_at(xs, 0)? > 0 {
+            true => 1_i64,
+            false => 2_i64,
         }
     } else {
         5000000000_i64

@@ -175,12 +175,18 @@ func TestLayoutAtEveryLength(t *testing.T) {
 	}
 }
 
+// editions are the ones generated code must pass in.
+var editions = []string{"2021", "2024"}
+
 // differ fails if rustfmt would change a file.
 func differ(t *testing.T, path string) {
 	t.Helper()
-	out, err := exec.Command("rustfmt", "--edition", "2021", "--check", path).CombinedOutput()
-	if err != nil {
-		t.Errorf("%s: %v in %d places\n%.3000s", filepath.Base(path), err, len(hunk.FindAll(out, -1)), out)
+	for _, edition := range editions {
+		out, err := exec.Command("rustfmt", "--edition", edition, "--check", path).CombinedOutput()
+		if err != nil {
+			t.Errorf("%s: edition %s: %v in %d places\n%.3000s",
+				filepath.Base(path), edition, err, len(hunk.FindAll(out, -1)), out)
+		}
 	}
 }
 
