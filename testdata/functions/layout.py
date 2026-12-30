@@ -23,7 +23,7 @@ def overflowing_disjunction(
     if not b <= 1.0:
         raise ValueError("bad")
     return (
-        not not math.isnan(b) or 2.5 <= a and 1.234567e+06 <= alpha and 2.5 != b and very_long_parameter_name <= alpha
+        math.isnan(b) or 2.5 <= a and 1.234567e+06 <= alpha and 2.5 != b and very_long_parameter_name <= alpha
     )
 
 

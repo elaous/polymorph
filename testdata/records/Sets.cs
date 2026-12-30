@@ -216,6 +216,22 @@ public static class Sets
         return new SortedSet<string>(acc, CodePointOrder.Instance);
     }
 
+    /// <summary>
+    /// The returned set has no guaranteed order.
+    /// </summary>
+    public static SortedSet<long> JoinedNumbers(ReadOnlySpan<long> xs, ReadOnlySpan<long> ys)
+    {
+        return new SortedSet<long>((long[])[.. xs, .. ys]);
+    }
+
+    /// <summary>
+    /// The returned set has no guaranteed order.
+    /// </summary>
+    public static SortedSet<long> JoinedLiterals(long x)
+    {
+        return new SortedSet<long>((long[])[.. new long[] { x, 2 }, .. new long[] { 3 }]);
+    }
+
     private static T Add<T>(T x, T y)
         where T : IBinaryInteger<T>
     {

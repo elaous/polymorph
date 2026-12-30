@@ -57,7 +57,7 @@ def count(layout: Layout) -> int:
         raise ValueError("the limit starts at 1")
     if layout.strict is not None and (layout.strict or False):
         return operator.index(layout.limit or 0)
-    return _int64(operator.index(layout.limit or 0) + len((layout.sort or "")))
+    return _int64(operator.index(layout.limit or 0) + len(layout.sort or ""))
 
 
 def split_path(path: str) -> Path:

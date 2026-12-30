@@ -148,3 +148,120 @@ function field_bounds_on_itself(p: Nest) -> bool {
 function parameter_compared_with_itself(n: int64, s: string) -> bool {
   n == n && s <= s
 }
+
+function same_branches_after_folding(x: int64, f: bool) -> bool {
+  let r = x == 1 ? f != f : false
+  r
+}
+
+function fallible_local_compared_with_itself(xs: list<bool>, i: int64) -> bool {
+  let b = xs[i]
+  b == b
+}
+
+struct Row {
+  items: list<int64>
+}
+
+function fallible_list_with_a_contradiction(xs: list<Row>, i: int64) -> bool {
+  let ys = xs[i].items
+  size(ys) > 0 && size(ys) == 0
+}
+
+function fallible_local_before_a_constant(xs: list<bool>, i: int64) -> bool {
+  let b = xs[i]
+  b && false
+}
+
+function fallible_local_read_elsewhere(xs: list<bool>, i: int64) -> bool {
+  let b = xs[i]
+  b && false || b
+}
+
+function bound_and_contradicted(xs: list<bool>, i: int64) -> bool {
+  cel.bind(v, xs[i], (v == v) == (v && !v))
+}
+
+function excluded_values(xs: list<int64>, i: int64) -> bool {
+  let v = xs[i]
+  v == 1 && v == 2
+}
+
+function divided_flags(a: int64, b: int64) -> (quotient: int64, ok: bool) {
+  (quotient: a / b, ok: a > b)
+}
+
+function results_contradicted(a: int64, b: int64) -> bool {
+  let (quotient) = divided_flags(a, b)
+  !(quotient < 0) && quotient < 0
+}
+
+struct Flags {
+  n: int64
+  f: float64
+  a: bool
+  c: bool
+}
+
+function same_branches_behind_a_failure(xs: list<bool>, i: int64) -> bool {
+  let a = xs[i]
+  let r = a ? true : true
+  r
+}
+
+function same_values_behind_a_failure(xs: list<bool>, i: int64) -> int64 {
+  let a = xs[i]
+  let r = a ? 1 : 1
+  r
+}
+
+function every_item_differs(v: list<bool>) -> bool {
+  v.all(x, x != x)
+}
+
+function float_local_below_itself(p: Flags) -> bool {
+  let a = p.f
+  a < a
+}
+
+function comparisons_compared(p: Flags) -> bool {
+  (p.f == p.f) == (p.f == p.f) && (p.n <= p.n) != (p.n >= p.n)
+}
+
+function narrowed_through_a_constant(a: bool, p: Flags) -> int64 {
+  let either = a || p.c
+  let both = p.a
+  both ? (either ? 1 : (both != a ? 2 : 3)) : 4
+}
+
+function constant_comparisons_compared(n: int64, p: Flags) -> bool {
+  (n < 1) == (n < 1) && (p.n < 1) != (p.n < 1)
+}
+
+function chosen_by_a_bool(x: bool) -> bool {
+  let r = x ? true : false
+  r
+}
+
+function refused_by_a_comparison(n: int64) -> bool {
+  let r = n > 0 ? false : true
+  r
+}
+
+function refused_unless_one_of_two(a: bool, b: bool) -> bool {
+  let r = (!a && b) ? false : true
+  r
+}
+
+function refused_unless_either(a: bool, b: bool) -> bool {
+  let r = (!a || b) ? false : true
+  r
+}
+
+function longest_text(xs: list<string>) -> int64 {
+  reduce(xs, x, acc, 0, size(x) > acc ? size(x) : acc)
+}
+
+function distinct_letters() -> int64 {
+  size(set("a,b,a".split(",")))
+}

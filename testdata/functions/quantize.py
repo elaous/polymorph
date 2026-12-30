@@ -15,8 +15,7 @@ def scale(v: Sequence[float]) -> float:
     """
     largest = 0.0
     for x in map(float, v):
-        if abs(x) > largest:
-            largest = abs(x)
+        largest = max(largest, abs(x))
     if largest == 0.0:
         return 1.0
     return _float32(largest / 127.0)

@@ -6,7 +6,7 @@ import math
 import operator
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import TypeVar
+from typing import NamedTuple, TypeVar
 
 
 @dataclass(frozen=True)
@@ -32,6 +32,30 @@ class Pair:
 @dataclass(frozen=True)
 class Nest:
     inner: Pair
+
+
+@dataclass(frozen=True)
+class Row:
+    """items: int64 items, -2**63 to 2**63 - 1."""
+
+    items: Sequence[int]
+
+
+@dataclass(frozen=True)
+class Flags:
+    """n: int64, -2**63 to 2**63 - 1."""
+
+    n: int
+    f: float
+    a: bool
+    c: bool
+
+
+class DividedFlagsResult(NamedTuple):
+    """quotient: int64, -2**63 to 2**63 - 1."""
+
+    quotient: int
+    ok: bool
 
 
 def long_chain(alpha: float, beta: float, gamma: float, delta: float) -> float:
@@ -220,6 +244,158 @@ def parameter_compared_with_itself(n: int, s: str) -> bool:
     return bool(operator.eq(n, n)) and bool(operator.le(s, s))
 
 
+def same_branches_after_folding(x: int, f: bool) -> bool:
+    """x: int64, -2**63 to 2**63 - 1."""
+    r = False
+    return r
+
+
+def fallible_local_compared_with_itself(xs: Sequence[bool], i: int) -> bool:
+    """i: int64, -2**63 to 2**63 - 1."""
+    i = operator.index(i)
+    b = _at(xs, i)
+    _ = b
+    return True
+
+
+def fallible_list_with_a_contradiction(xs: Sequence[Row], i: int) -> bool:
+    """i: int64, -2**63 to 2**63 - 1."""
+    i = operator.index(i)
+    ys = _at(xs, i).items
+    _ = ys
+    return False
+
+
+def fallible_local_before_a_constant(xs: Sequence[bool], i: int) -> bool:
+    """i: int64, -2**63 to 2**63 - 1."""
+    i = operator.index(i)
+    b = _at(xs, i)
+    _ = b
+    return False
+
+
+def fallible_local_read_elsewhere(xs: Sequence[bool], i: int) -> bool:
+    """i: int64, -2**63 to 2**63 - 1."""
+    i = operator.index(i)
+    b = _at(xs, i)
+    return b
+
+
+def bound_and_contradicted(xs: Sequence[bool], i: int) -> bool:
+    """i: int64, -2**63 to 2**63 - 1."""
+    i = operator.index(i)
+    v = _at(xs, i)
+    _ = v
+    return False
+
+
+def excluded_values(xs: Sequence[int], i: int) -> bool:
+    """xs: int64 items, -2**63 to 2**63 - 1.
+    i: int64, -2**63 to 2**63 - 1.
+    """
+    i = operator.index(i)
+    v = operator.index(_at(xs, i))
+    _ = v
+    return False
+
+
+def divided_flags(a: int, b: int) -> DividedFlagsResult:
+    """a, b: int64, -2**63 to 2**63 - 1."""
+    a = operator.index(a)
+    b = operator.index(b)
+    return DividedFlagsResult(quotient=_int64(_quotient(a, b)), ok=a > b)
+
+
+def results_contradicted(a: int, b: int) -> bool:
+    """a, b: int64, -2**63 to 2**63 - 1."""
+    quotient, _ = divided_flags(a, b)
+    return not quotient < 0 and quotient < 0
+
+
+def same_branches_behind_a_failure(xs: Sequence[bool], i: int) -> bool:
+    """i: int64, -2**63 to 2**63 - 1."""
+    i = operator.index(i)
+    a = _at(xs, i)
+    _ = a
+    r = True
+    return r
+
+
+def same_values_behind_a_failure(xs: Sequence[bool], i: int) -> int:
+    """i: int64, -2**63 to 2**63 - 1."""
+    i = operator.index(i)
+    a = _at(xs, i)
+    _ = a
+    r = 1
+    return r
+
+
+def every_item_differs(v: Sequence[bool]) -> bool:
+    return len(v) == 0
+
+
+def float_local_below_itself(p: Flags) -> bool:
+    a = float(p.f)
+    return bool(operator.lt(a, a))
+
+
+def comparisons_compared(p: Flags) -> bool:
+    return (
+        (not math.isnan(float(p.f))) == (not math.isnan(float(p.f))) and (operator.index(p.n) <= operator.index(p.n)) != (operator.index(p.n) >= operator.index(p.n))
+    )
+
+
+def narrowed_through_a_constant(a: bool, p: Flags) -> int:
+    either = a or p.c
+    both = p.a
+    if both:
+        if either:
+            return 1
+        if both != a:
+            return 2
+        return 3
+    return 4
+
+
+def constant_comparisons_compared(n: int, p: Flags) -> bool:
+    """n: int64, -2**63 to 2**63 - 1."""
+    n = operator.index(n)
+    return (n < 1) == (n < 1) and (operator.index(p.n) < 1) != (operator.index(p.n) < 1)
+
+
+def chosen_by_a_bool(x: bool) -> bool:
+    r = x
+    return r
+
+
+def refused_by_a_comparison(n: int) -> bool:
+    """n: int64, -2**63 to 2**63 - 1."""
+    n = operator.index(n)
+    r = not n > 0
+    return r
+
+
+def refused_unless_one_of_two(a: bool, b: bool) -> bool:
+    r = not (not a and b)
+    return r
+
+
+def refused_unless_either(a: bool, b: bool) -> bool:
+    r = not (not a or b)
+    return r
+
+
+def longest_text(xs: Sequence[str]) -> int:
+    acc = 0
+    for x in xs:
+        acc = max(acc, len(x))
+    return acc
+
+
+def distinct_letters() -> int:
+    return len({"a", "b"})
+
+
 _T = TypeVar("_T")
 
 
@@ -240,6 +416,20 @@ def _divide(x: float, y: float) -> float:
     if x == 0.0 or math.isnan(x):
         return math.nan
     return math.copysign(math.inf, x) * math.copysign(1.0, y)
+
+
+def _int64(value: int) -> int:
+    if not -(2**63) <= value < 2**63:
+        raise OverflowError("integer overflow")
+    return value
+
+
+def _quotient(x: int, y: int) -> int:
+    """Divide, truncating toward zero."""
+    if y == 0:
+        raise ZeroDivisionError("division by zero")
+    quotient = abs(x) // abs(y)
+    return quotient if (x < 0) == (y < 0) else -quotient
 
 
 def _sqrt(value: float) -> float:

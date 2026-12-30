@@ -58,3 +58,11 @@ function rebuilt(f: bool, a: list<string>) -> int64 {
 function replaced(s: set<string>, a: list<string>) -> set<string> {
   reduce(a, x, acc, set([]), x in s ? s : acc)
 }
+
+function joined_numbers(xs: list<int64>, ys: list<int64>) -> set<int64> {
+  set(xs + ys)
+}
+
+function joined_literals(x: int64) -> set<int64> {
+  set([x, 2] + [3])
+}

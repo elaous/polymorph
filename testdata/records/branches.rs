@@ -51,10 +51,8 @@ pub fn text(a: &str, n: i64) -> Result<String, Error> {
 }
 
 #[must_use]
-pub fn joined(a: &[u8], n: i64) -> Vec<u8> {
-    let _ = n > 0;
-    let result = a;
-    [result, a].concat()
+pub fn joined(a: &[u8], _n: i64) -> Vec<u8> {
+    [a, a].concat()
 }
 
 /// The returned map has no guaranteed order.
@@ -66,6 +64,7 @@ pub fn entries(a: &BTreeMap<String, i64>, n: i64) -> Result<BTreeMap<String, i64
     Ok(a.clone())
 }
 
+#[allow(clippy::if_same_then_else, clippy::needless_bool)]
 pub fn members(a: &BTreeSet<i64>, n: i64) -> Result<bool, Error> {
     let quotient = div_i64(10, n)?;
     let _ = quotient > 0;
@@ -73,18 +72,17 @@ pub fn members(a: &BTreeSet<i64>, n: i64) -> Result<bool, Error> {
     Ok(result.contains(&1))
 }
 
+#[allow(clippy::if_same_then_else, clippy::needless_bool)]
 #[must_use]
 pub fn fields(i: &Item, n: i64) -> Item {
     let _ = n > 0;
     let result = i.data.as_slice();
     let _ = n > 0;
-    let result1 = i.name.as_str();
-    let _ = n > 0;
-    let result2 = i.tags.as_slice();
+    let result1 = i.tags.as_slice();
     Item {
         data: result.to_vec(),
-        name: result1.to_string(),
-        tags: result2.to_vec(),
+        name: i.name.clone(),
+        tags: result1.to_vec(),
     }
 }
 
@@ -101,6 +99,7 @@ pub fn chained(a: &str, n: i64) -> bool {
     result == "x"
 }
 
+#[allow(clippy::if_same_then_else, clippy::needless_bool)]
 pub fn later(a: &[i64], n: i64) -> Result<i64, Error> {
     let result = if n > 0 {
         *item_at(a, 1)?
@@ -111,6 +110,7 @@ pub fn later(a: &[i64], n: i64) -> Result<i64, Error> {
     result.checked_add(1).ok_or(Error::Overflow)
 }
 
+#[allow(clippy::if_same_then_else, clippy::needless_bool)]
 pub fn lone(a: &[i64], n: i64) -> Result<i64, Error> {
     let quotient = div_i64(10, n)?;
     let _ = quotient > 0;
@@ -118,6 +118,7 @@ pub fn lone(a: &[i64], n: i64) -> Result<i64, Error> {
     Ok(result.len() as i64)
 }
 
+#[allow(clippy::if_same_then_else, clippy::needless_bool)]
 pub fn each(a: &[i64], n: i64) -> Result<Vec<i64>, Error> {
     let mut out = Vec::with_capacity(a.len());
     for &v in a {
@@ -129,10 +130,9 @@ pub fn each(a: &[i64], n: i64) -> Result<Vec<i64>, Error> {
 }
 
 #[must_use]
-pub fn kept(a: &[i64], n: i64) -> Vec<i64> {
+pub fn kept(a: &[i64], _n: i64) -> Vec<i64> {
     let mut out = Vec::new();
     for &v in a {
-        let _ = n > v;
         if v > 0 {
             out.push(v);
         }
@@ -198,6 +198,7 @@ pub fn picked(
     picked.checked_add(1).ok_or(Error::Overflow)
 }
 
+#[allow(clippy::if_same_then_else, clippy::needless_bool)]
 pub fn stepped(a: &[i64]) -> Result<i64, Error> {
     let mut acc = 0_i64;
     for &x in a {
@@ -209,6 +210,7 @@ pub fn stepped(a: &[i64]) -> Result<i64, Error> {
     Ok(acc)
 }
 
+#[allow(clippy::if_same_then_else, clippy::needless_bool)]
 pub fn nested(a: &[i64], flag: bool, n: i64) -> Result<i64, Error> {
     if flag {
         let _ = n > 0;

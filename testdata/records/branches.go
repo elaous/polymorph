@@ -50,11 +50,7 @@ func Text(a string, n int64) (string, error) {
 }
 
 func Joined(a []byte, n int64) []byte {
-	result := a
-	if n > 0 {
-		result = a
-	}
-	return concat(result, a)
+	return concat(a, a)
 }
 
 // The returned map has no guaranteed order.
@@ -86,15 +82,11 @@ func Fields(i Item, n int64) Item {
 	if n > 0 {
 		result = i.Data
 	}
-	result1 := i.Name
+	result1 := i.Tags
 	if n > 0 {
-		result1 = i.Name
+		result1 = i.Tags
 	}
-	result2 := i.Tags
-	if n > 0 {
-		result2 = i.Tags
-	}
-	return Item{Data: bytes.Clone(result), Name: result1, Tags: slices.Clone(result2)}
+	return Item{Data: bytes.Clone(result), Name: i.Name, Tags: slices.Clone(result1)}
 }
 
 func Chained(a string, n int64) bool {
@@ -181,11 +173,7 @@ func Each(a []int64, n int64) ([]int64, error) {
 func Kept(a []int64, n int64) []int64 {
 	var out []int64
 	for _, v := range a {
-		result := v > 0
-		if n > v {
-			result = v > 0
-		}
-		if result {
+		if v > 0 {
 			out = append(out, v)
 		}
 	}

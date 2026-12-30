@@ -124,15 +124,39 @@ func (p *program) lower(fn *load.Function) {
 	for _, callee := range callees(fn) {
 		p.lower(callee)
 	}
-	p.failures[fn] = p.define(fn)
+	p.failures[fn] = p.folded(fn, p.define)
 	if p.failures[fn] == nil && fn.Natives != nil {
-		p.failures[fn] = p.guard(fn)
+		p.failures[fn] = p.folded(fn, p.guard)
 	}
 }
 
+// folded retries when folding stranded a value that can fail.
+func (p *program) folded(fn *load.Function, lower func(*load.Function, *lowerer) *rejection) *rejection {
+	before := *p.function(fn)
+	attempt := func(careful, tolerant bool) (*lowerer, *rejection) {
+		*p.function(fn) = before
+		l := newLowerer(p)
+		l.careful, l.tolerant = careful, tolerant
+		return l, lower(fn, l)
+	}
+	l, failed := attempt(false, false)
+	if failed == nil && !l.refold {
+		return nil
+	}
+	// Keeping every read decides whether the function is accepted.
+	if _, failed := attempt(true, false); failed != nil {
+		return failed
+	}
+	// Folded again, a stranded local is discarded.
+	if _, failed := attempt(false, true); failed != nil {
+		_, failed = attempt(true, false)
+		return failed
+	}
+	return nil
+}
+
 // guard lowers what a function with blocks runs before them.
-func (p *program) guard(fn *load.Function) (failed *rejection) {
-	l := newLowerer(p)
+func (p *program) guard(fn *load.Function, l *lowerer) (failed *rejection) {
 	l.peers, l.locate = fn.Peers, fn.Locate
 	defer l.recover(&failed)
 
@@ -147,6 +171,7 @@ func (p *program) guard(fn *load.Function) (failed *rejection) {
 		l.requirement(l.ast.Expr(), env, s.MessageAST == nil, l.failure(s, env, l.label))
 	}
 	out.Guard = l.simplify(l.out)
+	l.refold = !l.careful && l.stranded(out.Guard)
 	return nil
 }
 
@@ -289,7 +314,14 @@ type lowerer struct {
 	// result is the result type of the function.
 	result ir.Type
 	// results types the expressions that are the result itself.
-	results map[int64]ir.Type
+	results      map[int64]ir.Type
+	unsafeLocals map[*ir.Var]bool
+	// careful keeps every read of an unsafe local.
+	careful bool
+	// tolerant accepts a stranded local, to be discarded.
+	tolerant bool
+	// refold asks for a careful second attempt.
+	refold bool
 	// borrowed holds locals that may alias an input buffer.
 	borrowed map[*ir.Var]bool
 	// fallibleStages remembers which fused loops can fail.
@@ -351,8 +383,7 @@ func (l *lowerer) recover(failed **rejection) {
 	}
 }
 
-func (p *program) define(fn *load.Function) (failed *rejection) {
-	l := newLowerer(p)
+func (p *program) define(fn *load.Function, l *lowerer) (failed *rejection) {
 	l.peers, l.locate = fn.Peers, fn.Locate
 	defer l.recover(&failed)
 
@@ -421,6 +452,7 @@ func (p *program) define(fn *load.Function) (failed *rejection) {
 		out.Body = l.simplify(l.out)
 	}
 	l.replaced(l.ast.Expr())
+	l.refold = !l.careful && l.stranded(out.All())
 	if k := out.Result.Kind; k == ir.Map || k == ir.Set {
 		note := "\n\nThe returned " + k.String() + " has no guaranteed order."
 		out.Doc = strings.TrimPrefix(out.Doc+note, "\n\n")
@@ -2054,7 +2086,7 @@ func (l *lowerer) checkRead(body []ir.Stmt, lets []namedLet) {
 		declared[v] = true
 	}
 	for _, let := range lets {
-		if slices.ContainsFunc(let.locals, func(v *ir.Var) bool { return declared[v] && !used[v] }) {
+		if slices.ContainsFunc(let.locals, func(v *ir.Var) bool { return declared[v] && !used[v] && !(l.tolerant && l.unsafeLocals[v]) }) {
 			l.ast, l.label, l.at = let.ast, let.label, let.ast.Expr().ID()
 			l.fail("%s can fail, and nothing reads it once constants are folded", let.name)
 		}

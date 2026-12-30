@@ -12,6 +12,7 @@ import (
 
 type body struct {
 	*generator
+	params map[*ir.Var]bool
 	lines  []string
 	indent int
 	vars   map[*ir.Var]string
@@ -86,7 +87,9 @@ func (g *generator) function(f *ir.Function) string {
 		b.host = b.fresh("host", ir.Scalar(ir.Bool))
 		params = append(params, b.host+": "+g.hosts[f.Host])
 	}
+	b.params = map[*ir.Var]bool{}
 	for _, p := range f.Params {
+		b.params[p] = true
 		name := b.declare(p)
 		names, types = append(names, name), append(types, p.Type)
 		params = append(params, name+": "+g.typeName(p.Type, true))
@@ -305,9 +308,111 @@ func (b *body) stmts(stmts []ir.Stmt) {
 			i += n
 			continue
 		}
+		if cond, n := returnedCondition(stmts[i:]); n > 0 {
+			b.set("return ", b.expr(cond))
+			i += n
+			continue
+		}
+		if b.extremum(stmts[i]) {
+			i++
+			continue
+		}
 		b.stmt(stmts[i])
 		i++
 	}
+}
+
+// returnedCondition matches branches returning True and False, as ruff does.
+func returnedCondition(stmts []ir.Stmt) (ir.Expr, int) {
+	s, ok := stmts[0].(*ir.If)
+	if !ok {
+		return nil, 0
+	}
+	other, n := s.Else, 1
+	if len(other) == 0 && len(stmts) > 1 {
+		other, n = stmts[1:2], 2
+	}
+	then, first := returnedBool(s.Then)
+	otherwise, second := returnedBool(other)
+	switch {
+	case !first || !second || then == otherwise:
+		return nil, 0
+	case then:
+		return s.Cond, n
+	}
+	return negation(s.Cond), n
+}
+
+func returnedBool(stmts []ir.Stmt) (value, ok bool) {
+	if len(stmts) != 1 {
+		return false, false
+	}
+	r, ok := stmts[0].(*ir.Return)
+	if !ok {
+		return false, false
+	}
+	c, ok := r.Value.(*ir.Const)
+	if !ok {
+		return false, false
+	}
+	value, ok = c.Value.(bool)
+	return value, ok
+}
+
+// delegates reports a loop that only yields its items.
+func (b *body) delegates(target string, inner []ir.Stmt) bool {
+	if b.host != "" || len(inner) != 1 {
+		return false
+	}
+	y, ok := inner[0].(*ir.Yield)
+	if !ok || y.Value == nil {
+		return false
+	}
+	// A converted index prints as the bare name.
+	return b.expr(y.Value) == target
+}
+
+// extremum writes an assignment under a comparison as max or min.
+func (b *body) extremum(s ir.Stmt) bool {
+	branch, ok := s.(*ir.If)
+	if !ok || len(branch.Then) != 1 || len(branch.Else) != 0 {
+		return false
+	}
+	assign, ok := branch.Then[0].(*ir.Assign)
+	if !ok {
+		return false
+	}
+	test, ok := branch.Cond.(*ir.Binary)
+	if !ok || test.Op != ir.Gt && test.Op != ir.Lt {
+		return false
+	}
+	old, ok := test.Y.(*ir.Ref)
+	if !ok || old.Var != assign.Var || !isName(assign.Value) && !isCall(assign.Value) {
+		return false
+	}
+	value := b.expr(assign.Value)
+	if b.expr(test.X) != value {
+		return false
+	}
+	name := "max"
+	if test.Op == ir.Lt {
+		name = "min"
+	}
+	target := b.vars[assign.Var]
+	b.set(target+" = ", name+"("+target+", "+value+")")
+	return true
+}
+
+// isCall reports whether e prints as a call.
+func isCall(e ir.Expr) bool {
+	if converted, ok := e.(*ir.IndexToInt64); ok {
+		e = converted.X
+	}
+	switch e.(type) {
+	case *ir.Call, *ir.Len, *ir.RuneCount:
+		return true
+	}
+	return false
 }
 
 func (b *body) stmt(s ir.Stmt) {
@@ -345,8 +450,12 @@ func (b *body) stmt(s ir.Stmt) {
 	case *ir.ForEach, *ir.ForRange:
 		b.push()
 		target, iterable, inner := b.header(s)
-		b.line("for %s in %s:", target, iterable)
-		b.block(func() { b.stmts(inner) })
+		if b.delegates(target, inner) {
+			b.set("yield from ", iterable)
+		} else {
+			b.line("for %s in %s:", target, iterable)
+			b.block(func() { b.stmts(inner) })
+		}
 		b.pop()
 	case *ir.NewList:
 		name := b.declare(s.Var)

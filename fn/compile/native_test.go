@@ -235,7 +235,7 @@ host H {
 			out = text
 		}
 	}
-	for _, name := range []string{"Mapping", "Sequence", "Set as AbstractSet"} {
+	for _, name := range []string{"Mapping, Sequence", "Set as AbstractSet"} {
 		if !strings.Contains(out, "from collections.abc import "+name+"\n") {
 			t.Errorf("missing import of %s in:\n%s", name, out)
 		}

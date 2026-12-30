@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 import operator
-from collections.abc import Iterator
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from typing import Final
 
@@ -133,8 +132,7 @@ def pieces(text: str) -> Iterator[str]:
 
     def items() -> Iterator[str]:
         parts = text.split(",")
-        for part in parts:
-            yield part
+        yield from parts
 
     return items()
 
@@ -334,8 +332,7 @@ def _iter(n: int) -> Iterator[int]:
 
     def items() -> Iterator[int]:
         count = _range_size(_remainder(n, 5))
-        for i in range(count):
-            yield i
+        yield from range(count)
 
     return items()
 

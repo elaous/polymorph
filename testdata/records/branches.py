@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import operator
-from collections.abc import Iterator
-from collections.abc import Mapping
-from collections.abc import Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from typing import TypeVar
@@ -37,8 +35,7 @@ def text(a: str, n: int) -> str:
 def joined(a: bytes, n: int) -> bytes:
     """n: int64, -2**63 to 2**63 - 1."""
     a = _bytes(a)
-    n = operator.index(n)
-    return (a if n > 0 else a) + a
+    return a + a
 
 
 def entries(a: Mapping[str, int], n: int) -> dict[str, int]:
@@ -58,14 +55,14 @@ def members(a: AbstractSet[int], n: int) -> bool:
     n: int64, -2**63 to 2**63 - 1.
     """
     n = operator.index(n)
-    return 1 in (a if _int64(_quotient(10, n)) > 0 else a)
+    return 1 in (_int64(_quotient(10, n)) > 0, a)[1]
 
 
 def fields(i: Item, n: int) -> Item:
     """n: int64, -2**63 to 2**63 - 1."""
     n = operator.index(n)
     return (
-        Item(data=bytes(_bytes(i.data) if n > 0 else _bytes(i.data)), name=i.name if n > 0 else i.name, tags=list(i.tags if n > 0 else i.tags))
+        Item(data=bytes((n > 0, _bytes(i.data))[1]), name=i.name, tags=list((n > 0, i.tags)[1]))
     )
 
 
@@ -122,8 +119,7 @@ def kept(a: Sequence[int], n: int) -> list[int]:
     """a: int64 items, -2**63 to 2**63 - 1.
     n: int64, -2**63 to 2**63 - 1.
     """
-    n = operator.index(n)
-    return [v for v in map(operator.index, a) if (v > 0 if n > v else v > 0)]
+    return [v for v in map(operator.index, a) if v > 0]
 
 
 def copied(a: Sequence[int], flag: bool) -> Iterator[int]:
@@ -134,11 +130,9 @@ def copied(a: Sequence[int], flag: bool) -> Iterator[int]:
 
     def items() -> Iterator[int]:
         if flag:
-            for v in map(operator.index, a):
-                yield v
+            yield from map(operator.index, a)
         else:
-            for item in map(operator.index, a):
-                yield item
+            yield from map(operator.index, a)
 
     return items()
 
@@ -153,11 +147,9 @@ def lazy(a: Sequence[str], n: int) -> Iterator[str]:
     def items() -> Iterator[str]:
         yield ""
         if _int64(_quotient(10, n)) > 0:
-            for v in a:
-                yield v
+            yield from a
         else:
-            for item in a:
-                yield item
+            yield from a
 
     return items()
 
@@ -172,12 +164,10 @@ def split(s: str, n: int) -> Iterator[str]:
     def items() -> Iterator[str]:
         if _int64(_quotient(10, n)) > 0:
             parts = s.split(",")
-            for item in parts:
-                yield item
+            yield from parts
         else:
             parts = s.split(",")
-            for item in parts:
-                yield item
+            yield from parts
 
     return items()
 
@@ -264,8 +254,7 @@ def measured(
 
     def items() -> Iterator[int]:
         if len(a_with_a_very_long_name_that_goes_on_and_on) > 0:
-            for item in map(operator.index, a_with_a_very_long_name_that_goes_on_and_on):
-                yield item
+            yield from map(operator.index, a_with_a_very_long_name_that_goes_on_and_on)
         else:
             yield (
                 _int64(operator.index(_at(b, 1)) + len(a_with_a_very_long_name_that_goes_on_and_on))

@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 import operator
-from collections.abc import Iterator
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from typing import TypeVar
 
@@ -74,8 +73,7 @@ def chosen(a: Sequence[str], n: int) -> Iterator[str]:
                 v1 = v + v
                 yield v1
         else:
-            for item in a:
-                yield item
+            yield from a
 
     return items()
 
@@ -181,11 +179,9 @@ def mapped_or_borrowed(a: Sequence[int], x: int, b: Sequence[str]) -> Iterator[s
 
     def items() -> Iterator[str]:
         if operator.index(_at(a, x)) > 1:
-            for item in w:
-                yield item
+            yield from w
         else:
-            for item in b:
-                yield item
+            yield from b
 
     return items()
 
@@ -199,8 +195,7 @@ def mapped_or_filtered(a: Sequence[int], b: Sequence[str]) -> Iterator[str]:
 
     def items() -> Iterator[str]:
         if _int64(_quotient(1, operator.index(_at(a, 0)))) > 0:
-            for item in w:
-                yield item
+            yield from w
         else:
             for z in b:
                 if z != "":
@@ -224,8 +219,7 @@ def remapped_or_borrowed(a: Sequence[int], x: int, b: Sequence[str]) -> Iterator
                 q1 = q + "a"
                 yield q1
         else:
-            for item in b:
-                yield item
+            yield from b
 
     return items()
 

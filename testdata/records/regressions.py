@@ -5,9 +5,7 @@ from __future__ import annotations
 import math
 import operator
 import re
-from collections.abc import Iterator
-from collections.abc import Mapping
-from collections.abc import Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from typing import Final, NamedTuple, TypeVar
@@ -126,8 +124,7 @@ def between(a: Sequence[int]) -> Iterator[int]:
         for y in map(operator.index, a):
             y1 = _int64(_quotient(1, y))
             _ = y1
-        for item in map(operator.index, a):
-            yield item
+        yield from map(operator.index, a)
         for y in map(operator.index, a):
             y1 = _int64(_quotient(2, y))
             _ = y1

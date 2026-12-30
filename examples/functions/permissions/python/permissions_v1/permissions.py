@@ -23,4 +23,4 @@ def merge_scopes(base: Sequence[str], extra: Sequence[str]) -> set[str]:
 
     The returned set has no guaranteed order.
     """
-    return set([*list(base), *list(extra)])
+    return {*list(base), *list(extra)}

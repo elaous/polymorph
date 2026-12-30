@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import operator
-from collections.abc import Iterator
-from collections.abc import Mapping
-from collections.abc import Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from typing import TypeVar
@@ -176,8 +174,7 @@ def set_part(a: str, b: str) -> Iterator[str]:
     def items() -> Iterator[str]:
         yield b
         items1 = sorted({a, b, "😀", "\uffff"})
-        for item in items1:
-            yield item
+        yield from items1
 
     return items()
 

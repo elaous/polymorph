@@ -89,8 +89,8 @@ std::string Text(std::string_view a, std::int64_t n) {
 }
 
 std::vector<std::uint8_t> Joined(std::span<const std::uint8_t> a,
-                                 std::int64_t n) {
-  return Concat(n > 0 ? a : a, a);
+                                 std::int64_t /*n*/) {
+  return Concat(a, a);
 }
 
 std::map<std::string, std::int64_t, std::less<>> Entries(
@@ -106,8 +106,8 @@ bool Members(const std::set<std::int64_t, std::less<>>& a, std::int64_t n) {
 }
 
 Item Fields(const Item& i, std::int64_t n) {
-  return Item{.data = n > 0 ? i.data : i.data, .name = n > 0 ? i.name : i.name,
-          .tags = n > 0 ? i.tags : i.tags};
+  return Item{.data = n > 0 ? i.data : i.data, .name = i.name, .tags = n > 0 ?
+          i.tags : i.tags};
 }
 
 bool Chained(std::string_view a, std::int64_t n) noexcept {
@@ -155,10 +155,11 @@ std::vector<std::int64_t> Each(std::span<const std::int64_t> a, std::int64_t n) 
   return out;
 }
 
-std::vector<std::int64_t> Kept(std::span<const std::int64_t> a, std::int64_t n) {
+std::vector<std::int64_t> Kept(std::span<const std::int64_t> a,
+                               std::int64_t /*n*/) {
   std::vector<std::int64_t> out;
   for (std::int64_t v : a) {
-    if (n > v ? v > 0 : v > 0) {
+    if (v > 0) {
       out.push_back(v);
     }
   }

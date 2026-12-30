@@ -29,6 +29,14 @@ T CheckedDiv(T a, T b) {
   return static_cast<T>(a / b);
 }
 
+template <class T, class... Parts>
+std::vector<T> Join(const Parts&... parts) {
+  std::vector<T> out;
+  out.reserve((parts.size() + ...));
+  (out.insert(out.end(), parts.begin(), parts.end()), ...);
+  return out;
+}
+
 template <typename T>
 std::vector<T> SortedKeys(const std::set<T, std::less<>>& items) {
   return {items.begin(), items.end()};
@@ -184,6 +192,17 @@ std::set<std::string, std::less<>> Replaced(
     }
   }
   return acc;
+}
+
+std::set<std::int64_t, std::less<>> JoinedNumbers(
+    std::span<const std::int64_t> xs, std::span<const std::int64_t> ys) {
+  return ToSet(Join<std::int64_t>(xs, ys));
+}
+
+std::set<std::int64_t, std::less<>> JoinedLiterals(std::int64_t x) {
+  return ToSet(
+          Join<std::int64_t>(std::vector<std::int64_t>{x, 2},
+              std::vector<std::int64_t>{3}));
 }
 
 }  // namespace sets::v1

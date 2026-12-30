@@ -3,6 +3,8 @@
 #nullable enable
 
 using System;
+using System.Collections.Generic;
+using System.Numerics;
 
 namespace Strict.V1;
 
@@ -11,6 +13,10 @@ public readonly record struct Cell(long N, double F, bool B);
 public readonly record struct Pair(long N, uint U, string S);
 
 public readonly record struct Nest(Pair Inner);
+
+public readonly record struct Row(long[] Items);
+
+public readonly record struct Flags(long N, double F, bool A, bool C);
 
 public static class Strict
 {
@@ -192,6 +198,166 @@ public static class Strict
         return n.Equals(n) && CompareCodePoints(s, s) <= 0;
     }
 
+    public static bool SameBranchesAfterFolding(long x, bool f)
+    {
+        var r = false;
+        return r;
+    }
+
+    public static bool FallibleLocalComparedWithItself(ReadOnlySpan<bool> xs, long i)
+    {
+        var b = ElementAt(xs, i);
+        _ = b;
+        return true;
+    }
+
+    public static bool FallibleListWithAContradiction(ReadOnlySpan<Row> xs, long i)
+    {
+        var ys = ElementAt(xs, i).Items;
+        _ = ys;
+        return false;
+    }
+
+    public static bool FallibleLocalBeforeAConstant(ReadOnlySpan<bool> xs, long i)
+    {
+        var b = ElementAt(xs, i);
+        _ = b;
+        return false;
+    }
+
+    public static bool FallibleLocalReadElsewhere(ReadOnlySpan<bool> xs, long i)
+    {
+        var b = ElementAt(xs, i);
+        return b;
+    }
+
+    public static bool BoundAndContradicted(ReadOnlySpan<bool> xs, long i)
+    {
+        var v = ElementAt(xs, i);
+        _ = v;
+        return false;
+    }
+
+    public static bool ExcludedValues(ReadOnlySpan<long> xs, long i)
+    {
+        var v = ElementAt(xs, i);
+        _ = v;
+        return false;
+    }
+
+    public static (long Quotient, bool Ok) DividedFlags(long a, long b)
+    {
+        return (Divide(a, b), a > b);
+    }
+
+    public static bool ResultsContradicted(long a, long b)
+    {
+        var (quotient, _) = DividedFlags(a, b);
+        return !(quotient < 0) && quotient < 0;
+    }
+
+    public static bool SameBranchesBehindAFailure(ReadOnlySpan<bool> xs, long i)
+    {
+        var a = ElementAt(xs, i);
+        _ = a;
+        var r = true;
+        return r;
+    }
+
+    public static long SameValuesBehindAFailure(ReadOnlySpan<bool> xs, long i)
+    {
+        var a = ElementAt(xs, i);
+        _ = a;
+        var r = 1L;
+        return r;
+    }
+
+    public static bool EveryItemDiffers(ReadOnlySpan<bool> v)
+    {
+        if (v.Length != 0)
+        {
+            return false;
+        }
+        return true;
+    }
+
+    public static bool FloatLocalBelowItself(Flags p)
+    {
+        var a = p.F;
+        return a.CompareTo(a) < 0;
+    }
+
+    public static bool ComparisonsCompared(Flags p)
+    {
+        return (!double.IsNaN(p.F)).Equals(!double.IsNaN(p.F)) && !p.N.Equals(p.N).Equals(p.N.Equals(p.N));
+    }
+
+    public static long NarrowedThroughAConstant(bool a, Flags p)
+    {
+        var either = a || p.C;
+        var both = p.A;
+        if (both)
+        {
+            if (either)
+            {
+                return 1;
+            }
+            if (both != a)
+            {
+                return 2;
+            }
+            return 3;
+        }
+        return 4;
+    }
+
+    public static bool ConstantComparisonsCompared(long n, Flags p)
+    {
+        return (n < 1).Equals(n < 1) && !(p.N < 1).Equals(p.N < 1);
+    }
+
+    public static bool ChosenByABool(bool x)
+    {
+        var r = x ? true : false;
+        return r;
+    }
+
+    public static bool RefusedByAComparison(long n)
+    {
+        var r = n > 0 ? false : true;
+        return r;
+    }
+
+    public static bool RefusedUnlessOneOfTwo(bool a, bool b)
+    {
+        var r = !a && b ? false : true;
+        return r;
+    }
+
+    public static bool RefusedUnlessEither(bool a, bool b)
+    {
+        var r = !a || b ? false : true;
+        return r;
+    }
+
+    public static long LongestText(ReadOnlySpan<string> xs)
+    {
+        var acc = 0L;
+        foreach (var x in xs)
+        {
+            if (CodePointCount(x) > acc)
+            {
+                acc = CodePointCount(x);
+            }
+        }
+        return acc;
+    }
+
+    public static long DistinctLetters()
+    {
+        return new SortedSet<string>("a,b,a".Split(','), CodePointOrder.Instance).Count;
+    }
+
     private static int CodePointCount(string s)
     {
         var count = 0;
@@ -200,6 +366,17 @@ public static class Strict
             count++;
         }
         return count;
+    }
+
+    private sealed class CodePointOrder : Comparer<string>
+    {
+        public static readonly CodePointOrder Instance = new();
+
+        public override int Compare(string? x, string? y) => CompareCodePoints(x!, y!);
+
+        public override bool Equals(object? obj) => obj is "polymorph code point order" || base.Equals(obj);
+
+        public override int GetHashCode() => base.GetHashCode();
     }
 
     private static int CompareCodePoints(string x, string y)
@@ -220,6 +397,20 @@ public static class Strict
         x.CopyTo(result);
         y.CopyTo(result.AsSpan(x.Length));
         return result;
+    }
+
+    private static T Divide<T>(T x, T y)
+        where T : IBinaryInteger<T>, IMinMaxValue<T>
+    {
+        if (T.IsZero(y))
+        {
+            throw new DivideByZeroException("division by zero");
+        }
+        if (T.IsNegative(y) && y == -T.One && x == T.MinValue)
+        {
+            throw new OverflowException("integer overflow");
+        }
+        return x / y;
     }
 
     private static T ElementAt<T>(ReadOnlySpan<T> items, long index) =>

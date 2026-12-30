@@ -178,6 +178,16 @@ func Replaced(s map[string]struct{}, a []string) map[string]struct{} {
 	return maps.Clone(acc)
 }
 
+// The returned set has no guaranteed order.
+func JoinedNumbers(xs, ys []int64) map[int64]struct{} {
+	return toSet(join(xs, ys))
+}
+
+// The returned set has no guaranteed order.
+func JoinedLiterals(x int64) map[int64]struct{} {
+	return toSet(join([]int64{x, 2}, []int64{3}))
+}
+
 type signed interface {
 	~int8 | ~int16 | ~int32 | ~int64
 }
@@ -203,6 +213,18 @@ func divInt[T signed](a, b T) (T, error) {
 func hasKey[K comparable, V any](m map[K]V, key K) bool {
 	_, ok := m[key]
 	return ok
+}
+
+func join[T any](parts ...[]T) []T {
+	n := 0
+	for _, p := range parts {
+		n += len(p)
+	}
+	out := make([]T, 0, n)
+	for _, p := range parts {
+		out = append(out, p...)
+	}
+	return out
 }
 
 func sortedKeys[K cmp.Ordered, V any](m map[K]V) []K {
