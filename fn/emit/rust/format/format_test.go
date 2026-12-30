@@ -42,6 +42,10 @@ func TestSource(t *testing.T) {
 			"fn " + long[:60] + "() -> " + long[:40] + " { g() }",
 			"#[rustfmt::skip]\nfn " + long[:60] + "(\n) -> " + long[:40] + " {\n    g()\n}",
 		},
+		"short if on a condition with braces": {
+			"fn f(a: bool) -> i64 { if if a { a } else { !a } { 1 } else { 2 } }",
+			"fn f(a: bool) -> i64 {\n    match if a { a } else { !a } {\n        true => 1,\n        false => 2,\n    }\n}",
+		},
 		"skipped": {
 			"#[rustfmt::skip]\nfn f( ) { }",
 			"#[rustfmt::skip]\nfn f( ) { }",
@@ -54,6 +58,18 @@ func TestSource(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestRewriteKeepsTheCode(t *testing.T) {
+	const src = "if if a { b } else { c } { 1 } else { 2 }"
+	p := &parser{src: src}
+	p.keeps(&node{to: len(src)}, "if a { b } else { c }", "1", "2")
+	defer func() {
+		if recover() == nil {
+			t.Error("a condition cut at its first brace passes")
+		}
+	}()
+	p.keeps(&node{to: len(src)}, "if a", "1", "2")
 }
 
 func TestSourceRefusesOtherRust(t *testing.T) {

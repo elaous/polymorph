@@ -38,6 +38,15 @@ function short(parts: list<bytes>) -> string {
 }
 `
 
+func TestShortIfOnAConditionWithBraces(t *testing.T) {
+	passRustfmt(t, emitted(t, `package naming.v1
+
+function p(b: bool, d: bool, q: bool, x: int64, xs: list<int64>) -> int64 {
+  q ? (xs[0] > 0 ? ((b ? d : q) ? 1 : x) : 2) + 1 : 3
+}
+`)["naming.rs"])
+}
+
 func TestLongItemsPassRustfmt(t *testing.T) {
 	passRustfmt(t, emitted(t, awkward)["naming.rs"])
 }

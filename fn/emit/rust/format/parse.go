@@ -64,8 +64,8 @@ type node struct {
 	// source is the text of a vec or of the body of a closure.
 	source string
 	stmts  []stmt
-	// from and to are the byte offsets of an if.
-	from, to int
+	// from, open and to are byte offsets of an if.
+	from, open, to int
 }
 
 type segment struct {
@@ -385,6 +385,7 @@ func (p *parser) branch() *node {
 		p.expect("=")
 	}
 	n.x = p.expr(true)
+	n.open = p.peek().from
 	n.list = []*node{p.block()}
 	if p.accept("else") {
 		if p.accept("if") {

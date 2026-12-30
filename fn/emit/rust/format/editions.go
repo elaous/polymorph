@@ -2,6 +2,7 @@ package format
 
 import (
 	"cmp"
+	"errors"
 	"slices"
 	"strings"
 )
@@ -32,8 +33,10 @@ func (p *parser) tail(n *node) {
 	if then == nil || other == nil || !ok || !single(text) {
 		return
 	}
-	subject, matched, rest := p.condition(n), "true", "false"
+	// The condition starts after the two letters of if.
+	subject, matched, rest := strings.TrimSpace(p.src[n.from+2:n.open]), "true", "false"
 	a, b := n.list[0].stmts[0].text, n.y.stmts[0].text
+	p.keeps(n, subject, a, b)
 	// Clippy refuses a match that rebuilds its bool.
 	identity := n.pattern == nil && a == "true" && b == "false"
 	if n.pattern != nil {
@@ -50,25 +53,21 @@ func (p *parser) tail(n *node) {
 	p.tails[n] = edit{n.from, n.to, text}
 }
 
-// condition is the source between if and its brace.
-func (p *parser) condition(n *node) string {
-	depth := 0
-	start := p.at
-	for p.toks[start].from > n.from {
-		start--
+// keeps panics unless the pieces make up the source of an if.
+func (p *parser) keeps(n *node, subject, then, other string) {
+	rebuilt := "if " + subject + " {" + then + "} else {" + other + "}"
+	if !slices.Equal(words(p.src[n.from:n.to]), words(rebuilt)) {
+		panic(syntaxError{errors.New("the rewrite changes the code")})
 	}
-	for i := start + 1; ; i++ {
-		switch p.toks[i].text {
-		case "(", "[":
-			depth++
-		case ")", "]":
-			depth--
-		case "{":
-			if depth == 0 {
-				return strings.TrimSpace(p.src[p.toks[start].to:p.toks[i].from])
-			}
-		}
+}
+
+func words(src string) []string {
+	toks, _ := lex(src)
+	out := make([]string, len(toks))
+	for i, t := range toks {
+		out[i] = t.text
 	}
+	return out
 }
 
 // splits says edition 2024 would not let the chain in a vec overflow it.
