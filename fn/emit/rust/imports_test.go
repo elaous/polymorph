@@ -6,6 +6,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/elaous/polymorph/fn/emit"
+	"github.com/elaous/polymorph/fn/ir"
 )
 
 // Each of these is one item.
@@ -107,6 +110,37 @@ func TestKeptImportsStayValidRust(t *testing.T) {
 			"-D", "clippy::duplicated_attributes", "--out-dir", t.TempDir(), path).CombinedOutput()
 		if err != nil {
 			t.Errorf("edition %s: %s", edition, out)
+		}
+	}
+}
+
+func TestImportsRepeatByItem(t *testing.T) {
+	for name, test := range map[string]struct {
+		blocks []string
+		want   string
+	}{
+		"a repeated line": {[]string{"use a::B;", "use c::D;\nuse a::B; // again"}, "use a::B;\nuse c::D;"},
+		"under its own cfg": {
+			[]string{"#[cfg(unix)]\nuse a::B;", "#[cfg(windows)]\nuse a::B;"},
+			"#[cfg(unix)]\nuse a::B;\n#[cfg(windows)]\nuse a::B;",
+		},
+		"under its own skip": {
+			[]string{"use a::B;", "#[rustfmt::skip]\nuse a::B;"}, "use a::B;\n#[rustfmt::skip]\nuse a::B;",
+		},
+		"a repeated cfg": {[]string{"#[cfg(unix)]\nuse a::B;", "#[cfg(unix)] use a::B;\n"}, "#[cfg(unix)]\nuse a::B;"},
+		"inside a string": {
+			[]string{"use a::B;", "const S: &str = \"\nuse a::B;\n\nuse a::B;\";"},
+			"use a::B;\nconst S: &str = \"\nuse a::B;\n\nuse a::B;\";",
+		},
+		"over lines": {[]string{"use a::{\n    B,\n};", "use a::{B};\nuse c::D;"}, "use a::{\n    B,\n};\nuse c::D;"},
+	} {
+		var blocks []ir.Code
+		for _, text := range test.blocks {
+			blocks = append(blocks, ir.Code{Text: text})
+		}
+		got := strings.Join(emit.ImportLines(blocks, nil, importStatements, importKey), "\n")
+		if got != test.want {
+			t.Errorf("%s:\n%s", name, got)
 		}
 	}
 }

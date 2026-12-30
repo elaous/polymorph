@@ -154,15 +154,68 @@ func useDeclaration(path string, names []string) string {
 	return out.String()
 }
 
-// importStatements splits a block of imports into lines.
-func importStatements(code string) []string { return strings.Split(code, "\n") }
+// importStatements splits a block of imports into items with their comments.
+func importStatements(code string) []string {
+	var out []string
+	start := 0
+	for _, x := range rustItems(code) {
+		end := x.to
+		rest := strings.TrimLeft(code[end:], " \t")
+		if t := rustLexeme(rest); t.comment && !strings.Contains(t.text, "\n") {
+			end = len(code) - len(rest) + len(t.text)
+		}
+		out = append(out, withoutBlankLines(code[start:x.from])+code[x.from:end])
+		start = end
+	}
+	return append(out, strings.TrimSuffix(withoutBlankLines(code[start:]), "\n"))
+}
 
-// importKey names a use declaration that is complete on its line.
-func importKey(line string) string {
-	if !strings.HasPrefix(line, "use ") || !strings.HasSuffix(strings.TrimSpace(line), ";") {
+func withoutBlankLines(text string) string {
+	lines := strings.Split(text, "\n")
+	last := len(lines) - 1
+	var out strings.Builder
+	for i, line := range lines {
+		switch {
+		case i == last:
+			out.WriteString(line)
+		case strings.TrimSpace(line) != "":
+			out.WriteString(line + "\n")
+		}
+	}
+	return out.String()
+}
+
+// importKey names a use declaration with its attributes, comments aside.
+func importKey(item string) string {
+	var code []string
+	for i := 0; i < len(item); {
+		t := rustLexeme(item[i:])
+		i += len(t.text)
+		if !t.comment && strings.TrimSpace(t.text) != "" {
+			code = append(code, t.text)
+		}
+	}
+	at := 0
+	for at < len(code) && code[at] == "#" {
+		for depth := 0; at < len(code); {
+			at++
+			if at < len(code) && code[at] == "[" {
+				depth++
+			} else if at < len(code) && code[at] == "]" {
+				if depth--; depth == 0 {
+					at++
+					break
+				}
+			}
+		}
+	}
+	if at < len(code) && code[at] == "pub" {
+		at++
+	}
+	if at >= len(code) || code[at] != "use" || code[len(code)-1] != ";" {
 		return ""
 	}
-	return strings.TrimSpace(line)
+	return strings.ReplaceAll(strings.Join(code, " "), " , }", " }")
 }
 
 func (g *generator) implementation(out *strings.Builder, h *ir.HostService, native *ir.Native) {
