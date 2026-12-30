@@ -266,6 +266,9 @@ func (p *printer) assigned(head string, x *node, print printing, s shape) (strin
 		return "", false
 	}
 	below, okBelow := print(x, under)
+	if x.kind == branch && p.disputed(x, below, under) {
+		head = gaveUp + head
+	}
 	switch {
 	case !okSame && !okBelow:
 		return "", false
@@ -273,6 +276,13 @@ func (p *printer) assigned(head string, x *node, print printing, s shape) (strin
 		return head + " " + same, true
 	}
 	return head + under.newline() + below, true
+}
+
+// disputed says edition 2024 may keep an if beside = that 2021 moves down.
+func (p *printer) disputed(x *node, below string, under shape) bool {
+	cond, ok := p.condition(x, under)
+	// 2024 also does so when the line below ends at the margin.
+	return ok && !single(cond) || under.block+under.align+firstWidth(below) == maxWidth
 }
 
 // movesDown says the layout on the next line reads better.

@@ -64,6 +64,18 @@ function f() -> list<string> {
   ["👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧", "b"]
 }
 `,
+		"broken condition after =": `package v.v1
+function g(x: string) -> stream<string> {
+  [x]
+}
+function f(vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv: string) -> stream<string> {
+  "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" == vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv ? g(vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv) : ["b"]
+}
+`,
+		"condition at the margin": `package v.v1
+function g(x: string) -> stream<string> { [x] }
+function f(v: string) -> stream<string> { "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" == v ? g(v) : ["b"] }
+`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
