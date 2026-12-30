@@ -71,12 +71,33 @@ func words(src string) []string {
 }
 
 // splits says edition 2024 would not let the chain in a vec overflow it.
-func splits(text string) bool {
-	first, rest, broken := strings.Cut(text, "\n")
-	if !broken || strings.HasSuffix(first, "[") || strings.HasSuffix(first, "{") || strings.HasSuffix(first, "(") {
-		return false
+func splits(x *node, text string, s shape) bool {
+	for x.kind == prefixed || x.kind == try || x.kind == cast {
+		x = x.x
 	}
-	return strings.HasPrefix(strings.TrimSpace(rest), ".")
+	var names []string
+	for ; x.kind == method || x.kind == member || x.kind == await || x.kind == try; x = x.x {
+		if x.kind == method || x.kind == member {
+			names = append(names, "."+x.text)
+		}
+	}
+	for _, line := range strings.Split(text, "\n")[1:] {
+		code := strings.TrimLeft(line, " ")
+		// Chains within arguments are indented further.
+		if len(line)-len(code) > s.block+s.align+tab {
+			continue
+		}
+		if slices.ContainsFunc(names, func(name string) bool { return strings.HasPrefix(code, name) }) {
+			return true
+		}
+	}
+	return false
+}
+
+// bare says a lone element is below without a comma, which editions dispute.
+func bare(text string) bool {
+	all := strings.Split(text, "\n")
+	return len(all) == 3 && strings.HasSuffix(all[0], "[") && !strings.HasSuffix(all[1], ",")
 }
 
 // spelled writes each vec![..] as the Vec::from that may replace it.

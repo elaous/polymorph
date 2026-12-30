@@ -38,7 +38,7 @@ func (p *printer) print(n *node, s shape, statement bool) (string, bool) {
 func (p *printer) layout(n *node, s shape, statement bool) (string, bool) {
 	switch n.kind {
 	case literal:
-		return n.text, s.fits(n.text)
+		return n.text, s.fits(n.text) || overlong(n.text, s)
 	case path:
 		return p.path(n, "::", s)
 	case prefixed:
@@ -107,14 +107,14 @@ func (p *printer) layout(n *node, s shape, statement bool) (string, bool) {
 		l := p.arguments("vec!", n.list)
 		l.open, l.close, l.plain = "[", "]", false
 		if text, ok := p.overflow(l, s); ok {
-			if len(n.list) == 1 && splits(text) {
+			if len(n.list) == 1 && (splits(n.list[0], text, s) || bare(text)) {
 				elements := &node{kind: array, list: n.list}
 				from := &node{kind: literal, text: "Vec::from"}
 				return p.expr(&node{kind: call, x: from, list: []*node{elements}}, s)
 			}
 			return text, true
 		}
-		return n.source, s.fits(n.source)
+		return gaveUp + n.source, s.fits(n.source)
 	case repeated:
 		return p.repeated(n, s)
 	case record:

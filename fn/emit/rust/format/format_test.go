@@ -19,7 +19,7 @@ func TestSource(t *testing.T) {
 		},
 		"overlong statement stays": {
 			"fn f() { " + long + "." + long + "(1,2); g( 1 ) }",
-			"fn f() {\n    " + long + "." + long + "(1,2);\n    g(1)\n}",
+			"#[rustfmt::skip]\nfn f() {\n    " + long + "." + long + "(1,2);\n    g(1)\n}",
 		},
 		"short if at the end of a block": {
 			"fn f(a: bool) -> i64 { if a { 1 } else { 2 } }",

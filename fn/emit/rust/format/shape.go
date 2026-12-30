@@ -128,6 +128,12 @@ func lastWidth(text string) int { return width(lastLine(text)) }
 
 func lines(text string) int { return strings.Count(text, "\n") + 1 }
 
+// overlong says no line can hold a string; edition 2024 then breaks around it.
+func overlong(text string, s shape) bool {
+	room := maxWidth - s.block - s.align - tab - s.overhead()
+	return strings.HasSuffix(text, `"`) && width(text) > room
+}
+
 // extra is the length of text beyond the room already used.
 func extra(text string, s shape) int {
 	if single(text) {
@@ -139,19 +145,34 @@ func extra(text string, s shape) int {
 // extendable says the last line only closes brackets.
 func extendable(text string) bool { return strings.Trim(lastLine(text), "()]}?> \t") == "" }
 
+// width counts columns as unicode-width does for single runes.
 func width(s string) int {
 	n := 0
 	for _, r := range s {
 		switch {
 		case r < unicode.MaxASCII:
-			n++
-		case unicode.In(r, unicode.Mn, unicode.Me, unicode.Cf):
-		case unicode.In(r, unicode.Han, unicode.Hangul, unicode.Hiragana, unicode.Katakana),
-			r >= 0x3000 && r <= 0x303f, r >= 0xff00 && r <= 0xff60, r >= 0x1f300 && r <= 0x1f9ff:
+			if r != 0 {
+				n++
+			}
+		case unicode.Is(zeroWidth, r):
+		case r == '\u17d8':
+			n += 3
+		case unicode.Is(doubleWidth, r):
 			n += 2
 		default:
 			n++
 		}
 	}
 	return n
+}
+
+// combines says a rune can change the width of its neighbours.
+func combines(r rune) bool {
+	switch {
+	case r >= 0xfe0e && r <= 0xfe0f, r >= 0x1f3fb && r <= 0x1f3ff, r >= 0xa4f8 && r <= 0xa4fb:
+		return true
+	case r >= 0x6b5 && r <= 0x6b8:
+		return true
+	}
+	return strings.ContainsRune("\u200d\u0644\u076a\u08a6\u08c7\u17d2\u2d7f", r)
 }

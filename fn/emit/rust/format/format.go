@@ -10,6 +10,9 @@ import (
 	"strings"
 )
 
+// gaveUp marks text that rustfmt may lay out otherwise.
+const gaveUp = "\x00"
+
 // rounds bounds the passes; rustfmt itself is not always idempotent.
 const rounds = 4
 
@@ -87,6 +90,8 @@ type module struct {
 	printer
 	out    strings.Builder
 	copied int
+	// lost says the current item needs a skip; marked, that it has one.
+	lost, marked bool
 }
 
 // keep copies the source up to an offset.
@@ -98,7 +103,9 @@ func (m *module) keep(to int) {
 // replace writes text for the tokens just parsed, or keeps them.
 func (m *module) replace(from int, text string, ok bool) {
 	m.keep(from)
+	m.lost = m.lost || !ok || strings.Contains(text, gaveUp)
 	if ok {
+		text = strings.ReplaceAll(text, gaveUp, "")
 		m.out.WriteString(text)
 		m.copied = m.toks[m.at-1].to
 	}
@@ -122,6 +129,14 @@ func (m *module) item() {
 		m.at++
 		prefix += "async "
 	}
+	m.keep(from)
+	written := m.out.Len()
+	m.lost, m.marked = false, false
+	defer func() {
+		if !skipped && !m.marked && (m.lost || strings.ContainsFunc(m.src[from:m.toks[m.at-1].to], combines)) {
+			m.skip(written)
+		}
+	}()
 	switch {
 	case skipped:
 		m.rest()
@@ -137,6 +152,14 @@ func (m *module) item() {
 		m.at = at
 		m.rest()
 	}
+}
+
+// skip tells rustfmt to leave the item written from an offset.
+func (m *module) skip(at int) {
+	text := m.out.String()
+	const attribute = "#[rustfmt::skip]\n"
+	m.out.Reset()
+	m.out.WriteString(text[:at] + attribute + text[at:])
 }
 
 // group skips a balanced pair of brackets.
@@ -260,6 +283,7 @@ func (m *module) function(from int, prefix string, indent int) {
 	}
 	text, ok, differs := m.signature(head, name, generics, params, returned, indent, m.is(";"))
 	if differs {
+		m.marked = true
 		m.keep(from)
 		m.out.WriteString("#[rustfmt::skip]\n" + strings.Repeat(" ", indent))
 	}
@@ -269,8 +293,12 @@ func (m *module) function(from int, prefix string, indent int) {
 	}
 	start, open := m.at, m.peek().from
 	body := m.parser.block()
-	block, _ := m.printer.block(body, indented(indent, 0))
+	block, laid := m.printer.block(body, indented(indent, 0))
+	if !laid {
+		m.lost = true
+	}
 	if !ok {
+		m.lost = true
 		// rustfmt keeps the signature but not the space after it.
 		m.keep(m.toks[start-1].to)
 		m.copied = open
@@ -403,7 +431,7 @@ func (m *module) params(params []*node, room int, s shape) (string, bool) {
 			text, ok = m.parameter(x, at)
 		}
 		if !ok {
-			text = x.source
+			text = gaveUp + x.source
 		}
 		items, texts = append(items, result{text, true}), append(texts, text)
 	}
