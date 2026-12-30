@@ -1,6 +1,9 @@
 package format
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 type printer struct {
 	// oneLine refuses to break a chain of methods.
@@ -266,7 +269,7 @@ func (p *printer) assigned(head string, x *node, print printing, s shape) (strin
 		return "", false
 	}
 	below, okBelow := print(x, under)
-	if x.kind == branch && p.disputed(x, below, under) {
+	if x.kind == branch && disputed(x.x, s.block+s.align+lastWidth(head)+1) {
 		head = gaveUp + head
 	}
 	switch {
@@ -278,11 +281,17 @@ func (p *printer) assigned(head string, x *node, print printing, s shape) (strin
 	return head + under.newline() + below, true
 }
 
-// disputed says edition 2024 may keep an if beside = that 2021 moves down.
-func (p *printer) disputed(x *node, below string, under shape) bool {
-	cond, ok := p.condition(x, under)
-	// 2024 also does so when the line below ends at the margin.
-	return ok && !single(cond) || under.block+under.align+firstWidth(below) == maxWidth
+// disputed says a condition has a string too long to follow the =.
+// Edition 2024 may keep the if there all the same.
+func disputed(x *node, column int) bool {
+	switch {
+	case x == nil:
+		return false
+	case x.kind == literal:
+		return strings.HasPrefix(x.text, `"`) && column+len("if ")+width(x.text) > maxWidth
+	}
+	return disputed(x.x, column) || disputed(x.y, column) ||
+		slices.ContainsFunc(x.list, func(item *node) bool { return disputed(item, column) })
 }
 
 // movesDown says the layout on the next line reads better.

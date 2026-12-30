@@ -76,6 +76,10 @@ function f(vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv: string) -> stream<string> {
 function g(x: string) -> stream<string> { [x] }
 function f(v: string) -> stream<string> { "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" == v ? g(v) : ["b"] }
 `,
+		"long string later in a condition": `package v.v1
+function g(x: string) -> stream<string> { [x] }
+function f(v: string) -> stream<string> { v < "a" && v != "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" ? g(v) : ["b"] }
+`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
