@@ -293,6 +293,7 @@ func (m *module) function(from int, prefix string, indent int) {
 	}
 	start, open := m.at, m.peek().from
 	body := m.parser.block()
+	m.lost = m.lost || strain(body) > maxStrain
 	block, laid := m.printer.block(body, indented(indent, 0))
 	if !laid {
 		m.lost = true

@@ -79,3 +79,14 @@ func TestSourceRefusesOtherRust(t *testing.T) {
 		}
 	}
 }
+
+func TestSourceSkipsCostlyNesting(t *testing.T) {
+	for levels, skips := range map[int]bool{maxStrain: false, maxStrain + 1: true} {
+		src := "fn f(b: f64) -> f64 { " + strings.Repeat("b - b / (", levels/2) + strings.Repeat("-b * (", levels%2) +
+			"b" + strings.Repeat(")", levels/2+levels%2) + " }"
+		got, err := Source(src)
+		if err != nil || strings.HasPrefix(got, "#[rustfmt::skip]") != skips {
+			t.Errorf("%d levels: %v\n%s", levels, err, got)
+		}
+	}
+}
