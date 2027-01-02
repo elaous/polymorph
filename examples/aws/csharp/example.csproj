@@ -8,6 +8,6 @@
     <SuppressTfmSupportBuildWarnings>true</SuppressTfmSupportBuildWarnings>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="AWSSDK.S3" Version="4.1.100.2" />
+    <PackageReference Include="AWSSDK.S3" Version="4.1.100.3" />
   </ItemGroup>
 </Project>
